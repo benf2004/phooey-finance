@@ -16,7 +16,6 @@ import {
   User,
   ShieldCheck,
   CheckCircle2,
-  ExternalLink,
 } from "lucide-react";
 import "./styles.css";
 import "./workspace.css";
@@ -486,11 +485,6 @@ function App() {
                 <Page key={active} />
               )}
             </Suspense>
-            <footer className="app-footer">
-              <a href={session.sourceUrl} target="_blank" rel="noreferrer">
-                GitHub · AGPL-3.0 <ExternalLink size={11} />
-              </a>
-            </footer>
           </main>
         </div>
       </div>

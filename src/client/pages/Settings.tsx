@@ -13,8 +13,6 @@ import {
   Upload,
   Copy,
   Trash2,
-  ExternalLink,
-  ShieldCheck,
   Plus,
   Server,
 } from "lucide-react";
@@ -49,7 +47,7 @@ const settingsTabs = [
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 export default function Settings() {
-  const { hosted, keyAuth, mcpUrl, version, refresh, notify, sourceUrl, navigate } = useWorkspace();
+  const { hosted, keyAuth, mcpUrl, version, refresh, notify, navigate } = useWorkspace();
   const serverUrl = mcpUrl || location.origin + "/mcp";
   const requestedTab = new URLSearchParams(location.search).get("tab");
   const activeTab = settingsTabs.find((tab) => tab.id === requestedTab)?.id ?? "connections";
@@ -317,30 +315,6 @@ export default function Settings() {
         <ThemeSettings />
         <AppearanceSettings />
       </SettingsTabPanel>
-      <details className="details settings-about">
-        <summary>About phooey! finance</summary>
-        <Panel title="About" action={<ShieldCheck size={19} className="muted" />}>
-          <div className="panel-body">
-            <p>
-              phooey! finance runs in your Cloudflare account. Administrator
-              credentials start with server secrets; you can change your
-              password here. No analytics or telemetry are added by the application.
-            </p>
-            <div className="notice" style={{ marginTop: 20 }}>
-              AGPL-3.0 · Free software, without warranty. You may use, modify,
-              and share it under the license terms.
-            </div>
-            <div className="actions" style={{ marginTop: 20 }}>
-              <a className="text-link" href={sourceUrl} target="_blank" rel="noreferrer">
-                View source & deployment guide <ExternalLink size={13} />
-              </a>
-              <a className="text-link" href="/LICENSE.txt" target="_blank" rel="noreferrer">
-                License <ExternalLink size={13} />
-              </a>
-            </div>
-          </div>
-        </Panel>
-      </details>
       {importDialog && <ImportDialog onClose={() => setImportDialog(false)} />}
       {tokenDialog && (
         <TokenDialog

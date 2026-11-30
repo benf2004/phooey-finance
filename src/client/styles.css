@@ -856,21 +856,6 @@ table.transactions-table td {
   background: #9eaf92;
   border-radius: 2px;
 }
-.app-footer {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  font-size: 11px;
-  color: var(--muted);
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 10px;
-}
-.app-footer a {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1179,12 +1164,6 @@ table.transactions-table td {
 .settings-tab-panel:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: -2px;
-}
-.settings-about {
-  margin-top: 24px;
-}
-.settings-about > summary {
-  margin-bottom: 12px;
 }
 .settings-grid {
   display: grid;
@@ -1857,11 +1836,6 @@ table.transactions-table td {
   }
   .tax-summary .panel-body {
     display: block;
-  }
-  .app-footer {
-    align-items: flex-start;
-    flex-direction: column;
-    margin-top: 28px;
   }
   .login-page {
     grid-template-columns: 1fr;
