@@ -27,7 +27,6 @@ import { createAppearanceAutosave } from "./appearance-autosave";
 import { AppearanceSaveStatus } from "./AppearanceSaveStatus";
 import type { Account, Category } from "../shared/models";
 import { defaultTransactionAppearance, type TransactionAppearance } from "../shared/transaction-appearance";
-const Foundation = lazy(()=>import("./pages/Foundation"));
 const Overview = lazy(() => import("./pages/Overview"));
 const Transactions = lazy(() => import("./pages/Transactions"));
 const Accounts = lazy(() => import("./pages/Accounts"));
@@ -37,7 +36,6 @@ const DashboardPreview = lazy(() => import("./pages/DashboardPreview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const nav = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
-  { path: "/reports", name: "Reports", icon: BookOpen },
   { path: "/transactions", name: "Transactions", icon: ArrowLeftRight },
   { path: "/accounts", name: "Accounts", icon: Landmark },
   { path: "/categories", name: "Categories & rules", icon: Tags },
@@ -306,13 +304,13 @@ function App() {
   if (!session) return <Login onLogin={() => void loadSession()} />;
   const accountName = session.displayName || session.username;
   const requestedPath = path.split("?")[0];
-  const active = ["/overview", "/dashboard"].includes(requestedPath) ? "/" : requestedPath === "/foundation" ? "/reports" : requestedPath;
+  const active = ["/overview", "/dashboard"].includes(requestedPath) ? "/" : requestedPath;
   const menu = nav;
   const appearanceTabActive = (active === "/settings" || active === "/connections") &&
     new URLSearchParams(location.search).get("tab") === "appearance";
   const title = menu.find((n) => n.path === active)?.name ?? "Settings";
   const Page =
-    active === "/reports" ? Foundation : (active === "/transactions" || active === "/tags")
+    (active === "/transactions" || active === "/tags")
       ? Transactions
       : active === "/accounts"
         ? Accounts
@@ -489,8 +487,8 @@ function App() {
               )}
             </Suspense>
             <footer className="app-footer">
-              <a href="/source.tar.gz">
-                Source · AGPL-3.0 <ExternalLink size={11} />
+              <a href={session.sourceUrl} target="_blank" rel="noreferrer">
+                GitHub · AGPL-3.0 <ExternalLink size={11} />
               </a>
             </footer>
           </main>

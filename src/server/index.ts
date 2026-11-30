@@ -29,9 +29,7 @@ import {
   readText,
   errorMessage,
 } from "./util";
-import { foundationData } from "./foundation";
 import { checkSyncHistory } from "./sync-history";
-import { budgetKey } from "../shared/foundation";
 import { Ledger } from "./ledger";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
 import { taxState, taxLedger, saveTax, addPayment } from "./taxes";
@@ -277,9 +275,16 @@ app.patch("/api/transactions/:id", async (c) => {
   const { edit, revision } = z
     .object({ edit: transactionFieldSchema, revision: z.number().int() })
     .parse(await readJSON(c.req.raw));
-  return c.json(await c.get("ledger").editTransactionField(
-    c.req.param("id"), edit, revision, c.req.header("Idempotency-Key"),
-  ));
+  return c.json(
+    await c
+      .get("ledger")
+      .editTransactionField(
+        c.req.param("id"),
+        edit,
+        revision,
+        c.req.header("Idempotency-Key"),
+      ),
+  );
 });
 app.delete("/api/transactions/:id", async (c) => {
   const data = z
@@ -361,14 +366,6 @@ app.get("/api/report", async (c) => {
 });
 const year = (s: string) =>
   z.coerce.number().int().min(2000).max(2100).parse(s);
-app.get("/api/foundation/:year",async c=>c.json(await foundationData(c.get("ledger"),year(c.req.param("year")))));
-app.put("/api/foundation/:year/budget",async c=>{
- const y=year(c.req.param("year"));
- const d=z.object({currency:z.string().regex(/^[A-Z]{3}$/),month:z.number().int().min(1).max(12),category:z.string().min(1).max(80),amount:z.number().int().nonnegative().max(1e12)}).parse(await readJSON(c.req.raw,2000));
- assert(await c.env.DB.prepare("SELECT id FROM categories WHERE id=? AND type!='transfer'").bind(d.category).first(),400,"Choose an income or expense category.");
- await c.env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=settings.revision+1").bind("budget/"+y+"/"+budgetKey(d.currency,d.month,d.category),String(d.amount)).run();
- return c.json({ok:true});
-});
 app.get("/api/taxes/:year/ledger", async (c) => {
   const q = z
     .object({ asOf: dateSchema, tag: z.string().default("Business") })

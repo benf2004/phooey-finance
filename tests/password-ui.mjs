@@ -160,10 +160,11 @@ try {
   await expect.poll(() => page.locator("#app-sidebar").evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "/tmp/phooey-settings-mobile.png", animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByText("About Phooey Finance", { exact: true }).click();
-  await expect(page.getByRole("link", { name: "Download source", exact: true })).toHaveAttribute("href", "/source.tar.gz");
+  await page.getByText("About phooey! finance", { exact: true }).click();
+  await expect(page.locator('a[href="/source.tar.gz"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View source & deployment guide" })).toBeVisible();
   await expect(page.getByRole("link", { name: "License", exact: true })).toHaveAttribute("href", "/LICENSE.txt");
-  await page.getByText("About Phooey Finance", { exact: true }).click();
+  await page.getByText("About phooey! finance", { exact: true }).click();
   const displayName = page.getByLabel("Display name", { exact: true });
   const saveName = page.getByRole("button", { name: "Save display name" });
   await displayName.fill("  Finch Test  ");

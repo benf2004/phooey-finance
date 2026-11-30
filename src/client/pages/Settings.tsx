@@ -334,7 +334,6 @@ export default function Settings() {
               <a className="text-link" href={sourceUrl} target="_blank" rel="noreferrer">
                 View source & deployment guide <ExternalLink size={13} />
               </a>
-              <a className="text-link" href="/source.tar.gz">Download source</a>
               <a className="text-link" href="/LICENSE.txt" target="_blank" rel="noreferrer">
                 License <ExternalLink size={13} />
               </a>

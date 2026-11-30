@@ -92,22 +92,6 @@ describe("real Worker and D1 integration", () => {
     other = (await json("/api/accounts", "POST", { name: "Savings" })).id;
     expect((await json("/api/accounts")).length).toBe(2);
   });
-  it("persists Foundation budget targets per category, month, year and currency", async () => {
-    await json("/api/foundation/2026/budget", "PUT", {
-      category: "office",
-      month: 2,
-      currency: "USD",
-      amount: 5000,
-    });
-    const data = await json("/api/foundation/2026");
-    expect(data.budgets["USD/02/office"]).toBe(5000);
-    expect((await json("/api/foundation/2025")).budgets).toEqual({});
-    expect(
-      (await json("/api/backup")).tables.settings.some(
-        (s: { key: string }) => s.key === "budget/2026/USD/02/office",
-      ),
-    ).toBe(true);
-  });
   it("makes transaction creation and edits retry-safe", async () => {
     const transaction = {
       account_id: account,

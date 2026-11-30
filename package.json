@@ -24,7 +24,8 @@
     "hosted:launch": "node scripts/launch-hosted.mjs",
     "hosted:auth": "node scripts/deploy-melody.mjs deploy",
     "hosted:admin": "node scripts/grant-hosted-admin.mjs",
-    "hosted:configure": "node scripts/configure-hosted.mjs"
+    "hosted:configure": "node scripts/configure-hosted.mjs",
+    "preview:demo": "node scripts/preview-demo.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",

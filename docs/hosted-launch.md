@@ -63,10 +63,6 @@ Run hosted/reports.sql against CONTROL to review activation and returns. Busines
 
 The standalone connector at /business/tiller-connect/ is distributed with the public site. It uses an owner-created read-only Phooey token and Google Apps Script's native Sheets permissions. A copy of an existing Tiller Google Sheet retains the owner's dashboards, formula references, category tags and original tax assumptions. The connector source and manifest are in public/business/tiller-connect. Downloadable releases are packaged during the build. The setup page documents the cutover, mapping, supported AutoCat rules and optional daily trigger. No Marketplace listing is required for this installation.
 
-## Foundation templates
+## Dashboard preview
 
-The hosted dashboard opens on Foundation. At /foundation-preview visitors can explore the same views with the example workbook data. Budget targets persist by year, month, currency and category, and are included in portable backups. The annual price stays at $29 with optional bank feeds purchased directly from SimpleFIN.
-
-The native Google Sheets master is linked from /business/template/. Only fictional examples belong in this public master. The blank-workbook and optional report installation code lives in public/business/template/Foundation.gs. The connector bundle includes this file so existing Tiller users can add Business Dashboard or Quarterly Earnings without replacing a report they already have.
-
-Hosted workbooks retain their transaction feed and edit staging. A refresh adds missing Foundation report tabs and marks them as managed using sheet developer metadata. If a customer's custom tab already uses a report's name or reserved ID, sync preserves it. Manage targets and categorization in the signed-in Foundation workspace. Native template copies calculate directly from their own source tabs.
+The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview.
