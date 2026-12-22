@@ -1,35 +1,207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Phooey.foo</title>
-    <link href="style.css" rel="stylesheet">
-</head>
-<body>
-    <header>
-        <h1 id="title"><a href="https://www.phooey.foo">Phooey.foo</a></h1>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ben Finch — phooey!</title>
+    <meta name="description" content="Explore Ben Finch’s apps, browser extensions, games, and BYU notes, including phooey! finance, JParty!, AI Prompt Genius, and Squirmy Wormy.">
+    <link rel="canonical" href="https://www.phooey.foo/">
+    <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/phooey-brand/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="out" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M6 5h13v13"/>
+      </symbol>
+    </svg>
+
+    <header class="page-header wrap">
+      <a id="title" class="brand" href="#top" aria-label="phooey! home">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/phooey-brand/phooey-dark.svg">
+          <img src="assets/phooey-brand/phooey.svg" alt="phooey!" width="122" height="42">
+        </picture>
+      </a>
+      <nav aria-label="Main">
+        <a href="#projects">Projects</a>
+        <a href="#about">About me</a>
+        <a class="email" href="mailto:ben@phooey.foo">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="3"/>
+            <path d="m3.5 6.5 7.4 5.6q1.1.85 2.2 0l7.4-5.6"/>
+          </svg>
+          Email me
+        </a>
+      </nav>
     </header>
-    <main>
-        <div class="card card-content">
-            <p>Hey! My name's Ben. I'm the owner of phooey.foo. Thanks for stopping by my website!
-            My Links:</p>
-            <ul>
-                <li><a href="https://getdue.phooey.foo">Due What is Right</a></li>
-                <li><a href="https://adsonbread.com">AdsOnBread</a></li>
-                <li><a href="https://www.aipromptgenius.app">AI Prompt Genius</a></li>
-                <li><a href="https://mission.phooey.foo">My Mission Emails</a></li>
-                <li><a href="mailto:ben@phooey.foo">Email me</a></li>
-            </ul>
+
+    <main class="wrap" id="main">
+      <section class="intro" aria-labelledby="greeting">
+        <h1 id="greeting">Hi, I’m Ben<span>.</span></h1>
+        <div>
+          <p>I build software for small businesses, busy students, and friends who take trivia a little too seriously.</p>
+          <div class="socials">
+            <a href="https://www.linkedin.com/in/finch-ben/">
+              <img src="assets/adsonbread-brand/linkedin.svg" alt="" width="19" height="19">
+              LinkedIn
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+            <a href="https://github.com/benf2004">
+              <img src="assets/adsonbread-brand/github.svg" alt="" width="20" height="20">
+              GitHub
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+            <a href="https://ko-fi.com/bennyfi" aria-label="Support me on Ko-fi">
+              <img class="cup" src="assets/ko-fi-brand/cup.png" alt="" width="25" height="20">
+              Ko-fi
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </div>
         </div>
-        <div class="card card-content">
-            <p>Right now I'm working on:</p>
-            <ul>
-                <li><a href="https://getdue.phooey.foo">Due What is Right</a>, a to-do app especially for BYU students.</li>
-                <li>Making this website!</li>
-                <li>School!</li>
-            </ul>
+      </section>
+
+      <section id="projects" aria-labelledby="projects-heading">
+        <div class="section-header">
+          <h2 id="projects-heading">Projects</h2>
+          <fieldset class="view-switch">
+            <legend class="visually-hidden">Project layout</legend>
+            <label title="Grid view">
+              <input type="radio" name="view" value="grid" aria-label="Grid view" checked>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1.3"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.3"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.3"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.3"/>
+              </svg>
+            </label>
+            <label title="List view">
+              <input type="radio" name="view" value="list" aria-label="List view">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/>
+              </svg>
+            </label>
+          </fieldset>
         </div>
+
+        <ul class="projects" role="list">
+          <li>
+            <a class="project" href="https://getfinance.phooey.foo/">
+              <div class="preview finance">
+                <img src="assets/phooey-brand/finance.webp" alt="" width="784" height="740">
+              </div>
+              <img class="app-icon" src="assets/phooey-brand/icon.svg" alt="" width="44" height="44">
+              <h3>phooey! finance</h3>
+              <p>Track income, sort expenses, and see what your business earns.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getinvoicer.phooey.foo/">
+              <div class="preview invoicer">
+                <img src="assets/phooey-brand/invoicer.webp" alt="" width="784" height="934">
+              </div>
+              <img class="app-icon" src="assets/phooey-brand/icon.svg" alt="" width="44" height="44">
+              <h3>phooey! invoicer</h3>
+              <p>Create branded PDF invoices and keep track of who’s paid.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://jparty.phooey.foo/">
+              <div class="preview jparty">
+                <img src="assets/jparty-brand/board.webp" alt="" width="950" height="567">
+              </div>
+              <img class="app-icon" src="assets/jparty-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>JParty!</h3>
+              <p>Host trivia. Friends buzz in by phone. <span class="availability">Public access coming soon...</span></p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://adsonbread.com/">
+              <div class="preview bread">
+                <img src="assets/adsonbread-brand/wordmark.webp" alt="" width="740" height="125" loading="lazy">
+                <img src="assets/adsonbread-brand/banner.webp" alt="" width="912" height="176" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/adsonbread-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>AdsOnBread</h3>
+              <p>Reach people through ads in the browser extensions they use.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://www.aipromptgenius.app/">
+              <div class="preview genius">
+                <img src="assets/ai-prompt-genius-brand/popup.webp" alt="" width="604" height="424" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/ai-prompt-genius-brand/icon.png" alt="" width="44" height="44">
+              <h3>AI Prompt Genius</h3>
+              <p>Save, organize, and reuse your favorite AI prompts right in your browser.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getdue.phooey.foo/">
+              <div class="preview due">
+                <img src="assets/due-brand/dark.webp" alt="" width="460" height="709" loading="lazy">
+                <img src="assets/due-brand/upcoming.webp" alt="" width="460" height="709" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/due-brand/icon.svg" alt="" width="44" height="44">
+              <h3>Due What is Right</h3>
+              <p>Plan your week at BYU with Canvas, Learning Suite, and personal tasks in one place.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li class="wide">
+            <a class="project" href="https://wormy.phooey.foo/">
+              <div class="preview wormy">
+                <img src="assets/wormy-brand/levels.webp" alt="" width="1040" height="621" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/wormy-brand/icon.webp" alt="" width="44" height="44">
+              <h3>Squirmy Wormy</h3>
+              <p>Guide Wormy to the green snacks and grow to the target length before time runs out.<br>Made with ❤️ by the Finch Family.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li class="wide">
+            <a class="project" href="https://notes.phooey.foo/">
+              <div class="preview notes">
+                <img src="assets/notes-brand/merge-sort.webp" alt="" width="940" height="673" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/notes-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>Ben’s Notes</h3>
+              <p>Browse my class notes from BYU.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section id="about" aria-labelledby="about-heading">
+        <img class="portrait" src="assets/ben.webp" alt="Ben Finch" width="144" height="144" loading="lazy">
+        <div>
+          <h2 id="about-heading">About me</h2>
+          <p>I’m a software developer studying Information Systems at Brigham Young University.</p>
+          <div class="socials">
+            <a href="https://www.linkedin.com/in/finch-ben/">
+              <img src="assets/adsonbread-brand/linkedin.svg" alt="" width="19" height="19">LinkedIn
+            </a>
+            <a href="https://github.com/benf2004">
+              <img src="assets/adsonbread-brand/github.svg" alt="" width="20" height="20">GitHub
+            </a>
+            <a href="https://ko-fi.com/bennyfi">
+              <img class="cup" src="assets/ko-fi-brand/cup.png" alt="" width="25" height="20">Support me on Ko-fi
+            </a>
+          </div>
+        </div>
+      </section>
     </main>
-</body>
+
+    <footer class="wrap">
+      <a href="mailto:ben@phooey.foo">ben@phooey.foo</a>
+    </footer>
+  </body>
 </html>
