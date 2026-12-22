@@ -524,45 +524,154 @@ pre {
   letter-spacing: 0.3em;
   font-variant-numeric: tabular-nums;
 }
-.account-main #setup-secret {
-  display: block;
-  background: #f3edf2;
-  padding: 16px;
-  border: 1px solid var(--line);
-  overflow-wrap: anywhere;
-  margin: 20px 0;
-  letter-spacing: 0.06em;
-  user-select: all;
+.account-main:has(.setup-intro) {
+  padding-top: 32px;
 }
-.account-main #setup {
-  border-top: 1px solid var(--line);
-  margin-top: 24px;
-  padding-top: 24px;
+.account-main:has(.setup-intro) > h1 {
+  margin-bottom: 8px;
+  font-size: clamp(26px, 3vw, 32px);
+  max-width: none;
+}
+.setup-intro {
+  font-size: 15px;
+  margin-bottom: 18px;
 }
 .security-panel {
-  max-width: 590px;
+  max-width: 560px;
   border: 1px solid var(--line);
-  padding: 28px;
   background: var(--paper);
-  margin: 28px 0;
-  border-radius: 3px;
+  border-radius: 6px;
 }
-.security-panel .eyebrow {
-  margin-bottom: 12px;
+.security-method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
 }
-.security-panel h2 {
-  margin-bottom: 12px;
+.security-method + .security-method {
+  border-top: 1px solid var(--line);
+}
+.security-method h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0;
+}
+.security-method p {
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.security-method button,
+#setup button {
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 14px;
+  border-radius: 4px;
+}
+.security-method > button {
+  min-width: 126px;
+}
+.security-method:has([aria-expanded="true"]) > div:first-child p {
+  display: none;
+}
+button[data-action="setup-code"][aria-expanded="true"] {
+  min-width: 0;
+  background: transparent;
+  color: var(--green);
+  border-color: var(--line);
+  transition: none;
+}
+button[data-action="setup-code"][aria-expanded="true"]:hover {
+  background: #f3edf2;
+}
+#setup {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.security-controls #setup {
+  margin-top: 12px;
+}
+#setup-qr {
+  width: 180px;
+  max-width: 100%;
+  margin-inline: auto;
+}
+#setup-qr svg {
+  display: block;
+  width: 100%;
+  shape-rendering: crispEdges;
+}
+#setup > div:last-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 14px;
+}
+#setup p {
+  margin: 0 0 4px;
+  line-height: 1.45;
+  outline: none;
+}
+#setup summary {
+  color: var(--green);
+  cursor: pointer;
+  padding-block: 4px;
+}
+#setup-secret {
+  display: block;
+  background: #f3edf2;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  user-select: all;
+}
+#setup form {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  margin-top: 10px;
+}
+#setup-status:not(:empty) {
+  margin-top: 8px;
+}
+#setup label {
+  margin: 0;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+#setup #auth-code {
+  width: 100%;
+  min-width: 0;
+  max-width: 156px;
+  min-height: 42px;
+  padding: 6px 10px;
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: 0.18em;
 }
 .setup-footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 4px 16px;
+  margin-top: 16px;
+  font-size: 14px;
 }
 .setup-footer p {
   font-size: 13px;
   margin: 0;
-  max-width: 30ch;
+}
+@media (max-width: 520px) {
+  .security-method {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .security-method:has([aria-expanded="true"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 .security-page header,
 .security-page .account-main {
@@ -921,8 +1030,7 @@ pre {
   .admin-stats dd {
     font-size: 28px;
   }
-  .admin-directory .admin-grant,
-  .security-panel {
+  .admin-directory .admin-grant {
     padding: 20px;
   }
   .admin-directory form button {

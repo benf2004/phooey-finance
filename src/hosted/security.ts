@@ -52,6 +52,19 @@ const codeInput =
 const codeForm = (action: string, label: string) =>
   `<form data-security-action="${action}">${codeInput}<button type="submit">${label}</button></form>`;
 
+const setupButton =
+  '<button type="button" data-action="setup-code" aria-expanded="false" aria-controls="setup">Show QR code</button>';
+const authenticatorSetup = `
+  <div id="setup" hidden>
+    <div id="setup-qr" role="img" aria-label="QR code for your authenticator app"></div>
+    <div>
+      <p id="scan-help" tabindex="-1">Scan the QR code with your authenticator app, then enter the six-digit code.</p>
+      <details><summary>Can’t scan? Show setup key</summary><code id="setup-secret"></code></details>
+      ${codeForm("confirm-code", "Verify")}
+      <div id="setup-status" role="status"></div>
+    </div>
+  </div>`;
+
 async function pendingLogin(env: HostedEnv, req: Request): Promise<Pending> {
   const row = await env.CONTROL.prepare(
     "SELECT payload FROM challenges WHERE digest=? AND audience='second' AND expires>?",
@@ -114,7 +127,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       '<p class="page-lead">One more step to keep your account safe.</p>' +
         (otp ? codeForm("verify-code", "Verify and continue") : "") +
         (keys.some((k) => k.role === "second") && !pending.primaryKey
-          ? button("second", "Use security key or passkey")
+          ? button("second", "Use a passkey or security key")
           : "") +
         '<p class="page-footnote"><a href="/cloud/start">Start sign-in again</a></p>' +
         script,
@@ -287,15 +300,29 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   if (!isPost && path === "/setup") {
     if (otp || keys.some((key) => key.role === "second"))
       return redirect("/cloud/account");
+    const passkey = keys.some((key) => key.role === "primary")
+      ? ""
+      : `<section class="security-method">
+           <div><h2>Passkey</h2><p>Use your face, fingerprint, PIN, or security key.</p></div>
+           ${button("register", "Add passkey", "second")}
+         </section>`;
     return page(
-      "Add a little extra security",
-      `
-      <p class="page-lead">Your account is ready. Add two-factor authentication for an extra layer of protection.</p>
-      <section class="security-panel"><span class="eyebrow">Optional</span><h2>Authenticator app</h2>
-      <p>Use a time-based code from your authenticator app when you sign in.</p>
-      ${fresh ? button("setup-code", "Set up two-factor authentication") : '<a class="button" href="/cloud/security/reauth?next=/cloud/security/setup">Sign in to set up</a>'}
-      <section id="setup" hidden><p>Add an account in your authenticator using this setup key, then enter its six-digit code.</p><code id="setup-secret"></code>${codeForm("confirm-code", "Enable two-factor authentication")}</section></section>
-      <div class="setup-footer"><a class="button button-secondary" href="/cloud/account">Skip for now</a><p>You can set this up later in Sign-in and security.</p></div>${script}`,
+      "Two-factor authentication",
+      `<p class="setup-intro">Choose an extra step to verify your sign-in.</p>
+      ${
+        fresh
+          ? `<div class="security-panel">
+            <section class="security-method">
+              <div><h2>Authenticator app</h2><p>Get a six-digit code from your app.</p></div>
+              ${setupButton}
+              ${authenticatorSetup}
+            </section>
+            ${passkey}
+          </div>`
+          : '<a class="button" href="/cloud/security/reauth?next=/cloud/security/setup">Sign in to set up</a>'
+      }
+      ${script}
+      <div class="setup-footer"><a href="/cloud/account">Skip for now</a><p>You can set this up later in Sign-in and security.</p></div>`,
     );
   }
   if (!isPost && path === "") {
@@ -303,13 +330,9 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     const items = keys
       .map(
         (key) =>
-          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor security key"}</span></div>${button("remove-key", "Remove", key.id)}</li>`,
+          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor passkey or security key"}</span></div>${button("remove-key", "Remove", key.id)}</li>`,
       )
       .join("");
-    const setup =
-      '<section id="setup" hidden><p>Add a time-based account in your authenticator app using this setup key, then enter its six-digit code.</p><code id="setup-secret"></code>' +
-      codeForm("confirm-code", "Enable authenticator") +
-      "</section>";
     return page(
       "Sign-in and security",
       `<p class="security-intro">Manage how you sign in and protect your account.</p>
@@ -325,13 +348,13 @@ export async function securityRoute(req: Request, env: HostedEnv) {
           <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage passkeys and security keys</legend>
             ${items ? `<ul class="security-key-list">${items}</ul>` : ""}
             <label for="key-label">Device name<input id="key-label" name="key-label" maxlength="60" placeholder="e.g. My MacBook" autocomplete="off"></label>
-            <div class="security-buttons">${!keys.some((key) => key.role === "second") ? button("register", "Add passkey", "primary") : ""}${!keys.some((key) => key.role === "primary") ? button("register", "Add two-factor security key", "second") : ""}</div>
+            <div class="security-buttons">${!keys.some((key) => key.role === "second") ? button("register", "Add sign-in passkey", "primary") : ""}${!keys.some((key) => key.role === "primary") ? button("register", "Add passkey for 2FA", "second") : ""}</div>
             <p class="security-help">Keys can sign you in or act as a second factor. Remove existing keys before switching between these uses.</p>
           </fieldset>
         </section>
         <section class="security-setting" aria-labelledby="authenticator-title">
           <div class="security-setting-info"><h2 id="authenticator-title">Authenticator app</h2><p>Add a six-digit code from an app like 1Password or Google Authenticator when you sign in.</p><span class="access-badge${otp ? " access-active" : ""}">${otp ? "Enabled" : "Not enabled"}</span></div>
-          <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage authenticator app</legend>${otp ? '<p class="security-control-description">Your account is protected with two-factor authentication.</p>' + button("remove-code", "Remove authenticator") : button("setup-code", "Set up authenticator") + setup}</fieldset>
+          <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage authenticator app</legend>${otp ? '<p class="security-control-description">Your account is protected with two-factor authentication.</p>' + button("remove-code", "Remove authenticator") : setupButton + authenticatorSetup}</fieldset>
         </section>
         <section class="security-setting" aria-labelledby="linked-title">
           <div class="security-setting-info"><h2 id="linked-title">Connected sign-in methods</h2><p>Link another email, Google, or Apple login to this same account.</p></div>
@@ -368,7 +391,9 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       { customer: c.id, session, encrypted: await encrypt(env, secret) },
       300,
     );
-    const response = json({ secret });
+    const issuer = encodeURIComponent("phooey! finance");
+    const uri = `otpauth://totp/${issuer}:${encodeURIComponent(c.email)}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+    const response = json({ secret, uri });
     response.headers.set("Set-Cookie", cookie("ceremony", ticket, 300));
     return response;
   }
@@ -379,11 +404,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     )
       .bind(await hash(readCookie(req, "ceremony")), now())
       .first<{ payload: string }>();
-    assert(
-      enrollment,
-      400,
-      "Setup expired. Choose Set up authenticator to get a new key.",
-    );
+    assert(enrollment, 400, "Setup expired. Cancel and show a new QR code.");
     const pending = JSON.parse(enrollment.payload);
     assert(
       pending.customer === c.id && pending.session === session,
