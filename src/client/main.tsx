@@ -10,6 +10,7 @@ import {
   Sun,
   Moon,
   Search,
+  LogIn,
   LogOut,
   Menu,
   X,
@@ -20,7 +21,8 @@ import {
 import "./styles.css";
 import "./workspace.css";
 import { api, post } from "./api";
-import { Button, Field, Loading, ErrorNotice } from "./ui";
+import { isPreview, privateLink, signInEvent, signInUrl, workspaceHref, workspaceLocation } from "./preview";
+import { Button, Field, Loading, ErrorNotice, Modal } from "./ui";
 import { WorkspaceContext } from "./context";
 import { createAppearanceAutosave } from "./appearance-autosave";
 import { AppearanceSaveStatus } from "./AppearanceSaveStatus";
@@ -31,7 +33,6 @@ const Transactions = lazy(() => import("./pages/Transactions"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Categories = lazy(() => import("./pages/Categories"));
 const Taxes = lazy(() => import("./pages/Taxes"));
-const DashboardPreview = lazy(() => import("./pages/DashboardPreview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const nav = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
@@ -166,7 +167,32 @@ function OAuthConsent() {
     </div>
   );
 }
+function PreviewDialog({ info, close }: { info: boolean; close: () => void }) {
+  return (
+    <Modal title={info ? "Dashboard preview" : "Sign in required"} onClose={close}>
+      <div className="form-stack">
+        <p>
+          {info ? "Explore the dashboard with fictional data." : "Sign in to use this feature in your own workspace."}
+          {" "}Changes to the sample data stay in this tab and reset when you reload.
+        </p>
+        <div className="actions">
+          <a className="button primary" href={signInUrl}>Sign in</a>
+          <a className="button secondary" href="/cloud/signup">Start free trial</a>
+          {info && <a className="button ghost" href={workspaceHref("/")}>Reset preview</a>}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function App() {
+  const [previewDialog, setPreviewDialog] = useState<"info" | "signin" | null>(null);
+  useEffect(() => {
+    if (!isPreview) return;
+    const open = () => setPreviewDialog("signin");
+    window.addEventListener(signInEvent, open);
+    return () => window.removeEventListener(signInEvent, open);
+  }, []);
   const sidebarRef = useRef<HTMLElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const [compactNavigation, setCompactNavigation] = useState(() => matchMedia("(max-width: 850px)").matches);
@@ -185,7 +211,7 @@ function App() {
     [version, setVersion] = useState(0),
     [accounts, setAccounts] = useState<Account[]>([]),
     [categories, setCategories] = useState<Category[]>([]),
-    [path, setPath] = useState(location.pathname + location.search),
+    [path, setPath] = useState(workspaceLocation),
     [toast, setToast] = useState(""),
     [mobile, setMobile] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -217,6 +243,7 @@ function App() {
     document.body.style.overflow = "hidden";
     sidebar?.querySelector<HTMLButtonElement>(".mobile-nav-close")?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") setMobile(false);
       if (event.key !== "Tab") return;
       const controls = Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
@@ -247,8 +274,8 @@ function App() {
     return () => appearanceAutosave.dispose();
   }, [appearanceAutosave]);
   const navigate = (next: string) => {
-    history.pushState({}, "", next);
-    setPath(next);
+    history.pushState({}, "", workspaceHref(next));
+    setPath(workspaceLocation());
     setMobile(false);
     window.scrollTo({ top: 0 });
   };
@@ -259,7 +286,7 @@ function App() {
       .finally(() => setReady(true));
   useEffect(() => {
     void loadSession();
-    const fn = () => setPath(location.pathname + location.search);
+    const fn = () => setPath(workspaceLocation());
     addEventListener("popstate", fn);
     return () => removeEventListener("popstate", fn);
   }, []);
@@ -292,6 +319,7 @@ function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        if (document.querySelector("dialog[open]")) return;
         e.preventDefault();
         navigate("/transactions?focus=search");
       }
@@ -302,11 +330,11 @@ function App() {
   if (!ready) return <Loading />;
   if (!session) return <Login onLogin={() => void loadSession()} />;
   const accountName = session.displayName || session.username;
-  const requestedPath = path.split("?")[0];
+  const requestedPath = path.pathname;
   const active = ["/overview", "/dashboard"].includes(requestedPath) ? "/" : requestedPath;
   const menu = nav;
   const appearanceTabActive = (active === "/settings" || active === "/connections") &&
-    new URLSearchParams(location.search).get("tab") === "appearance";
+    path.searchParams.get("tab") === "appearance";
   const title = menu.find((n) => n.path === active)?.name ?? "Settings";
   const Page =
     (active === "/transactions" || active === "/tags")
@@ -321,7 +349,11 @@ function App() {
               ? Settings
               : Overview;
   const workspaceTools = (<div className="topbar-actions">
-              {session.demo && <span className="badge amber">Demo data</span>}
+              {isPreview ? (
+                <button className="badge amber preview-info" onClick={() => setPreviewDialog("info")} title="About the demo and reset options">
+                  Demo data
+                </button>
+              ) : session.demo && <span className="badge amber">Demo data</span>}
               <button
                 className="search-trigger"
                 aria-label="Search transactions"
@@ -373,7 +405,7 @@ function App() {
           <div className="sidebar-header">
             <a
               className="wordmark"
-              href="/"
+              href={workspaceHref("/")}
               aria-label="phooey! finance home"
               title="phooey! finance home"
               onClick={(e) => {
@@ -401,7 +433,7 @@ function App() {
               <a
                 key={n.path}
                 className={active === n.path ? "active" : ""}
-                href={n.path}
+                href={workspaceHref(n.path)}
                 aria-label={n.name}
                 aria-current={active === n.path ? "page" : undefined}
                 title={n.name}
@@ -414,14 +446,14 @@ function App() {
                 <span className="nav-label">{n.name}</span>
               </a>
             ))}
-            {session.invoicerUrl && <a href={session.invoicerUrl} title="Invoicer"><BookOpen size={18}/><span className="nav-label">Invoicer</span></a>}
+            {session.invoicerUrl && <a {...privateLink(session.invoicerUrl)} title="Invoicer"><BookOpen size={18}/><span className="nav-label">Invoicer</span></a>}
           </nav>
           <div className="sidebar-bottom">
             {Page === Overview && <div className="sidebar-tools">{workspaceTools}</div>}
             <div className="profile">
               <a
                 className="account-settings"
-                href="/settings"
+                href={workspaceHref("/settings")}
                 aria-label={`${accountName} account settings`}
                 title={`${accountName} account settings`}
                 aria-current={
@@ -446,15 +478,16 @@ function App() {
               </a>
               <button
                 className="icon-button"
-                aria-label="Sign out"
-                title="Sign out"
+                aria-label={isPreview ? "Sign in" : "Sign out"}
+                title={isPreview ? "Sign in" : "Sign out"}
                 onClick={async () => {
+                  if (isPreview) return location.assign(signInUrl);
                   await post("/logout", {});
                   if (session.hosted) location.assign("/");
                   setSession(null);
                 }}
               >
-                <LogOut size={16} />
+                {isPreview ? <LogIn size={16} /> : <LogOut size={16} />}
               </button>
             </div>
           </div>
@@ -479,7 +512,7 @@ function App() {
           <main className="content" id="main-content" tabIndex={-1}>
             {!appearanceTabActive && appearanceSaveState.status === "error" && <AppearanceSaveStatus />}
             <Suspense fallback={<Loading />}>
-              {active === "/oauth/authorize" ? (
+              {!isPreview && active === "/oauth/authorize" ? (
                 <OAuthConsent />
               ) : (
                 <Page key={active} />
@@ -489,6 +522,7 @@ function App() {
         </div>
       </div>
       }
+      {previewDialog && <PreviewDialog info={previewDialog === "info"} close={() => setPreviewDialog(null)} />}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={18} />
@@ -506,6 +540,6 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {location.pathname.replace(/\/$/, "") === "/dashboard-preview" ? <Suspense fallback={<Loading/>}><DashboardPreview/></Suspense> : <App />}
+    <App />
   </React.StrictMode>,
 );

@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { useEffect, useState } from "react";
 import { Save, Plus, Trash2, Calculator, ArrowUpRight } from "lucide-react";
 import { useWorkspace } from "../context";
@@ -92,6 +93,7 @@ export default function Taxes() {
   );
   async function save(e?: React.FormEvent) {
     e?.preventDefault();
+    if (requestSignIn) return requestSignIn();
     const form = document.getElementById(
       "tax-plan-form",
     ) as HTMLFormElement | null;
@@ -216,7 +218,7 @@ export default function Taxes() {
         <Panel
           title="Payments"
           action={
-            <Button variant="secondary" onClick={() => setPayment(true)}>
+            <Button variant="secondary" onClick={requestSignIn ?? (() => setPayment(true))}>
               <Plus size={15} />
               Record payment
             </Button>
@@ -586,7 +588,7 @@ export default function Taxes() {
                 separately.
               </p>
             </div>
-            <Button variant="secondary" onClick={() => setPayment(true)}>
+            <Button variant="secondary" onClick={requestSignIn ?? (() => setPayment(true))}>
               <Plus size={15} />
               Record payment
             </Button>

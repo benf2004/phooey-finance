@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { CatalogGrid } from "../CatalogGrid";
 import { DeleteAccountButton } from "./DeleteAccount";
@@ -37,7 +38,7 @@ export default function Accounts() {
         title="Accounts"
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate("/settings")}>
+            <Button variant="secondary" onClick={requestSignIn ?? (() => navigate("/settings"))}>
               <Link2 size={16} />
               Connect a bank
             </Button>
@@ -159,6 +160,7 @@ function AccountEditor({
         className="form-stack"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (requestSignIn) return requestSignIn();
           setBusy(true);
           try {
             await submit(

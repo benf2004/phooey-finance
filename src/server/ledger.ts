@@ -1,3 +1,4 @@
+import { summarizeReport, type ReportEntry } from "../shared/report";
 import {
   accountSchema,
   categorySchema,
@@ -829,63 +830,9 @@ export class Ledger {
           `SELECT SUM(e.amount) amount,e.type,e.currency,substr(e.posted,1,7) posted,e.category_id,c.name category_name,c.tax_treatment FROM ledger_entries e LEFT JOIN categories c ON c.id=e.category_id WHERE e.deleted=0 AND e.pending=0 AND e.account_id IN (SELECT id FROM accounts WHERE archived=0) AND e.posted>=? AND e.posted<=? GROUP BY e.currency,substr(e.posted,1,7),e.type,e.category_id ORDER BY posted`,
         )
         .bind(from, to)
-        .all<{
-          amount: number;
-          type: string;
-          currency: string;
-          posted: string;
-          category_id: string | null;
-          category_name: string | null;
-          tax_treatment: string;
-        }>()
+        .all<ReportEntry>()
     ).results;
-    const currencies = [...new Set(rows.map((r) => r.currency))];
-    const groups: Record<
-      string,
-      {
-        income: number;
-        expenses: number;
-        net: number;
-        businessIncome: number;
-        businessExpenses: number;
-        months: Record<string, { income: number; expenses: number }>;
-        categories: Record<string, { name: string; amount: number }>;
-      }
-    > = {};
-    for (const r of rows) {
-      const g = (groups[r.currency] ??= {
-        income: 0,
-        expenses: 0,
-        net: 0,
-        businessIncome: 0,
-        businessExpenses: 0,
-        months: {},
-        categories: {},
-      });
-      const month = (g.months[r.posted.slice(0, 7)] ??= {
-        income: 0,
-        expenses: 0,
-      });
-      if (r.type === "income") {
-        g.income += r.amount;
-        month.income += r.amount;
-      }
-      if (r.type === "expense") {
-        g.expenses -= r.amount;
-        month.expenses -= r.amount;
-        const cat = (g.categories[r.category_id ?? "uncategorized"] ??= {
-          name: r.category_name ?? "Uncategorized",
-          amount: 0,
-        });
-        cat.amount -= r.amount;
-      }
-      if (r.type !== "transfer") {
-        g.net += r.amount;
-        if (r.tax_treatment === "business_income") g.businessIncome += r.amount;
-        if (r.tax_treatment === "business_expense")
-          g.businessExpenses -= r.amount;
-      }
-    }
+    const { currencies, groups } = summarizeReport(rows);
     const review = await this.db
       .prepare(
         "SELECT COUNT(*) count FROM transactions WHERE deleted=0 AND reviewed=0",

@@ -1,3 +1,4 @@
+import { isPreview, privateLink, requestSignIn, workspaceLocation } from "../preview";
 import { DataReset } from "./DataReset";
 import { AttachmentSettings } from "./AttachmentSettings";
 import { PasswordSettings } from "./PasswordSettings";
@@ -53,7 +54,7 @@ export default function Settings() {
   const activeTab = settingsTabs.find((tab) => tab.id === requestedTab)?.id ?? "connections";
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const selectTab = (tab: SettingsTab) => {
-    const url = new URL(location.href);
+    const url = workspaceLocation();
     if (tab === "connections") url.searchParams.delete("tab");
     else url.searchParams.set("tab", tab);
     navigate(url.pathname + url.search);
@@ -134,6 +135,7 @@ export default function Settings() {
             <Button
               variant="secondary"
               onClick={async () => {
+                if (requestSignIn) return requestSignIn();
                 await navigator.clipboard.writeText(serverUrl);
                 notify("MCP URL copied");
               }}
@@ -150,7 +152,7 @@ export default function Settings() {
               <Button
                 variant="secondary"
                 style={{ marginTop: 15 }}
-                onClick={() => setTokenDialog(true)}
+                onClick={requestSignIn ?? (() => setTokenDialog(true))}
               >
                 <Plus size={15} />
                 Create access token
@@ -190,7 +192,7 @@ export default function Settings() {
         <Panel title="Import transactions">
           <div className="panel-body">
             <p>Import a CSV into an account, review the column mapping and preview transactions before adding them.</p>
-            <Button variant="secondary" style={{ marginTop: 20 }} onClick={() => setImportDialog(true)}>
+            <Button variant="secondary" style={{ marginTop: 20 }} onClick={requestSignIn ?? (() => setImportDialog(true))}>
               <Upload size={15} /> Import CSV
             </Button>
           </div>
@@ -202,11 +204,11 @@ export default function Settings() {
               categories, rules, and saved tax plans. Credentials and attachment files are excluded; download receipts and invoices separately.
             </p>
             <div className="actions" style={{ marginTop: 20 }}>
-              <a className="button secondary" href="/api/export">
+              <a className="button secondary" {...privateLink("/api/export")}>
                 <Download size={15} />
                 All transactions
               </a>
-              <a className="button secondary" href="/api/backup">
+              <a className="button secondary" {...privateLink("/api/backup")}>
                 <Download size={15} />
                 Full backup
               </a>
@@ -223,6 +225,8 @@ export default function Settings() {
                   <input
                     type="file"
                     accept=".json"
+                    disabled={isPreview}
+                    title={isPreview ? "Sign in to restore a backup" : undefined}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
@@ -309,7 +313,7 @@ export default function Settings() {
       </SettingsTabPanel>
       <SettingsTabPanel active={activeTab} id="profile">
         <ProfileSettings />
-        {hosted ? <a href="/cloud/account">Manage your hosted account</a> : keyAuth ? <p>Rotate your admin key in your Worker secrets.</p> : <PasswordSettings />}
+        {hosted ? <a {...privateLink("/cloud/account")}>Manage your hosted account</a> : keyAuth ? <p>Rotate your admin key in your Worker secrets.</p> : <PasswordSettings />}
       </SettingsTabPanel>
       <SettingsTabPanel active={activeTab} id="appearance">
         <ThemeSettings />
