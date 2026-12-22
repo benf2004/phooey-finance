@@ -83,7 +83,7 @@ function deploy() {
     AUTHORIZATION_CODE_EXPIRES_IN: 600, ENABLE_MFA_REMEMBER_DEVICE: false,
     EMAIL_PROVIDER_NAME: "resend", RESEND_SENDER_ADDRESS: providers.RESEND_SENDER_ADDRESS,
     ENABLE_EMAIL_VERIFICATION: true, ENABLE_USER_APP_CONSENT: false, ENFORCE_ONE_MFA_ENROLLMENT: [],
-    COMPANY_LOGO_URL: app + "/business/assets/wordmark.svg",
+    COMPANY_LOGO_URL: app + "/business/assets/phooey.svg",
     TERMS_LINK: "https://getfinance.phooey.foo/business/terms/",
     PRIVACY_POLICY_LINK: "https://getfinance.phooey.foo/business/privacy/",
   });
