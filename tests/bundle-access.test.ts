@@ -1,5 +1,3 @@
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/hosted/worker";
@@ -15,90 +13,24 @@ import {
   type HostedEnv,
 } from "../src/hosted/control";
 import { authenticate, credentialVersion, login } from "../src/server/auth";
+import { app, market, slot, database, fixture, gatewayFixture } from "./fixtures/hosted";
 
-const market = "https://getfinance.phooey.foo";
-const app = "https://finance.phooey.foo";
-const slot = "https://slot.example.test";
-function database() {
-  const raw = new DatabaseSync(":memory:");
-  for (const file of [
-    "0001_control",
-    "0002_metrics",
-    "0003_alerts",
-    "0004_login_factors",
-    "0005_subscription_trial",
-    "0006_admin_accounts",
-    "0007_mcp_routing",
-  ])
-    raw.exec(readFileSync("hosted/migrations/" + file + ".sql", "utf8"));
-  raw
-    .prepare(
-      "INSERT INTO customers(id,email,subject,paid_until) VALUES(?,?,?,?)",
-    )
-    .run(
-      "owner",
-      "owner@example.test",
-      "subject",
-      Math.floor(Date.now() / 1000) + 5000,
-    );
-  raw.prepare("INSERT INTO workspaces VALUES(?,?,?)").run("one", slot, "owner");
-  return {
-    raw,
-    async batch(statements: { all(): Promise<unknown> }[]) {
-      raw.exec("BEGIN");
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.all());
-        raw.exec("COMMIT");
-        return results;
-      } catch (error) {
-        raw.exec("ROLLBACK");
-        throw error;
-      }
-    },
-    prepare(query: string) {
-      const stmt = raw.prepare(query);
-      const bound = (...values: string[]) => ({
-        first: async () => stmt.get(...values) ?? null,
-        all: async () => ({ results: stmt.all(...values) }),
-        run: async () => ({ meta: stmt.run(...values) }),
-      });
-      return { ...bound(), bind: bound };
-    },
-  };
-}
-function fixture() {
-  const db = database();
-  const service = vi.fn(async (_req: Request) => Response.json({ ok: true }));
-  const env = {
-    CONTROL: db,
-    PORTAL_ORIGIN: market,
-    APP_ORIGIN: app,
-    ASSETS: { fetch: () => new Response("Marketing") },
-    INVOICER: { fetch: service },
-    INVOICER_KEY: "i".repeat(32),
-    GOOGLE_LOGIN_CLIENT: "Google client",
-    GOOGLE_LOGIN_SECRET: "Google secret",
-    APPLE_LOGIN_CLIENT: "Apple client",
-    APPLE_LOGIN_SECRET: "Apple secret",
-  } as unknown as HostedEnv;
-  const request = (path: string, init?: RequestInit) =>
-    worker.fetch(
-      new Request(path, init),
-      path.startsWith(slot) ? { ...env, WORKSPACE_ID: "one" } : env,
-      { waitUntil: () => {} } as unknown as ExecutionContext,
-    );
-  return { db, env, service, request };
-}
 describe("subscriber workspace", () => {
-  function gatewayFixture() {
-    const f = fixture();
-    f.env.CANONICAL_APP = "true";
-    const gateway = vi.fn((req: Request) => worker.fetch(req, { ...f.env, WORKSPACE_ID: "one" },
-      { waitUntil: () => {} } as unknown as ExecutionContext));
-    f.env.WORKSPACE_SERVICE_one = { fetch: gateway } as unknown as Fetcher;
-    return { ...f, gateway };
-  }
+  it("lands active accounts on Finance and sends expired accounts to billing", async () => {
+    const { env, db, request, gateway } = gatewayFixture();
+    env.MELODY = {} as Fetcher;
+    const signedIn = await completeSignIn(env, "subject", "owner@example.test");
+    const headers = { Cookie: signedIn.headers.getSetCookie()[0].split(";")[0] };
+    const destination = signedIn.headers.get("location")!;
+    expect(destination).toBe(app + "/cloud/open");
+    expect((await request(app + "/cloud/start", { headers })).headers.get("location")).toBe("/cloud/open");
+    expect((await request(destination, { headers })).headers.get("location")).toBe("/");
+    expect((await request(app + "/", { headers })).status).toBe(200);
+    expect(gateway).toHaveBeenCalledOnce();
+    db.raw.exec("UPDATE customers SET paid_until=0");
+    expect((await request(destination, { headers })).headers.get("location")).toBe("/cloud/account");
+    expect(gateway).toHaveBeenCalledOnce();
+  });
   it("opens Finance and Invoicer on the app domain using the assigned workspace binding", async () => {
     const { env, request, gateway, service } = gatewayFixture();
     const headers = { Cookie: (await issueSession(env, "owner", app)).split(";")[0] };
@@ -284,6 +216,11 @@ describe("subscriber workspace", () => {
     });
     const locked = await stale.text();
     expect(locked).toContain("Confirm it’s you to make changes");
+    const reauth = "/cloud/security/passkey?next=/cloud/security";
+    expect(locked).toContain(`href="${reauth}"`);
+    expect(await (await request(app + reauth)).text()).toContain(
+      'data-action="login" data-value="/cloud/security"',
+    );
     const setup = await request(app + "/cloud/security/setup", {
       headers: { Cookie },
     });
@@ -324,15 +261,20 @@ describe("subscriber workspace", () => {
       (await request(app + "/admin?page=broken", { headers })).status,
     ).toBe(200);
   });
-  it("offers optional 2FA for new accounts, but not on every sign-in", async () => {
+  it("opens Finance after sign-in, keeping first-time 2FA setup optional", async () => {
     const { env, request } = fixture();
     env.MELODY = {} as Fetcher;
     const first = await completeSignIn(env, "new-identity", "new@example.test");
-    expect(first.headers.get("location")).toBe(app + "/cloud/security/setup");
+    expect(first.headers.get("location")).toBe(app + "/cloud/open");
     const cookie = first.headers
       .getSetCookie()
       .find((value) => value.startsWith("__Host-phooey_session="))!
       .split(";")[0];
+    // New customers without a workspace still need to start their subscription.
+    const open = await request(first.headers.get("location")!, {
+      headers: { Cookie: cookie },
+    });
+    expect(open.headers.get("location")).toBe("/cloud/account");
     const setup = await request(app + "/cloud/security/setup", {
       headers: { Cookie: cookie },
     });
@@ -348,7 +290,7 @@ describe("subscriber workspace", () => {
       (
         await completeSignIn(env, "new-identity", "new@example.test")
       ).headers.get("location"),
-    ).toBe(app + "/cloud/account");
+    ).toBe(app + "/cloud/open");
     expect(
       (
         await completeSignIn(
@@ -358,9 +300,15 @@ describe("subscriber workspace", () => {
           "https://evil.test",
         )
       ).headers.get("location"),
-    ).toBe(app + "/cloud/account");
+    ).toBe(app + "/cloud/open");
   });
-  it("preserves the admin destination through the identity callback and optional second factor", async () => {
+  it.each([
+    "/admin",
+    "/cloud/account",
+    "/cloud/account?checkout=complete",
+    "/cloud/security",
+    "/invoicer/",
+  ])("returns to %s after explicit sign-in and keeps that destination through 2FA", async (destination) => {
     const { env, db, request } = fixture();
     env.MELODY_CLIENT = "phooey-finance";
     env.MELODY = {
@@ -382,10 +330,14 @@ describe("subscriber workspace", () => {
       .prepare("INSERT INTO login_identities VALUES(?,?)")
       .run(subject, "owner");
     db.raw.exec("INSERT INTO account_admins VALUES('owner')");
+    const signedOut = await request(app + destination);
+    const login = new URL(signedOut.headers.get("location")!, app);
+    expect(login.pathname).toBe("/cloud/start");
+    expect(login.searchParams.get("next")).toBe(destination);
     for (const twoFactor of [false, true]) {
       if (twoFactor)
         db.raw.exec("INSERT INTO login_totp VALUES('owner','encrypted',-1)");
-      const start = await request(app + "/cloud/start?next=/admin");
+      const start = await request(login.href);
       const state = new URL(start.headers.get("location")!).searchParams.get(
         "state",
       );
@@ -394,13 +346,13 @@ describe("subscriber workspace", () => {
         { headers: { Cookie: start.headers.get("set-cookie")!.split(";")[0] } },
       );
       expect(done.headers.get("location")).toBe(
-        twoFactor ? "/cloud/security/verify" : app + "/admin",
+        twoFactor ? "/cloud/security/verify" : app + destination,
       );
       if (twoFactor) {
         const row = db.raw
           .prepare("SELECT payload FROM challenges WHERE audience='second'")
           .get();
-        expect(JSON.parse(String(row?.payload)).destination).toBe("/admin");
+        expect(JSON.parse(String(row?.payload)).destination).toBe(destination);
       }
     }
   });
@@ -483,6 +435,7 @@ describe("subscriber workspace", () => {
     expect(
       await (await request(app + "/admin", { headers: adminHeaders })).text(),
     ).toContain("Awaiting signup");
+    env.MELODY = {} as Fetcher;
     await completeSignIn(env, "verified-other", "different@example.test");
     const signedIn = await completeSignIn(
       env,
@@ -493,6 +446,7 @@ describe("subscriber workspace", () => {
       Cookie: signedIn.headers.getSetCookie()[0].split(";")[0],
       Origin: app,
     };
+    expect(signedIn.headers.get("location")).toBe(app + "/cloud/open");
     const account = await (
       await request(app + "/cloud/account", { headers })
     ).text();
@@ -914,11 +868,11 @@ describe("subscriber workspace", () => {
         expect((await request(callback)).status).toBe(400);
         const result = await request(callback, { headers });
         if (success) {
-          expect(result.headers.get("location")).toBe(app + "/cloud/account");
+          expect(result.headers.get("location")).toBe(app + "/cloud/open");
           const session = result.headers.getSetCookie()[0].split(";")[0];
           expect(
             (
-              await request(app + "/", { headers: { Cookie: session } })
+              await request(result.headers.get("location")!, { headers: { Cookie: session } })
             ).headers.get("location"),
           ).toBe(slot + "/cloud/enter");
         } else expect(result.status).toBe(403);
@@ -969,14 +923,18 @@ describe("subscriber workspace", () => {
         headers: { Cookie: start.headers.get("set-cookie")!.split(";")[0] },
       }),
     );
-    expect(res.headers.get("location")).toBe(app + "/cloud/security/setup");
+    expect(res.headers.get("location")).toBe(app + "/cloud/open");
     expect(db.raw.prepare("SELECT count(*) AS n FROM customers").get()?.n).toBe(
       2,
     );
   });
-  it.each(["primary", "second"] as const)(
-    "enrolls and verifies a signed %s key in its permitted role",
-    async (role) => {
+  it.each([
+    ["primary", "/cloud/open"],
+    ["primary", "/cloud/security"],
+    ["second", "/cloud/open"],
+  ] as const)(
+    "enrolls and verifies a signed %s key in its permitted role, then opens %s",
+    async (role, destination) => {
       const { env, db, request } = fixture();
       env.MELODY = {} as Fetcher;
       env.ENCRYPTION_KEY = Buffer.alloc(32, 42).toString("base64");
@@ -1060,12 +1018,14 @@ describe("subscriber workspace", () => {
       const cookies = [pending, cookieOf(opts, "ceremony")]
         .filter(Boolean)
         .join("; ");
-      const result = await post(op + "/finish", cookies, assertion);
+      const next = destination === "/cloud/security" ? "?next=/cloud/security" : "";
+      const result = await post(op + "/finish" + next, cookies, assertion);
       expect(result.status).toBe(200);
       expect((await post(op + "/finish", cookies, assertion)).status).toBe(
         role === "primary" ? 400 : 403,
       );
       if (role === "second") {
+        expect(await result.json()).toEqual({ next: app + destination });
         expect(cookieOf(result, "session")).toMatch(/session=.+/);
       } else {
         const stepCookie = cookieOf(result, "pending");
@@ -1099,6 +1059,7 @@ describe("subscriber workspace", () => {
         try {
           clock.mockReturnValue(current);
           const complete = await post("verify-code", stepCookie, { code });
+          expect(await complete.json()).toEqual({ next: app + destination });
           expect(cookieOf(complete, "session")).toMatch(/session=.+/);
           const again = cookieOf(await afterPrimary(env, "owner"), "pending");
           expect((await post("verify-code", again, { code })).status).toBe(403);
@@ -1194,7 +1155,7 @@ describe("subscriber workspace", () => {
     const fresh = (await issueSession(env, "owner", app)).split(";")[0];
     expect((await post("remove-code", fresh)).status).toBe(200);
     expect((await afterPrimary(env, "owner")).headers.get("location")).toBe(
-      app + "/cloud/account",
+      app + "/cloud/open",
     );
   });
   it("checks authenticator codes against the RFC 6238 SHA-1 vector", async () => {
@@ -1240,13 +1201,20 @@ describe("subscriber workspace", () => {
     expect(service).toHaveBeenCalledTimes(2);
   });
   it("binds the iPhone grant to its verifier, workspace, and one exchange", async () => {
-    const { env, request } = fixture();
+    const { env, request, db } = fixture();
     const state = randomBytes(32).toString("base64url"),
       verifier = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     const start = await request(
       app + "/cloud/mobile/start?" + new URLSearchParams({ state, challenge }),
     );
+    const account = await request(app + start.headers.get("location"));
+    const page = await request(app + account.headers.get("location"));
+    const google = (await page.text()).match(/href="(\/cloud\/social\/google[^"]*)"/);
+    expect(google).toBeTruthy();
+    await request(app + google![1]);
+    const stored = db.raw.prepare("SELECT payload FROM challenges WHERE audience='social:google'").get();
+    expect(JSON.parse(String(stored?.payload)).destination).toBe("/cloud/account");
     const cookie = [
       start.headers.get("set-cookie")!,
       await issueSession(env, "owner", app),

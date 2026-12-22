@@ -1,0 +1,151 @@
+diff --git a/server/wrangler.toml b/server/wrangler.toml
+--- a/server/wrangler.toml
++++ b/server/wrangler.toml
+@@ -12,8 +12,8 @@
+ 
+ # Information
+ COMPANY_LOGO_URL="https://valuemelody.com/logo.svg"
+-COMPANY_EMAIL_LOGO_URL="https://valuemelody.com/logo.jpg" # be aware that svg format might not be supported in some email clients
+-EMAIL_SENDER_NAME="Melody Auth"
++COMPANY_EMAIL_LOGO_URL="" # The Finance wordmark is embedded in the message.
++EMAIL_SENDER_NAME="phooey! finance"
+ TERMS_LINK="" # Display a link to your terms on sign-up page
+ PRIVACY_POLICY_LINK="" # Display a link to your privacy policy on sign-up page
+ 
+diff --git a/server/src/configs/variable.ts b/server/src/configs/variable.ts
+--- a/server/src/configs/variable.ts
++++ b/server/src/configs/variable.ts
+@@ -78,7 +78,7 @@
+ })
+ 
+ export const systemConfig = Object.freeze({
+-  name: 'Melody Auth',
++  name: 'phooey! finance',
+   enableOrgGroup: true,
+   emailVerificationCodeExpiresIn: 7200, // must be x * 3600 (in seconds)
+   passwordResetCodeExpiresIn: 7200, // must be x * 3600 (in seconds)
+diff --git a/server/src/configs/locale.ts b/server/src/configs/locale.ts
+--- a/server/src/configs/locale.ts
++++ b/server/src/configs/locale.ts
+@@ -97,20 +97,36 @@
+ 
+ export const emailMfaEmail = Object.freeze({
+   subject: {
+-    en: 'Account verification code',
+-    fr: 'Code de vérification du compte',
+-    zh: '账户验证码',
++    en: 'Your phooey! finance verification code',
++    fr: 'Votre code de vérification phooey! finance',
++    zh: '您的 phooey! finance 验证码',
+   },
+-  title: {
+-    en: 'Account verification code',
+-    fr: 'Code de vérification du compte',
+-    zh: '账户验证码',
++  title: { en: 'Confirm your email', fr: 'Vérifiez votre e-mail', zh: '确认您的邮箱' },
++  signInTitle: { en: 'Your sign-in code', fr: 'Votre code de connexion', zh: '您的登录验证码' },
++  greeting: { en: 'Hi {{name}}!', fr: 'Bonjour {{name}} !', zh: '{{name}}，您好！' },
++  welcome: { en: 'Welcome!', fr: 'Bienvenue !', zh: '欢迎！' },
++  welcomeBack: { en: 'Welcome back!', fr: 'Bon retour !', zh: '欢迎回来！' },
++  confirm: {
++    en: 'Use this code to finish signing up with',
++    fr: 'Saisissez ce code sur la page d’inscription pour confirmer votre adresse',
++    zh: '请在注册页面输入此验证码以确认您的邮箱',
+   },
++  signIn: {
++    en: 'Enter this code to sign in as',
++    fr: 'Saisissez ce code pour vous connecter avec l’adresse',
++    zh: '请输入此验证码以登录账户',
++  },
++  period: { en: '.', fr: '.', zh: '。' },
+   desc: {
+-    en: 'Here is your MFA code, this code will be expired after {{expiresIn}} minutes',
+-    fr: 'Voici votre code MFA. Ce code expirera après {{expiresIn}} minutes.',
+-    zh: '这是您的验证码，将在 {{expiresIn}} 分钟内过期',
++    en: 'This code expires in {{expiresIn}} minutes.',
++    fr: 'Ce code expire dans {{expiresIn}} minutes.',
++    zh: '此验证码将在 {{expiresIn}} 分钟后失效。',
+   },
++  safety: {
++    en: 'Don’t share this code. If you didn’t request it, ignore this email.',
++    fr: 'Ne partagez ce code avec personne. Si vous ne l’avez pas demandé, ignorez cet e-mail.',
++    zh: '请勿与他人分享此验证码。如果不是您本人操作，请忽略此邮件。',
++  },
+ })
+ 
+ export const magicLinkEmail = Object.freeze({
+diff --git a/server/src/services/email.tsx b/server/src/services/email.tsx
+--- a/server/src/services/email.tsx
++++ b/server/src/services/email.tsx
+@@ -338,6 +338,7 @@
+   email: string,
+   orgSlug: string,
+   locale: typeConfig.Locale,
++  user: Pick<userModel.Record, 'firstName' | 'emailVerified'>,
+ ) => {
+   checkEmailSetup(c)
+   const { SUPPORTED_LOCALES: locales } = env(c)
+@@ -346,6 +347,9 @@
+ 
+   const mfaCode = cryptoUtil.genRandom6DigitString()
+   const content = (<EmailMfaTemplate
++    email={email}
++    emailVerified={user.emailVerified}
++    firstName={user.firstName}
+     mfaCode={mfaCode}
+     branding={await brandingService.getBranding(
+       c,
+diff --git a/server/src/services/email/resend.ts b/server/src/services/email/resend.ts
+--- a/server/src/services/email/resend.ts
++++ b/server/src/services/email/resend.ts
+@@ -1,4 +1,5 @@
+ import { env } from 'hono/adapter'
++import wordmark from '../../templates/financeWordmark.json'
+ import {
+   IMailer, SendEmailOptions,
+ } from './interface'
+@@ -25,6 +26,7 @@
+         body: JSON.stringify({
+           subject,
+           html: content,
++          attachments: content.includes(`cid:${wordmark.content_id}`) ? [wordmark] : undefined,
+           to: [email],
+           from: `${senderName} <${senderEmail}>`,
+         }),
+diff --git a/server/src/services/mfa.ts b/server/src/services/mfa.ts
+--- a/server/src/services/mfa.ts
++++ b/server/src/services/mfa.ts
+@@ -208,6 +208,7 @@
+       authCodeBody.user.email,
+       authCodeBody.user.orgSlug,
+       locale,
++      { firstName: authCodeBody.user.firstName, emailVerified: authCodeBody.user.emailVerified },
+     )
+   }
+ 
+diff --git a/server/src/templates/EmailMfa.test.tsx b/server/src/templates/EmailMfa.test.tsx
+--- a/server/src/templates/EmailMfa.test.tsx
++++ b/server/src/templates/EmailMfa.test.tsx
+@@ -29,7 +29,9 @@
+     secondaryButtonLabelColor: '#000000',
+     secondaryButtonBorderColor: '#000000',
+   },
+-  mfaCode: 'MFA12345',
++  email: 'new@example.test',
++  emailVerified: false,
++  mfaCode: '012345',
+   locale: 'en' as typeConfig.Locale,
+ }
+ 
+diff --git a/server/src/utils/crypto.test.ts b/server/src/utils/crypto.test.ts
+--- a/server/src/utils/crypto.test.ts
++++ b/server/src/utils/crypto.test.ts
+@@ -142,6 +142,8 @@
+             locale,
+           }).toString(),
+           EmailMfaTemplate({
++            email: 'new@example.test',
++            emailVerified: false,
+             mfaCode: code,
+             branding,
+             locale,

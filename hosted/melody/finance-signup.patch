@@ -91,18 +91,7 @@ diff --git a/server/src/handlers/identity/mfa.ts b/server/src/handlers/identity/
 diff --git a/server/src/pages/blocks/SignUp.tsx b/server/src/pages/blocks/SignUp.tsx
 --- a/server/src/pages/blocks/SignUp.tsx
 +++ b/server/src/pages/blocks/SignUp.tsx
-@@ -40,6 +40,10 @@
-   return (
-     <>
-       <ViewTitle title={signUp.title[locale]} />
-+      <ol className='finance-steps' aria-label='Account setup'>
-+        <li aria-current='step'>1. Account</li><li>2. Confirm email</li><li>3. Security</li>
-+      </ol>
-+      <p className='finance-intro'>{{en: 'A little less admin. A little more clarity.', fr: 'Moins de gestion. Plus de clarté.', zh: '减少管理，让财务更清晰。'}[locale]}</p>
-       {providers}
-       <form
-         autoComplete='on'
-@@ -71,18 +75,11 @@
+@@ -71,18 +71,11 @@
                value,
              )}
            />
@@ -406,3 +395,15 @@ diff --git a/server/src/pages/blocks/Layout.test.tsx b/server/src/pages/blocks/L
        },
      )
    },
+diff --git a/server/src/pages/Main.test.tsx b/server/src/pages/Main.test.tsx
+--- a/server/src/pages/Main.test.tsx
++++ b/server/src/pages/Main.test.tsx
+@@ -275,6 +275,7 @@ describe(
+           container,
+         )
+
+-        expect(container.innerHTML).toContain(signUp.confirmPassword.en)
++        expect(container.innerHTML).toContain(signUp.title.en)
++        expect(container.querySelector('input[name="confirmPassword"]')).toBeNull()
+       },
+     )

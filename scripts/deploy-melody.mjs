@@ -28,7 +28,11 @@ function install() {
   if (runGitCheck(["cat-file", "-e", pin]) === false)
     git(["fetch", "--depth=1", "https://github.com/ValueMelody/melody-auth.git", pin]);
   git(["checkout", "--quiet", "--detach", pin]);
-  const patches = ["verified-profile.patch", "finance-auth.patch", "finance-signup.patch"];
+  const patches = [
+    "verified-profile.patch", "finance-auth.patch", "finance-signup.patch",
+    "finance-email.patch", "finance-reset.patch", "finance-account.patch",
+    "finance-link.patch",
+  ];
   // This is a generated upstream checkout. Restore only overlay targets before
   // applying in order so edits to an earlier patch remain repeatable.
   const targets = [...new Set(patches.flatMap(name =>
@@ -41,7 +45,19 @@ function install() {
   }
   copyFileSync(join(overlay, "FinanceMethods.tsx"), join(server, "src/pages/blocks/FinanceMethods.tsx"));
   copyFileSync(join(overlay, "finance.css"), join(server, "src/pages/finance.css"));
+  copyFileSync(join(overlay, "FinanceEmailLayout.tsx"), join(server, "src/templates/components/Layout.tsx"));
+  // The 4x PNG pairs phooey.svg with the sign-in header’s DM Sans lettering.
+  writeFileSync(join(server, "src/templates/financeWordmark.json"), JSON.stringify({
+    filename: "phooey-finance.png",
+    content_type: "image/png",
+    content_id: "phooey-finance-wordmark",
+    content: readFileSync(join(overlay, "wordmark.png"), "base64"),
+  }));
+  copyFileSync(join(overlay, "FinanceCodeEmail.tsx"), join(server, "src/templates/EmailMfa.tsx"));
   copyFileSync(join(overlay, "FinanceSignup.test.ts"), join(server, "src/__tests__/FinanceSignup.test.ts"));
+  copyFileSync(join(overlay, "FinanceAccount.ts"), join(server, "src/FinanceAccount.ts"));
+  copyFileSync(join(overlay, "FinanceAccount.test.ts"), join(server, "src/__tests__/FinanceAccount.test.ts"));
+  copyFileSync(join(overlay, "client.sql"), join(server, "src/__tests__/client.sql"));
   run("npm", ["ci", "--no-audit", "--no-fund"], server);
   run("npm", ["run", "build"], server);
 }
@@ -79,6 +95,8 @@ function deploy() {
     ENVIRONMENT: "prod", AUTH_SERVER_URL: app, SERVER_SESSION_EXPIRES_IN: 0,
     GOOGLE_AUTH_CLIENT_ID: providers.googleLoginClient, APPLE_AUTH_CLIENT_ID: providers.appleLoginClient,
     ENABLE_NAMES: false, NAMES_IS_REQUIRED: false, ENABLE_SIGN_UP: true, ENABLE_PASSWORD_SIGN_IN: true, ENABLE_PASSWORD_RESET: true,
+    // Only the portal verifies mailbox ownership and rotates Finance sessions.
+    BLOCKED_POLICIES: [...cfg.vars.BLOCKED_POLICIES, "change_email", "change_password"],
     ALLOW_PASSKEY_ENROLLMENT: false, OTP_MFA_IS_REQUIRED: false, EMAIL_MFA_IS_REQUIRED: false, SMS_MFA_IS_REQUIRED: false,
     AUTHORIZATION_CODE_EXPIRES_IN: 600, ENABLE_MFA_REMEMBER_DEVICE: false,
     EMAIL_PROVIDER_NAME: "resend", RESEND_SENDER_ADDRESS: providers.RESEND_SENDER_ADDRESS,

@@ -63,8 +63,8 @@ describe("hosted MCP main domain", () => {
     const next = "/oauth/authorize?client_id=test&state=original";
     expect((await request(next)).headers.get("location")).toBe("/cloud/start?next=" + encodeURIComponent(next));
     expect(signInDestination(next)).toBe(next);
-    expect(signInDestination("//attacker.test")).toBe("/cloud/account");
-    expect(signInDestination("/oauth/authorize?x=\n//attacker.test")).toBe("/cloud/account");
+    expect(signInDestination("//attacker.test")).toBe("/cloud/open");
+    expect(signInDestination("/oauth/authorize?x=\n//attacker.test")).toBe("/cloud/open");
   });
   it("routes bearer tokens independently of browser cookies and rechecks revocation and subscription", async () => {
     const { request, workspaces, services, cookies, ledgers, control } = await fixture();

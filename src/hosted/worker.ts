@@ -7,6 +7,7 @@ import {
   errorMessage,
   now,
   randomToken,
+  readJSON,
 } from "../server/util";
 import {
   hasAccess as active,
@@ -32,14 +33,16 @@ import { beginMobile, authorizeMobile, exchangeMobile } from "./mobile";
 import { invoiceDomain, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
 import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
-import { checkout, billingPortal, webhook, refreshCheckout, eligibleForTrial } from "./billing";
-import { annualPriceUsd } from "./pricing";
+import { checkout, billingPortal, webhook, refreshCheckout } from "./billing";
+import { accountPage, accountUpdate, saveHostedName } from "./account";
+import { readAccountPreferences } from "../server/preferences";
 import { operationalAlert } from "./operations";
 
 
-import { escape, form, page } from "./html";
+import { escape, page } from "./html";
 import { adminRoute } from "./admin";
 import { securityRoute } from "./security";
+import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
 const json = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "no-store" } });
@@ -160,9 +163,30 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       // Melody's browser session is disabled. Finance owns the web and iPhone sessions.
       forwarded.headers.delete("Cookie");
       forwarded.headers.delete("Authorization");
+      const resetIdentity = "X-Finance-Reset-Auth-Id";
+      forwarded.headers.delete(resetIdentity);
       const res = await env.MELODY.fetch(forwarded);
-      if (p === "/client.js" || p === "/client.css") return res;
+      // Apple sends the browser back here by POST, even when the user cancels.
+      // Never use the posted state to select a destination or modify an account.
+      if (p === "/identity/v1/authorize-apple" && req.method === "POST" &&
+          res.status >= 400 && req.headers.get("Accept")?.includes("text/html"))
+        return page(
+          "Apple sign-in didn’t finish",
+          '<p>No sign-in method was changed.</p><div class="actions"><a class="button" href="/cloud/start">Sign in</a><a href="/cloud/account#social-accounts">Return to account settings</a></div>',
+          res.status,
+        );
       const response = new Response(res.body, res);
+      const resetId = response.headers.get(resetIdentity);
+      response.headers.delete(resetIdentity);
+      if (p === "/client.js" || p === "/client.css") return response;
+      // Only the identity service knows which credential was reset. Addresses
+      // may be shared by distinct social and password accounts.
+      if (res.ok && req.method === "POST" && p === "/identity/v1/reset-password" && resetId) {
+        await env.CONTROL.prepare(
+          `UPDATE customers SET security_version=security_version+1
+           WHERE id=(SELECT customer FROM login_identities WHERE subject=?)`,
+        ).bind("melody:" + portal(env) + "|" + resetId).run();
+      }
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("Referrer-Policy", "strict-origin");
       return response;
@@ -227,6 +251,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       if (!c && (p.startsWith("/api/") || p.startsWith("/invoicer/api/") || p.startsWith("/invoicer/auth/")))
         return jsonError("Please sign in", 401);
       if (c) {
+        if (p === "/cloud/open" && !active(c)) return redirect("/cloud/account");
         const assigned = await workspace(env, c.id);
         const service = assigned && workspaceService(env, assigned);
         if (assigned && env.CANONICAL_APP === "true")
@@ -258,9 +283,13 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if (req.method === "GET" && (p === "/cloud/social/google" || p === "/cloud/social/apple"))
       return startSocial(env, req, p.endsWith("google") ? "google" : "apple");
     if ((p === "/cloud/start" || p === "/cloud/signup") && req.method === "GET") {
-      if (c) return redirect(signInDestination(url.searchParams.get("next") ?? undefined));
+      const destination = signInDestination(url.searchParams.get("next") ?? undefined);
+      if (c) return redirect(destination);
       if (env.MELODY) return startIdentity(env, req);
-      if (providers.length) return page("Sign in to phooey! finance", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
+      if (providers.length) {
+        const next = "?next=" + encodeURIComponent(destination);
+        return page("Sign in to phooey! finance", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
+      }
       if (!env.IDENTITY_CLIENT || !env.IDENTITY_SECRET)
         return page("Sign-up is temporarily unavailable", '<p>Please try again shortly or <a href="/cloud/contact">contact support</a>.</p>', 503);
       return startIdentity(env, req);
@@ -270,6 +299,15 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if (p.startsWith("/assets/")) return env.ASSETS.fetch(req);
     if (!p.startsWith("/cloud/"))
       return new Response("Not found", { status: 404 });
+    if (p.startsWith("/cloud/account/")) {
+      if (!c) return jsonError("Your session expired. Refresh to sign in again.", 401);
+      return accountUpdate(req, env, c);
+    }
+    if (!c && p === "/cloud/account" && read) {
+      const next = url.searchParams.get("checkout") === "complete"
+        ? "/cloud/account?checkout=complete" : "/cloud/account";
+      return redirect("/cloud/start?next=" + encodeURIComponent(next));
+    }
     if (!c) return redirect("/cloud/start");
     if (p === "/cloud/mobile/authorize" && req.method === "POST") return authorizeMobile(env, req, c);
     if (p === "/cloud/checkout" && req.method === "POST")
@@ -297,35 +335,26 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return redirect(slot.origin + "/cloud/accept?ticket=" + ticket);
     }
     if (p === "/cloud/account") {
+      assert(read, 405, "Use GET.");
       if (url.searchParams.get("checkout") === "complete" && !active(c) && c.checkout_id) {
         await refreshCheckout(env, c);
         return redirect("/cloud/account");
       }
-      const inTrial = !c.is_admin && !c.complimentary && active(c) && c.trial_ends_at > now();
-      const status = c.is_admin ? "Administrator · Full access included" : c.complimentary ? "Complimentary account" : inTrial ? "Free trial through " + new Date(c.trial_ends_at * 1000).toISOString().slice(0, 10) : active(c)
-        ? "Active through " +
-          new Date(c.paid_until * 1000).toISOString().slice(0, 10)
-        : "Annual subscription";
-      return page(
-        "Your Phooey account",
-        `<p>${escape(c.email)} · ${status}</p>` +
-          (c.is_admin && !slot ? '<p class="form-error" role="status">Your admin account includes Finance and Invoicer. All hosted workspaces are assigned; add an empty workspace to open your dashboard.</p>' : "") +
-          (readCookie(req, "mobile") && slot && active(c) ? form("/cloud/mobile/authorize", "Open workspace on iPhone") : "") +
-          (slot && (active(c) || c.paid_until > now() - 30 * 86400)
-            ? `<div class="actions"><a class="button" href="${escape(workspaceLink(env, slot))}">Open Finance dashboard</a><a class="button button-secondary" href="${escape(workspaceLink(env, slot, true))}">Open Invoicer</a></div>`
-            : "") +
-          (!active(c)
-            ? (eligibleForTrial(c)
-              ? `<p>Try Finance and Invoicer without a card. Add a payment method to continue for $${annualPriceUsd}/year after the trial.</p>` + form("/cloud/checkout", "Start my 14-day free trial")
-              : `<p>Finance and Invoicer cost $${annualPriceUsd}/year. Optional bank syncing is billed separately.</p>` + form("/cloud/checkout", "Continue to billing"))
-            : "") +
-          (inTrial ? "<p>Use Manage billing to add a card or cancel. Without a payment method, your subscription ends automatically after the trial.</p>" : "") +
-          (c.stripe_customer ? form("/cloud/billing", "Manage billing") : "") +
-          (env.MELODY ? '<p><a href="/cloud/security">Sign-in and security</a></p>' : "") +
-          (c.is_admin ? '<p><a href="/admin">Manage hosted accounts</a></p>' : "") +
-          `<p><small>Account ID <code>${escape(c.id)}</code></small></p>` +
-          form("/cloud/logout", "Sign out everywhere"),
-      );
+      // An existing dashboard may already have a name from before hosted profiles.
+      const service = slot && workspaceService(env, slot);
+      if (c.display_name === null && active(c) && service) {
+        const session = await service.fetch(new Request(new URL("/api/session", url), {
+          headers: { Cookie: req.headers.get("Cookie") || "" }, redirect: "manual",
+        })).catch(() => null);
+        if (session?.ok) {
+          const data = await session.json<{ displayName?: string }>().catch(() => null);
+          c.display_name = data?.displayName ?? null;
+        }
+      }
+      const links = slot && (active(c) || c.paid_until > now() - 30 * 86400)
+        ? { dashboard: workspaceLink(env, slot), invoicer: workspaceLink(env, slot, true) }
+        : null;
+      return accountPage(req, env, c, links);
     }
     return new Response("Not found", { status: 404 });
   }
@@ -408,8 +437,18 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       : req;
     return forwardInvoice(env, invoiceRequest, true);
   }
-  if (p === "/api/session")
+  if (p === "/api/settings/profile" && req.method === "POST")
+    return json(await saveHostedName(env, c, await readJSON(req, 2000)));
+  if (p === "/api/session") {
+    if (c.display_name === null) {
+      const { displayName } = await readAccountPreferences(env.DB);
+      const current = await env.CONTROL.prepare(
+        "UPDATE customers SET display_name=COALESCE(display_name,?) WHERE id=? RETURNING display_name",
+      ).bind(displayName, c.id).first<{ display_name: string }>();
+      c.display_name = current?.display_name ?? displayName;
+    }
     ctx.waitUntil(milestone(env, c.id, "workspace_visit"));
+  }
   assert(
     !["/api/login", "/api/settings/password"].includes(p),
     403,
@@ -417,7 +456,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   );
   return legacy.fetch(
     req as Parameters<typeof legacy.fetch>[0],
-    { ...env, hostedCustomer: c.id, invoicerUrl: env.INVOICER ? (invoiceOrigin(env) || "/invoicer/") : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
+    { ...env, hostedCustomer: c.id, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? (invoiceOrigin(env) || "/invoicer/") : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
     ctx,
   );
 }
@@ -432,6 +471,19 @@ export default {
     try {
       return await route(req, env, ctx);
     } catch (e) {
+      if (e instanceof AccountLinkRequired) {
+        const next = e.destination === "/cloud/open" ? "/cloud/account" : e.destination;
+        const res = req.headers.get("Accept")?.includes("text/html")
+          ? page(
+              "Sign in to your existing account",
+              `<p role="alert">${escape(e.message)}</p><a class="button" href="/cloud/start?next=${encodeURIComponent(next)}">Sign in</a>`,
+              e.status,
+            )
+          : Response.json({ error: e.message, code: "account_link_required" },
+              { status: e.status, headers: { "Cache-Control": "no-store" } });
+        res.headers.append("Set-Cookie", cookie("login", "", 0));
+        return res;
+      }
       const conflict = /CHECK constraint|UNIQUE constraint/.test(String(e));
       const status =
         e instanceof AppError

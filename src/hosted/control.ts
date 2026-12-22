@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  AccountLinkRequired,
+  linkIdentity,
+  providerOf,
+  recordLoginEmail,
+  socialAccounts,
+  type Provider,
+} from "./identities";
 import { rateLimit, type AppEnv } from "../server/auth";
 import { assert, hash, id, now, randomToken } from "../server/util";
 
@@ -33,7 +41,11 @@ export type HostedEnv = AppEnv & {
 };
 export type Customer = {
   id: string;
+  subject: string;
   email: string;
+  display_name: string | null;
+  backup_email: string | null;
+  backup_phone: string | null;
   security_version: number;
   complimentary: number;
   is_admin: number;
@@ -55,14 +67,18 @@ export const marketing = (env: HostedEnv) => new URL(env.PORTAL_ORIGIN).origin;
 export const portal = (env: HostedEnv) =>
   new URL(env.APP_ORIGIN || env.PORTAL_ORIGIN).origin;
 export const signInDestination = (value?: string) =>
-  (value?.startsWith("/oauth/authorize?") && value.length <= 10000 && !/[\r\n\\]/.test(value)) ||
+  (value?.startsWith("/oauth/authorize?") &&
+    value.length <= 10000 &&
+    !/[\r\n\\]/.test(value)) ||
   value === "/admin" ||
+  value === "/cloud/account" ||
+  value === "/cloud/account?checkout=complete" ||
   value === "/cloud/invoicer" ||
   value === "/invoicer/" ||
   value === "/cloud/security/setup" ||
   value === "/cloud/security"
     ? value
-    : "/cloud/account";
+    : "/cloud/open";
 export const cookie = (name: string, value: string, seconds: number) =>
   `__Host-phooey_${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`;
 export function readCookie(request: Request, name: string) {
@@ -80,8 +96,9 @@ export async function challenge(
   audience: string,
   data: object,
   seconds = 600,
+  prefix = "",
 ) {
-  const secret = randomToken();
+  const secret = prefix + randomToken();
   await env.CONTROL.prepare("INSERT INTO challenges VALUES(?,?,?,?)")
     .bind(await hash(secret), audience, JSON.stringify(data), now() + seconds)
     .run();
@@ -188,6 +205,7 @@ export async function startIdentity(
   env: HostedEnv,
   request: Request,
   linkCustomer?: string,
+  linkProvider?: Provider,
 ) {
   assert(
     env.MELODY ? env.MELODY_CLIENT : env.IDENTITY_CLIENT && env.IDENTITY_SECRET,
@@ -204,14 +222,22 @@ export async function startIdentity(
   const destination = signInDestination(
     new URL(request.url).searchParams.get("next") ?? undefined,
   );
-  const state = await challenge(env, env.MELODY ? "melody" : "identity", {
-    verifier,
-    destination,
-    linkCustomer,
-    linkSession: linkCustomer
-      ? await hash(readCookie(request, "session"))
-      : undefined,
-  });
+  const state = await challenge(
+    env,
+    env.MELODY ? "melody" : "identity",
+    {
+      verifier,
+      destination,
+      customer: linkCustomer,
+      linkCustomer,
+      linkProvider,
+      linkSession: linkCustomer
+        ? await hash(readCookie(request, "session"))
+        : undefined,
+    },
+    600,
+    linkProvider ? "link-" + linkProvider + "." : "",
+  );
   const bytes = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(verifier),
@@ -244,11 +270,8 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     400,
     "Restart sign-in in this browser.",
   );
-  const { verifier, linkCustomer, linkSession, destination } = await consume(
-    env,
-    env.MELODY ? "melody" : "identity",
-    state,
-  );
+  const { verifier, linkCustomer, linkProvider, linkSession, destination } =
+    await consume(env, env.MELODY ? "melody" : "identity", state);
   assert(query.get("code"), 400, "Sign-in was cancelled.");
   const identityFetch = (legacy: string, melody: string, init: RequestInit) =>
     env.MELODY
@@ -298,12 +321,14 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
       403,
       "Invalid identity.",
     );
-    const issuer =
+    const provider =
       p.socialAccountType === "Google"
-        ? "https://accounts.google.com"
-        : "https://appleid.apple.com";
-    const subject = p.socialAccountType
-      ? issuer + "|" + p.socialAccountId
+        ? "google"
+        : p.socialAccountType === "Apple"
+          ? "apple"
+          : undefined;
+    const subject = provider
+      ? socialAccounts[provider].issuer + "|" + p.socialAccountId
       : "melody:" + portal(env) + "|" + p.authId;
     if (linkCustomer) {
       const owner = await customer(env, req);
@@ -314,30 +339,20 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
         403,
         "Sign in to the original account again.",
       );
-      await env.CONTROL.prepare(
-        `INSERT INTO login_identities(subject,customer)
-        SELECT ?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE digest=? AND customer=? AND expires>?)
-        ON CONFLICT(subject) DO NOTHING`,
-      )
-        .bind(
-          subject,
-          owner.id,
-          await hash(readCookie(req, "session")),
-          owner.id,
-          now(),
-        )
-        .run();
-      const linked = await env.CONTROL.prepare(
-        "SELECT customer FROM login_identities WHERE subject=?",
-      )
-        .bind(subject)
-        .first<{ customer: string }>();
       assert(
-        linked?.customer === owner.id,
-        409,
-        "This login belongs to another account.",
+        !linkProvider || linkProvider === provider,
+        403,
+        "Use the provider you chose in Account settings.",
       );
-      return redirect("/cloud/security", cookie("login", "", 0));
+      await linkIdentity(env, owner, linkSession, subject, p.email, provider);
+      return provider
+        ? socialChangeResult(env, owner, provider, "linked")
+        : finishSession(
+            env,
+            owner.id,
+            owner.security_version + 1,
+            "/cloud/security",
+          );
     }
     return completeSignIn(env, subject, p.email, destination);
   }
@@ -360,50 +375,73 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     destination,
   );
 }
+export async function socialChangeResult(
+  env: HostedEnv,
+  owner: Customer,
+  provider: Provider,
+  change: "linked" | "unlinked",
+) {
+  const response = await finishSession(
+    env,
+    owner.id,
+    owner.security_version + 1,
+    "/cloud/account",
+  );
+  response.headers.set(
+    "Location",
+    "/cloud/account?" + change + "=" + provider + "#social-accounts",
+  );
+  return response;
+}
+
 export async function completeSignIn(
   env: HostedEnv,
   subject: string,
   email: string,
   destination?: string,
 ) {
-  const existing = await env.CONTROL.prepare(
-    "SELECT customer FROM login_identities WHERE subject=? UNION ALL SELECT id FROM customers WHERE subject=? LIMIT 1",
-  )
-    .bind(subject, subject)
-    .first();
-  // Claim the reservation only after a provider has verified this email. Keep existing
-  // linked identities on their original account, even if two identities share an email.
-  const [, , identity] = await env.CONTROL.batch<{ id: string }>([
+  // Resolve by subject. Only an unclaimed social login must also have an
+  // unused verified address. Check inside the same transaction as creation
+  // and invite redemption so simultaneous callbacks cannot bypass the check.
+  const provider = providerOf(subject);
+  const unusedEmail = provider
+    ? `
+    AND NOT EXISTS(SELECT 1 FROM customers WHERE pending_free=0 AND email=? COLLATE NOCASE)
+    AND NOT EXISTS(SELECT 1 FROM login_identity_emails WHERE email=?)`
+    : "";
+  const addresses = provider ? [email, email] : [];
+  const [, , identity] = await env.CONTROL.batch<{
+    id: string;
+    security_version: number;
+  }>([
     env.CONTROL.prepare(
       `UPDATE customers SET subject=?, email=?, pending_free=0
       WHERE pending_free=1 AND email=? COLLATE NOCASE
       AND NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
-      AND NOT EXISTS(SELECT 1 FROM customers WHERE subject=?)`,
-    ).bind(subject, email, email, subject, subject),
+      AND NOT EXISTS(SELECT 1 FROM customers WHERE subject=?) ${unusedEmail}`,
+    ).bind(subject, email, email, subject, subject, ...addresses),
     env.CONTROL.prepare(
       `INSERT INTO customers(id,subject,email)
       SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
+      ${unusedEmail}
       ON CONFLICT(subject) DO UPDATE SET email=excluded.email`,
-    ).bind(id(), subject, email, subject),
+    ).bind(id(), subject, email, subject, ...addresses),
     env.CONTROL.prepare(
-      `SELECT customer AS id FROM login_identities WHERE subject=?
-      UNION ALL SELECT id FROM customers WHERE subject=? LIMIT 1`,
+      `SELECT c.id,c.security_version FROM customers c JOIN login_identities i ON c.id=i.customer WHERE i.subject=?
+      UNION ALL SELECT id,security_version FROM customers WHERE subject=? LIMIT 1`,
     ).bind(subject, subject),
+    recordLoginEmail(env, subject, email),
   ]);
   const row = identity.results[0];
+  if (!row && provider)
+    throw new AccountLinkRequired(provider, signInDestination(destination));
   assert(row, 500, "Could not finish signing in.");
   await env.CONTROL.prepare(
     "INSERT INTO milestones(customer,event,day) SELECT ?,'signup',date('now') WHERE NOT EXISTS(SELECT 1 FROM milestones WHERE customer=? AND event='signup')",
   )
     .bind(row.id, row.id)
     .run();
-  const next =
-    !existing &&
-    env.MELODY &&
-    signInDestination(destination) === "/cloud/account"
-      ? "/cloud/security/setup"
-      : signInDestination(destination);
-  return afterPrimary(env, row.id, false, undefined, next);
+  return afterPrimary(env, row.id, false, row.security_version, destination);
 }
 export async function afterPrimary(
   env: HostedEnv,

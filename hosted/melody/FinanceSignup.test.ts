@@ -5,6 +5,7 @@ import app from 'index'
 import { migrate, mock, mockedKV } from 'tests/mock'
 import { getApp, postAuthorizeBody } from 'tests/identity'
 import { adapterConfig, routeConfig } from 'configs'
+import { EmailMfaTemplate } from 'templates'
 
 const signingKeys = generateKeyPairSync('rsa', {modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}})
 let db: Database
@@ -28,11 +29,14 @@ beforeEach(async () => {
   process.env.SERVER_SESSION_EXPIRES_IN = 0 as unknown as string
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })))
 })
-afterEach(async () => { db.close(); await mockedKV.empty(); Object.assign(process.env, originalEnv); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(async () => { db.close(); await mockedKV.empty(); vi.unstubAllEnvs(); Object.assign(process.env, originalEnv); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 const post = (path:string, body:object) => app.request(path, {method:'POST',body:JSON.stringify(body)},mock(db))
 
 describe('Finance email signup', () => {
   it('requires email confirmation, accepts retries, and does not require 2FA on later sign-ins', async () => {
+    vi.stubEnv('EMAIL_PROVIDER_NAME', 'resend')
+    vi.stubEnv('RESEND_SENDER_ADDRESS', 'hi@example.test')
+    vi.stubEnv('RESEND_API_KEY', 'test-only')
     const client = await getApp(db)
     const credentials = {...await postAuthorizeBody(client),email:'new@example.test',password:'Password1!'}
     const created = await post(routeConfig.IdentityRoute.AuthorizeAccount, credentials)
@@ -45,6 +49,27 @@ describe('Finance email signup', () => {
     const key = `${adapterConfig.BaseKVKey.EmailMfaCode}-${pending.code}`
     const code = await mockedKV.get(key)
     expect(code).toMatch(/^\d{6}$/)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [url, request] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe('https://api.resend.com/emails')
+    const message = JSON.parse(String(request?.body))
+    expect(message).toMatchObject({
+      from: 'phooey! finance <hi@example.test>',
+      to: [credentials.email],
+      subject: 'Your phooey! finance verification code',
+    })
+    expect(message.html).toContain('Confirm your email')
+    expect(message.html).toContain('Welcome!')
+    expect(message.html).toContain(credentials.email)
+    expect(message.html).toContain(`>${code}<`)
+    expect(message.html).toContain('expires in 5 minutes')
+    expect(message.attachments).toHaveLength(1)
+    const [wordmark] = message.attachments
+    expect(wordmark.content_type).toBe('image/png')
+    expect(wordmark.content).toMatch(/^iVBORw0KGgo/)
+    expect(message.html).toContain(`<img src="cid:${wordmark.content_id}"`)
+    expect(message.html).toContain('alt="phooey! finance"')
+    expect(message.html).not.toMatch(/melody|powered by|\bMFA\b/i)
     const badCode = code === '000000' ? '000001' : '000000'
     const bad = await post(routeConfig.IdentityRoute.ProcessEmailMfa,{code:pending.code,mfaCode:badCode,locale:'en'})
     expect(bad.ok).toBe(false)
@@ -66,6 +91,21 @@ describe('Finance email signup', () => {
     const again = await post(routeConfig.IdentityRoute.AuthorizePassword,credentials)
     expect(again.status).toBe(200)
     expect((await again.json() as {nextPage?:string}).nextPage).toBeUndefined()
+  })
+  it('personalizes returning sign-ins, escapes names and preserves leading zeros', () => {
+    const html = EmailMfaTemplate({
+      branding: { emailLogoUrl: '' },
+      locale: 'fr',
+      email: 'returning@example.test',
+      emailVerified: true,
+      firstName: '  Aïcha <test>  ',
+      mfaCode: '012345',
+    }).toString()
+    expect(html).toContain('lang="fr"')
+    expect(html).toContain('Votre code de connexion')
+    expect(html).toContain('Bonjour Aïcha &lt;test&gt; !')
+    expect(html).toContain('>012345<')
+    expect(html).not.toContain('inscription')
   })
   it('does not exchange an unverified signup code for an access token', async () => {
     const client = await getApp(db)

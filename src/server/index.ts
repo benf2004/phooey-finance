@@ -133,6 +133,7 @@ app.get("/api/session", async (c) =>
     mcpUrl: c.env.mcpUrl,
     hosted: !!c.env.hostedCustomer,
     ...(await readAccountPreferences(c.env.DB)),
+    ...(c.env.hostedDisplayName !== undefined && { displayName: c.env.hostedDisplayName }),
     sourceUrl: c.env.SOURCE_URL,
     demo: !!(await c.env.DB.prepare(
       "SELECT value FROM settings WHERE key='demo'",

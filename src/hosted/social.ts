@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
+import { socialAccounts, type Provider } from "./identities";
 import { rateLimit } from "../server/auth";
 import { assert, randomToken } from "../server/util";
 import {
@@ -10,6 +11,7 @@ import {
   redirect,
   portal,
   completeSignIn,
+  signInDestination,
   type HostedEnv,
 } from "./control";
 
@@ -18,7 +20,7 @@ const providers = {
     authorize: "https://appleid.apple.com/auth/authorize",
     token: "https://appleid.apple.com/auth/token",
     keys: createRemoteJWKSet(new URL("https://appleid.apple.com/auth/keys")),
-    issuer: "https://appleid.apple.com",
+    issuer: socialAccounts.apple.issuer,
   },
   google: {
     authorize: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -26,10 +28,9 @@ const providers = {
     keys: createRemoteJWKSet(
       new URL("https://www.googleapis.com/oauth2/v3/certs"),
     ),
-    issuer: "https://accounts.google.com",
+    issuer: socialAccounts.google.issuer,
   },
 };
-type Provider = keyof typeof providers;
 function credentials(env: HostedEnv, provider: Provider) {
   return provider === "apple"
     ? ([env.APPLE_LOGIN_CLIENT, env.APPLE_LOGIN_SECRET] as const)
@@ -57,7 +58,13 @@ export async function startSocial(
     900,
   );
   const nonce = randomToken();
-  const state = await challenge(env, "social:" + provider, { nonce });
+  const destination = signInDestination(
+    new URL(req.url).searchParams.get("next") ?? undefined,
+  );
+  const state = await challenge(env, "social:" + provider, {
+    nonce,
+    destination,
+  });
   const url = new URL(providers[provider].authorize);
   url.search = new URLSearchParams({
     client_id: client,
@@ -91,7 +98,11 @@ export async function finishSocial(
     400,
     "Restart sign-in in this browser.",
   );
-  const { nonce } = await consume(env, "social:" + provider, state);
+  const { nonce, destination } = await consume(
+    env,
+    "social:" + provider,
+    state,
+  );
   const code = params.get("code");
   assert(
     typeof code === "string" && code.length > 0,
@@ -137,6 +148,7 @@ export async function finishSocial(
     env,
     config.issuer + "|" + p.sub,
     z.email().parse(p.email),
+    destination,
   );
   result.headers.append("Set-Cookie", cookie("social_" + provider, "", 0));
   return result;

@@ -5,10 +5,10 @@
   font-display: swap;
 }
 .finance-auth {
-  --ink: #203a32;
-  --muted: #50665f;
-  --rule: #cad5cd;
-  --paper: #f6f5ef;
+  --ink: #382c36;
+  --muted: #70636d;
+  --rule: #ded5dc;
+  --paper: #f8f5f6;
   --text-width: 100%;
   --primary-button-color: var(--ink);
   --primary-button-border-color: var(--ink);
@@ -25,7 +25,7 @@
   caret-color: var(--ink);
 }
 .finance-auth ::selection {
-  background: #d8e8da;
+  background: #f7d8cc;
 }
 .finance-brand {
   max-width: 1080px;
@@ -104,6 +104,25 @@
 .finance-methods #auth-status {
   color: var(--critical-indicator-color);
 }
+.finance-methods[inert] {
+  opacity: 0.65;
+}
+.finance-link-error {
+  color: var(--critical-indicator-color);
+  font-size: 15px;
+}
+.finance-link-cancel {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.finance-link-cancel:hover {
+  text-decoration-thickness: 2px;
+}
 .finance-passkey {
   display: flex;
   gap: 9px;
@@ -111,7 +130,7 @@
   align-items: center;
   min-height: 44px;
   width: 100%;
-  border: 1px solid #879e91;
+  border: 1px solid #a48a9e;
   border-radius: 3px;
   background: white;
   font-weight: 600;
@@ -122,7 +141,7 @@
   height: 20px;
 }
 .finance-passkey:hover {
-  background: #f0f5ef;
+  background: #f3edf2;
 }
 .finance-divider {
   display: flex;
@@ -149,7 +168,7 @@
   font-size: 0.9375rem;
 }
 .finance-content input:not([type="checkbox"]):not([type="radio"]) {
-  border-color: #889e92;
+  border-color: #a48a9e;
   border-radius: 3px;
   min-width: 0;
 }
@@ -179,24 +198,10 @@
   min-height: 40px;
 }
 .finance-auth :is(button, a, input, select):focus-visible {
-  outline: 3px solid #a74b2b;
+  outline: 3px solid #7b4775;
   outline-offset: 3px;
 }
 
-.finance-steps {
-  display: flex;
-  gap: 16px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted);
-  flex-wrap: wrap;
-}
-.finance-steps [aria-current] {
-  color: var(--ink);
-  font-weight: 650;
-}
 .finance-intro {
   color: var(--muted);
   font-size: 15px;
@@ -233,7 +238,7 @@
 }
 .finance-content input {
   min-height: 48px;
-  background: #fffef9;
+  background: #fffdfb;
 }
 .finance-content :is(button, a) {
   transition: background 0.15s;
@@ -250,4 +255,80 @@
   .finance-auth * {
     transition: none !important;
   }
+}
+
+.finance-reset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.finance-reset .reset-progress {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.reset-progress span {
+  width: 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.reset-progress span:first-child {
+  margin-left: 8px;
+}
+.reset-progress [data-filled="true"] {
+  background: #4b2948;
+}
+.finance-reset .finance-intro {
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+}
+.finance-reset fieldset {
+  min-width: 0;
+}
+.finance-reset [role="status"] {
+  color: var(--muted);
+  font-size: 14px;
+}
+.finance-reset button.bg-primaryButtonColor {
+  background: #4b2948;
+  border-color: #4b2948;
+  color: white;
+  border-radius: 3px;
+  min-height: 46px;
+}
+.finance-reset .reset-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-block: -6px;
+}
+.finance-reset .border-secondaryButtonBorderColor {
+  min-height: 44px;
+  font-size: 15px;
+}
+.finance-reset [role="alert"] {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 3px;
+}
+.finance-reset :is(#password-row, #confirmPassword-row) input {
+  padding-right: 44px;
+}
+.finance-reset :is(#password-row, #confirmPassword-row) button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -44px;
+  flex-shrink: 0;
+}
+.finance-reset input:focus-visible {
+  outline: 2px solid #7b4775;
+  outline-offset: -2px;
 }

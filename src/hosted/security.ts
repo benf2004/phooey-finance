@@ -20,10 +20,13 @@ import {
   readCookie,
   redirect,
   startIdentity,
+  socialChangeResult,
   signInDestination,
   type HostedEnv,
 } from "./control";
 import { escape, page } from "./html";
+import { freshSession, socialLogins } from "./identities";
+import { passwordLogin } from "./account-credentials";
 import { newTotpSecret, verifyTotp } from "./totp";
 
 type Role = "primary" | "second";
@@ -101,19 +104,22 @@ const getKeys = async (env: HostedEnv, owner: string) =>
   ).results;
 
 export async function securityRoute(req: Request, env: HostedEnv) {
-  const path = new URL(req.url).pathname.slice("/cloud/security".length);
+  const url = new URL(req.url);
+  const path = url.pathname.slice("/cloud/security".length);
+  const reauth = url.searchParams.get("next") === "/cloud/security";
   const origin = portal(env),
     rpID = new URL(origin).hostname;
   const isPost = req.method === "POST";
   assert(isPost || req.method === "GET", 405, "Use GET or POST.");
   if (isPost) checkOrigin(req);
-  if (path === "/passkey" && !isPost)
+  if (path === "/passkey" && !isPost) {
     return page(
       "Sign in with a passkey",
-      button("login", "Use passkey") +
-        '<p><a href="/cloud/start">Other sign-in methods</a></p>' +
+      button("login", "Use passkey", reauth ? "/cloud/security" : "") +
+        `<p><a href="${reauth ? "/cloud/security/reauth" : "/cloud/start"}">Other sign-in methods</a></p>` +
         script,
     );
+  }
   if (path === "/verify" && !isPost) {
     const pending = await pendingLogin(env, req);
     const otp = await env.CONTROL.prepare(
@@ -129,7 +135,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         (keys.some((k) => k.role === "second") && !pending.primaryKey
           ? button("second", "Use a passkey or security key")
           : "") +
-        '<p class="page-footnote"><a href="/cloud/start">Start sign-in again</a></p>' +
+        `<p class="page-footnote"><a href="/cloud/start?next=${encodeURIComponent(signInDestination(pending.destination))}">Start sign-in again</a></p>` +
         script,
     );
   }
@@ -262,9 +268,11 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         )
           .bind(await hash(readCookie(req, "login")), now())
           .first<{ payload: string }>();
-        const destination = login
-          ? signInDestination(JSON.parse(login.payload).destination)
-          : undefined;
+        const destination = reauth
+          ? "/cloud/security"
+          : login
+            ? signInDestination(JSON.parse(login.payload).destination)
+            : undefined;
         return browserResult(
           await afterPrimary(
             env,
@@ -282,8 +290,18 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     );
   }
 
+  if (!isPost && path === "/reauth") {
+    if (!url.searchParams.has("next"))
+      url.searchParams.set("next", "/cloud/security");
+    return startIdentity(env, new Request(url, req));
+  }
   const c = await customer(env, req);
-  if (!c && !isPost) return redirect("/cloud/start");
+  if (!c && !isPost)
+    return redirect(
+      path === "/setup"
+        ? "/cloud/start?next=/cloud/security/setup"
+        : "/cloud/start?next=/cloud/security",
+    );
   assert(c, 401, "Sign in again.");
   const keys = await getKeys(env, c.id);
   const otp = await env.CONTROL.prepare(
@@ -292,11 +310,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     .bind(c.id)
     .first();
   const session = await hash(readCookie(req, "session"));
-  const fresh = await env.CONTROL.prepare(
-    "SELECT 1 FROM sessions WHERE digest=? AND expires>?",
-  )
-    .bind(session, now() + 86400 - 600)
-    .first();
+  const fresh = await freshSession(env, session);
   if (!isPost && path === "/setup") {
     if (otp || keys.some((key) => key.role === "second"))
       return redirect("/cloud/account");
@@ -325,12 +339,22 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       <div class="setup-footer"><a href="/cloud/account">Skip for now</a><p>You can set this up later in Sign-in and security.</p></div>`,
     );
   }
+  // A password subject may be reserved while Melody is still creating it.
+  // Count a linked password only after a successful lookup.
+  const hasPassword = async () => Boolean((await passwordLogin(env, c)).authId);
+  const isLastSignIn = async (keyId?: string) =>
+    keys.length === 1 &&
+    (keyId === undefined || keys[0].id === keyId) &&
+    keys[0].role === "primary" &&
+    (await socialLogins(env, c.id)).length === 0 &&
+    !(await hasPassword());
   if (!isPost && path === "") {
+    const keepKey = await isLastSignIn().catch(() => true);
     const disabled = fresh ? "" : " disabled";
     const items = keys
       .map(
         (key) =>
-          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor passkey or security key"}</span></div>${button("remove-key", "Remove", key.id)}</li>`,
+          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor passkey or security key"}</span></div>${keepKey ? '<a href="/cloud/account#social-accounts">Add another sign-in to remove this passkey</a>' : button("remove-key", "Remove", key.id)}</li>`,
       )
       .join("");
     return page(
@@ -340,7 +364,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       ${
         fresh
           ? '<p class="security-session-note">Security changes sign you out on other devices. This browser stays signed in.</p>'
-          : '<section class="security-reauth" aria-labelledby="reauth-title"><div><h2 id="reauth-title">Confirm it’s you to make changes</h2><p>Your settings are locked until you sign in again.</p></div><div class="actions"><a class="button" href="/cloud/security/reauth">Sign in again</a><a href="/cloud/security/passkey">Use a passkey</a></div></section>'
+          : '<section class="security-reauth" aria-labelledby="reauth-title"><div><h2 id="reauth-title">Confirm it’s you to make changes</h2><p>Your settings are locked until you sign in again.</p></div><div class="actions"><a class="button" href="/cloud/security/reauth">Sign in again</a><a href="/cloud/security/passkey?next=/cloud/security">Use a passkey</a></div></section>'
       }
       <div class="security-settings">
         <section class="security-setting" aria-labelledby="passkeys-title">
@@ -357,7 +381,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
           <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage authenticator app</legend>${otp ? '<p class="security-control-description">Your account is protected with two-factor authentication.</p>' + button("remove-code", "Remove authenticator") : setupButton + authenticatorSetup}</fieldset>
         </section>
         <section class="security-setting" aria-labelledby="linked-title">
-          <div class="security-setting-info"><h2 id="linked-title">Connected sign-in methods</h2><p>Link another email, Google, or Apple login to this same account.</p></div>
+          <div class="security-setting-info"><h2 id="linked-title">Connected sign-in methods</h2><p>Link another sign-in or <a href="/cloud/account#social-accounts">manage Google and Apple</a> in Account settings.</p></div>
           <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Connect another sign-in method</legend><form method="post" action="/cloud/security/link"><button>Connect a sign-in method</button></form></fieldset>
         </section>
       </div>${script}`,
@@ -365,23 +389,68 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       "security",
     );
   }
-  if (!isPost && path === "/reauth") {
-    const url = new URL(req.url);
-    if (!url.searchParams.has("next"))
-      url.searchParams.set("next", "/cloud/security");
-    return startIdentity(env, new Request(url, req));
-  }
   assert(
     isPost && fresh,
     403,
     "Sign in again before changing security settings.",
   );
-  if (path === "/link") return startIdentity(env, req, c.id);
   await rateLimit(env.CONTROL, "security-settings:" + c.id, 40, 300);
-  const values = (await readJSON(req, 65536)) as Record<string, unknown>;
   const activeSession =
     "EXISTS(SELECT 1 FROM sessions WHERE digest=? AND customer=? AND expires>?)";
   const bindings = [session, c.id, now()] as const;
+  // Changes to keys and social logins revoke the old session. Check it again
+  // in the DELETE so two requests cannot remove each other's fallback.
+  const lastMethod =
+    "Add another sign-in method before removing your last one.";
+  if (path === "/link" || path === "/unlink") {
+    const provider = url.searchParams.get("provider");
+    if (path === "/link" && provider === null)
+      return startIdentity(env, req, c.id);
+    assert(
+      provider === "google" || provider === "apple",
+      400,
+      "Choose Google or Apple.",
+    );
+    const all = await socialLogins(env, c.id);
+    const accounts = all.filter((row) => row.provider === provider);
+    if (path === "/link") {
+      assert(
+        !accounts.length,
+        409,
+        "This provider is already linked. Unlink it first to switch accounts.",
+      );
+      return startIdentity(env, req, c.id, provider);
+    }
+    const key = url.searchParams.get("identity");
+    const login =
+      key === null && accounts.length === 1
+        ? accounts[0]
+        : accounts.find((row) => row.key === key);
+    assert(
+      login,
+      404,
+      "This sign-in is no longer linked. Refresh your account settings.",
+    );
+    assert(
+      all.length > 1 ||
+        keys.some((key) => key.role === "primary") ||
+        (await hasPassword()),
+      409,
+      lastMethod,
+    );
+    const removed = await env.CONTROL.prepare(
+      `DELETE FROM login_identities WHERE subject=? AND customer=? AND ${activeSession} RETURNING customer`,
+    )
+      .bind(login.subject, c.id, ...bindings)
+      .first();
+    assert(
+      removed,
+      409,
+      "Your sign-in methods changed. Refresh and try again.",
+    );
+    return socialChangeResult(env, c, provider, "unlinked");
+  }
+  const values = (await readJSON(req, 65536)) as Record<string, unknown>;
   if (path === "/setup-code") {
     assert(!otp, 409, "An authenticator is already enrolled.");
     const secret = newTotpSecret();
@@ -506,12 +575,14 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       "Sign in again.",
     );
   } else if (path === "/remove-key") {
+    const keyId = z.string().parse(values.id);
+    assert(!(await isLastSignIn(keyId)), 409, lastMethod);
     const removed = await env.CONTROL.prepare(
       "DELETE FROM login_keys WHERE id=? AND customer=? AND " +
         activeSession +
         " RETURNING id",
     )
-      .bind(z.string().parse(values.id), c.id, ...bindings)
+      .bind(keyId, c.id, ...bindings)
       .first();
     assert(
       removed,

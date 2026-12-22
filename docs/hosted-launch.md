@@ -10,6 +10,14 @@ The portal serves the public site on getfinance.phooey.foo. The app domain finan
 
 The release pins Melody Auth to commit `da208cd90545b7f5b42891d7e3dd83f91c5e984f`. The profile patch carries Apple’s verified-email claim and the underlying Google or Apple account ID into Finance. Reuse the same Google client and Apple Services ID when migrating existing customers. Finance matches the provider subject to the existing ledger. The upstream checkout and its MIT license are under `.private/launch/melody-source` after installation.
 
+### Account settings and password recovery
+
+For an existing installation, ship the Melody changes, apply `0008_account_settings.sql` and `0009_social_accounts.sql` to CONTROL in order, then update the workspace Workers and the portal together. The Melody client setup adds a unique index on non-social sign-in addresses, excluding deleted identities. If duplicate addresses prevent index creation, review those identities before retrying. Google and Apple identities can still share an address.
+
+Finance recognizes returning Google and Apple sign-ins by provider and account ID. If an unfamiliar social sign-in has a verified address already in use, sign in through the existing method and open **Account settings → Social accounts** to link it. A verified first sign-in can still claim a pending complimentary invitation. Linking and unlinking require a recent sign-in and sign out other devices. Keep at least one password, linked social account or primary passkey.
+
+Keep Melody private. Only the portal calls its account endpoint through the service binding. The portal verifies the current inbox before password changes and both inboxes before email changes. A first password adds a login to the same customer. Backup contacts have no authentication role. Password resets revoke existing Finance sessions using the identity returned by Melody.
+
 ## Set up a commercial environment
 
 Start in Stripe test mode and a dedicated Cloudflare environment. Use Node 24.11+ and run npm ci and npm run check. The build bundles both Worker entry points. The default deployment command still targets the existing self-hosted edition.

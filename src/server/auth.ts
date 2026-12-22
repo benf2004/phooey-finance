@@ -5,6 +5,7 @@ import { scopeSchema, type Scope } from "../shared/models";
 import { passwordChangeSchema } from "../shared/password";
 export type AppEnv = Env & {
   hostedCustomer?: string;
+  hostedDisplayName?: string;
   invoicerUrl?: string;
   mcpUrl?: string;
   mcpRouting?: { db: D1Database; workspace: string; sharedClients: boolean };

@@ -1,0 +1,219 @@
+diff --git a/server/src/pages/Main.test.tsx b/server/src/pages/Main.test.tsx
+index a41eccd..2a2a781 100644
+--- a/server/src/pages/Main.test.tsx
++++ b/server/src/pages/Main.test.tsx
+@@ -3,6 +3,7 @@ import {
+   Mock,
+ } from 'vitest'
+ import { render } from 'hono/jsx/dom'
++import { waitFor } from '@testing-library/dom'
+ import Main from './Main'
+ import {
+   acceptInvitation, authCodeExpired, changeEmail, changePassword, consent,
+@@ -233,6 +234,95 @@ describe(
+       document.body.innerHTML = '<div id="root"></div>'
+     })
+ 
++    describe('Finance provider links', () => {
++      const nonce = 'aB_3-'.repeat(8) + 'abc'
++      const renderState = (state: string, enabled = true) => {
++        const path = window.location.href
++        const container = document.getElementById('root')!
++        try {
++          window.history.replaceState({}, '', '/identity/v1/view/authorize?state=' + state)
++          ;(hooks.useInitialProps as Mock).mockReturnValue({
++            initialProps: {
++              ...mockInitialProps,
++              googleClientId: enabled ? 'google-test' : '',
++              appleClientId: enabled ? 'apple-test' : '',
++              allowRecoveryCode: true,
++            },
++          })
++          render(<Main />, container)
++          return container
++        } finally {
++          window.history.replaceState({}, '', path)
++        }
++      }
++
++      it.each(['Google', 'Apple'])('shows only %s and a safe cancel action', (provider) => {
++        const container = renderState('link-' + provider.toLowerCase() + '.' + nonce)
++        expect(container.querySelector('h1')?.textContent).toBe('Link ' + provider)
++        expect(Boolean(container.querySelector('#finance-google'))).toBe(provider === 'Google')
++        expect(Boolean(container.querySelector('#apple-login-btn'))).toBe(provider === 'Apple')
++        expect(container.querySelector('form, input, .finance-passkey, .finance-divider, button')).toBeNull()
++        const cancel = container.querySelector('.finance-link-cancel')
++        expect(cancel?.textContent).toBe('Cancel')
++        expect(cancel?.getAttribute('href')).toBe('/cloud/account#social-accounts')
++      })
++
++      it('keeps the full state on the Google request and allows retry after a failed handoff', async () => {
++        const state = 'link-google.' + nonce
++        const initialize = vi.fn()
++        const send = vi.fn(async () => new Response('Failure', { status: 400 }))
++        vi.stubGlobal('google', { accounts: { id: { initialize, renderButton: vi.fn() } } })
++        vi.stubGlobal('fetch', send)
++        try {
++          const container = renderState(state)
++          await waitFor(() => expect(initialize).toHaveBeenCalledOnce())
++          const { callback } = initialize.mock.calls[0][0]
++          callback({ credential: 'test' })
++          callback({ credential: 'test' })
++          await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain('try again'))
++          expect(send).toHaveBeenCalledOnce()
++          expect(send).toHaveBeenCalledWith('/identity/v1/authorize-google',
++            expect.objectContaining({ body: expect.stringContaining(state) }))
++          callback({ credential: 'retry' })
++          expect(send).toHaveBeenCalledTimes(2)
++        } finally {
++          vi.unstubAllGlobals()
++        }
++      })
++
++      it('keeps the full state in the Apple authorization request', async () => {
++        const state = 'link-apple.' + nonce
++        const init = vi.fn()
++        vi.stubGlobal('AppleID', { auth: { init } })
++        try {
++          const container = renderState(state)
++          container.querySelector('script')?.dispatchEvent(new Event('load'))
++          await waitFor(() => expect(init).toHaveBeenCalled())
++          expect(JSON.parse(init.mock.calls[0][0].state).state).toBe(state)
++        } finally {
++          vi.unstubAllGlobals()
++        }
++      })
++
++      it('reports unavailable providers without offering another sign-in', () => {
++        const container = renderState('link-google.' + nonce, false)
++        expect(container.querySelector('[role="alert"]')?.textContent).toContain('Google is unavailable')
++        expect(container.querySelector('form, .finance-methods, button')).toBeNull()
++        expect(container.querySelector('.finance-link-cancel')).not.toBeNull()
++      })
++
++      it.each([nonce, 'link-apple.short', 'link-google.' + nonce + 'a', 'link-other.' + nonce])(
++        'preserves ordinary sign-in for %s', (state) => {
++          const container = renderState(state)
++          expect(container.querySelector('h1')?.textContent).toBe(signIn.title.en)
++          expect(container.querySelector('input[type="email"]')).not.toBeNull()
++          expect(container.querySelector('.finance-passkey')).not.toBeNull()
++          expect(container.querySelector('#finance-google')).not.toBeNull()
++          expect(container.querySelector('#apple-login-btn')).not.toBeNull()
++        },
++      )
++    })
++
+     it(
+       'renders Layout with correct props',
+       () => {
+diff --git a/server/src/pages/Main.tsx b/server/src/pages/Main.tsx
+index 2ea78ab..ed79487 100644
+--- a/server/src/pages/Main.tsx
++++ b/server/src/pages/Main.tsx
+@@ -31,11 +31,13 @@ import {
+   ChangeOrg,
+ } from 'pages/views'
+ import { Layout } from 'pages/blocks'
++import { FinanceLink, getFinanceLink } from 'pages/blocks/FinanceMethods'
+ import { getLocaleFromParams } from 'pages/tools/param'
+ import './client.css'
+ 
+ const Main = () => {
+   const { initialProps } = useInitialProps()
++  const link = getFinanceLink()
+ 
+   const {
+     locale, handleSwitchLocale,
+@@ -111,10 +113,9 @@ const Main = () => {
+       logoUrl={initialProps.logoUrl}
+       onSwitchLocale={handleSwitchLocale}
+     >
+-      <CurrentView
+-        locale={locale}
+-        onSwitchView={handleSwitchView}
+-      />
++      {link
++        ? <FinanceLink {...link} initialProps={initialProps} locale={locale} onSwitchView={handleSwitchView} />
++        : <CurrentView locale={locale} onSwitchView={handleSwitchView} />}
+     </Layout>
+   )
+ }
+diff --git a/server/src/pages/components/vanilla/AppleSignIn.tsx b/server/src/pages/components/vanilla/AppleSignIn.tsx
+index c006104..7f22a4c 100644
+--- a/server/src/pages/components/vanilla/AppleSignIn.tsx
++++ b/server/src/pages/components/vanilla/AppleSignIn.tsx
+@@ -11,6 +11,7 @@ import { AuthorizeParams } from 'pages/tools/param'
+ 
+ export interface AppleSignInProps {
+   appleClientId: string;
++  loadError?: string;
+   locale: typeConfig.Locale;
+   params: AuthorizeParams;
+   onSubmitError: (error: string) => void;
+@@ -19,6 +20,7 @@ export interface AppleSignInProps {
+ 
+ const AppleSignIn = ({
+   appleClientId,
++  loadError,
+   locale,
+   params,
+   onSwitchView,
+@@ -61,7 +63,8 @@ const AppleSignIn = ({
+         onLoad={() => setScriptLoaded(true)}
+         onError={() => setFailed(true)}
+       />
+-      {failed && <p role='status'>{{
++      {failed && loadError && <p className='finance-link-error' role='alert'>{loadError}</p>}
++      {failed && !loadError && <p role='status'>{{
+         en: 'Apple could not load. Refresh or choose another method.',
+         fr: 'Apple est indisponible. Actualisez la page ou choisissez une autre méthode.',
+         zh: 'Apple 加载失败。请刷新或选择其他方式。',
+diff --git a/server/src/pages/components/vanilla/GoogleSignIn.tsx b/server/src/pages/components/vanilla/GoogleSignIn.tsx
+index 4acacac..3ddd7f2 100644
+--- a/server/src/pages/components/vanilla/GoogleSignIn.tsx
++++ b/server/src/pages/components/vanilla/GoogleSignIn.tsx
+@@ -7,6 +7,8 @@ import { AuthorizeParams } from 'pages/tools/param'
+ 
+ export interface GoogleSignInProps {
+   googleClientId: string;
++  onLinkStart?: () => boolean;
++  loadError?: string;
+   locale: typeConfig.Locale;
+   params: AuthorizeParams;
+   onSubmitError: (error: string) => void;
+@@ -40,6 +42,8 @@ function loadGoogle(): Promise<GoogleIdentity> {
+ 
+ const GoogleSignIn = ({
+   googleClientId,
++  onLinkStart,
++  loadError,
+   locale,
+   params,
+   onSubmitError,
+@@ -53,8 +57,14 @@ const GoogleSignIn = ({
+   })
+ 
+   const container = useRef<HTMLDivElement | null>(null)
+-  const current = useRef(handleGoogleSignIn)
+-  current.current = handleGoogleSignIn
++  const current = useRef<(response: Credential) => void>(handleGoogleSignIn)
++  current.current = (response: Credential) => {
++    if (onLinkStart) {
++      if (!onLinkStart()) return
++      if (!response?.credential) return onSubmitError('Missing Google credential')
++    }
++    return handleGoogleSignIn(response)
++  }
+   const [failed, setFailed] = useState(false)
+ 
+   useEffect(() => {
+@@ -89,7 +99,8 @@ const GoogleSignIn = ({
+   if (!googleClientId) return null
+   return <>
+     <div id='finance-google' ref={container} />
+-    {failed && <p role='status'>{{
++    {failed && loadError && <p className='finance-link-error' role='alert'>{loadError}</p>}
++    {failed && !loadError && <p role='status'>{{
+       en: 'Google could not load. Refresh or choose another method.',
+       fr: 'Google est indisponible. Actualisez la page ou choisissez une autre méthode.',
+       zh: 'Google 加载失败。请刷新或选择其他方式。',

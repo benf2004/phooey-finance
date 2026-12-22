@@ -10,6 +10,7 @@ import { BankSyncQueue, type SyncJob } from "./BankSyncQueue";
 import { BankConnection, type BankConnectionState } from "./BankConnection";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowUpRight,
   Download,
   Upload,
   Copy,
@@ -96,7 +97,14 @@ export default function Settings() {
   };
   return (
     <>
-      <PageHeading title="Settings" />
+      <PageHeading
+        title="Settings"
+        actions={hosted && (
+          <a className="button secondary" {...privateLink("/cloud/account")}>
+            Manage account <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        )}
+      />
       <ErrorNotice error={error ?? sync.error ?? tokens.error} />
       <div className="tabs settings-tabs" role="tablist" aria-label="Settings sections">
         {settingsTabs.map((tab, index) => (
@@ -115,7 +123,7 @@ export default function Settings() {
               selectTab(settingsTabs[next].id);
               tabButtons.current[next]?.focus();
             }}>
-            {tab.label}
+            {hosted && tab.id === "profile" ? "Profile" : tab.label}
           </button>
         ))}
       </div>
@@ -315,7 +323,7 @@ export default function Settings() {
       </SettingsTabPanel>
       <SettingsTabPanel active={activeTab} id="profile">
         <ProfileSettings />
-        {hosted ? <a {...privateLink("/cloud/account")}>Manage your hosted account</a> : keyAuth ? <p>Rotate your admin key in your Worker secrets.</p> : <PasswordSettings />}
+        {!hosted && (keyAuth ? <p>Rotate your admin key in your Worker secrets.</p> : <PasswordSettings />)}
       </SettingsTabPanel>
       <SettingsTabPanel active={activeTab} id="appearance">
         <ThemeSettings />

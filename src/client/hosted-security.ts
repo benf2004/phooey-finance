@@ -78,8 +78,11 @@ async function performAction(target: HTMLButtonElement, action: string) {
       const optionsJSON = await post<
         Parameters<typeof startAuthentication>[0]["optionsJSON"]
       >(action + "/options");
+      const destination = target.dataset.value;
       result = await post(
-        action + "/finish",
+        action +
+          "/finish" +
+          (destination ? "?next=" + encodeURIComponent(destination) : ""),
         await startAuthentication({ optionsJSON }),
       );
     } else if (action === "setup-code") {

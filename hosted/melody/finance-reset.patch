@@ -1,0 +1,1285 @@
+diff --git a/server/src/__tests__/normal/identity-other/reset-password.test.ts b/server/src/__tests__/normal/identity-other/reset-password.test.ts
+index ebb1777..0674110 100644
+--- a/server/src/__tests__/normal/identity-other/reset-password.test.ts
++++ b/server/src/__tests__/normal/identity-other/reset-password.test.ts
+@@ -155,6 +155,73 @@ describe(
+   },
+ )
+ 
++describe('post /verify-reset-password-code', () => {
++  const verify = (code: string, email = 'test@email.com') => app.request(
++    routeConfig.IdentityRoute.VerifyResetPasswordCode,
++    { method: 'POST', body: JSON.stringify({ email, code }) },
++    mock(db),
++  )
++
++  test('verifies without changing credentials, then checks the current code again on save', async () => {
++    await insertUsers(db)
++    const key = `${adapterConfig.BaseKVKey.PasswordResetCode}-1`
++    const password = () => db.prepare('SELECT password FROM "user" WHERE id=1').get()
++    const original = password()
++    await mockedKV.put(key, '012345')
++    expect((await verify('12345')).ok).toBe(false)
++    expect(await (await verify('012345', 'other@example.com')).text()).toBe(messageConfig.RequestError.WrongCode)
++    expect(await (await verify('012345', 'TEST@email.com')).json()).toEqual({ success: true })
++    expect(password()).toEqual(original)
++    expect(await mockedKV.get(key)).toBe('012345')
++
++    await mockedKV.put(key, '123456')
++    expect((await sendCorrectResetPasswordReq({ code: '012345' })).res.ok).toBe(false)
++    expect(password()).toEqual(original)
++    expect((await verify('123456')).ok).toBe(true)
++    const tooLong = await sendCorrectResetPasswordReq({ code: '123456', password: 'Password2!' + 'é'.repeat(32) })
++    expect(tooLong.res.ok).toBe(false)
++    expect(password()).toEqual(original)
++    expect((await sendCorrectResetPasswordReq({ code: '123456' })).res.ok).toBe(true)
++    expect(password()).not.toEqual(original)
++    expect((await verify('123456')).ok).toBe(false)
++  })
++
++  test('returns the internal identity header only on a committed password reset', async () => {
++    const header = 'X-Finance-Reset-Auth-Id'
++    await insertUsers(db)
++    const authId = crypto.randomUUID()
++    db.prepare('UPDATE "user" SET "authId" = ? WHERE id = 1').run(authId)
++    const sent = await sendCorrectResetPasswordCodeReq()
++    expect(sent.res.ok).toBe(true)
++    expect(sent.res.headers.has(header)).toBe(false)
++    const code = await mockedKV.get(`${adapterConfig.BaseKVKey.PasswordResetCode}-1`) ?? ''
++    const checked = await verify(code)
++    expect(checked.ok).toBe(true)
++    expect(checked.headers.has(header)).toBe(false)
++
++    const unchanged = await sendCorrectResetPasswordReq({ code, password: 'Password1!' })
++    expect(unchanged.res.ok).toBe(false)
++    expect(unchanged.res.headers.has(header)).toBe(false)
++    const changed = await sendCorrectResetPasswordReq({ code })
++    expect(changed.res.headers.get(header)).toBe(authId)
++    expect(await changed.res.json()).toEqual({ success: true })
++    const replay = await sendCorrectResetPasswordReq({ code })
++    expect(replay.res.ok).toBe(false)
++    expect(replay.res.headers.has(header)).toBe(false)
++  })
++
++  test('shares attempt limits with final submission', async () => {
++    await insertUsers(db)
++    await mockedKV.put(`${adapterConfig.BaseKVKey.PasswordResetCode}-1`, '012345')
++    for (let i = 0; i < Number(process.env.PASSWORD_RESET_CODE_THRESHOLD); i++) {
++      expect(await (await verify('111111')).text()).toBe(messageConfig.RequestError.WrongCode)
++    }
++    expect(await (await verify('012345')).text()).toBe(messageConfig.RequestError.PasswordResetCodeLocked)
++    const { res } = await sendCorrectResetPasswordReq({ code: '012345' })
++    expect(await res.text()).toBe(messageConfig.RequestError.PasswordResetCodeLocked)
++  })
++})
++
+ describe(
+   'post /authorize-reset',
+   () => {
+@@ -396,7 +463,7 @@ describe(
+ 
+         const { res } = await sendCorrectResetPasswordReq()
+         expect(res.status).toBe(400)
+-        expect(await res.text()).toBe(messageConfig.RequestError.UserDisabled)
++        expect(await res.text()).toBe(messageConfig.RequestError.WrongCode)
+       },
+     )
+ 
+@@ -408,8 +475,8 @@ describe(
+         await sendCorrectResetPasswordCodeReq()
+ 
+         const { res } = await sendCorrectResetPasswordReq({ email: 'test1@email.com' })
+-        expect(res.status).toBe(404)
+-        expect(await res.text()).toBe(messageConfig.RequestError.NoUser)
++        expect(res.status).toBe(400)
++        expect(await res.text()).toBe(messageConfig.RequestError.WrongCode)
+       },
+     )
+ 
+diff --git a/server/src/configs/locale.ts b/server/src/configs/locale.ts
+index 61d62cf..0f14bd1 100644
+--- a/server/src/configs/locale.ts
++++ b/server/src/configs/locale.ts
+@@ -71,7 +71,7 @@ export const passwordResetEmail = Object.freeze({
+     zh: '重置您的密码',
+   },
+   desc: {
+-    en: 'Here is your reset code, this code will be expired after {{expiresIn}} hours',
++    en: 'Your password reset code expires in {{expiresIn}} hours',
+     fr: 'Voici votre code de réinitialisation. Ce code expirera après {{expiresIn}} heures.',
+     zh: '这是您的重置码，将在 {{expiresIn}} 小时后过期',
+   },
+diff --git a/server/src/configs/route.ts b/server/src/configs/route.ts
+index 8cac5db..4ae767e 100644
+--- a/server/src/configs/route.ts
++++ b/server/src/configs/route.ts
+@@ -75,6 +75,7 @@ export enum IdentityRoute {
+   VerifyEmailView = `${InternalRoute.Identity}/view/verify-email`,
+   VerifyEmail = `${InternalRoute.Identity}/verify-email`,
+   ResetPasswordCode = `${InternalRoute.Identity}/reset-password-code`,
++  VerifyResetPasswordCode = `${InternalRoute.Identity}/verify-reset-password-code`,
+   ResetPassword = `${InternalRoute.Identity}/reset-password`,
+   AuthCodeExpiredView = `${InternalRoute.Identity}/view/auth-code-expired`,
+   AppBanners = `${InternalRoute.Identity}/app-banners`,
+diff --git a/server/src/dtos/identity.ts b/server/src/dtos/identity.ts
+index 2fa9b16..f16e5b7 100644
+--- a/server/src/dtos/identity.ts
++++ b/server/src/dtos/identity.ts
+@@ -1,5 +1,5 @@
+ import {
+-  IsBoolean,
++  IsBoolean, IsByteLength,
+   IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, IsStrongPassword, Length, Matches,
+ } from 'class-validator'
+ import { Context } from 'hono'
+@@ -354,7 +354,7 @@ export class PostVerifyEmailDto {
+   }
+ }
+ 
+-export class PostResetPasswordDto {
++export class PostVerifyResetPasswordCodeDto {
+   @IsString()
+   @Length(
+     6,
+@@ -366,14 +366,21 @@ export class PostResetPasswordDto {
+   @IsNotEmpty()
+     email: string
+ 
++  constructor (dto: PostVerifyResetPasswordCodeDto) {
++    this.email = dto.email.trim().toLowerCase()
++    this.code = dto.code.trim()
++  }
++}
++
++export class PostResetPasswordDto extends PostVerifyResetPasswordCodeDto {
++  @IsByteLength(1, 72)
+   @IsStrongPassword()
+   @IsNotEmpty()
+     password: string
+ 
+   constructor (dto: PostResetPasswordDto) {
+-    this.email = dto.email.trim().toLowerCase()
+-    this.password = dto.password.trim()
+-    this.code = dto.code.trim()
++    super(dto)
++    this.password = dto.password
+   }
+ }
+ 
+diff --git a/server/src/handlers/identity/other.ts b/server/src/handlers/identity/other.ts
+index 41c5c8a..2c25304 100644
+--- a/server/src/handlers/identity/other.ts
++++ b/server/src/handlers/identity/other.ts
+@@ -41,7 +41,8 @@ export const postVerifyEmail = async (c: Context<typeConfig.Context>) => {
+ export const postResetPasswordCode = async (c: Context<typeConfig.Context>) => {
+   const reqBody = await c.req.json()
+ 
+-  const bodyDto = new baseDto.ResetPasswordDto(reqBody)
++  const bodyDto = new baseDto.ResetPasswordDto({ email: String(reqBody.email ?? '').trim().toLowerCase() })
++  await validateUtil.dto(bodyDto)
+ 
+   const email = bodyDto.email
+   const locale = requestUtil.getLocaleFromQuery(
+@@ -58,6 +59,17 @@ export const postResetPasswordCode = async (c: Context<typeConfig.Context>) => {
+   return c.json({ success: true })
+ }
+ 
++export const postVerifyResetPasswordCode = async (c: Context<typeConfig.Context>) => {
++  const reqBody = await c.req.json()
++  const bodyDto = new identityDto.PostVerifyResetPasswordCodeDto({
++    email: String(reqBody.email ?? ''),
++    code: String(reqBody.code ?? ''),
++  })
++  await validateUtil.dto(bodyDto)
++  await userService.verifyUserPasswordResetCode(c, bodyDto)
++  return c.json({ success: true })
++}
++
+ export const postResetPassword = async (c: Context<typeConfig.Context>) => {
+   const reqBody = await c.req.json()
+ 
+@@ -68,7 +80,7 @@ export const postResetPassword = async (c: Context<typeConfig.Context>) => {
+   })
+   await validateUtil.dto(bodyDto)
+ 
+-  await userService.resetUserPassword(
++  const authId = await userService.resetUserPassword(
+     c,
+     bodyDto,
+   )
+@@ -86,7 +98,9 @@ export const postResetPassword = async (c: Context<typeConfig.Context>) => {
+     )
+   }
+ 
+-  return c.json({ success: true })
++  // The portal consumes this private Worker header and strips it before
++  // forwarding the response. Only a committed reset revokes Finance sessions.
++  return c.json({ success: true }, 200, { 'X-Finance-Reset-Auth-Id': authId })
+ }
+ 
+ export const getAppBanners = async (c: Context<typeConfig.Context>) => {
+diff --git a/server/src/models/user.ts b/server/src/models/user.ts
+index 5c1ae04..b7fd31a 100644
+--- a/server/src/models/user.ts
++++ b/server/src/models/user.ts
+@@ -468,6 +468,21 @@ export const create = async (
+   return record
+ }
+ 
++// Reject stale verification if a concurrent request changed the account.
++export const updateCredentials = async (
++  db: D1Database, user: Record, email: string, password: string,
++): Promise<boolean> => {
++  const query = `UPDATE ${TableName} SET email = $1, password = $2, "updatedAt" = $3
++    WHERE id = $4 AND "authId" = $5 AND email = $6 AND password = $7
++    AND "emailVerified" = $8 AND "isActive" = 1 AND "socialAccountId" IS NULL
++    AND "deletedAt" IS NULL RETURNING id`
++  const changed = await db.prepare(query).bind(
++    email, password, timeUtil.getDbCurrentTime(), user.id, user.authId,
++    user.email, user.password, user.emailVerified ? 1 : 0,
++  ).first()
++  return Boolean(changed)
++}
++
+ export const updateCount = async (
+   db: D1Database, id: number,
+ ) => {
+diff --git a/server/src/pages/Main.test.tsx b/server/src/pages/Main.test.tsx
+index ebcbe98..a41eccd 100644
+--- a/server/src/pages/Main.test.tsx
++++ b/server/src/pages/Main.test.tsx
+@@ -5,7 +5,7 @@ import {
+ import { render } from 'hono/jsx/dom'
+ import Main from './Main'
+ import {
+-  acceptInvitation, authCodeExpired, changeEmail, changePassword, consent, emailMfa,
++  acceptInvitation, authCodeExpired, changeEmail, changePassword, consent,
+   magicSignIn, managePasskey, manageRecoveryCode, mfaEnroll,
+   otpMfa, passkeyEnroll, passwordlessCode, recoveryCodeEnroll, recoveryCodeSignIn, resetMfa, resetPassword,
+   signIn, signUp, smsMfa, updateInfo, verifyEmail, switchOrg,
+@@ -244,7 +244,7 @@ describe(
+ 
+         const layout = container.firstElementChild
+         expect(layout).toBeDefined()
+-        expect(layout?.className).toContain('layout')
++        expect(layout?.className).toContain('finance-auth')
+       },
+     )
+ 
+@@ -330,6 +330,8 @@ describe(
+         )
+ 
+         expect(container.innerHTML).toContain(resetPassword.title.en)
++        expect(container.querySelector('input[type="email"]')).not.toBeNull()
++        expect(container.querySelector('input[type="password"], input.code-input')).toBeNull()
+       },
+     )
+ 
+@@ -527,7 +529,7 @@ describe(
+           container,
+         )
+ 
+-        expect(container.innerHTML).toContain(emailMfa.title.en)
++        expect(container.querySelector('h1')?.textContent).toBe('Confirm your email')
+       },
+     )
+ 
+diff --git a/server/src/pages/blocks/ResetPassword.test.tsx b/server/src/pages/blocks/ResetPassword.test.tsx
+index 95cdd2a..ba8e645 100644
+--- a/server/src/pages/blocks/ResetPassword.test.tsx
++++ b/server/src/pages/blocks/ResetPassword.test.tsx
+@@ -44,6 +44,8 @@ describe(
+       },
+       onChange: vi.fn(),
+       onResend: vi.fn(),
++      onBack: vi.fn(),
++      verified: false,
+       resent: false,
+       isSubmitting: false,
+       isSending: false,
+@@ -119,7 +121,8 @@ describe(
+         expect(descriptionElement).toBeDefined()
+         // Email field should be rendered
+         const emailInput = container.querySelector('input[name="email"]') as HTMLInputElement
+-        expect(emailInput).toBeDefined()
++        expect(emailInput).not.toBeNull()
++        expect(container.querySelector('input.code-input, input[type="password"]')).toBeNull()
+         // Primary button should show the send label since mfaCode is null
+         const primaryButton = getByText(
+           container,
+@@ -136,7 +139,7 @@ describe(
+     )
+ 
+     it(
+-      'renders extended form view when mfaCode is not null',
++      'only shows the code inputs in step two',
+       () => {
+         const props = {
+           ...defaultProps,
+@@ -147,9 +150,11 @@ describe(
+           resent: false,
+         }
+         const container = setup(props)
+-        // Email field is rendered
+-        const emailInput = container.querySelector('input[name="email"]') as HTMLInputElement
+-        expect(emailInput).toBeDefined()
++        expect(container.querySelector('input[name="email"], input[type="password"]')).toBeNull()
++        expect(container.querySelectorAll('input.code-input')).toHaveLength(6)
++        expect(container.querySelector('button[type="submit"]')?.textContent).toBe('Next')
++        fireEvent.click(getByText(container, resetPassword.editEmail.en))
++        expect(defaultProps.onBack).toHaveBeenCalledTimes(1)
+         // The secondary button for resend code should render with the appropriate label
+         const resendButton = getByText(
+           container,
+@@ -157,17 +162,20 @@ describe(
+         )
+         expect(resendButton).toBeDefined()
+         expect((resendButton as HTMLButtonElement).disabled).toBe(false)
+-        // CodeInput should be rendered with its label
+-        const codeInput = container.querySelector('input[name="mfaCode"]') as HTMLInputElement
+-        expect(codeInput).toBeDefined()
+-        // Password fields should be rendered
+-        const passwordField = container.querySelector('input[name="password"]') as HTMLInputElement
+-        expect(passwordField).toBeDefined()
+-        const confirmPasswordField = container.querySelector('input[name="confirmPassword"]') as HTMLInputElement
+-        expect(confirmPasswordField).toBeDefined()
+       },
+     )
+ 
++    it('only shows the two password fields after code verification', () => {
++      const container = setup({
++        ...defaultProps,
++        values: { ...defaultProps.values, mfaCode: Array(6).fill('1') },
++        verified: true,
++      })
++      expect(container.querySelector('input[name="email"], input.code-input')).toBeNull()
++      expect(container.querySelectorAll('input[autocomplete="new-password"]')).toHaveLength(2)
++      expect(container.querySelector('button[type="submit"]')?.textContent).toBe(resetPassword.reset.en)
++    })
++
+     it(
+       'calls handleSubmit when primary button is clicked',
+       () => {
+@@ -209,7 +217,7 @@ describe(
+     )
+ 
+     it(
+-      'displays resent text and disables button when resent is true',
++      'announces a new code and allows another resend',
+       () => {
+         const props = {
+           ...defaultProps,
+@@ -227,7 +235,8 @@ describe(
+           resetPassword.resent.en,
+         )
+         expect(resentButton).toBeDefined()
+-        expect((resentButton as HTMLButtonElement).disabled).toBe(true)
++        expect(resentButton.getAttribute('role')).toBe('status')
++        expect((getByText(container, resetPassword.resend.en) as HTMLButtonElement).disabled).toBe(false)
+       },
+     )
+ 
+@@ -292,6 +301,7 @@ describe(
+       () => {
+         const props = {
+           ...defaultProps,
++          verified: true,
+           values: {
+             ...defaultProps.values,
+             mfaCode: [''],
+@@ -318,6 +328,7 @@ describe(
+       () => {
+         const props = {
+           ...defaultProps,
++          verified: true,
+           values: {
+             ...defaultProps.values,
+             mfaCode: [''],
+diff --git a/server/src/pages/blocks/ResetPassword.tsx b/server/src/pages/blocks/ResetPassword.tsx
+index d427dcd..dfb7570 100644
+--- a/server/src/pages/blocks/ResetPassword.tsx
++++ b/server/src/pages/blocks/ResetPassword.tsx
+@@ -1,5 +1,6 @@
++import { useEffect, useRef } from 'hono/jsx'
+ import {
+-  SuccessMessage, Field, PrimaryButton, ViewTitle, SubmitError, SecondaryButton, CodeInput, PasswordField,
++  Field, PrimaryButton, ViewTitle, SubmitError, SecondaryButton, CodeInput, PasswordField,
+ } from 'pages/components'
+ import { View } from 'pages/hooks'
+ import { resetPassword } from 'pages/tools/locale'
+@@ -25,6 +26,8 @@ export interface ResetPasswordProps {
+   };
+   onChange: (name: 'email' | 'mfaCode' | 'password' | 'confirmPassword', value: string | string[]) => void;
+   onResend: () => void;
++  onBack: () => void;
++  verified: boolean;
+   resent: boolean;
+   isSubmitting: boolean;
+   isSending: boolean;
+@@ -40,117 +43,121 @@ const ResetPassword = ({
+   errors,
+   onChange,
+   onResend,
++  onBack,
++  verified,
+   resent,
+   isSubmitting,
+   isSending,
+ }: ResetPasswordProps) => {
++  const step = values.mfaCode === null ? 1 : verified ? 3 : 2
++  const busy = isSending || isSubmitting
++  const form = useRef<HTMLFormElement>(null)
++  const title = step === 1 ? resetPassword.title : step === 2 ? resetPassword.codeTitle : resetPassword.passwordTitle
++  const intro = step === 1 ? resetPassword.desc : step === 2 ? resetPassword.codeDesc : resetPassword.passwordHint
++
++  useEffect(() => {
++    form.current?.querySelector('input')?.focus()
++  }, [step])
++
++  useEffect(() => {
++    if (step === 2 && (resent || submitError)) form.current?.querySelector('input')?.focus()
++  }, [step, resent, submitError])
++
++  if (success) {
++    return (
++      <section className='finance-reset' role='status'>
++        <ViewTitle title={resetPassword.success[locale]} />
++        <PrimaryButton
++          type='button'
++          title={resetPassword.signIn[locale]}
++          onClick={() => onSwitchView(View.SignIn)}
++        />
++      </section>
++    )
++  }
++
+   return (
+-    <>
+-      {success && (
+-        <section
+-          class='flex flex-col gap-4 mt-8'
+-        >
+-          <SuccessMessage
+-            message={resetPassword.success[locale]}
++    <form ref={form} className='finance-reset' autoComplete='on' onSubmit={onSubmit}>
++      <div aria-live='polite' aria-atomic='true'>
++        <p className='reset-progress'>
++          {resetPassword.step[locale].replace('{{step}}', String(step))}
++          {[1, 2, 3].map((n) => <span key={n} data-filled={n <= step ? 'true' : 'false'} aria-hidden='true' />)}
++        </p>
++        <ViewTitle title={title[locale]} />
++        <p className='finance-intro'>
++          {intro[locale].replace('{{email}}', () => values.email)}
++        </p>
++      </div>
++      <fieldset disabled={busy} className='flex flex-col gap-4'>
++        {step === 1 && (
++          <Field
++            label={resetPassword.email[locale]}
++            type='email'
++            required
++            value={values.email}
++            name='email'
++            autoComplete='email'
++            error={errors.email}
++            onChange={(value) => onChange('email', value)}
+           />
+-          <PrimaryButton
+-            type='button'
+-            title={resetPassword.signIn[locale]}
+-            onClick={() => onSwitchView(View.SignIn)}
++        )}
++        {step === 2 && values.mfaCode && (
++          <CodeInput
++            label={resetPassword.code[locale]}
++            required
++            code={values.mfaCode}
++            setCode={(code) => onChange('mfaCode', code)}
++            error={errors.mfaCode}
+           />
+-        </section>
+-      )}
+-      {!success && (
+-        <>
+-          <ViewTitle title={resetPassword.title[locale]} />
+-          <p class='mb-4 text-center w-(--text-width)'>
+-            {resetPassword.desc[locale]}
+-          </p>
+-          <form
+-            autoComplete='on'
+-            onSubmit={onSubmit}
+-          >
+-            <section className='flex flex-col gap-2'>
+-              <Field
+-                label={resetPassword.email[locale]}
+-                type='email'
+-                required
+-                value={values.email}
+-                name='email'
+-                autoComplete='email'
+-                error={errors.email}
+-                onChange={(value) => onChange(
+-                  'email',
+-                  value,
+-                )}
+-              />
+-              {values.mfaCode !== null && (
+-                <>
+-                  <SecondaryButton
+-                    title={resent
+-                      ? resetPassword.resent[locale]
+-                      : resetPassword.resend[locale]
+-                    }
+-                    onClick={onResend}
+-                    disabled={resent}
+-                    isLoading={isSending}
+-                  />
+-                  <CodeInput
+-                    label={resetPassword.code[locale]}
+-                    required
+-                    code={values.mfaCode}
+-                    setCode={(code) => onChange(
+-                      'mfaCode',
+-                      code,
+-                    )}
+-                    error={errors.mfaCode}
+-                  />
+-                  <PasswordField
+-                    label={resetPassword.password[locale]}
+-                    required
+-                    name='password'
+-                    value={values.password}
+-                    error={errors.password}
+-                    autoComplete='new-password'
+-                    onChange={(value) => onChange(
+-                      'password',
+-                      value,
+-                    )}
+-                  />
+-                  <PasswordField
+-                    label={resetPassword.confirmPassword[locale]}
+-                    required
+-                    name='confirmPassword'
+-                    value={values.confirmPassword}
+-                    error={errors.confirmPassword}
+-                    autoComplete='new-password'
+-                    onChange={(value) => onChange(
+-                      'confirmPassword',
+-                      value,
+-                    )}
+-                  />
+-                </>
+-              )}
+-              <SubmitError error={submitError} />
+-              <PrimaryButton
+-                className='mt-4'
+-                type='submit'
+-                title={
+-                  values.mfaCode !== null
+-                    ? resetPassword.reset[locale]
+-                    : resetPassword.send[locale]
+-                }
+-                isLoading={isSubmitting}
+-              />
+-            </section>
+-          </form>
++        )}
++        {step === 3 && (
++          <>
++            <PasswordField
++              label={resetPassword.password[locale]}
++              required
++              name='password'
++              value={values.password}
++              error={errors.password}
++              autoComplete='new-password'
++              onChange={(value) => onChange('password', value)}
++            />
++            <PasswordField
++              label={resetPassword.confirmPassword[locale]}
++              required
++              name='confirmPassword'
++              value={values.confirmPassword}
++              error={errors.confirmPassword}
++              autoComplete='new-password'
++              onChange={(value) => onChange('confirmPassword', value)}
++            />
++          </>
++        )}
++        {step === 2 && resent && <p role='status'>{resetPassword.resent[locale]}</p>}
++        <SubmitError error={submitError} />
++        <PrimaryButton
++          type='submit'
++          title={step === 3 ? resetPassword.reset[locale] : resetPassword.send[locale]}
++          isLoading={isSubmitting || (step === 1 && isSending)}
++          disabled={busy}
++        />
++      </fieldset>
++      {step === 2 && (
++        <div className='reset-actions'>
+           <SecondaryButton
+-            title={resetPassword.backSignIn[locale]}
+-            onClick={() => onSwitchView(View.SignIn)}
++            title={resetPassword.resend[locale]}
++            onClick={onResend}
++            isLoading={isSending}
++            disabled={busy}
+           />
+-        </>
++          <SecondaryButton title={resetPassword.editEmail[locale]} onClick={onBack} disabled={busy} />
++        </div>
+       )}
+-    </>
++      <SecondaryButton
++        title={step === 3 ? resetPassword.backCode[locale] : resetPassword.backSignIn[locale]}
++        onClick={step === 3 ? onBack : () => onSwitchView(View.SignIn)}
++        disabled={busy}
++      />
++    </form>
+   )
+ }
+ 
+diff --git a/server/src/pages/components/vanilla/CodeInput.tsx b/server/src/pages/components/vanilla/CodeInput.tsx
+index a93c9ec..90f1415 100644
+--- a/server/src/pages/components/vanilla/CodeInput.tsx
++++ b/server/src/pages/components/vanilla/CodeInput.tsx
+@@ -164,6 +164,10 @@ const CodeInput = ({
+                   inputRefs.current[index] = el
+                 }
+               }}
++              id={index === 0 ? 'form-code' : undefined}
++              aria-required={required ? 'true' : 'false'}
++              aria-invalid={error ? 'true' : 'false'}
++              aria-describedby={error ? 'error-code' : undefined}
+               value={code[index] || ''}
+               onChange={(e) => handleChange(
+                 e,
+@@ -187,6 +191,7 @@ const CodeInput = ({
+       </section>
+       {error && (
+         <FieldError
++          id='error-code'
+           error={error}
+         />
+       )}
+diff --git a/server/src/pages/hooks/useResetPasswordForm.test.tsx b/server/src/pages/hooks/useResetPasswordForm.test.tsx
+index 3865683..a1f545f 100644
+--- a/server/src/pages/hooks/useResetPasswordForm.test.tsx
++++ b/server/src/pages/hooks/useResetPasswordForm.test.tsx
+@@ -7,7 +7,7 @@ import {
+ } from '@testing-library/react'
+ 
+ import useResetPasswordForm from 'pages/hooks/useResetPasswordForm'
+-import { routeConfig } from 'configs'
++import { messageConfig, routeConfig } from 'configs'
+ 
+ // Mock hooks from hono/jsx
+ vi.mock(
+@@ -215,65 +215,55 @@ test(
+   },
+ )
+ 
+-test(
+-  'handleSubmit sends reset password form when mfaCode is provided',
+-  async () => {
+-    const onSubmitError = vi.fn()
+-    const { result } = renderHook(() =>
+-      useResetPasswordForm({
+-        locale: 'en', onSubmitError,
+-      }))
+-
+-    // Provide valid inputs for both branches.
+-    act(() => {
+-      result.current.handleChange(
+-        'email',
+-        'user@example.com',
+-      )
+-      result.current.handleChange(
+-        'mfaCode',
+-        ['1', '2', '3', '4', '5', '6'],
+-      )
+-      result.current.handleChange(
+-        'password',
+-        'Password1!',
+-      )
+-      result.current.handleChange(
+-        'confirmPassword',
+-        'Password1!',
+-      )
+-    })
+-
+-    const fakeResponse = {
+-      ok: true, json: async () => ({}),
++test('verifies before showing password fields, rechecks expiry, and completes the reset', async () => {
++  const onSubmitError = vi.fn()
++  const { result } = renderHook(() => useResetPasswordForm({ locale: 'en', onSubmitError }))
++  const email = 'user@example.com'
++  const code = '012345'
++  const password = 'Password1!'
++  const submit = () => act(async () => {
++    await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as Event)
++  })
++  const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) } as Response)
++  const invalid = () => fetchSpy.mockResolvedValueOnce(new Response(messageConfig.RequestError.WrongCode, { status: 400 }))
++  try {
++    act(() => result.current.handleChange('email', email))
++    await submit()
++    await submit()
++    expect(fetchSpy).toHaveBeenCalledTimes(1)
++    expect(result.current.errors.mfaCode).toBeTruthy()
++    act(() => result.current.handleChange('mfaCode', code.split('')))
++    invalid()
++    await submit()
++    expect(result.current.verified).toBe(false)
++    expect(result.current.values.mfaCode).toEqual(Array(6).fill(''))
++
++    for (const expired of [true, false]) {
++      act(() => result.current.handleChange('mfaCode', code.split('')))
++      await submit()
++      expect(fetchSpy).toHaveBeenLastCalledWith(routeConfig.IdentityRoute.VerifyResetPasswordCode,
++        expect.objectContaining({ body: JSON.stringify({ email, code }) }))
++      expect(result.current.verified).toBe(true)
++      expect(result.current.errors.password).toBeFalsy()
++      act(() => result.current.handleChange('password', password + 'é'.repeat(32)))
++      await submit()
++      expect(result.current.errors.password).toContain('72 bytes')
++      act(() => result.current.handleChange('password', password))
++      await submit()
++      expect(result.current.errors.confirmPassword).toBeTruthy()
++      act(() => result.current.handleChange('confirmPassword', password))
++      if (expired) invalid()
++      await submit()
++      expect(fetchSpy).toHaveBeenLastCalledWith(routeConfig.IdentityRoute.ResetPassword,
++        expect.objectContaining({ body: JSON.stringify({ email, code, password }) }))
++      expect(result.current.verified).toBe(false)
++      expect(result.current.values.password).toBe('')
++      expect(result.current.success).toBe(!expired)
+     }
+-    const fetchSpy = vi.spyOn(
+-      global,
+-      'fetch',
+-    ).mockResolvedValue(fakeResponse as Response)
+-    const fakeEvent = { preventDefault: vi.fn() } as unknown as Event
+-
+-    await act(async () => {
+-      result.current.handleSubmit(fakeEvent)
+-      await Promise.resolve()
+-    })
+-
+-    expect(fakeEvent.preventDefault).toHaveBeenCalled()
+-    expect(fetchSpy).toHaveBeenCalledWith(
+-      routeConfig.IdentityRoute.ResetPassword,
+-      expect.objectContaining({
+-        method: 'POST',
+-        headers: {
+-          Accept: 'application/json', 'Content-Type': 'application/json',
+-        },
+-        body: expect.any(String),
+-      }),
+-    )
+-    // On a successful submission, success should be set to true.
+-    expect(result.current.success).toBe(true)
++  } finally {
+     fetchSpy.mockRestore()
+-  },
+-)
++  }
++})
+ 
+ test(
+   'handleSubmit blocks submission when validation errors exist',
+diff --git a/server/src/pages/hooks/useResetPasswordForm.tsx b/server/src/pages/hooks/useResetPasswordForm.tsx
+index fb1d85d..53d2027 100644
+--- a/server/src/pages/hooks/useResetPasswordForm.tsx
++++ b/server/src/pages/hooks/useResetPasswordForm.tsx
+@@ -1,5 +1,5 @@
+ import {
+-  useCallback, useMemo, useState,
++  useMemo, useState,
+ } from 'hono/jsx'
+ import {
+   object, array, string,
+@@ -8,13 +8,23 @@ import {
+   codeField, confirmPasswordField, emailField, passwordField, validate,
+ } from 'pages/tools/form'
+ import {
+-  routeConfig, typeConfig,
++  messageConfig, routeConfig, typeConfig,
+ } from 'configs'
+ import { parseResponse } from 'pages/tools/request'
++import { resetPassword } from 'pages/tools/locale'
+ 
+ export interface UseResetPasswordFormProps {
+   locale: typeConfig.Locale;
+-  onSubmitError: (error: string | null) => void;
++  onSubmitError: (error: unknown) => void;
++}
++
++const post = async (route: routeConfig.IdentityRoute, body: object) => {
++  const response = await fetch(route, {
++    method: 'POST',
++    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
++    body: JSON.stringify(body),
++  })
++  return parseResponse(response)
+ }
+ 
+ const useResetPasswordForm = ({
+@@ -29,14 +39,10 @@ const useResetPasswordForm = ({
+   const [password, setPassword] = useState('')
+   const [confirmPassword, setConfirmPassword] = useState('')
+   const [resent, setResent] = useState(false)
++  const [verified, setVerified] = useState(false)
+   const [success, setSuccess] = useState(false)
+ 
+-  const [touched, setTouched] = useState({
+-    email: false,
+-    mfaCode: false,
+-    password: false,
+-    confirmPassword: false,
+-  })
++  const [touched, setTouched] = useState(false)
+ 
+   const values = useMemo(
+     () => ({
+@@ -53,8 +59,11 @@ const useResetPasswordForm = ({
+     mfaCode: mfaCode !== null
+       ? codeField(locale)
+       : array().nullable(),
+-    password: mfaCode !== null ? passwordField(locale) : string(),
+-    confirmPassword: mfaCode !== null
++    password: verified
++      ? passwordField(locale).test('byteLength', resetPassword.tooLong[locale],
++        (value) => new TextEncoder().encode(value).length <= 72)
++      : string(),
++    confirmPassword: verified
+       ? confirmPasswordField(locale)
+       : string(),
+   })
+@@ -67,12 +76,14 @@ const useResetPasswordForm = ({
+   const handleChange = (
+     name: 'email' | 'mfaCode' | 'password' | 'confirmPassword', value: string | string[],
+   ) => {
++    if (isSending || isSubmitting) return
+     onSubmitError(null)
+     switch (name) {
+     case 'email':
+       setEmail(value as string)
+       break
+     case 'mfaCode':
++      setResent(false)
+       setMfaCode(value as string[])
+       break
+     case 'password':
+@@ -84,120 +95,77 @@ const useResetPasswordForm = ({
+     }
+   }
+ 
+-  const handleResend = useCallback(
+-    () => {
+-      setIsSending(true)
+-      fetch(
+-        routeConfig.IdentityRoute.ResetPasswordCode,
+-        {
+-          method: 'POST',
+-          headers: {
+-            Accept: 'application/json',
+-            'Content-Type': 'application/json',
+-          },
+-          body: JSON.stringify({
+-            locale,
+-            email,
+-          }),
+-        },
+-      )
+-        .then(parseResponse)
+-        .then(() => {
+-          setResent(true)
+-        })
+-        .catch((error) => {
+-          onSubmitError(error)
+-        })
+-        .finally(() => {
+-          setIsSending(false)
+-        })
+-    },
+-    [email, locale, onSubmitError],
+-  )
+-
+-  const handleSubmit = useCallback(
+-    (e: Event) => {
+-      e.preventDefault()
+-      setTouched({
+-        email: true,
+-        mfaCode: mfaCode !== null,
+-        password: mfaCode !== null,
+-        confirmPassword: mfaCode !== null,
+-      })
++  const resetStep = (code: string[] | null) => {
++    setMfaCode(code)
++    setVerified(false)
++    setPassword('')
++    setConfirmPassword('')
++    setResent(false)
++    setTouched(false)
++    onSubmitError(null)
++  }
+ 
+-      if (Object.values(errors).some((error) => error !== undefined)) {
+-        return
+-      }
++  const sendCode = async (resend: boolean) => {
++    if (isSending || isSubmitting) return
++    setIsSending(true)
++    onSubmitError(null)
++    setResent(false)
++    try {
++      await post(routeConfig.IdentityRoute.ResetPasswordCode, { locale, email })
++      resetStep(new Array(6).fill(''))
++      setResent(resend)
++    } catch (error) {
++      onSubmitError(error)
++    } finally {
++      setIsSending(false)
++    }
++  }
+ 
+-      setIsSubmitting(true)
++  const handleSubmit = async (e: Event) => {
++    e.preventDefault()
++    if (isSending || isSubmitting) return
++    setTouched(true)
++    if (Object.values(errors).some(Boolean)) return
++    if (!mfaCode) return sendCode(false)
+ 
+-      if (mfaCode === null) {
+-        fetch(
+-          routeConfig.IdentityRoute.ResetPasswordCode,
+-          {
+-            method: 'POST',
+-            headers: {
+-              Accept: 'application/json',
+-              'Content-Type': 'application/json',
+-            },
+-            body: JSON.stringify({
+-              locale,
+-              email,
+-            }),
+-          },
+-        )
+-          .then(parseResponse)
+-          .then(() => {
+-            setMfaCode(new Array(6).fill(''))
+-          })
+-          .catch((error) => {
+-            onSubmitError(error)
+-          })
+-          .finally(() => {
+-            setIsSubmitting(false)
+-          })
++    setIsSubmitting(true)
++    onSubmitError(null)
++    const code = mfaCode.join('')
++    try {
++      if (!verified) {
++        await post(routeConfig.IdentityRoute.VerifyResetPasswordCode, { email, code })
++        setTouched(false)
++        setVerified(true)
+       } else {
+-        fetch(
+-          routeConfig.IdentityRoute.ResetPassword,
+-          {
+-            method: 'POST',
+-            headers: {
+-              Accept: 'application/json',
+-              'Content-Type': 'application/json',
+-            },
+-            body: JSON.stringify({
+-              email,
+-              code: mfaCode.join(''),
+-              password,
+-            }),
+-          },
+-        )
+-          .then(parseResponse)
+-          .then(() => {
+-            setSuccess(true)
+-          })
+-          .catch((error) => {
+-            onSubmitError(error)
+-          })
+-          .finally(() => {
+-            setIsSubmitting(false)
+-          })
++        await post(routeConfig.IdentityRoute.ResetPassword, { email, code, password })
++        resetStep(null)
++        setSuccess(true)
+       }
+-    },
+-    [errors, email, mfaCode, locale, onSubmitError, password],
+-  )
++    } catch (error) {
++      const reason = String(error)
++      if (reason.includes(messageConfig.RequestError.WrongCode) ||
++          reason.includes(messageConfig.RequestError.PasswordResetCodeLocked)) {
++        resetStep(new Array(6).fill(''))
++      }
++      onSubmitError(error)
++    } finally {
++      setIsSubmitting(false)
++    }
++  }
+ 
+   return {
+     values,
+     errors: {
+-      email: touched.email ? errors.email : '',
+-      mfaCode: touched.mfaCode ? errors.mfaCode : '',
+-      password: touched.password ? errors.password : '',
+-      confirmPassword: touched.confirmPassword ? errors.confirmPassword : '',
++      email: touched ? errors.email : '',
++      mfaCode: touched ? errors.mfaCode : '',
++      password: touched ? errors.password : '',
++      confirmPassword: touched ? errors.confirmPassword : '',
+     },
+     handleChange,
+     handleSubmit,
+-    handleResend,
++    handleResend: () => sendCode(true),
++    handleBack: () => resetStep(verified ? new Array(6).fill('') : null),
++    verified,
+     resent,
+     success,
+     isSubmitting,
+diff --git a/server/src/pages/tools/locale.ts b/server/src/pages/tools/locale.ts
+index a736781..5bc7650 100644
+--- a/server/src/pages/tools/locale.ts
++++ b/server/src/pages/tools/locale.ts
+@@ -436,8 +436,48 @@ export const resetPassword = Object.freeze({
+     fr: 'Réinitialiser votre mot de passe',
+     zh: '重置您的密码',
+   },
++  step: {
++    en: 'Step {{step}} of 3',
++    fr: 'Étape {{step}} sur 3',
++    zh: '第 {{step}} 步，共 3 步',
++  },
++  codeTitle: {
++    en: 'Check your email',
++    fr: 'Consultez vos e-mails',
++    zh: '查看您的邮箱',
++  },
++  codeDesc: {
++    en: 'Enter the six-digit code sent to {{email}}.',
++    fr: 'Saisissez le code à six chiffres envoyé à {{email}}.',
++    zh: '请输入发送到 {{email}} 的六位验证码。',
++  },
++  passwordTitle: {
++    en: 'Choose a password',
++    fr: 'Choisissez un mot de passe',
++    zh: '设置新密码',
++  },
++  tooLong: {
++    en: 'Choose a shorter password (up to 72 bytes).',
++    fr: 'Choisissez un mot de passe plus court (72 octets maximum).',
++    zh: '请使用更短的密码（最多 72 字节）。',
++  },
++  passwordHint: {
++    en: 'Use at least 8 characters, including uppercase and lowercase letters, a number, and a symbol.',
++    fr: 'Utilisez au moins 8 caractères, dont une majuscule, une minuscule, un chiffre et un symbole.',
++    zh: '使用至少 8 个字符，包含大小写字母、数字和符号。',
++  },
++  editEmail: {
++    en: 'Change email',
++    fr: 'Modifier l’adresse',
++    zh: '更改邮箱',
++  },
++  backCode: {
++    en: 'Back to code',
++    fr: 'Retour au code',
++    zh: '返回验证码',
++  },
+   success: {
+-    en: 'Password reset successful!',
++    en: 'Password updated',
+     fr: 'Réinitialisation du mot de passe réussie !',
+     zh: '密码重置成功！',
+   },
+@@ -452,43 +492,43 @@ export const resetPassword = Object.freeze({
+     zh: '返回登录',
+   },
+   desc: {
+-    en: 'Enter your email address, we will send you a reset code by email',
++    en: 'We’ll email you a six-digit reset code.',
+     fr: 'Entrez votre adresse e-mail, nous vous enverrons un code de réinitialisation par e-mail.',
+     zh: '输入您的邮箱地址，我们将通过邮箱发送重置码',
+   },
+   email: {
+-    en: 'Email Address',
++    en: 'Email address',
+     fr: 'Adresse e-mail',
+     zh: '邮箱地址',
+   },
+   code: {
+-    en: 'Code',
++    en: 'Reset code',
+     fr: 'Code',
+     zh: '重置码',
+   },
+   password: {
+-    en: 'Password',
+-    fr: 'Mot de passe',
+-    zh: '密码',
++    en: 'New password',
++    fr: 'Nouveau mot de passe',
++    zh: '新密码',
+   },
+   confirmPassword: {
+-    en: 'Confirm Password',
++    en: 'Confirm new password',
+     fr: 'Confirmer le mot de passe',
+     zh: '确认密码',
+   },
+   send: {
+-    en: 'Send',
+-    fr: 'Envoyer',
+-    zh: '发送',
++    en: 'Next',
++    fr: 'Suivant',
++    zh: '下一步',
+   },
+   reset: {
+-    en: 'Reset',
++    en: 'Reset password',
+     fr: 'Réinitialiser',
+     zh: '重置',
+   },
+   resend: {
+-    en: 'Resend a new code',
+-    fr: 'Renvoyer un nouveau code',
++    en: 'Resend code',
++    fr: 'Renvoyer le code',
+     zh: '重新发送验证码',
+   },
+   resent: {
+diff --git a/server/src/pages/views/ResetPassword.tsx b/server/src/pages/views/ResetPassword.tsx
+index 27e956f..fd8946e 100644
+--- a/server/src/pages/views/ResetPassword.tsx
++++ b/server/src/pages/views/ResetPassword.tsx
+@@ -26,6 +26,8 @@ const ResetPassword = ({
+     handleChange,
+     handleSubmit,
+     handleResend,
++    handleBack,
++    verified,
+     resent,
+     success,
+     isSubmitting,
+@@ -46,6 +48,8 @@ const ResetPassword = ({
+       errors={errors}
+       onChange={handleChange}
+       onResend={handleResend}
++      onBack={handleBack}
++      verified={verified}
+       resent={resent}
+       isSubmitting={isSubmitting}
+       isSending={isSending}
+diff --git a/server/src/routes/identity.tsx b/server/src/routes/identity.tsx
+index afd7f33..eea191a 100644
+--- a/server/src/routes/identity.tsx
++++ b/server/src/routes/identity.tsx
+@@ -413,6 +413,13 @@ identityRoutes.post(
+   identityHandler.postResetPasswordCode,
+ )
+ 
++identityRoutes.post(
++  routeConfig.IdentityRoute.VerifyResetPasswordCode,
++  setupMiddleware.validOrigin,
++  configMiddleware.enablePasswordReset,
++  identityHandler.postVerifyResetPasswordCode,
++)
++
+ identityRoutes.post(
+   routeConfig.IdentityRoute.ResetPassword,
+   setupMiddleware.validOrigin,
+diff --git a/server/src/services/user.ts b/server/src/services/user.ts
+index b6d36b4..fd4685e 100644
+--- a/server/src/services/user.ts
++++ b/server/src/services/user.ts
+@@ -1058,29 +1058,18 @@ export const sendPasswordReset = async (
+   return true
+ }
+ 
+-export const resetUserPassword = async (
++// Both steps check the current code and share the same attempt limits. Only
++// committing the password consumes it, so expiry and resends still take effect.
++export const verifyUserPasswordResetCode = async (
+   c: Context<typeConfig.Context>,
+-  bodyDto: identityDto.PostResetPasswordDto,
+-): Promise<true> => {
++  bodyDto: identityDto.PostVerifyResetPasswordCodeDto,
++) => {
+   const user = await userModel.getNormalUserByEmail(
+     c.env.DB,
+     bodyDto.email,
+   )
+-  if (!user || !user.password) {
+-    loggerUtil.triggerLogger(
+-      c,
+-      loggerUtil.LoggerLevel.Warn,
+-      messageConfig.RequestError.NoUser,
+-    )
+-    throw new errorConfig.NotFound(messageConfig.RequestError.NoUser)
+-  }
+-  if (!user.isActive) {
+-    loggerUtil.triggerLogger(
+-      c,
+-      loggerUtil.LoggerLevel.Warn,
+-      messageConfig.RequestError.UserDisabled,
+-    )
+-    throw new errorConfig.Forbidden(messageConfig.RequestError.UserDisabled)
++  if (!user?.isActive || !user.password) {
++    throw new errorConfig.Forbidden(messageConfig.RequestError.WrongCode)
+   }
+ 
+   const { PASSWORD_RESET_CODE_THRESHOLD: failedPasswordResetCodeAttemptThreshold } = env(c)
+@@ -1138,6 +1127,15 @@ export const resetUserPassword = async (
+     )
+   }
+ 
++  return { ...user, password: user.password }
++}
++
++export const resetUserPassword = async (
++  c: Context<typeConfig.Context>,
++  bodyDto: identityDto.PostResetPasswordDto,
++): Promise<string> => {
++  const user = await verifyUserPasswordResetCode(c, bodyDto)
++
+   const isSame = cryptoUtil.bcryptCompare(
+     bodyDto.password,
+     user.password,
+@@ -1153,11 +1151,10 @@ export const resetUserPassword = async (
+ 
+   const password = await cryptoUtil.bcryptText(bodyDto.password)
+ 
+-  await userModel.update(
+-    c.env.DB,
+-    user.id,
+-    { password },
++  const changed = await userModel.updateCredentials(
++    c.env.DB, user, bodyDto.email, password,
+   )
++  if (!changed) throw new errorConfig.Forbidden(messageConfig.RequestError.WrongCode)
+ 
+   await kvService.deletePasswordResetCode(
+     c.env.KV,
+@@ -1169,7 +1166,7 @@ export const resetUserPassword = async (
+     user.id,
+   )
+ 
+-  return true
++  return user.authId
+ }
+ 
+ export const changeUserPassword = async (

@@ -57,7 +57,7 @@ Approve the reassignment of **finance.phooey.foo** from `phooey-finance` to `pho
 
 ### Account security
 
-After signing in, open **Your Phooey account → Sign-in and security**. Link another Google, Apple, or verified email/password login from the existing account to keep the same subscription. Register a primary passkey there for future sign-ins.
+After signing in, go to **Settings → Manage account → Social accounts** in Finance to link or unlink Google or Apple on the same subscription. Under **Profile and sign-in**, select **Set** beside **Password** to add an email login, or open **Sign-in and security** to register a primary passkey.
 
 Two-factor authentication is optional. An authenticator app works after any primary login, including passkey. A user may enroll security keys or passkeys as second factors when their account has no primary passkeys. If both second-factor methods are enabled, either completes sign-in. Changes to factor enrollment sign out existing sessions.
 
