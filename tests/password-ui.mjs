@@ -20,6 +20,7 @@ const mf = new Miniflare(
     queueProducers: { JOBS: "jobs" },
     bindings: {
       ADMIN_USERNAME: "test-admin",
+      SOURCE_URL: "https://github.com/benf2004/phooey-finance",
       ADMIN_PASSWORD_HASH: await hash("test-only original password", 4),
       ENCRYPTION_KEY: randomBytes(32).toString("base64"),
     },
@@ -105,6 +106,11 @@ try {
   await expect(page.getByRole("heading", { name: "Bank connection" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI & MCP access" })).toBeVisible();
   await expect(page.getByLabel("Display name", { exact: true })).toBeHidden();
+  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Spending Trends", exact: true })).toBeVisible();
+  await expect(page.locator(".fd-grid table").first()).toBeVisible();
+  await page.goBack();
+  await expect(connectionsTab).toHaveAttribute("aria-selected", "true");
   await page.screenshot({ path: "/tmp/phooey-settings-connections.png", animations: "disabled" });
   await page.getByRole("button", { name: "Create access token", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel("Connection name")).toHaveValue("Personal assistant");
@@ -162,7 +168,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByText("About phooey! finance", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Download source", exact: true })).toHaveAttribute("href", "/source.tar.gz");
-  await expect(page.getByRole("link", { name: "View source & deployment guide" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View source & deployment guide" })).toHaveAttribute("href", "https://github.com/benf2004/phooey-finance");
   await expect(page.getByRole("link", { name: "License", exact: true })).toHaveAttribute("href", "/LICENSE.txt");
   await page.getByText("About phooey! finance", { exact: true }).click();
   const displayName = page.getByLabel("Display name", { exact: true });
@@ -284,6 +290,7 @@ try {
   await appearanceTab.click();
   const colorChoice = page.getByLabel("Negative amount color");
   const showMinus = page.getByLabel("Show minus sign for negative amounts");
+  const normalLightColor = await page.locator("body").evaluate((element) => getComputedStyle(element).color);
   const preview = page.getByRole("group", { name: "Transaction amount preview" });
   await expect(colorChoice).toHaveValue("normal");
   await expect(showMinus).toBeChecked();
@@ -294,7 +301,7 @@ try {
       const expectedText = showSign ? "-$123.45" : "$123.45";
       await expect(preview.locator('.transaction-amount > span[aria-hidden="true"]')).toHaveText(expectedText);
       await expect(preview.locator(".transaction-amount-accessible")).toHaveText("Outgoing, -$123.45");
-      await expect(preview.locator(".transaction-amount")).toHaveCSS("color", color === "red" ? "rgb(175, 73, 64)" : "rgb(32, 37, 43)");
+      await expect(preview.locator(".transaction-amount")).toHaveCSS("color", color === "red" ? "rgb(175, 73, 64)" : normalLightColor);
       await expect(page.getByRole("button", { name: "Save appearance" })).toHaveCount(0);
       await expect(page.getByRole("status")).toHaveText("Appearance saved.");
       await page.reload();
@@ -305,7 +312,7 @@ try {
       const outgoing = page.getByRole("row").filter({ hasText: "Synthetic outgoing appearance" });
       const incoming = page.getByRole("row").filter({ hasText: "Synthetic incoming appearance" });
       await expect(outgoing.locator('.transaction-amount > span[aria-hidden="true"]')).toHaveText(expectedText);
-      await expect(outgoing.locator(".transaction-amount")).toHaveCSS("color", color === "red" ? "rgb(175, 73, 64)" : "rgb(32, 37, 43)");
+      await expect(outgoing.locator(".transaction-amount")).toHaveCSS("color", color === "red" ? "rgb(175, 73, 64)" : normalLightColor);
       await expect(incoming.locator('.transaction-amount > span[aria-hidden="true"]')).toHaveText("+$25.00");
       await page.getByRole("link", { name: "test-admin account settings" }).click();
       await appearanceTab.click();
@@ -340,7 +347,7 @@ try {
     { negativeAmountColor: "red", showNegativeSign: false },
     { negativeAmountColor: "normal", showNegativeSign: true },
   ]);
-  await expect(rapidRow.locator(".transaction-amount")).toHaveCSS("color", "rgb(32, 37, 43)");
+  await expect(rapidRow.locator(".transaction-amount")).toHaveCSS("color", normalLightColor);
   await expect(rapidRow.locator('.transaction-amount > span[aria-hidden="true"]')).toHaveText("-$123.45");
   releaseSecond();
   await expect.poll(async () => (await (await page.request.get(url + "/api/session")).json()).transactionAppearance)
