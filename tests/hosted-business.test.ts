@@ -23,6 +23,7 @@ let subscribed = true,
 
   identityVerified = true,
   paymentCalls = 0;
+let checkoutMetadata: { offer: string | null; price: string | null };
 let control: DB,
   ledger: DB,
   portalWorker: Miniflare,
@@ -47,7 +48,7 @@ function config(slot?: string): V4WorkerOptions {
       IDENTITY_SECRET: "secret",
       GOOGLE_CLIENT: "client",
       GOOGLE_SECRET: "secret",
-      STRIPE_PRICE: "price_29",
+      STRIPE_PRICE: "price_19",
       STRIPE_SECRET: "test",
       STRIPE_WEBHOOK_SECRET: "whsec_test",
       ENCRYPTION_KEY: randomBytes(32).toString("base64"),
@@ -71,17 +72,24 @@ function config(slot?: string): V4WorkerOptions {
           return Response.json({
             active: true,
             currency: "usd",
-            unit_amount: 2900,
+            unit_amount: 1900,
             recurring: { interval: "year", interval_count: 1 },
           });
         if (p === "/v1/customers") return Response.json({ id: "cus_a" });
         if (p.includes("/checkout/sessions")) {
-          if (req.method === "POST") paymentCalls++;
+          if (req.method === "POST") {
+            paymentCalls++;
+            const form = new URLSearchParams(await req.text());
+            checkoutMetadata = {
+              offer: form.get("metadata[offer]"),
+              price: form.get("metadata[price]"),
+            };
+          }
           return Response.json({
             id: "cs_a",
             url: "https://checkout.stripe.test/session",
             status: "open",
-            metadata: { offer: "finance-14-days" },
+            metadata: checkoutMetadata,
           });
         }
         if (p.includes("/subscriptions/"))
@@ -91,7 +99,7 @@ function config(slot?: string): V4WorkerOptions {
             status: subscribed ? "active" : "canceled",
             ended_at: subscribed ? null : timestamp() - 1,
             current_period_end: yearsEnd,
-            items: { data: [{ price: { id: "price_29" } }] },
+            items: { data: [{ price: { id: "price_19" } }] },
           });
       }
       throw Error("Unexpected external request " + u.host + p);

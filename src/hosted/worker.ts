@@ -33,6 +33,7 @@ import { invoiceDomain, invoiceHandoff, invoiceOrigin } from "./invoicer-domain"
 import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
 import { checkout, billingPortal, webhook, refreshCheckout, eligibleForTrial } from "./billing";
+import { annualPriceUsd } from "./pricing";
 import { operationalAlert } from "./operations";
 
 
@@ -75,6 +76,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (isPortal && env.INVOICER_MARKETING_ORIGIN === url.origin) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", {status:405});
     if (p === "/") return env.ASSETS.fetch(new Request(new URL("/business/invoicer/",url),req));
+    if (/^\/(?:business\/)?pricing(?:\/index\.html)?\/?$/.test(p))
+      return redirect("/" + url.search + "#pricing");
     if (p.startsWith("/business/")) return env.ASSETS.fetch(req);
     return new Response("Not found",{status:404});
   }
@@ -298,7 +301,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         await refreshCheckout(env, c);
         return redirect("/cloud/account");
       }
-      const inTrial = active(c) && c.trial_ends_at > now();
+      const inTrial = !c.is_admin && !c.complimentary && active(c) && c.trial_ends_at > now();
       const status = c.is_admin ? "Administrator · Full access included" : c.complimentary ? "Complimentary account" : inTrial ? "Free trial through " + new Date(c.trial_ends_at * 1000).toISOString().slice(0, 10) : active(c)
         ? "Active through " +
           new Date(c.paid_until * 1000).toISOString().slice(0, 10)
@@ -313,9 +316,10 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
             : "") +
           (!active(c)
             ? (eligibleForTrial(c)
-              ? '<p>Try Finance and Invoicer free for 14 days. Add a card at checkout. Cancel in Manage billing before your trial ends to avoid the $29 annual charge.</p>' + form("/cloud/checkout", "Start my 14-day free trial")
-              : '<p>Finance and Invoicer cost $29/year. Optional bank syncing is billed separately.</p>' + form("/cloud/checkout", "Continue to billing"))
+              ? `<p>Try Finance and Invoicer without a card. Add a payment method to continue for $${annualPriceUsd}/year after the trial.</p>` + form("/cloud/checkout", "Start my 14-day free trial")
+              : `<p>Finance and Invoicer cost $${annualPriceUsd}/year. Optional bank syncing is billed separately.</p>` + form("/cloud/checkout", "Continue to billing"))
             : "") +
+          (inTrial ? "<p>Use Manage billing to add a card or cancel. Without a payment method, your subscription ends automatically after the trial.</p>" : "") +
           (c.stripe_customer ? form("/cloud/billing", "Manage billing") : "") +
           (env.MELODY ? '<p><a href="/cloud/security">Sign-in and security</a></p>' : "") +
           (c.is_admin ? '<p><a href="/admin">Manage hosted accounts</a></p>' : "") +

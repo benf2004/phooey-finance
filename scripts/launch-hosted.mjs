@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { annualPriceUsd, isAnnualPrice } from "../src/hosted/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = join(root, ".private/launch");
@@ -182,6 +183,9 @@ async function main() {
   await writePrivate(cfg("portal-secrets"), { ...portalSecrets, ENCRYPTION_KEY });
   if (mode === "cutover" && m.melodyClient !== "phooey-finance")
     throw Error("Deploy the Melody-backed bundle before moving the app domain.");
+  // Renewals and cancellations can still arrive for subscriptions on older prices.
+  if (m.stripePrice && m.stripePrice !== p.stripePrice)
+    m.previousStripePrices = [...new Set([...(m.previousStripePrices ?? []), m.stripePrice])];
   Object.assign(m, {
     melodyClient: "phooey-finance",
     factorEncryptionConfigured: true,
@@ -207,15 +211,8 @@ async function main() {
   );
   if (!price.ok) throw Error("Stripe could not verify the configured price.");
   const item = await price.json();
-  if (
-    !item.active ||
-    !item.livemode ||
-    item.currency !== "usd" ||
-    item.unit_amount !== 2900 ||
-    item.recurring?.interval !== "year" ||
-    item.recurring.interval_count !== 1
-  )
-    throw Error("The live bundle requires an active USD 29.00 annual price.");
+  if (!item.livemode || !isAnnualPrice(item))
+    throw Error(`The live bundle requires an active USD ${annualPriceUsd}.00 annual price.`);
   for (const slot of m.slots) {
     const prefix = "phooey-hosted-" + slot.id;
     if (!bound(prefix + "-ledger", slot.databaseId))

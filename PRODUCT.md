@@ -15,7 +15,7 @@ Solopreneurs who invoice clients, categorize transactions, and review business p
 Answer how the business is doing for a selected period and turn completed work into an invoice.
 
 ## Positioning
-A $29 annual hosted workspace for bookkeeping and invoicing. Self-hosted editions are available under AGPL-3.0-only. Optional bank syncing is a separate service.
+A $19 annual hosted workspace for bookkeeping and invoicing. Self-hosted editions are available under AGPL-3.0-only. Optional bank syncing is a separate service.
 
 ## Operating Context
 Review the business on a desktop or phone. Draft privately, then issue and share an invoice deliberately. Manual entry and CSV import work without a bank subscription.

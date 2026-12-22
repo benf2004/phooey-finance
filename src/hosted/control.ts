@@ -26,6 +26,7 @@ export type HostedEnv = AppEnv & {
   STRIPE_SECRET: string;
   STRIPE_WEBHOOK_SECRET: string;
   STRIPE_PRICE: string;
+  STRIPE_PREVIOUS_PRICES?: string;
   SUPPORT_EMAIL: string;
   OPS_ALERT_URL?: string;
   STRIPE_AUTOMATIC_TAX?: string;

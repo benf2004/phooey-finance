@@ -49,6 +49,7 @@ Object.assign(base.vars, {
   IDENTITY_ORIGIN: m.identityOrigin ? origin(m.identityOrigin) : "",
   IDENTITY_CLIENT: m.identityClient,
   STRIPE_PRICE: m.stripePrice,
+  STRIPE_PREVIOUS_PRICES: (m.previousStripePrices ?? []).join(","),
   SUPPORT_EMAIL: m.supportEmail || "",
 });
 base.vars.STRIPE_AUTOMATIC_TAX = m.automaticTax === true ? "true" : "false";

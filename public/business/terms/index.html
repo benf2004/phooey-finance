@@ -16,12 +16,13 @@
     <link rel="icon" href="/business/assets/icon.svg" />
     <link rel="stylesheet" href="/business/brand.css" />
   </head>
-  <body>
+  <body class="reading-page">
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header>
-      <a href="/business/"><img src="/business/assets/wordmark.svg" alt="phooey! finance"></a>
+      <a class="finance-wordmark" href="/business/"><img src="/business/assets/phooey.svg" alt="phooey!"> finance</a>
       <nav aria-label="Main navigation"><a href="/dashboard-preview">Dashboard preview</a><a href="/business/pricing/">Pricing</a><a href="/dashboard">Open dashboard</a></nav>
     </header>
-    <main>
+    <main id="main-content" tabindex="-1">
       <section class="intro">
         <h1>Subscription terms</h1>
         <p>
@@ -32,8 +33,14 @@
       <section class="band">
         <h2>Payment and renewal</h2>
         <p>
-          New subscribers receive a 14-day free trial starting at checkout. A card is required. Cancel in Manage billing before the trial ends to avoid the first charge. After the trial, the subscription costs US $29 per year before applicable taxes. Stripe
-          processes annual renewals. Cancel from Manage billing before renewal.
+          New subscribers can start a 14-day free trial at checkout without a card.
+          If you don’t add a payment method, your subscription ends automatically
+          when the trial ends.
+        </p>
+        <p>
+          If you add a payment method, Stripe charges US $19 plus applicable taxes
+          at the end of the trial and every year after that. To avoid the next
+          charge, cancel in Manage billing before the trial ends or before renewal.
           Optional SimpleFIN service is billed separately and can be cancelled
           through SimpleFIN.
         </p>

@@ -1,5 +1,6 @@
 import { assert, id, now, readText } from "../server/util";
 import { portal, reserve, type Customer, type HostedEnv } from "./control";
+import { annualPriceUsd, isAnnualPrice } from "./pricing";
 
 async function stripe(
   env: HostedEnv,
@@ -28,7 +29,9 @@ async function stripe(
 }
 export const eligibleForTrial = (c: Customer) =>
   !c.subscription && !c.paid_until && !c.trial_ends_at;
-const trialOffer = "finance-14-days";
+// Version both reusable sessions and Stripe retries when trial terms change.
+const checkoutOffer = (c: Customer) =>
+  eligibleForTrial(c) ? "finance-14-days-no-card" : undefined;
 
 export async function refreshCheckout(env: HostedEnv, c: Customer) {
   if (!c.checkout_id || !c.stripe_customer) return;
@@ -61,13 +64,9 @@ export async function checkout(env: HostedEnv, c: Customer) {
     "prices/" + encodeURIComponent(env.STRIPE_PRICE),
   );
   assert(
-    price.active &&
-      price.currency === "usd" &&
-      price.unit_amount === 2900 &&
-      price.recurring?.interval === "year" &&
-      price.recurring?.interval_count === 1,
+    isAnnualPrice(price),
     503,
-    "The $29 annual price is unavailable.",
+    `The $${annualPriceUsd} annual price is unavailable.`,
   );
   await reserve(env, c.id);
   if (!c.stripe_customer) {
@@ -92,9 +91,12 @@ export async function checkout(env: HostedEnv, c: Customer) {
       "checkout/sessions/" + encodeURIComponent(c.checkout_id),
     );
     if (prior.status === "open") {
-      if (eligibleForTrial(c) === (prior.metadata?.offer === trialOffer))
+      if (
+        prior.metadata?.price === env.STRIPE_PRICE &&
+        prior.metadata.offer === checkoutOffer(c)
+      )
         return prior.url as string;
-      // Replace pre-launch checkout links that would bill a new subscriber immediately.
+      // Replace links issued under a different price or trial offer.
       await stripe(
         env,
         "checkout/sessions/" + encodeURIComponent(c.checkout_id) + "/expire",
@@ -123,16 +125,19 @@ export async function checkout(env: HostedEnv, c: Customer) {
     .bind(id(), c.id, now())
     .first<Customer>();
   assert(attempt, 409, "The subscription has changed. Refresh your account.");
+  const offer = checkoutOffer(attempt);
   const session = await stripe(
     env,
     "checkout/sessions",
     {
       mode: "subscription",
-      ...(eligibleForTrial(attempt)
+      ...(offer
         ? {
             "subscription_data[trial_period_days]": "14",
-            "metadata[offer]": trialOffer,
-            payment_method_collection: "always",
+            "subscription_data[trial_settings][end_behavior][missing_payment_method]":
+              "cancel",
+            "metadata[offer]": offer,
+            payment_method_collection: "if_required",
           }
         : {}),
       "payment_method_types[0]": "card",
@@ -142,13 +147,14 @@ export async function checkout(env: HostedEnv, c: Customer) {
         ? { "customer_update[address]": "auto" }
         : {}),
       customer: c.stripe_customer!,
+      "metadata[price]": env.STRIPE_PRICE,
       "line_items[0][price]": env.STRIPE_PRICE,
       "line_items[0][quantity]": "1",
       success_url: portal(env) + "/cloud/account?checkout=complete",
       cancel_url: portal(env) + "/cloud/account",
     },
-    (eligibleForTrial(attempt) ? "trial-checkout-" : "checkout-") +
-      attempt.checkout_attempt,
+    (offer ? offer + "-" : "") +
+      "checkout-" + attempt.checkout_attempt + "-" + env.STRIPE_PRICE,
   );
   await env.CONTROL.prepare(
     "UPDATE customers SET checkout_id=? WHERE id=? AND checkout_attempt=?",
@@ -184,7 +190,10 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
       encodeURIComponent(subscriptionId) +
       "?expand[]=latest_invoice",
   );
-  if (!sub.items?.data.some((item: any) => item.price.id === env.STRIPE_PRICE))
+  const previousPrices = env.STRIPE_PREVIOUS_PRICES?.split(",") ?? [];
+  if (!sub.items?.data.some((item: any) =>
+    item.price.id === env.STRIPE_PRICE || previousPrices.includes(item.price.id),
+  ))
     return;
   if (
     customer.subscription &&

@@ -14,4 +14,4 @@ SELECT substr(paid,1,7) AS cohort,COUNT(*) AS paid_customers,
   SUM(CASE WHEN paid<=date('now','-30 days') THEN 1 ELSE 0 END) AS eligible_30d,
   SUM(CASE WHEN paid<=date('now','-30 days') THEN returned ELSE 0 END) AS returned_30d
 FROM outcomes GROUP BY cohort ORDER BY cohort;
-SELECT COUNT(*) AS active_subscribers, COUNT(*)*29 AS gross_annual_recurring_usd FROM customers WHERE paid_until>unixepoch();
+SELECT COUNT(*) AS active_subscribers, COUNT(*)*19 AS gross_annual_recurring_usd FROM customers WHERE paid_until>unixepoch();

@@ -16,7 +16,7 @@ Start in Stripe test mode and a dedicated Cloudflare environment. Use Node 24.11
 
 1. Create the commercial D1 database named phooey-hosted-control. For each beta slot such as beta01, create D1 phooey-hosted-beta01-ledger, private R2 bucket phooey-hosted-beta01-files, and Queue phooey-hosted-beta01-jobs. Use verified custom hostnames distinct from the existing personal domain.
 2. Deploy the dedicated Melody Auth Worker using the production quickstart. The portal reaches it through the MELODY service binding. Only the Finance app domain serves its sign-in UI. The portal completes the PKCE exchange through the private binding.
-3. Create a Stripe recurring USD $29.00 annual price. Enable the customer portal with cancellation at period end. For Stripe Tax, configure registrations and product tax codes, then set automaticTax to true in the private manifest. Configure Stripe branding, business identity, receipt email, taxes that apply to the business, and support details. The bank service has no Stripe price in Phooey.
+3. Create a Stripe recurring USD $19.00 annual price. Enable payment method updates and cancellation at period end in the customer portal. For Stripe Tax, configure registrations and product tax codes, then set automaticTax to true in the private manifest. Configure Stripe branding, business identity, receipt email, taxes that apply to the business, and support details. The bank service has no Stripe price in Phooey.
 4. Create a new Invoicer D1 database for each slot. Build its private Worker assets with npm ci and npm run build:hosted inside invoicer. The ordinary npm run build there produces the standalone self-hosted edition.
 5. Create a private resource manifest as below, then run npm run hosted:configure -- .private/hosted-resources.json. Generated configs contain resource IDs, origins, and public client IDs. Install runtime secrets separately.
 
@@ -51,6 +51,7 @@ Point the Stripe webhook at `https://finance.phooey.foo/cloud/webhook` for check
 
 ## Release rehearsal
 
+- Start a 14-day trial without a card. Verify that it ends without a charge and the account can subscribe later without a second trial. On another trial, add a test card through **Manage billing** and verify the $19 annual term starts after payment.
 - Use two separate customer identities and independent provisioned slots. Check dashboard, workbook, attachments, exports, MCP tokens, background jobs, Google revocation, and subscription expiry. Complete a Stripe test renewal and cancellation. Verify support email delivery and provider-hosted recovery/passkey flows.
 - Compare ledger totals, refunds, splits, excluded personal allocations, transfers, and quarterly estimates with the workbook. Try sorting, pasting, disconnecting Google, denying consent, and saving an obsolete revision. Check Apps Script quotas and try a 5,000-row institution export with realistic notes.
 - Restore a staging workspace to a fresh ledger from its database backup and copy its private file bucket to a new private bucket. Restore its encryption key in protected configuration. Compare account totals, receipt bytes, and the tax profile before reconnecting providers. Use a separate staging control database and disable schedules during the rehearsal. A JSON export covers supported ledger records and excludes attachment binaries and provider credentials.

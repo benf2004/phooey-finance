@@ -562,7 +562,10 @@ describe("subscriber workspace", () => {
       expect(response.headers.get("set-cookie")).toBeTruthy();
     }
   });
-  it("replaces legacy Checkout, grants the trial immediately, and requires payment for the following year", async () => {
+  it.each([
+    { stale: "old price", offer: "finance-14-days-no-card", price: "price_old" },
+    { stale: "card requirement", offer: "finance-14-days", price: "price_year" },
+  ])("replaces Checkout with an obsolete $stale, grants a card-free trial and requires payment for the year", async ({ offer, price }) => {
     const { env, db, request } = fixture();
     env.STRIPE_SECRET = "test";
     env.STRIPE_PRICE = "price_year";
@@ -586,6 +589,7 @@ describe("subscriber workspace", () => {
     const trialEnd = Math.floor(Date.now() / 1000) + 14 * 86400;
     const yearEnd = trialEnd + 365 * 86400;
     const forms: URLSearchParams[] = [];
+    let unitAmount = 2000;
     let expired = false;
     let complete = false;
     let status = "trialing";
@@ -595,15 +599,19 @@ describe("subscriber workspace", () => {
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (input, init) => {
         const path = new URL(String(input)).pathname;
-        if (path === "/v1/prices/price_year")
+        if (path === "/v1/prices/" + env.STRIPE_PRICE)
           return Response.json({
             active: true,
             currency: "usd",
-            unit_amount: 2900,
+            unit_amount: unitAmount,
             recurring: { interval: "year", interval_count: 1 },
           });
         if (path === "/v1/checkout/sessions/cs_old")
-          return Response.json({ status: "open" });
+          return Response.json({
+            status: "open",
+            metadata: { offer, price },
+            url: "https://checkout.example/old",
+          });
         if (path === "/v1/checkout/sessions/cs_old/expire") {
           expired = true;
           return Response.json({ status: "expired" });
@@ -618,7 +626,10 @@ describe("subscriber workspace", () => {
         if (path === "/v1/checkout/sessions/cs_trial")
           return Response.json({
             status: complete ? "complete" : "open",
-            metadata: { offer: "finance-14-days" },
+            metadata: {
+              offer: forms[0].get("metadata[offer]"),
+              price: forms[0].get("metadata[price]"),
+            },
             url: "https://checkout.example/trial",
             customer: "cus_owner",
             subscription: "sub_owner",
@@ -628,6 +639,7 @@ describe("subscriber workspace", () => {
             id: "sub_owner",
             customer: "cus_owner",
             status,
+            ended_at: status === "canceled" ? trialEnd : null,
             trial_end: trialEnd,
             current_period_end: yearEnd,
             items: { data: [{ price: { id: "price_year" } }] },
@@ -639,7 +651,13 @@ describe("subscriber workspace", () => {
         throw Error("Unexpected Stripe request " + path);
       });
     try {
-      expect(await account()).toContain("Start my 14-day free trial");
+      const signup = await account();
+      expect(signup).toContain("Start my 14-day free trial");
+      expect(signup).toContain("without a card");
+      expect(signup).toContain("$19/year");
+      expect((await start()).status).toBe(503);
+      expect(forms).toHaveLength(0);
+      unitAmount = 1900;
       for (let i = 0; i < 2; i++)
         expect((await start()).headers.get("location")).toBe(
           "https://checkout.example/trial",
@@ -647,7 +665,8 @@ describe("subscriber workspace", () => {
       expect(expired).toBe(true);
       expect(forms).toHaveLength(1);
       expect(forms[0].get("subscription_data[trial_period_days]")).toBe("14");
-      expect(forms[0].get("payment_method_collection")).toBe("always");
+      expect(forms[0].get("payment_method_collection")).toBe("if_required");
+      expect(forms[0].get("subscription_data[trial_settings][end_behavior][missing_payment_method]")).toBe("cancel");
       expect(forms[0].get("line_items[0][price]")).toBe("price_year");
       expect(forms[0].get("success_url")).toBe(
         app + "/cloud/account?checkout=complete",
@@ -655,7 +674,10 @@ describe("subscriber workspace", () => {
       complete = true;
       expect((await sync()).headers.get("location")).toBe("/cloud/account");
       expect(owner().paid_until).toBe(trialEnd);
-      expect(await account()).toContain("Free trial through");
+      const trial = await account();
+      expect(trial).toContain("Free trial through");
+      expect(trial).toContain("Manage billing");
+      expect(trial).toContain("subscription ends automatically");
       expect(
         (await request(app + "/cloud/open", { headers })).headers.get(
           "location",
@@ -674,18 +696,75 @@ describe("subscriber workspace", () => {
       invoiceReason = "subscription_create";
       await refreshCheckout(env, owner());
       expect(owner().paid_until).toBe(trialEnd);
+      // After a price change the original subscription still receives billing events.
+      env.STRIPE_PREVIOUS_PRICES = env.STRIPE_PRICE;
+      env.STRIPE_PRICE = "price_next";
       invoiceReason = "subscription_cycle";
       await refreshCheckout(env, owner());
       expect(owner().paid_until).toBe(yearEnd);
       expect(paid()).toBe(1);
       status = "canceled";
+      await refreshCheckout(env, owner());
+      expect(owner().paid_until).toBe(trialEnd);
       db.raw.exec(
         "UPDATE customers SET paid_until=0, checkout_id=NULL, checkout_attempt=NULL",
       );
       expect(await account()).toContain("Continue to billing");
+      expect(await account()).toContain("$19/year");
       await start();
       expect(forms).toHaveLength(2);
+      expect(forms[1].get("line_items[0][price]")).toBe("price_next");
       expect(forms[1].has("subscription_data[trial_period_days]")).toBe(false);
+      expect(forms[1].has("payment_method_collection")).toBe(false);
+      expect(forms[1].has("subscription_data[trial_settings][end_behavior][missing_payment_method]")).toBe(false);
+    } finally {
+      mock.mockRestore();
+    }
+  });
+  it("ends access after a card-free trial even if Stripe's cancellation arrives late", async () => {
+    const { env, db, request } = fixture();
+    env.STRIPE_PRICE = "price_year";
+    env.STRIPE_SECRET = "test";
+    env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    const time = Math.floor(Date.now() / 1000);
+    const end = time - 60;
+    db.raw.prepare(
+      "UPDATE customers SET stripe_customer='cus_owner', subscription='sub_trial', paid_until=?, trial_ends_at=?",
+    ).run(end, end);
+    const headers = { Cookie: (await issueSession(env, "owner", app)).split(";")[0] };
+    const open = () => request(app + "/cloud/open", { headers });
+    expect((await open()).headers.get("location")).toBe("/cloud/account");
+
+    const body = JSON.stringify({
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_trial" } },
+    });
+    const signature = createHmac("sha256", env.STRIPE_WEBHOOK_SECRET)
+      .update(time + "." + body)
+      .digest("hex");
+    const mock = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        id: "sub_trial",
+        customer: "cus_owner",
+        status: "canceled",
+        trial_end: end,
+        ended_at: end,
+        items: { data: [{ price: { id: "price_year" } }] },
+      }),
+    );
+    try {
+      const result = await request(app + "/cloud/webhook", {
+        method: "POST",
+        body,
+        headers: { "Stripe-Signature": `t=${time},v1=${signature}` },
+      });
+      expect(result.status).toBe(200);
+      expect(db.raw.prepare("SELECT paid_until,trial_ends_at FROM customers").get())
+        .toEqual({ paid_until: end, trial_ends_at: 0 });
+      expect((await open()).headers.get("location")).toBe("/cloud/account");
+      const account = await (await request(app + "/cloud/account", { headers })).text();
+      expect(account).toContain("Continue to billing");
+      expect(account).not.toContain("Start my 14-day free trial");
     } finally {
       mock.mockRestore();
     }
@@ -1235,6 +1314,15 @@ describe('Invoicer own-domain gateway', () => {
     f.env.INVOICER_ASSETS = {fetch: async (req:Request) => new Response(new URL(req.url).pathname,{headers:{'Content-Type':'text/javascript'}})} as Fetcher;
     return f;
   }
+  it("keeps direct pricing links on the Invoicer site", async () => {
+    const { request, env } = invoiceFixture();
+    for (const path of ["/pricing", "/business/pricing/", "/business/pricing/index.html"]) {
+      const response = await request(env.INVOICER_MARKETING_ORIGIN + path);
+      expect(response.headers.get("location")).toBe("/#pricing");
+    }
+    const css = await request(env.INVOICER_MARKETING_ORIGIN + "/business/assets/pricing.css");
+    expect(css.status).toBe(200);
+  });
   it('moves browser URLs and serves static assets without a session',async()=>{
     const f=invoiceFixture();
     const redirect=await f.request(app+'/invoicer/new');
