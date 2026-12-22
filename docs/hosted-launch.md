@@ -2,11 +2,17 @@
 
 For the existing Phooey Cloudflare account, start with the [three-step production launch](cloudflare-quickstart.md).
 
+## Updating production
+
+Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
+
+Record the commit SHA in each deployment message. Check that `origin/main` still points to that SHA, that each Worker serves the intended version, and that the published `/source.tar.gz` matches the hosted build before announcing a release.
+
 ## Deployment model
 
 The commercial portal and workspace Workers are separate from the personal deployment. The portal holds customer identity, subscription state, sign-in challenges, and the workspace registry in CONTROL. Each provisioned workspace has a distinct ledger D1 database, private R2 bucket, queue, hostname, and encryption key. The paid beta uses a pre-provisioned pool. A workspace is reserved before opening checkout. An occupied slot stays assigned on cancellation. Never assign an existing customer's ledger or bucket to another person. Provision additional empty slots as demand grows.
 
-The portal serves the public site on getfinance.phooey.foo. The app domain finance.phooey.foo hosts sign-in, provider callbacks, account, billing, Finance and Invoicer. Its root sends signed-out visitors to the marketing site. For signed-in users, the portal selects their assigned workspace and forwards requests through its private service binding while keeping the browser on finance.phooey.foo. The workspace independently checks the app session, owner and subscription. Existing workspace API and mobile URLs remain available, and public invoice links retain their workspace-specific address for signed-out recipients. Invoicer has a private Worker and D1 database per workspace. Its service binding has no public route.
+The portal serves the public site on getfinance.phooey.foo. The app domain finance.phooey.foo hosts sign-in, provider callbacks, account, billing, Finance and Invoicer. Its root sends signed-out visitors to the marketing site. For signed-in users, the portal selects their assigned workspace and forwards requests through its private service binding while keeping the browser on finance.phooey.foo. The workspace independently checks the app session, owner and subscription. Existing workspace API and mobile URLs remain available. Public invoice links are disabled. Send recipients a PDF instead. Invoicer has a private Worker and D1 database per workspace. Its service binding has no public route.
 
 The release pins Melody Auth to commit `da208cd90545b7f5b42891d7e3dd83f91c5e984f`. The profile patch carries Apple’s verified-email claim and the underlying Google or Apple account ID into Finance. Reuse the same Google client and Apple Services ID when migrating existing customers. Finance matches the provider subject to the existing ledger. The upstream checkout and its MIT license are under `.private/launch/melody-source` after installation.
 
@@ -76,10 +82,6 @@ Run hosted/reports.sql against CONTROL to review activation and returns. Busines
 
 The standalone connector at /business/tiller-connect/ is distributed with the public site. It uses an owner-created read-only Phooey token and Google Apps Script's native Sheets permissions. A copy of an existing Tiller Google Sheet retains the owner's dashboards, formula references, category tags and original tax assumptions. The connector source and manifest are in public/business/tiller-connect. Downloadable releases are packaged during the build. The setup page documents the cutover, mapping, supported AutoCat rules and optional daily trigger. No Marketplace listing is required for this installation.
 
-## Foundation templates
+## Dashboard preview
 
-The hosted dashboard opens on Foundation. At /foundation-preview visitors can explore the same views with the example workbook data. Budget targets persist by year, month, currency and category, and are included in portable backups. The annual price stays at $29 with optional bank feeds purchased directly from SimpleFIN.
-
-The native Google Sheets master is linked from /business/template/. Only fictional examples belong in this public master. The blank-workbook and optional report installation code lives in public/business/template/Foundation.gs. The connector bundle includes this file so existing Tiller users can add Business Dashboard or Quarterly Earnings without replacing a report they already have.
-
-Hosted workbooks retain their transaction feed and edit staging. A refresh adds missing Foundation report tabs and marks them as managed using sheet developer metadata. If a customer's custom tab already uses a report's name or reserved ID, sync preserves it. Manage targets and categorization in the signed-in Foundation workspace. Native template copies calculate directly from their own source tabs.
+The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview. Reports is available at /reports, with /foundation kept as an alias. Budget targets persist by year, month, currency and category, and are included in portable backups.

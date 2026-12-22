@@ -10,26 +10,26 @@
     -apple-system,
     BlinkMacSystemFont,
     sans-serif;
-  --bg: #f8f8f4;
+  --bg: #f8f5f6;
   --surface: #fffffc;
-  --surface-soft: #f4f5ef;
-  --ink: #16372f;
-  --muted: #53645d;
-  --line: #d7dcd4;
-  --green: #194e3e;
-  --green-soft: #e3ece2;
+  --surface-soft: #f3edf2;
+  --ink: #382c36;
+  --muted: #70636d;
+  --line: #ded5dc;
+  --green: #4b2948;
+  --green-soft: #f0e5ef;
   --flow-income: #217040;
   --flow-expenses: #ae4b27;
 }
 [data-theme="dark"] {
-  --bg: #17211f;
-  --surface: #1c2925;
-  --surface-soft: #22322c;
-  --ink: #f0f3ea;
-  --muted: #b3c2b8;
-  --line: #3b4b41;
-  --green: #b1dbbd;
-  --green-soft: #314b38;
+  --bg: #231e24;
+  --surface: #2d252e;
+  --surface-soft: #382e39;
+  --ink: #f8f0f5;
+  --muted: #c8b9c4;
+  --line: #554251;
+  --green: #e9997f;
+  --green-soft: #50364b;
   --flow-income: #8ad1a4;
   --flow-expenses: #f1a47b;
 }
@@ -38,11 +38,11 @@ body {
   background: var(--bg);
 }
 ::selection {
-  background: #cfe4ce;
-  color: #123a2b;
+  background: #f7d8cc;
+  color: #4b2948;
 }
 :focus-visible {
-  outline: 2px solid var(--flow-income);
+  outline: 2px solid var(--green);
   outline-offset: 3px;
 }
 .app .sidebar {
@@ -57,14 +57,6 @@ body {
   color: var(--ink);
   border: 0;
   overflow-y: auto;
-}
-.app .sidebar .brand-lockup img {
-  content: url("/business/assets/wordmark-dark.svg");
-  width: 100%;
-}
-.app .sidebar .brand-lockup {
-  width: clamp(100px, 8vw, 142px);
-  max-width: 100%;
 }
 .app .sidebar .sidebar-header {
   min-height: 45px;
@@ -83,7 +75,7 @@ body {
   box-shadow: none;
 }
 .app .sidebar :focus-visible {
-  outline-color: #def2c9;
+  outline-color: #f7d8cc;
 }
 .app .sidebar .profile,
 .app .sidebar .icon-button {
@@ -131,8 +123,9 @@ body {
 }
 .explorer {
   max-width: 1740px;
-  margin: auto;
+  margin: 0 auto;
   display: grid;
+  align-content: start;
   gap: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -252,7 +245,7 @@ body {
   border-left: 1px solid var(--line);
 }
 .flow-switch button[aria-pressed="true"] {
-  background: #184c3f;
+  background: #4b2948;
   color: white;
 }
 .flow-switch button:focus-visible {
@@ -501,24 +494,24 @@ body {
 }
 :root {
   font-family: "DM Sans", Helvetica, Arial, sans-serif;
-  --bg: #f6f5ef;
-  --surface: #fffef9;
-  --surface-soft: #eeeee5;
-  --ink: #203a32;
-  --muted: #606b63;
-  --line: #d6dad1;
-  --green: #265e49;
-  --green-soft: #e2ebd9;
+  --bg: #f8f5f6;
+  --surface: #fffdfb;
+  --surface-soft: #f3edf2;
+  --ink: #382c36;
+  --muted: #70636d;
+  --line: #ded5dc;
+  --green: #4b2948;
+  --green-soft: #f0e5ef;
 }
 [data-theme="dark"] {
-  --bg: #19231f;
-  --surface: #202d26;
-  --surface-soft: #2a382f;
-  --ink: #f0f1e8;
-  --muted: #b7c4b8;
-  --line: #405044;
-  --green: #bad5a8;
-  --green-soft: #344b36;
+  --bg: #231e24;
+  --surface: #2d252e;
+  --surface-soft: #382e39;
+  --ink: #f8f0f5;
+  --muted: #c8b9c4;
+  --line: #554251;
+  --green: #e9997f;
+  --green-soft: #50364b;
 }
 .app .sidebar {
   --surface: var(--bg);
@@ -533,10 +526,10 @@ body {
   border-right: 1px solid var(--line);
 }
 .app .sidebar .brand-lockup img {
-  content: url("/business/assets/wordmark.svg");
+  content: url("/business/assets/phooey.svg");
 }
 [data-theme="dark"] .app .sidebar .brand-lockup img {
-  content: url("/business/assets/wordmark-dark.svg");
+  content: url("/business/assets/phooey-dark.svg");
 }
 .app .sidebar nav a {
   color: var(--muted);
@@ -569,7 +562,7 @@ body {
 }
 .explorer-header h1 {
   font-weight: 500;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 .explorer .panel,
 .flow-panel,
@@ -590,6 +583,7 @@ body {
 .flow-switch {
   border-radius: 3px;
 }
+
 .preview-info {
   min-height: 0;
 }
@@ -599,3 +593,33 @@ body {
     padding-inline: 3px;
   }
 }
+
+/* Keep report controls and figures legible at every workspace width. */
+:root { scrollbar-color: var(--line) var(--bg); }
+input, textarea { caret-color: var(--green); }
+.flow-metrics button:focus-visible { outline-offset: -2px; }
+.flow-metrics button:disabled { cursor: default; }
+.flow-metrics button:disabled:hover strong { text-decoration: none; }
+.flow-switch button:hover:not([aria-pressed="true"]) { background: var(--surface-soft); }
+.flow-switch button[aria-pressed="true"]:focus-visible { outline-color: #f7d8cc; }
+.flow-categories button { min-height: 40px; }
+.flow-categories button:focus-visible { outline-offset: -2px; }
+.flow-register tbody tr:hover { background: var(--surface-soft); }
+@media (max-width: 740px) {
+  .explorer-header { gap: 12px; }
+  .explorer-header .button, .explorer-header select, .flow-controls select, .flow-switch button { min-height: 42px; }
+  .explorer-header .date-range { flex-basis: 100%; }
+  .flow-register .transaction-name { min-height: 40px; }
+  .flow-register { white-space: nowrap; }
+}
+.mobile-nav-close, .mobile-nav-backdrop { display: none; }
+@media (max-width: 850px) {
+  .mobile-nav-close { display: grid; flex-shrink: 0; }
+  .mobile-nav-backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; border-radius: 0; background: #10291e66; }
+  .app .sidebar .sidebar-header { margin-bottom: 16px; }
+  .app .sidebar nav a, .mobile-nav-close, .mobile-toggle { min-height: 44px; }
+  .mobile-nav-close, .mobile-toggle { min-width: 44px; }
+}
+
+.app .account-settings { flex: 1; }
+.app .account-name, .app .profile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

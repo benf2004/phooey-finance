@@ -1,113 +1,109 @@
 # phooey! finance
 
-[Self-host Finance + Invoicer with one admin key](docs/self-hosted.md) · [Deploy the commercial hosted edition](docs/cloudflare-quickstart.md)
+Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Self-host Finance + Invoicer with one admin key, or use the [hosted edition](https://getfinance.phooey.foo).
 
-A bookkeeping and invoicing workspace for solopreneurs. The self-hosted bundle includes the same Finance and Invoicer web application features with one admin key and a shared sign-in. The commercial hosted edition adds managed accounts and billing for $29/year. SimpleFIN Bridge syncing is optional and billed separately. Built with React, TypeScript, Hono and Cloudflare Workers, D1, R2 and Queues. No spreadsheet dependency, analytics, or AI service required.
+## 1. Install
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/benf2004/phooey-finance)
-
-Follow the [deployment steps](#deploy-to-cloudflare) to configure resources, secrets, and database migrations.
-
-- Bank balances and transactions through SimpleFIN, plus manual accounts and CSV imports.
-- Search, combined filters, saved views, bulk categorization, split transactions, transfers and edit history.
-- Ordered categorization rules with previews; manual edits survive later syncs.
-- Cash flow and spending reports, separated by currency.
-- Quarterly federal and state tax estimates with editable brackets, flat state rates, deductions, withholding, self-employment tax and payment history.
-- Built-in MCP server with OAuth PKCE, scoped access tokens and audited writes.
-- CSV exports, portable JSON backup/restore and downloadable application source.
-
-## Run locally
-
-Use Node 24.11+ (the repository includes `.nvmrc`).
-
-For **Finance and Invoicer together**:
+Install Node.js 24.11 or newer (`.nvmrc` is included), then clone the repository:
 
 ```sh
+git clone https://github.com/benf2004/phooey-finance.git
+cd phooey-finance
 npm ci
 npm --prefix invoicer ci
+```
+
+## 2. Try the demo
+
+```sh
+npm run preview:demo
+```
+
+Open <http://127.0.0.1:5174/preview> to explore both apps with sample data. No login is required. Edit transactions, try the invoice editor, and download a PDF.
+
+The demo uses disposable local databases; it does not read your secrets or connect to Cloudflare. Bank connections, uploads, imports, and background exports are unavailable. Stop it with Ctrl+C; restarting resets the sample data.
+
+For another port, use `PHOOEY_PREVIEW_PORT=5175 npm run preview:demo`.
+
+## 3. Run your own local workspace
+
+```sh
 npm run setup:local
 npm run migrate:self-hosted:local
 npm run dev:self-hosted
 ```
 
-Sign in with `ADMIN_KEY` from `.dev.vars`, then open Invoicer from the sidebar. Both apps run on the printed local URL, with Invoicer at `/invoicer/`. See the [self-hosting guide](docs/self-hosted.md) for deployment and upgrades.
+Open the printed URL and sign in with `ADMIN_KEY` from `.dev.vars`. Open Invoicer from the sidebar, or visit `/invoicer/`.
 
-For Finance on its own with frontend hot reload:
+Your data stays in local Cloudflare storage under `.wrangler/`. Restart the development command after frontend changes. The setup command preserves existing secrets; see the [upgrade notes](docs/self-hosted.md#existing-installations) if you already have an installation.
+
+## 4. Add your first records
+
+1. **Add an account.** Create a manual account in Accounts, or connect SimpleFIN in Settings → Connections and select the accounts to import. Classify connected accounts so balances appear correctly.
+2. **Add transactions.** Enter them manually or upload a CSV in Settings → Data. See the [CSV format](docs/csv-import.md).
+3. **Organize your spending.** Create categories, categorize transactions, and add rules to automate future imports.
+4. **Create an invoice.** Open Invoicer, enter your business and customer details, add line items, and download the PDF.
+5. **Back up your data.** Use Settings → Data for Finance exports and backups. See [backup and recovery](docs/operations.md) for deployment backups.
+
+Optional: configure quarterly estimates using the [tax guide](docs/taxes.md), or connect an AI client using the [MCP guide](docs/mcp.md).
+
+## Deploy to Cloudflare
+
+These steps deploy Finance and Invoicer together. Use Workers Paid; Cloudflare hosting and optional SimpleFIN bank syncing have separate costs.
+
+1. Sign in and create the resources:
+
+   ```sh
+   npx wrangler login
+   npx wrangler d1 create phooey-finance
+   npx wrangler d1 create invoicer
+   npx wrangler r2 bucket create phooey-finance-files
+   npx wrangler queues create phooey-finance-jobs
+   ```
+
+2. Edit `wrangler.self-hosted.jsonc`. Replace both placeholder database IDs with the returned IDs: `DB` is Finance and `INVOICER_DB` is Invoicer. Update resource names if you changed them, and set `SOURCE_URL` to your source repository.
+
+3. Generate and upload production secrets:
+
+   ```sh
+   node scripts/setup-production.mjs
+   npx wrangler secret bulk .private/production-secrets.json --config wrangler.self-hosted.jsonc
+   ```
+
+   Save the credentials from `.private/production-access.txt` in your password manager. Back up `ENCRYPTION_KEY`; existing bank connections need it. For an upgrade, keep your existing secrets.
+
+4. Build, migrate both databases, and deploy:
+
+   ```sh
+   npm run deploy:self-hosted
+   ```
+
+5. Open the printed Worker URL and sign in with your production admin key.
+
+6. In Cloudflare, add R2 lifecycle rules for the Finance bucket: delete `exports/` after one day and `sync/` after seven days. Keep `imports/` so failed imports can resume.
+
+For custom domains, upgrades, and API access, see the [self-hosting guide](docs/self-hosted.md). To operate the commercial hosted edition, follow the [hosted deployment guide](docs/cloudflare-quickstart.md).
+
+## Develop
+
+For Finance-only development with frontend hot reload:
 
 ```sh
-npm ci
 npm run setup:local
 npm run db:migrate
 npm run dev
 ```
 
-The setup command generates a local admin key. Read ADMIN_KEY from .dev.vars to sign in. Existing username/password installations continue to work. Secrets live in ignored `.dev.vars`. Open the URL printed by Vite. Local D1, R2 and Queues run under `.wrangler/`; they do not use production data.
-
-Optional: `npm run seed:demo` loads clearly labeled example accounts and transactions into the **local** database. Never seed production. The server is still protected by the local admin login.
-
-## Deploy to Cloudflare
-
-Workers Paid is the supported deployment target. Imports, restore batches, bulk edits and password hashing rely on its CPU and D1 query limits. Cloudflare hosting and the optional SimpleFIN service have separate costs; the application itself is free software.
-
-1. Sign in with `npx wrangler login`.
-2. Create your own resources (names can be changed):
-
-   ```sh
-   npx wrangler d1 create phooey-finance
-   npx wrangler r2 bucket create phooey-finance-files
-   npx wrangler queues create phooey-finance-jobs
-   ```
-
-3. In `wrangler.jsonc`, set **`env.production.d1_databases[0].database_id`** to your database ID. The checked-in production ID and `env.production.routes` custom domain belong to the original deployment; forks must replace the ID and replace or remove the route. If changing resource names, update the production bindings as well. The top-level placeholder ID is deliberately used only for local development. Set `SOURCE_URL` to your source repository.
-4. Generate separate production credentials and install them:
-
-   ```sh
-   node scripts/setup-production.mjs
-   npx wrangler secret bulk .private/production-secrets.json --env production
-   npm run db:migrate:production
-   npm run deploy
-   ```
-
-5. Read your login in `.private/production-access.txt`. Save it in your password manager. Keep `ENCRYPTION_KEY` securely backed up; it decrypts the SimpleFIN access URL. These files are ignored and excluded from the source download.
-6. Configure an R2 lifecycle rule to delete the `exports/` prefix after one day and the `sync/` prefix after seven days. Do not expire `imports/`: failed imports need their staging files to resume. Export download access expires after 24 hours even before physical cleanup.
-
-The production environment uses the same Worker name, `phooey-finance`. `npm run deploy` builds with `CLOUDFLARE_ENV=production`; Wrangler then uses Vite's generated deployment configuration. The twice-daily scheduled trigger checks for new bank data and recovers interrupted jobs. No demo financial data or local secrets are deployed.
-
-## First use
-
-Click your account name in the sidebar to open Settings. Connections is the default tab and contains bank connections and AI/MCP access. Data contains CSV import, export/backup, restore, deletion and activity. Profile & password contains account identity and password changes. Appearance contains theme and transaction styling. About/source links remain below the tabs. `/settings` and `/connections` both work; `?tab=data`, `?tab=profile` and `?tab=appearance` link directly to those tabs.
-
-Settings → Profile & password lets you save a display name without changing your sign-in username. Settings → Appearance independently controls negative transaction colors and minus signs, with a live sample. Appearance changes save automatically, including rapid changes; a failed save shows a retry option. Existing accounts keep normal text and visible minus signs. With the minus sign hidden, only the currency amount is visible; screen readers retain the signed amount. Editing, exports, reports and stored amounts keep their signed values. The theme selection applies immediately and shares the top-bar toggle's browser preference.
-
-1. Add a manual account or connect a SimpleFIN setup token in Settings, then choose which accounts to import. Nothing is selected automatically.
-2. Classify connected account types in Accounts. SimpleFIN does not provide reliable account types, so new accounts start as **Other** and are excluded from cash-on-hand until classified.
-3. Create your categories; new installations start with none. Categorize transactions and edit their tags. Existing and new transactions default to the Business tag.
-4. Add matching rules for future imports/syncs. Preview and explicitly apply rules to existing eligible transactions.
-5. Choose the tag and cutoff date for quarterly estimates, then configure deductions and state rates. Estimates use recorded profit in Tiller’s four tax periods without forecasting future earnings. Save the plan to update the dashboard. Record estimated payments separately; associating a payment with a bank transaction is supported by the API/MCP.
-6. Connect an MCP client using the URL shown in Settings, or create a scoped personal access token.
-
-See [architecture](docs/architecture.md), [CSV import formats](docs/csv-import.md), [MCP](docs/mcp.md), [tax model](docs/taxes.md), and [backup/recovery](docs/operations.md).
-
-## Verify and develop
+Sign in with the local credentials in `.dev.vars`. Optionally run `npm run seed:demo` to add sample Finance records to the local database.
 
 ```sh
-npm --prefix invoicer ci # install Invoicer dependencies before the full check
-npm run check        # typecheck and build both editions, then both test suites
-node tests/password-ui.mjs # after build: isolated password/browser flow (Chromium or macOS Chrome)
-npm run cf:types     # regenerate Cloudflare bindings after config changes
-npm audit
+npm run check             # typecheck, build both editions, and run both test suites
+npm run cf:types          # regenerate bindings after Cloudflare config changes
+npm run preview:demo -- --check # verify demo APIs and PDF rendering
 ```
 
-Tests execute the built Worker with real local D1/R2 via Miniflare, exercise OAuth and MCP scope boundaries, and cover tax calculations, CSV handling, retries, sync ownership, chunked jobs and restore. Provider fixtures are deterministic; they do not access a user's bank. A live smoke test against SimpleFIN's official demo service also passed. Run it explicitly with `SIMPLEFIN_LIVE=1 npm test -- tests/jobs.test.ts`; ordinary CI does not contact SimpleFIN. A real institution connection must be configured by its owner.
-
-The frontend uses a system font and compact tables; tax inputs and longer explanations use disclosures. Financial calculations and validation live in shared modules. Server services are shared by HTTP and MCP.
+See [architecture](docs/architecture.md) for the project structure and [Invoicer's README](invoicer/README.md) for standalone Invoicer development.
 
 ## License
 
-AGPL-3.0-only; see [LICENSE](LICENSE). Each build serves its corresponding source at `/source.tar.gz`, including build instructions and excluding secrets/data. The repository link is also available in Settings. SimpleFIN and Cloudflare are independent services and are not bundled or relicensed by this project.
-
-## Hosted freelancer edition
-
-The $29/year hosted bundle includes Finance and Invoicer. Open the dashboard at `/dashboard` or see a fictional business at `/dashboard-preview`. Bank syncing is billed separately by SimpleFIN.
-
-[Hosted setup and release rehearsal](docs/hosted-launch.md) · [Launch playbook](docs/business-launch.md) · [Brand guide](docs/brand-spec.md)
+[AGPL-3.0-only](LICENSE). Each build serves its source at `/source.tar.gz`, excluding secrets and data.

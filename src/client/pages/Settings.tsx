@@ -333,11 +333,13 @@ export default function Settings() {
         <summary>About phooey! finance</summary>
         <Panel title="About" action={<ShieldCheck size={19} className="muted" />}>
           <div className="panel-body">
-            <p>
-              phooey! finance runs in your Cloudflare account. Administrator
-              credentials start with server secrets; you can change your
-              password here. No analytics or telemetry are added by the application.
-            </p>
+            {!hosted && (
+              <p>
+                phooey! finance runs in your Cloudflare account. Administrator
+                credentials start with server secrets. You can change your
+                password here. No analytics or telemetry are added by the application.
+              </p>
+            )}
             <div className="notice" style={{ marginTop: 20 }}>
               AGPL-3.0 · Free software, without warranty. You may use, modify,
               and share it under the license terms.
