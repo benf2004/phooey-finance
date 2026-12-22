@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
@@ -26,6 +27,7 @@ export function DeleteAccountButton({
         aria-label={"Delete " + account.name}
         title="Delete account"
         onClick={() => {
+          if (requestSignIn) return requestSignIn();
           setConfirmation("");
           setError(null);
           setOpen(true);

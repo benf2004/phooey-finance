@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
 import { Button, ErrorNotice, Field, Panel } from "../ui";
@@ -26,6 +27,7 @@ export function AttachmentSettings() {
         className="panel-body form-stack"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (requestSignIn) return requestSignIn();
           setBusy(true);
           setError(null);
           setSaved(false);

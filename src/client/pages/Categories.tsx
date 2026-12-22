@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { CatalogGrid } from "../CatalogGrid";
 import { useRef, useState } from "react";
@@ -256,6 +257,7 @@ function CategoryEditor({
         className="form-stack"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (requestSignIn) return requestSignIn();
           setBusy(true);
           try {
             await submit(
@@ -388,6 +390,7 @@ function RuleEditor({
         className="form-stack"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (requestSignIn) return requestSignIn();
           if (busy) return;
           setBusy(true);
           try {
@@ -544,6 +547,7 @@ function RuleEditor({
             type="button"
             busy={busy}
             onClick={async () => {
+              if (requestSignIn) return requestSignIn();
               setBusy(true);
               try {
                 setPreview(await post("/rules/preview", data));

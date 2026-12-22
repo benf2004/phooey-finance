@@ -1,3 +1,4 @@
+import { requestSignIn } from "../preview";
 import { useState } from "react";
 import { post } from "../api";
 import { useWorkspace } from "../context";
@@ -15,6 +16,7 @@ export function DataReset() {
   const required =
     scope === "everything" ? "RESET EVERYTHING" : "DELETE TRANSACTIONS";
   const open = (value: "transactions" | "everything") => {
+    if (requestSignIn) return requestSignIn();
     setScope(value);
     setConfirmation("");
     setError(null);

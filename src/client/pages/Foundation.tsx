@@ -1,3 +1,4 @@
+import { requestSignIn, workspaceHref } from "../preview";
 import { useState, useEffect } from "react";
 import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, post } from "../api";
@@ -30,7 +31,7 @@ function TaxView({ year }: { year: number }) {
     return (
       <p>
         No saved filing assumptions for {year}.{" "}
-        <a href={"/taxes?year=" + year}>Open tax planner</a>
+        <a href={workspaceHref("/taxes?year=" + year)}>Open tax planner</a>
       </p>
     );
   const report = {
@@ -56,7 +57,7 @@ function TaxView({ year }: { year: number }) {
         USD · {profile.filingStatus} filing status · Through {profile.asOf}
       </p>
       <ReportTable report={report} currency="USD" />
-      <a href={"/taxes?year=" + year}>Open filing assumptions and payments ↗</a>
+      <a href={workspaceHref("/taxes?year=" + year)}>Open filing assumptions and payments ↗</a>
     </>
   );
 }
@@ -373,6 +374,7 @@ export default function Foundation() {
                   className="fd-controls"
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    if (requestSignIn) return requestSignIn();
                     setSaving(true);
                     setError("");
                     const amount = Math.round(Number(draft) * 100);
@@ -458,7 +460,7 @@ export default function Foundation() {
               {["categories", "autocat", "accounts", "transactions"].includes(
                 view,
               ) && (
-                <a href={view === "autocat" ? "/categories" : "/" + view}>
+                <a href={workspaceHref(view === "autocat" ? "/categories" : "/" + view)}>
                   Manage {view === "autocat" ? "rules" : view} ↗
                 </a>
               )}

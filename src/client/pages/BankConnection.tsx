@@ -1,3 +1,4 @@
+import { isPreview, privateLink, requestSignIn } from "../preview";
 import { DeleteAccountButton } from "./DeleteAccount";
 import type { Account } from "../../shared/models";
 import { useEffect, useState } from "react";
@@ -102,19 +103,20 @@ export function BankConnection({
         <input
           type="password"
           autoComplete="off"
+          disabled={isPreview}
           required
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="Paste setup token"
+          placeholder={isPreview ? "Sign in to connect a bank" : "Paste setup token"}
         />
       </Field>
       <div className="actions">
-        <Button busy={busy} disabled={!token}>
+        <Button busy={busy} disabled={!isPreview && !token} type={isPreview ? "button" : "submit"} onClick={requestSignIn}>
           Connect SimpleFIN
         </Button>
         <a
           className="text-link"
-          href="https://bridge.simplefin.org/simplefin/create"
+          {...privateLink("https://bridge.simplefin.org/simplefin/create")}
           target="_blank"
           rel="noreferrer"
         >

@@ -1,3 +1,4 @@
+import { privateLink, requestSignIn, workspaceLocation } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { TransactionGrid } from "../TransactionGrid";
 import { useEffect, useState, useRef } from "react";
@@ -465,12 +466,13 @@ function categoryBadgeStyle(color?: string) {
   };
 }
 export default function Transactions() {
-  const tagsOnly = location.pathname === "/tags";
+  const route = workspaceLocation();
+  const tagsOnly = route.pathname === "/tags";
   const view = useGridView("transactions");
   const { accounts, categories, version, refresh, navigate, notify } =
     useWorkspace();
   const receiptUpload = useAttachmentUpload();
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(route.search);
   const period = params.get("period") ?? "";
   const customDates =
     period === "custom" || params.has("from") || params.has("to");
@@ -485,6 +487,7 @@ export default function Transactions() {
     [bulk, setBulk] = useState(""),
     [error, setError] = useState<string | null>(null),
     [saved, setSaved] = useState<{ name: string; query: string }[]>([]);
+  const openImport = requestSignIn ?? (() => setImporting(true));
   const queryString = params.toString();
   const ranges = calendarRanges();
   const range = Object.hasOwn(ranges, period)
@@ -527,7 +530,7 @@ export default function Transactions() {
     changeFilters({ [key]: value });
   }
   function changeFilters(values: Record<string, string>) {
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(route.search);
     p.delete("new");
     p.delete("edit");
     p.delete("focus");
@@ -536,15 +539,15 @@ export default function Transactions() {
       else p.delete(key);
     }
     if (!("page" in values)) p.delete("page");
-    navigate(location.pathname + "?" + p.toString());
+    navigate(route.pathname + "?" + p.toString());
   }
   function closeEditor() {
     setEditor(null);
     setFocusAttachments(false);
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(route.search);
     p.delete("new");
     p.delete("edit");
-    navigate(location.pathname + "?" + p.toString());
+    navigate(route.pathname + "?" + p.toString());
   }
   function openEditor(id: string, attachments = false) {
     setFocusAttachments(attachments);
@@ -572,7 +575,7 @@ export default function Transactions() {
         title={tagsOnly ? "Tags" : "Transactions"}
         actions={
           <>
-            <Button variant="secondary" onClick={() => setImporting(true)}>
+            <Button variant="secondary" onClick={openImport}>
               <Upload size={15} />
               Import
             </Button>
@@ -650,7 +653,7 @@ export default function Transactions() {
           <SlidersHorizontal size={15} />
           Filters
         </Button>
-        <a className="button secondary" href={"/api/export?" + requestQuery}>
+        <a className="button secondary" {...privateLink("/api/export?" + requestQuery)}>
           <Download size={15} />
           Export
         </a>
@@ -754,6 +757,7 @@ export default function Transactions() {
             <Button
               variant="secondary"
               onClick={async () => {
+                if (requestSignIn) return requestSignIn();
                 const name = prompt("Name this saved view");
                 if (!name) return;
                 const list = [...saved, { name, query: queryString }].slice(
@@ -803,6 +807,7 @@ export default function Transactions() {
             disabled={!bulk}
             onClick={async () => {
               try {
+                if (requestSignIn) return requestSignIn();
                 await post("/bulk-category", {
                   items: selectedItems.map((t) => ({ id: t.id, revision: t.revision })),
                   category_id: bulk,
@@ -822,6 +827,7 @@ export default function Transactions() {
               variant="secondary"
               onClick={async () => {
                 try {
+                  if (requestSignIn) return requestSignIn();
                   const [first, second] = selectedItems.map((item) => item.id);
                   await post("/transfers", { first, second });
                   setSelected(new Set());
@@ -1056,7 +1062,7 @@ export default function Transactions() {
               <Button
                 variant="secondary"
                 onClick={() =>
-                  accounts.length ? setImporting(true) : navigate("/accounts")
+                  accounts.length ? openImport() : navigate("/accounts")
                 }
               >
                 {accounts.length ? "Import transactions" : "Add an account"}

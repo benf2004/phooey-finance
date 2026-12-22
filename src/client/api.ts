@@ -1,5 +1,11 @@
 import { useRef } from "react";
+import { isPreview, requestSignIn } from "./preview";
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (isPreview) {
+    const { previewApi } = await import("./preview-api");
+    return previewApi(path, init, requestSignIn) as T;
+  }
   const response = await fetch("/api" + path, {
     ...init,
     headers: {

@@ -1,3 +1,4 @@
+import { isPreview, requestSignIn } from "./preview";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
@@ -37,6 +38,7 @@ export function useAttachmentUpload(
     };
   }, []);
   async function upload(target: UploadTarget, files: Upload[]) {
+    if (requestSignIn) return requestSignIn();
     if (running.current) return;
     running.current = true;
     setTarget(target);
@@ -186,6 +188,7 @@ export function AttachmentPicker({
       <input
         ref={input}
         hidden
+        disabled={isPreview}
         type="file"
         multiple
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/pdf,.heic,.heif,.avif"
@@ -202,7 +205,7 @@ export function AttachmentPicker({
         aria-label={label}
         title={count >= MAX_ATTACHMENTS ? "Attachment limit reached" : label}
         disabled={disabled || count >= MAX_ATTACHMENTS}
-        onClick={() => input.current?.click()}
+        onClick={requestSignIn ?? (() => input.current?.click())}
       >
         {children}
       </button>
