@@ -275,6 +275,8 @@ describe("subscriber workspace", () => {
     const html = await fresh.text();
     expect(html).toContain('class="account-page security-page"');
     expect(html).toContain('id="authenticator-title"');
+    expect(html).toContain('id="setup-qr"');
+    expect(html).toContain('data-value="second">Add passkey for 2FA');
     expect(html).not.toContain('<fieldset class="security-controls" disabled>');
     db.raw.exec("UPDATE sessions SET expires=expires-601");
     const stale = await request(app + "/cloud/security", {
@@ -282,6 +284,12 @@ describe("subscriber workspace", () => {
     });
     const locked = await stale.text();
     expect(locked).toContain("Confirm it’s you to make changes");
+    const setup = await request(app + "/cloud/security/setup", {
+      headers: { Cookie },
+    });
+    const prompt = await setup.text();
+    expect(prompt).toContain("/cloud/security/reauth?next=/cloud/security/setup");
+    expect(prompt).not.toContain("data-action=");
     expect(
       locked.match(/<fieldset class="security-controls" disabled>/g),
     ).toHaveLength(3);
@@ -329,7 +337,13 @@ describe("subscriber workspace", () => {
       headers: { Cookie: cookie },
     });
     expect(setup.status).toBe(200);
-    expect(await setup.text()).toContain('href="/cloud/account">Skip for now');
+    const prompt = await setup.text();
+    expect(prompt).toContain('href="/cloud/account">Skip for now');
+    expect(prompt).toContain('data-action="setup-code"');
+    expect(prompt).toContain('id="setup-qr"');
+    expect(prompt).toContain('id="setup-secret"');
+    expect(prompt).toContain('data-action="register" data-value="second"');
+    expect(prompt).not.toContain('data-value="primary"');
     expect(
       (
         await completeSignIn(env, "new-identity", "new@example.test")
@@ -911,9 +925,27 @@ describe("subscriber workspace", () => {
       const registered = await post(
         "register/finish",
         session + "; " + cookieOf(begin, "ceremony"),
-        key.register(((await begin.json()) as { challenge: string }).challenge),
+        {
+          ...key.register(
+            ((await begin.json()) as { challenge: string }).challenge,
+          ),
+          next: role === "second" ? "/cloud/account" : "/cloud/security",
+        },
       );
       expect(registered.status).toBe(200);
+      expect(await registered.json()).toEqual({
+        next: app + (role === "second" ? "/cloud/account" : "/cloud/security"),
+      });
+      const onboarding = await request(app + "/cloud/security/setup", {
+        headers: { Cookie: cookieOf(registered, "session") },
+      });
+      if (role === "second") {
+        expect(onboarding.headers.get("location")).toBe("/cloud/account");
+      } else {
+        const html = await onboarding.text();
+        expect(html).toContain('data-action="setup-code"');
+        expect(html).not.toContain('data-action="register"');
+      }
       const secondSession = (await issueSession(env, "owner", app)).split(
         ";",
       )[0];
@@ -935,6 +967,12 @@ describe("subscriber workspace", () => {
           ? cookieOf(await afterPrimary(env, "owner"), "pending")
           : "";
       const op = role === "primary" ? "login" : "second";
+      if (role === "second") {
+        const verify = await request(app + "/cloud/security/verify", {
+          headers: { Cookie: pending },
+        });
+        expect(await verify.text()).toContain('data-action="second"');
+      }
       const opts = await post(op + "/options", pending);
       const assertion = key.authenticate(
         ((await opts.json()) as { challenge: string }).challenge,
@@ -1006,10 +1044,30 @@ describe("subscriber workspace", () => {
         },
         body: JSON.stringify(data),
       });
+    db.raw.exec(
+      "UPDATE customers SET email='owner+test@example.test' WHERE id='owner'",
+    );
     const setup = await post("setup-code", session);
+    expect(setup.headers.get("Cache-Control")).toBe("no-store");
     const ticket = setup.headers.get("set-cookie")!.split(";")[0];
-    const { secret } = (await setup.json()) as { secret: string };
+    const { secret, uri } = (await setup.json()) as {
+      secret: string;
+      uri: string;
+    };
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+    const qr = new URL(uri);
+    expect(qr.protocol).toBe("otpauth:");
+    expect(qr.host).toBe("totp");
+    expect(decodeURIComponent(qr.pathname)).toBe(
+      "/phooey! finance:owner+test@example.test",
+    );
+    expect(Object.fromEntries(qr.searchParams)).toEqual({
+      secret,
+      issuer: "phooey! finance",
+      algorithm: "SHA1",
+      digits: "6",
+      period: "30",
+    });
     expect(
       db.raw.prepare("SELECT count(*) AS n FROM login_totp").get()?.n,
     ).toBe(0);

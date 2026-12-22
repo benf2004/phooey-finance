@@ -2,6 +2,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { renderSVG } from "uqr";
 
 async function post<T = { next: string }>(path: string, body: unknown = {}) {
   const res = await fetch("/cloud/security/" + path, {
@@ -19,24 +20,60 @@ const input = (name: string) =>
   document
     .querySelector<HTMLInputElement>(`input[name="${name}"]`)
     ?.value.trim();
+const next =
+  location.pathname === "/cloud/security/setup"
+    ? "/cloud/account"
+    : "/cloud/security";
+
+type Enrollment = { secret: string; uri: string };
+function showSetup(enrollment?: Enrollment) {
+  const setup = document.querySelector<HTMLElement>("#setup");
+  if (!setup) return;
+  const toggle = document.querySelector<HTMLButtonElement>(
+    '[data-action="setup-code"]',
+  )!;
+  // Only the QR encoder's SVG paths are inserted. The secret stays on this page.
+  setup.querySelector("#setup-qr")!.innerHTML = enrollment
+    ? renderSVG(enrollment.uri, { border: 4, ecc: "M" })
+    : "";
+  setup.querySelector("#setup-secret")!.textContent = enrollment?.secret ?? "";
+  setup.querySelector("#setup-status")!.textContent = "";
+  setup.querySelector("details")!.open = false;
+  setup.querySelector("form")!.reset();
+  setup.hidden = !enrollment;
+  toggle.setAttribute("aria-expanded", String(!!enrollment));
+  toggle.textContent = enrollment ? "Cancel" : "Show QR code";
+  if (enrollment) setup.querySelector<HTMLElement>("#scan-help")!.focus();
+}
+
 let busy = false;
 async function performAction(target: HTMLButtonElement, action: string) {
-  const status = document.querySelector<HTMLElement>("#auth-status");
+  const status = document.getElementById(
+    action === "confirm-code" ? "setup-status" : "auth-status",
+  );
   if (busy || target.disabled || !status) return;
+  if (
+    action === "setup-code" &&
+    target.getAttribute("aria-expanded") === "true"
+  ) {
+    showSetup();
+    status.textContent = "";
+    return;
+  }
   busy = true;
   target.disabled = true;
   status.textContent = "Working…";
   try {
     let result;
     if (action === "register") {
-      const label = input("key-label") || "My key";
+      // Registration replaces the enrollment cookie, invalidating any visible QR code.
+      showSetup();
+      const label = input("key-label") || "My passkey";
       const optionsJSON = await post<
         Parameters<typeof startRegistration>[0]["optionsJSON"]
       >("register/options", { role: target.dataset.value, label });
-      result = await post(
-        "register/finish",
-        await startRegistration({ optionsJSON }),
-      );
+      const credential = await startRegistration({ optionsJSON });
+      result = await post("register/finish", { ...credential, next });
     } else if (action === "login" || action === "second") {
       const optionsJSON = await post<
         Parameters<typeof startAuthentication>[0]["optionsJSON"]
@@ -46,11 +83,7 @@ async function performAction(target: HTMLButtonElement, action: string) {
         await startAuthentication({ optionsJSON }),
       );
     } else if (action === "setup-code") {
-      const { secret } = await post<{ secret: string }>(action);
-      document.querySelector("#setup-secret")!.textContent = secret;
-      document.querySelector<HTMLElement>("#setup")!.hidden = false;
-      document.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
-      status.textContent = "Setup key ready. Enter a code to finish.";
+      showSetup(await post<Enrollment>(action));
     } else {
       if (
         action.startsWith("remove-") &&
@@ -62,20 +95,17 @@ async function performAction(target: HTMLButtonElement, action: string) {
       result = await post(action, {
         code: input("code"),
         id: target.dataset.value,
-        next:
-          location.pathname === "/cloud/security/setup"
-            ? "/cloud/account"
-            : "/cloud/security",
+        next,
       });
     }
     if (result?.next) {
       status.textContent = "Success. Continuing…";
       location.assign(result.next);
-    } else if (action !== "setup-code") status.textContent = "";
+    } else status.textContent = "";
   } catch (error) {
     status.textContent =
       error instanceof Error && error.name === "NotAllowedError"
-        ? "Passkey sign-in was cancelled or unavailable. Try again or use another sign-in method."
+        ? "Passkey request cancelled or unavailable. Try again or choose another method."
         : error instanceof Error
           ? error.message
           : "Authentication did not finish.";
