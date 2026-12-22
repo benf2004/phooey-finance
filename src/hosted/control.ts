@@ -44,6 +44,7 @@ export type Customer = {
   subject: string;
   email: string;
   display_name: string | null;
+  business_name: string | null;
   backup_email: string | null;
   backup_phone: string | null;
   security_version: number;
@@ -66,7 +67,7 @@ export type Slot = { id: string; origin: string; owner: string | null };
 export const marketing = (env: HostedEnv) => new URL(env.PORTAL_ORIGIN).origin;
 export const portal = (env: HostedEnv) =>
   new URL(env.APP_ORIGIN || env.PORTAL_ORIGIN).origin;
-export const signInDestination = (value?: string) =>
+export const setupReturnDestination = (value?: string) =>
   (value?.startsWith("/oauth/authorize?") &&
     value.length <= 10000 &&
     !/[\r\n\\]/.test(value)) ||
@@ -75,10 +76,22 @@ export const signInDestination = (value?: string) =>
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/invoicer" ||
   value === "/invoicer/" ||
-  value === "/cloud/security/setup" ||
   value === "/cloud/security"
     ? value
     : "/cloud/open";
+const setupPath = "/cloud/security/setup";
+export const setupDestination = (value?: string) =>
+  setupPath + "?next=" + encodeURIComponent(setupReturnDestination(value));
+export function signInDestination(value?: string) {
+  if (value === setupPath) return value;
+  // Preserve one optional setup step across reauthentication. Only a normal
+  // app destination can follow it, even when the URL came from the browser.
+  if (value?.startsWith(setupPath + "?next=")) {
+    const params = new URLSearchParams(value.slice(setupPath.length));
+    return setupDestination(params.get("next") ?? undefined);
+  }
+  return setupReturnDestination(value);
+}
 export const cookie = (name: string, value: string, seconds: number) =>
   `__Host-phooey_${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`;
 export function readCookie(request: Request, name: string) {
@@ -199,6 +212,16 @@ export function redirect(url: string, cookieValue?: string) {
   if (cookieValue) headers.append("Set-Cookie", cookieValue);
   return new Response(null, { status: 303, headers });
 }
+export async function pkceChallenge(verifier: string) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
 // The OIDC provider handles verified email, passwords, passkeys, and recovery.
 // The one-use state is also tied to the initiating browser cookie.
 export async function startIdentity(
@@ -238,14 +261,6 @@ export async function startIdentity(
     600,
     linkProvider ? "link-" + linkProvider + "." : "",
   );
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(verifier),
-  );
-  const pkce = btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
   const url = env.MELODY
     ? new URL("/oauth2/v1/authorize", portal(env))
     : new URL("/authorize", env.IDENTITY_ORIGIN);
@@ -255,7 +270,7 @@ export async function startIdentity(
     client_id: env.MELODY ? env.MELODY_CLIENT! : env.IDENTITY_CLIENT,
     redirect_uri: portal(env) + "/cloud/callback",
     state,
-    code_challenge: pkce,
+    code_challenge: await pkceChallenge(verifier),
     code_challenge_method: "S256",
   }).toString();
   if (env.MELODY && new URL(request.url).pathname === "/cloud/signup")
@@ -270,8 +285,9 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     400,
     "Restart sign-in in this browser.",
   );
-  const { verifier, linkCustomer, linkProvider, linkSession, destination } =
-    await consume(env, env.MELODY ? "melody" : "identity", state);
+  const {
+    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa,
+  } = await consume(env, env.MELODY ? "melody" : "identity", state);
   assert(query.get("code"), 400, "Sign-in was cancelled.");
   const identityFetch = (legacy: string, melody: string, init: RequestInit) =>
     env.MELODY
@@ -313,6 +329,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
         socialAccountId: z.string().min(1).nullable(),
         email: z.email(),
         emailVerified: z.boolean(),
+        attributes: z.unknown().optional(),
       })
       .parse(details);
     assert(p.emailVerified, 403, "Verify your email, then sign in again.");
@@ -354,7 +371,15 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
             "/cloud/security",
           );
     }
-    return completeSignIn(env, subject, p.email, destination);
+    const profile = signupProfile.safeParse(p.attributes);
+    return completeSignIn(
+      env,
+      subject,
+      p.email,
+      destination,
+      profile.data ?? null,
+      !provider && setupMfa === true,
+    );
   }
   const p = z
     .object({
@@ -394,38 +419,79 @@ export async function socialChangeResult(
   return response;
 }
 
+const signupName = (limit: number) =>
+  z
+    .string()
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u)
+    .trim()
+    .min(1)
+    .max(limit);
+export const signupProfile = z.object({
+  displayName: signupName(80),
+  businessName: z.preprocess(
+    (value) => (typeof value === "string" && !value.trim() ? null : value),
+    signupName(160).nullish(),
+  ),
+});
+
 export async function completeSignIn(
   env: HostedEnv,
   subject: string,
   email: string,
   destination?: string,
+  // Melody passes null when a verified login still needs a profile. Legacy
+  // authentication providers do not participate in the Melody signup flow.
+  profile?: z.infer<typeof signupProfile> | null,
+  setupMfa = false,
 ) {
   // Resolve by subject. Only an unclaimed social login must also have an
   // unused verified address. Check inside the same transaction as creation
   // and invite redemption so simultaneous callbacks cannot bypass the check.
   const provider = providerOf(subject);
   const unusedEmail = provider
-    ? `
-    AND NOT EXISTS(SELECT 1 FROM customers WHERE pending_free=0 AND email=? COLLATE NOCASE)
+    ? `NOT EXISTS(SELECT 1 FROM customers WHERE pending_free=0 AND email=? COLLATE NOCASE)
     AND NOT EXISTS(SELECT 1 FROM login_identity_emails WHERE email=?)`
-    : "";
+    : "1";
   const addresses = provider ? [email, email] : [];
-  const [, , identity] = await env.CONTROL.batch<{
+  const canCreate = profile === null ? 0 : 1;
+  const newId = id();
+  const [claimed, , identity] = await env.CONTROL.batch<{
     id: string;
     security_version: number;
   }>([
     env.CONTROL.prepare(
-      `UPDATE customers SET subject=?, email=?, pending_free=0
-      WHERE pending_free=1 AND email=? COLLATE NOCASE
+      `UPDATE customers SET subject=?, email=?, pending_free=0,
+        display_name=COALESCE(?,display_name), business_name=COALESCE(?,business_name)
+      WHERE ? AND pending_free=1 AND email=? COLLATE NOCASE
       AND NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
-      AND NOT EXISTS(SELECT 1 FROM customers WHERE subject=?) ${unusedEmail}`,
-    ).bind(subject, email, email, subject, subject, ...addresses),
+      AND NOT EXISTS(SELECT 1 FROM customers WHERE subject=?) AND ${unusedEmail}
+      RETURNING id,security_version`,
+    ).bind(
+      subject,
+      email,
+      profile?.displayName ?? null,
+      profile?.businessName ?? null,
+      canCreate,
+      email,
+      subject,
+      subject,
+      ...addresses,
+    ),
     env.CONTROL.prepare(
-      `INSERT INTO customers(id,subject,email)
-      SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
-      ${unusedEmail}
+      `INSERT INTO customers(id,subject,email,display_name,business_name)
+      SELECT ?,?,?,?,? WHERE ? AND NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
+      AND ${unusedEmail}
       ON CONFLICT(subject) DO UPDATE SET email=excluded.email`,
-    ).bind(id(), subject, email, subject, ...addresses),
+    ).bind(
+      newId,
+      subject,
+      email,
+      profile?.displayName ?? "",
+      profile?.businessName ?? null,
+      canCreate,
+      subject,
+      ...addresses,
+    ),
     env.CONTROL.prepare(
       `SELECT c.id,c.security_version FROM customers c JOIN login_identities i ON c.id=i.customer WHERE i.subject=?
       UNION ALL SELECT id,security_version FROM customers WHERE subject=? LIMIT 1`,
@@ -433,6 +499,23 @@ export async function completeSignIn(
     recordLoginEmail(env, subject, email),
   ]);
   const row = identity.results[0];
+  if (!row && !canCreate) {
+    // Report a collision before asking for names. The write transaction
+    // checks again when the completed profile arrives.
+    const available =
+      !provider ||
+      (await env.CONTROL.prepare(`SELECT 1 WHERE ${unusedEmail}`)
+        .bind(...addresses)
+        .first());
+    if (available) {
+      const pending = await challenge(env, "signup", {
+        subject,
+        email,
+        destination: signInDestination(destination),
+      });
+      return redirect("/cloud/signup/profile", cookie("login", pending, 600));
+    }
+  }
   if (!row && provider)
     throw new AccountLinkRequired(provider, signInDestination(destination));
   assert(row, 500, "Could not finish signing in.");
@@ -441,7 +524,15 @@ export async function completeSignIn(
   )
     .bind(row.id, row.id)
     .run();
-  return afterPrimary(env, row.id, false, row.security_version, destination);
+  // A concurrent signup or link may have resolved to an existing customer.
+  const registered = row.id === newId || claimed.results[0]?.id === row.id;
+  return afterPrimary(
+    env,
+    row.id,
+    false,
+    row.security_version,
+    registered && setupMfa ? setupDestination(destination) : destination,
+  );
 }
 export async function afterPrimary(
   env: HostedEnv,

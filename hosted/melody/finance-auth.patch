@@ -262,36 +262,6 @@ index 383ba4f..37349fc 100644
              <OidcSignIn
                oidcProviders={initialProps.oidcProviders}
                locale={locale}
-diff --git a/server/src/pages/blocks/SignUp.tsx b/server/src/pages/blocks/SignUp.tsx
-index 1867eec..8874c17 100644
---- a/server/src/pages/blocks/SignUp.tsx
-+++ b/server/src/pages/blocks/SignUp.tsx
-@@ -1,3 +1,4 @@
-+import type { Child } from 'hono/jsx'
- import {
-   Field, SecondaryButton, PasswordField, PrimaryButton, SubmitError, ViewTitle,
- } from 'pages/components'
-@@ -10,6 +11,7 @@ import { typeConfig } from 'configs'
- import { userAttributeModel } from 'models'
- 
- export interface SignUpProps {
-+  providers?: Child;
-   locale: typeConfig.Locale;
-   onSubmit: (e: Event) => void;
-   onChange: (name: 'email' | 'password' | 'confirmPassword' | 'firstName' | 'lastName' | number, value: string) => void;
-@@ -33,10 +35,12 @@ const SignUp = ({
-   initialProps,
-   isSubmitting,
-   userAttributes,
-+  providers,
- }: SignUpProps) => {
-   return (
-     <>
-       <ViewTitle title={signUp.title[locale]} />
-+      {providers}
-       <form
-         autoComplete='on'
-         onSubmit={onSubmit}
 diff --git a/server/src/pages/client.css b/server/src/pages/client.css
 index 69eb29a..329a2d3 100644
 --- a/server/src/pages/client.css
@@ -430,8 +400,8 @@ index 3d3efd9..e935036 100644
        type={type}
        style={style}
        id={`form-${name}`}
-+      aria-required={required}
-+      aria-invalid={Boolean(error)}
++      aria-required={required ? 'true' : 'false'}
++      aria-invalid={error ? 'true' : 'false'}
 +      aria-describedby={error ? `error-${name}` : undefined}
        name={name}
        autoComplete={autoComplete}
@@ -640,6 +610,15 @@ index a76bcdd..a736781 100644
      fr: 'Se connecter avec Passkey',
      zh: '使用 Passkey 登录',
    },
+@@ -583,7 +583,7 @@ export const signUp = Object.freeze({
+     zh: '密码',
+   },
+   confirmPassword: {
+-    en: 'Confirm Password',
++    en: 'Confirm password',
+     fr: 'Confirmer le mot de passe',
+     zh: '确认密码',
+   },
 @@ -598,8 +598,8 @@ export const signUp = Object.freeze({
      zh: '姓',
    },
@@ -651,20 +630,3 @@ index a76bcdd..a736781 100644
      zh: '确认',
    },
    signIn: {
-diff --git a/server/src/pages/views/SignUp.tsx b/server/src/pages/views/SignUp.tsx
-index 1d4ef43..4a29742 100644
---- a/server/src/pages/views/SignUp.tsx
-+++ b/server/src/pages/views/SignUp.tsx
-@@ -1,3 +1,4 @@
-+import FinanceMethods from 'pages/blocks/FinanceMethods'
- import { useEffect } from 'hono/jsx'
- import { typeConfig } from 'configs'
- import {
-@@ -44,6 +45,7 @@ const SignUp = ({
- 
-   return (
-     <SignUpBlock
-+      providers={<FinanceMethods signUp {...{ initialProps, locale, params, onSubmitError: handleSubmitError, onSwitchView }} />}
-       locale={locale}
-       onSubmit={handleSubmit}
-       onChange={handleChange}

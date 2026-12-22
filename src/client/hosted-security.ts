@@ -20,10 +20,8 @@ const input = (name: string) =>
   document
     .querySelector<HTMLInputElement>(`input[name="${name}"]`)
     ?.value.trim();
-const next =
-  location.pathname === "/cloud/security/setup"
-    ? "/cloud/account"
-    : "/cloud/security";
+// Completing enrollment and skipping it should resume the same signup.
+const next = document.getElementById("setup-next")?.getAttribute("href") ?? "/cloud/security";
 
 type Enrollment = { secret: string; uri: string };
 function showSetup(enrollment?: Enrollment) {

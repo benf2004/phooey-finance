@@ -35,6 +35,7 @@ import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
 import { checkout, billingPortal, webhook, refreshCheckout } from "./billing";
 import { accountPage, accountUpdate, saveHostedName } from "./account";
+import { finishSignup, signupBody } from "./signup";
 import { readAccountPreferences } from "../server/preferences";
 import { operationalAlert } from "./operations";
 
@@ -159,13 +160,22 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
           (url.searchParams.get("client_id") !== env.MELODY_CLIENT ||
            url.searchParams.get("redirect_uri") !== portal(env) + "/cloud/callback"))
         return jsonError("Unknown sign-in client.", 400);
-      const forwarded = new Request(req, { redirect: "manual" });
+      const signup = p === "/identity/v1/authorize-account" && req.method === "POST"
+        ? await signupBody(req, env) : undefined;
+      if (signup === null) return jsonError("Sign-up expired. Start again.", 410);
+      const forwarded = new Request(req, { redirect: "manual", body: signup?.body });
       // Melody's browser session is disabled. Finance owns the web and iPhone sessions.
       forwarded.headers.delete("Cookie");
       forwarded.headers.delete("Authorization");
       const resetIdentity = "X-Finance-Reset-Auth-Id";
       forwarded.headers.delete(resetIdentity);
       const res = await env.MELODY.fetch(forwarded);
+      if (signup?.setupMfa && res.ok) {
+        await env.CONTROL.prepare(
+          `UPDATE challenges SET payload=json_set(payload,'$.setupMfa',json('true'))
+           WHERE digest=? AND audience='melody' AND expires>?`,
+        ).bind(signup.digest, now()).run();
+      }
       // Apple sends the browser back here by POST, even when the user cancels.
       // Never use the posted state to select a destination or modify an account.
       if (p === "/identity/v1/authorize-apple" && req.method === "POST" &&
@@ -215,6 +225,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     p === "/mcp" || (url.origin === invoiceOrigin(env) && req.headers.has("Authorization") && (p === "/invoicer/mcp" || p.startsWith("/invoicer/api/")));
   if (req.method !== "GET" && req.method !== "HEAD" && !externalOAuth)
     checkOrigin(req);
+  if (isApp && env.MELODY && p === "/cloud/signup/profile")
+    return finishSignup(req, env);
   if (!isPortal && url.origin === invoiceOrigin(env) && (p === '/invoicer/mcp' || p.startsWith('/invoicer/api/')) && req.headers.has('Authorization')) {
     assert(slot?.owner && active(slot),403,'Subscription unavailable.');
     return forwardInvoice(env,req,false,true);

@@ -302,11 +302,31 @@ describe("subscriber workspace", () => {
       ).headers.get("location"),
     ).toBe(app + "/cloud/open");
   });
+  it("resumes signup from two-factor setup only at an allowed app destination", async () => {
+    const { env, request } = fixture();
+    env.MELODY = {} as Fetcher;
+    const Cookie = (await issueSession(env, "owner", app)).split(";")[0];
+    const setup = async (next: string) => {
+      const result = await request(
+        app + "/cloud/security/setup?next=" + encodeURIComponent(next),
+        { headers: { Cookie } },
+      );
+      return result.text();
+    };
+    expect(await setup("/invoicer/")).toContain('href="/invoicer/">Skip for now');
+    expect(await setup("/oauth/authorize?client_id=abc&state=xyz")).toContain(
+      'href="/oauth/authorize?client_id=abc&amp;state=xyz">Skip for now',
+    );
+    for (const unsafe of ["https://elsewhere.test", "//elsewhere.test", "/cloud/security/setup"]) {
+      expect(await setup(unsafe)).toContain('href="/cloud/open">Skip for now');
+    }
+  });
   it.each([
     "/admin",
     "/cloud/account",
     "/cloud/account?checkout=complete",
     "/cloud/security",
+    "/cloud/security/setup?next=%2Finvoicer%2F",
     "/invoicer/",
   ])("returns to %s after explicit sign-in and keeps that destination through 2FA", async (destination) => {
     const { env, db, request } = fixture();
@@ -910,6 +930,7 @@ describe("subscriber workspace", () => {
                 socialAccountId: null,
                 email: "owner@example.test",
                 emailVerified: true,
+                attributes: { displayName: "Alex", businessName: "Studio" },
               },
         ),
     } as Fetcher;
@@ -1131,8 +1152,10 @@ describe("subscriber workspace", () => {
     // The same setup key remains usable after a typo.
     const confirmed = await post("confirm-code", session + "; " + ticket, {
       code,
+      next: "/cloud/invoicer",
     });
     expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ next: app + "/cloud/invoicer" });
     const renewed = confirmed.headers
       .getSetCookie()
       .find((cookie) => cookie.startsWith("__Host-phooey_session="))!

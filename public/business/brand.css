@@ -476,6 +476,50 @@ pre {
 .account-main > form {
   margin-block: 16px;
 }
+.signup-profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+.signup-profile label {
+  margin: 0;
+  font-size: 15px;
+  min-width: 0;
+}
+.signup-profile input {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 400;
+  border-color: #a48a9e;
+}
+.signup-profile .signup-mfa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #eadfce;
+  border-radius: 14px;
+  background: #fdf9f1;
+  cursor: pointer;
+}
+.signup-profile .signup-mfa input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #4b2948;
+  cursor: pointer;
+}
+.signup-profile :is(button, .form-error) {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 16px;
+}
 .account-main > .actions {
   margin-block: 24px;
 }

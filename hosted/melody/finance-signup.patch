@@ -37,18 +37,77 @@ diff --git a/server/src/handlers/identity/main.ts b/server/src/handlers/identity
    identityService, kvService, mfaService, sessionService, userAttributeService, userService,
  } from 'services'
  import {
-@@ -139,7 +139,6 @@
- 
-   const {
-     NAMES_IS_REQUIRED: namesIsRequired,
+@@ -24,6 +24,7 @@
+   signUpHook, signInHook,
+ } from 'hooks'
+ import { oauthHandler } from 'handlers'
++import { confirmSignup, sendSignupCode } from 'FinanceSignup'
+
+ export const postAuthorizePassword = async (c: Context<typeConfig.Context>) => {
+   await signInHook.preSignIn()
+@@ -135,26 +136,23 @@
+ }
+
+ export const postAuthorizeAccount = async (c: Context<typeConfig.Context>) => {
+-  await signUpHook.preSignUp()
+-
+-  const {
+-    NAMES_IS_REQUIRED: namesIsRequired,
 -    ENABLE_EMAIL_VERIFICATION: enableEmailVerification,
-   } = env(c)
- 
+-  } = env(c)
+-
++  c.header('Cache-Control', 'no-store')
    const reqBody = await c.req.json()
-@@ -175,21 +174,8 @@
-     attributeValues,
+-
++  if (typeof reqBody?.email !== 'string') throw new errorConfig.Forbidden('isEmail')
++  if (reqBody.action !== undefined && reqBody.action !== 'send') {
++    throw new errorConfig.Forbidden(messageConfig.RequestError.WrongCode)
++  }
+   const parsedBody = {
+     ...reqBody,
+-    scopes: reqBody.scope.split(' '),
+-    locale: requestUtil.getLocaleFromQuery(
+-      c,
+-      reqBody.locale,
+-    ),
+-  }
+-
+-  const bodyDto = namesIsRequired
+-    ? new identityDto.PostAuthorizeWithRequiredNamesDto(parsedBody)
++    email: reqBody.email.trim(),
++    firstName: null,
++    lastName: null,
++    scopes: typeof reqBody.scope === 'string' ? reqBody.scope.split(' ') : [],
++    locale: requestUtil.getLocaleFromQuery(c, reqBody.locale),
++  }
++
++  const bodyDto = reqBody.action === 'send'
++    ? new identityDto.PostAuthorizeWithPasswordlessDto(parsedBody)
+     : new identityDto.PostAuthorizeWithNamesDto(parsedBody)
+   await validateUtil.dto(bodyDto)
+
+@@ -164,41 +162,23 @@
+     bodyDto.redirectUri,
    )
- 
+
+-  const attributeValues = await userAttributeService.getUserSignUpAttributeValues(
+-    c,
+-    reqBody,
+-  )
+-
++  const request = await identityService.getAppAuthorizedRequest(c, app.id, bodyDto)
++  if (!(bodyDto instanceof identityDto.PostAuthorizeWithNamesDto)) {
++    return sendSignupCode(c, bodyDto.email, request)
++  }
++
++  await signUpHook.preSignUp()
++  const attributeValues = await confirmSignup(c, bodyDto.email, request, reqBody)
+   const user = await userService.createAccountWithPassword(
+     c,
+     bodyDto,
+     attributeValues,
+-  )
+-
 -  if (enableEmailVerification) {
 -    const verificationCode = await emailService.sendEmailVerification(
 -      c,
@@ -64,11 +123,39 @@ diff --git a/server/src/handlers/identity/main.ts b/server/src/handlers/identity
 -      )
 -    }
 -  }
-+  // The in-flow email challenge sends one code after the account is created.
-+  // A separate verification email would send a second, incompatible code.
- 
++    true,
++  )
+
    const { AUTHORIZATION_CODE_EXPIRES_IN: codeExpiresIn } = env(c)
    const mfaConfig = mfaService.getAppMfaConfig(app)
+
+-  const request = await identityService.getAppAuthorizedRequest(
+-    c,
+-    app.id,
+-    bodyDto,
+-  )
+   const authCode = genRandomString(128)
+   const authCodeBody = {
+     appId: app.id,
+diff --git a/server/src/services/user.ts b/server/src/services/user.ts
+--- a/server/src/services/user.ts
++++ b/server/src/services/user.ts
+@@ -551,6 +551,7 @@ export const createAccountWithPassword = async (
+   c: Context<typeConfig.Context>,
+   bodyDto: CreateAccountBody,
+   attributeValues: Record<number, string>,
++  emailVerified = false,
+ ): Promise<userModel.Record> => {
+   const user = await userModel.getNormalUserByEmail(
+     c.env.DB,
+@@ -604,6 +605,7 @@ export const createAccountWithPassword = async (
+       authId: crypto.randomUUID(),
+       orgSlug: org?.slug ?? '',
+       email: bodyDto.email,
++      emailVerified: emailVerified ? 1 : 0,
+       socialAccountId: null,
+       socialAccountType: null,
+       password,
 diff --git a/server/src/handlers/identity/mfa.ts b/server/src/handlers/identity/mfa.ts
 --- a/server/src/handlers/identity/mfa.ts
 +++ b/server/src/handlers/identity/mfa.ts
@@ -88,61 +175,6 @@ diff --git a/server/src/handlers/identity/mfa.ts b/server/src/handlers/identity/
    await mfaService.rememberEmailMfaDevice(
      c,
      bodyDto.rememberDevice,
-diff --git a/server/src/pages/blocks/SignUp.tsx b/server/src/pages/blocks/SignUp.tsx
---- a/server/src/pages/blocks/SignUp.tsx
-+++ b/server/src/pages/blocks/SignUp.tsx
-@@ -71,18 +71,11 @@
-               value,
-             )}
-           />
--          <PasswordField
--            label={signUp.confirmPassword[locale]}
--            required
--            name='confirmPassword'
--            value={values.confirmPassword}
--            error={errors.confirmPassword}
--            autoComplete='new-password'
--            onChange={(value) => onChange(
--              'confirmPassword',
--              value,
--            )}
--          />
-+          <p className='finance-hint'>{{
-+            en: 'Use 8 or more characters, including uppercase and lowercase letters, a number, and a symbol.',
-+            fr: 'Utilisez au moins 8 caractères, avec majuscules, minuscules, chiffre et symbole.',
-+            zh: '使用至少 8 个字符，包含大小写字母、数字和符号。',
-+          }[locale]}</p>
-           {initialProps.enableNames && (
-             <>
-               <Field
-diff --git a/server/src/pages/hooks/useSignUpForm.tsx b/server/src/pages/hooks/useSignUpForm.tsx
---- a/server/src/pages/hooks/useSignUpForm.tsx
-+++ b/server/src/pages/hooks/useSignUpForm.tsx
-@@ -10,7 +10,6 @@
- } from 'configs'
- import {
-   validate, emailField, passwordField,
--  confirmPasswordField,
-   requiredField,
- } from 'pages/tools/form'
- import {
-@@ -104,7 +103,6 @@
-       const definition = {
-         email: emailField(locale),
-         password: passwordField(locale),
--        confirmPassword: confirmPasswordField(locale),
-         firstName: initialProps.namesIsRequired
-           ? string().required(validateError.firstNameIsEmpty[locale])
-           : string(),
-@@ -138,7 +136,7 @@
-     onSubmitError(null)
-     switch (name) {
-     case 'email':
--      setEmail(value as string)
-+      setEmail((value as string).trim())
-       break
-     case 'password':
-       setPassword(value as string)
 diff --git a/server/src/pages/blocks/EmailMfa.tsx b/server/src/pages/blocks/EmailMfa.tsx
 --- a/server/src/pages/blocks/EmailMfa.tsx
 +++ b/server/src/pages/blocks/EmailMfa.tsx
@@ -226,86 +258,6 @@ diff --git a/server/src/pages/blocks/VerifyEmail.tsx b/server/src/pages/blocks/V
          </section>
        )}
        {!success && (
-diff --git a/server/src/pages/blocks/SignUp.test.tsx b/server/src/pages/blocks/SignUp.test.tsx
---- a/server/src/pages/blocks/SignUp.test.tsx
-+++ b/server/src/pages/blocks/SignUp.test.tsx
-@@ -82,7 +82,7 @@
-     )
- 
-     it(
--      'renders email, password, and confirm password fields',
-+      'renders email and password without a redundant password confirmation',
-       () => {
-         const container = setup()
-         const emailField = container.querySelector('input[name="email"]')
-@@ -92,7 +92,7 @@
-         expect(passwordField).toBeDefined()
- 
-         const confirmPasswordField = container.querySelector('input[name="confirmPassword"]')
--        expect(confirmPasswordField).toBeDefined()
-+        expect(confirmPasswordField).toBeNull()
-       },
-     )
- 
-@@ -148,16 +148,6 @@
-         )
-         expect(defaultProps.onChange).toHaveBeenCalledWith(
-           'password',
--          '123456',
--        )
--
--        const confirmPasswordField = container.querySelector('input[name="confirmPassword"]') as HTMLInputElement
--        fireEvent.input(
--          confirmPasswordField,
--          { target: { value: '123456' } },
--        )
--        expect(defaultProps.onChange).toHaveBeenCalledWith(
--          'confirmPassword',
-           '123456',
-         )
- 
-@@ -254,7 +244,7 @@
-         expect(privacyLink).toBeNull()
- 
-         expect(container.textContent).not.toContain(signUp.bySignUp.en)
--        expect(container.textContent).not.toContain(signUp.linkConnect.en)
-+        expect(container.querySelector('.text-gray')?.textContent ?? '').not.toContain(signUp.linkConnect.en)
-       },
-     )
- 
-@@ -278,7 +268,7 @@
-         const privacyLink = container.querySelector('a[href*="privacy"]')
-         expect(privacyLink).toBeNull()
- 
--        expect(container.textContent).not.toContain(signUp.linkConnect.en)
-+        expect(container.querySelector('.text-gray')?.textContent ?? '').not.toContain(signUp.linkConnect.en)
-       },
-     )
- 
-@@ -302,7 +292,7 @@
-         const termsLink = container.querySelector('a[href*="terms"]')
-         expect(termsLink).toBeNull()
- 
--        expect(container.textContent).not.toContain(signUp.linkConnect.en)
-+        expect(container.querySelector('.text-gray')?.textContent ?? '').not.toContain(signUp.linkConnect.en)
-       },
-     )
- 
-@@ -443,12 +433,12 @@
- 
-             expect(inputNames).toContain('email')
-             expect(inputNames).toContain('password')
--            expect(inputNames).toContain('confirmPassword')
-+            expect(inputNames).not.toContain('confirmPassword')
-             expect(inputNames).toContain('firstName')
-             expect(inputNames).toContain('lastName')
- 
-             // Should not contain any custom attribute fields
--            expect(inputNames.length).toBe(5) // email, password, confirmPassword, firstName, lastName
-+            expect(inputNames.length).toBe(4) // email, password, firstName, lastName
-           },
-         )
- 
 diff --git a/server/src/pages/blocks/EmailMfa.test.tsx b/server/src/pages/blocks/EmailMfa.test.tsx
 --- a/server/src/pages/blocks/EmailMfa.test.tsx
 +++ b/server/src/pages/blocks/EmailMfa.test.tsx
@@ -395,15 +347,3 @@ diff --git a/server/src/pages/blocks/Layout.test.tsx b/server/src/pages/blocks/L
        },
      )
    },
-diff --git a/server/src/pages/Main.test.tsx b/server/src/pages/Main.test.tsx
---- a/server/src/pages/Main.test.tsx
-+++ b/server/src/pages/Main.test.tsx
-@@ -275,6 +275,7 @@ describe(
-           container,
-         )
-
--        expect(container.innerHTML).toContain(signUp.confirmPassword.en)
-+        expect(container.innerHTML).toContain(signUp.title.en)
-+        expect(container.querySelector('input[name="confirmPassword"]')).toBeNull()
-       },
-     )

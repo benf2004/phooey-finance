@@ -44,6 +44,9 @@ function install() {
     git(["apply", patch]);
   }
   copyFileSync(join(overlay, "FinanceMethods.tsx"), join(server, "src/pages/blocks/FinanceMethods.tsx"));
+  copyFileSync(join(overlay, "FinanceSignupView.tsx"), join(server, "src/pages/views/SignUp.tsx"));
+  copyFileSync(join(overlay, "FinanceSignupView.test.tsx"), join(server, "src/pages/views/SignUp.test.tsx"));
+  copyFileSync(join(overlay, "FinanceSignup.ts"), join(server, "src/FinanceSignup.ts"));
   copyFileSync(join(overlay, "finance.css"), join(server, "src/pages/finance.css"));
   copyFileSync(join(overlay, "FinanceEmailLayout.tsx"), join(server, "src/templates/components/Layout.tsx"));
   // The 4x PNG pairs phooey.svg with the sign-in header’s DM Sans lettering.
@@ -94,7 +97,9 @@ function deploy() {
   Object.assign(cfg.vars, {
     ENVIRONMENT: "prod", AUTH_SERVER_URL: app, SERVER_SESSION_EXPIRES_IN: 0,
     GOOGLE_AUTH_CLIENT_ID: providers.googleLoginClient, APPLE_AUTH_CLIENT_ID: providers.appleLoginClient,
-    ENABLE_NAMES: false, NAMES_IS_REQUIRED: false, ENABLE_SIGN_UP: true, ENABLE_PASSWORD_SIGN_IN: true, ENABLE_PASSWORD_RESET: true,
+    // Finance collects a single display name and business name via user attributes.
+    ENABLE_USER_ATTRIBUTE: true, ENABLE_NAMES: false, NAMES_IS_REQUIRED: false,
+    ENABLE_SIGN_UP: true, ENABLE_PASSWORD_SIGN_IN: true, ENABLE_PASSWORD_RESET: true,
     // Only the portal verifies mailbox ownership and rotates Finance sessions.
     BLOCKED_POLICIES: [...cfg.vars.BLOCKED_POLICIES, "change_email", "change_password"],
     ALLOW_PASSKEY_ENROLLMENT: false, OTP_MFA_IS_REQUIRED: false, EMAIL_MFA_IS_REQUIRED: false, SMS_MFA_IS_REQUIRED: false,

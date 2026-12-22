@@ -10,9 +10,13 @@ The portal serves the public site on getfinance.phooey.foo. The app domain finan
 
 The release pins Melody Auth to commit `da208cd90545b7f5b42891d7e3dd83f91c5e984f`. The profile patch carries Apple’s verified-email claim and the underlying Google or Apple account ID into Finance. Reuse the same Google client and Apple Services ID when migrating existing customers. Finance matches the provider subject to the existing ledger. The upstream checkout and its MIT license are under `.private/launch/melody-source` after installation.
 
-### Account settings and password recovery
+### Signup, account settings and password recovery
 
-For an existing installation, ship the Melody changes, apply `0008_account_settings.sql` and `0009_social_accounts.sql` to CONTROL in order, then update the workspace Workers and the portal together. The Melody client setup adds a unique index on non-social sign-in addresses, excluding deleted identities. If duplicate addresses prevent index creation, review those identities before retrying. Google and Apple identities can still share an address.
+For an existing installation, ship the Melody changes, apply CONTROL migrations through `0010_signup_profile.sql` in order, then update the workspace Workers and the portal together. The Melody client setup adds a unique index on non-social sign-in addresses, excluding deleted identities. If duplicate addresses prevent index creation, review those identities before retrying. Google and Apple identities can still share an address.
+
+Signup requires the owner’s name. A business name is optional. For email signup, Melody sends a six-digit code before creating the password login. The code expires after five minutes or five attempts. Resending replaces the code for that signup. The browser keeps the form details until confirmation. The Melody release applies `hosted/melody/client.sql` to its own database for signup challenges and the two profile attributes. The portal saves the supplied details when creating the customer or claiming an invitation. New Google and Apple users complete their profile after the provider verifies their email.
+
+The optional **Set up two-factor authentication next** checkbox opens setup after signup. Users can enroll an authenticator app or a passkey, or skip setup and continue to their original destination. Checking the box alone does not enable two-factor authentication.
 
 Finance recognizes returning Google and Apple sign-ins by provider and account ID. If an unfamiliar social sign-in has a verified address already in use, sign in through the existing method and open **Account settings → Social accounts** to link it. A verified first sign-in can still claim a pending complimentary invitation. Linking and unlinking require a recent sign-in and sign out other devices. Keep at least one password, linked social account or primary passkey.
 

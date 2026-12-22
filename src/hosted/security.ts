@@ -21,6 +21,8 @@ import {
   redirect,
   startIdentity,
   socialChangeResult,
+  setupDestination,
+  setupReturnDestination,
   signInDestination,
   type HostedEnv,
 } from "./control";
@@ -296,10 +298,14 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     return startIdentity(env, new Request(url, req));
   }
   const c = await customer(env, req);
+  const setupNext = path === "/setup" ? url.searchParams.get("next") : null;
+  const resumeSetup = setupNext
+    ? encodeURIComponent(setupDestination(setupNext))
+    : "/cloud/security/setup";
   if (!c && !isPost)
     return redirect(
       path === "/setup"
-        ? "/cloud/start?next=/cloud/security/setup"
+        ? "/cloud/start?next=" + resumeSetup
         : "/cloud/start?next=/cloud/security",
     );
   assert(c, 401, "Sign in again.");
@@ -312,8 +318,9 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   const session = await hash(readCookie(req, "session"));
   const fresh = await freshSession(env, session);
   if (!isPost && path === "/setup") {
+    const next = setupReturnDestination(setupNext ?? "/cloud/account");
     if (otp || keys.some((key) => key.role === "second"))
-      return redirect("/cloud/account");
+      return redirect(next);
     const passkey = keys.some((key) => key.role === "primary")
       ? ""
       : `<section class="security-method">
@@ -333,10 +340,10 @@ export async function securityRoute(req: Request, env: HostedEnv) {
             </section>
             ${passkey}
           </div>`
-          : '<a class="button" href="/cloud/security/reauth?next=/cloud/security/setup">Sign in to set up</a>'
+          : `<a class="button" href="/cloud/security/reauth?next=${resumeSetup}">Sign in to set up</a>`
       }
       ${script}
-      <div class="setup-footer"><a href="/cloud/account">Skip for now</a><p>You can set this up later in Sign-in and security.</p></div>`,
+      <div class="setup-footer"><a id="setup-next" href="${escape(next)}">Skip for now</a><p>You can set this up later in Sign-in and security.</p></div>`,
     );
   }
   // A password subject may be reserved while Melody is still creating it.
@@ -610,7 +617,9 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       env,
       c.id,
       c.security_version + 1,
-      values.next === "/cloud/account" ? "/cloud/account" : "/cloud/security",
+      typeof values.next === "string"
+        ? setupReturnDestination(values.next)
+        : "/cloud/security",
     ),
   );
 }

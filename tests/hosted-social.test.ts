@@ -97,6 +97,22 @@ function portal(initialSubject = passwordSubject) {
   };
   const signIn = async (user: ReturnType<typeof profile>, accept?: string) =>
     callback(await request(app + "/cloud/start"), user, "", accept);
+  const signUp = async (user: ReturnType<typeof profile>) => {
+    const start = await signIn(user);
+    expect(start.headers.get("location")).toBe("/cloud/signup/profile");
+    const headers = { Cookie: cookie(start, "login"), Origin: app };
+    const url = app + "/cloud/signup/profile";
+    const form = await (await request(url, { headers })).text();
+    return request(url, {
+      method: "POST",
+      headers,
+      body: new URLSearchParams({
+        flow: /name="flow" value="([^"]+)"/.exec(form)![1],
+        displayName: "Alex",
+        businessName: "Studio",
+      }),
+    });
+  };
   return {
     env,
     sql,
@@ -108,6 +124,7 @@ function portal(initialSubject = passwordSubject) {
     settings,
     callback,
     signIn,
+    signUp,
   };
 }
 
@@ -160,7 +177,7 @@ it.each(["google", "apple"] as const)(
 
 it("allows a new email and recognizes a returning social subject even if the provider now reports another customer's email", async () => {
   const f = portal();
-  const first = await f.signIn(
+  const first = await f.signUp(
     profile("apple", "private@privaterelay.appleid.com"),
   );
   const id = await f.signedIn(cookie(first));
@@ -195,7 +212,7 @@ it("only lets a verified social identity claim its pending complimentary workspa
   const user = profile("google", "Invite@example.test");
   expect((await f.signIn({ ...user, emailVerified: false })).status).toBe(403);
   expect(f.linked("free-invite:reserved")).toBe("reserved");
-  const verified = await f.signIn(user);
+  const verified = await f.signUp(user);
   expect(await f.signedIn(cookie(verified))).toBe("reserved");
   expect(f.linked(subject("google"))).toBe("reserved");
   expect(f.linked("free-invite:reserved")).toBeUndefined();
@@ -276,7 +293,7 @@ it("uses a linked provider's distinct address to prevent duplicate accounts unti
   expect(f.linked(subject("google"))).toBeUndefined();
   const updated = accountRedirect(await f.settings("unlink", "apple", linked));
   expect(await f.account(updated)).not.toContain(address);
-  const separate = await f.signIn(newLogin);
+  const separate = await f.signUp(newLogin);
   const separateOwner = await f.signedIn(cookie(separate));
   expect(separateOwner).toBeTruthy();
   expect(separateOwner).not.toBe("owner");
