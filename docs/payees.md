@@ -17,3 +17,16 @@ To enable automatic search, check the [Logo.dev Brand API](https://www.logo.dev/
 A signed-in browser calls its own Worker with a domain or a cleaned payee label. Unknown names can identify people. Finance limits name searches to saved or explicit payees and recognized bank formats. Plain transaction descriptions only qualify for a local domain match. The logo provider receives no transaction amounts, tags, account IDs, notes or login cookies. A unique name match supplies a domain for image lookup. The Worker returns a bounded raster image. Displaying a logo has no effect on categorization. Browser lookups are cached in memory by workspace or household. Only domain images are reused by the Worker.
 
 Run `npm run check` to test payee recognition, imports, corrections, lookup failures and simulated provider responses. The tests do not call a live logo service.
+
+### Adding a key to an existing hosted release
+
+Use the [Logo.dev secret key](https://www.logo.dev/docs/platform/api-keys) that starts with `sk_`. Never place this key in a browser bundle, a URL, a shell command or a Git commit. The [public privacy page](https://getfinance.phooey.foo/business/privacy/) links to Logo.dev for [attribution](https://www.logo.dev/docs/platform/attribution).
+
+For an existing deployment, run the following from the clean production checkout with its generated Wrangler configs. Enter the key at each hidden prompt. Each command immediately deploys a new Worker version. Repeat the Finance command for any additional slots, using the corresponding config path.
+
+```sh
+npx wrangler secret put LOGO_DEV_SECRET_KEY --config .private/launch/beta01.json
+npx wrangler secret put LOGO_DEV_SECRET_KEY --config .private/launch/budget.json
+```
+
+Keep the same key in the private provider files described above for fresh provisioning. Preserve the original `BUDGET_SECRET`. Check a recognized business in each signed-in app after a full reload. Demos never contact the provider.
