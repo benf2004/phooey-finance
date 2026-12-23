@@ -17,8 +17,9 @@
   container-type: inline-size;
 }
 .transfer-detail {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--suite-control);
+  padding: 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -35,6 +36,11 @@
 }
 .transfer-search input {
   min-width: 0;
+  flex: 1;
+}
+.transfer-detail select {
+  min-width: 0;
+  width: 100%;
 }
 .transfer-pairs {
   list-style: none;
@@ -136,6 +142,15 @@ button.transfer-entry:hover .transfer-account {
   }
 }
 @container (max-width: 320px) {
+  .transfer-detail .transfer-search button span {
+    display: none;
+  }
+  .transfer-detail .transfer-search button {
+    min-width: 44px;
+  }
+  .transfer-heading .button {
+    width: 100%;
+  }
   .transfer-entry {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -129,7 +129,7 @@ export function TransactionGrid({
         const label = r.transfer_id ? "Linked transfer" : "Transfer";
         if (!findMatch) return label;
         const match = !r.transfer_id && !r.pending && r.amount !== 0;
-        const action = match ? "Find a match" : label;
+        const action = match ? "Link matching transaction" : label;
         return (
           <button
             type="button"
@@ -141,7 +141,7 @@ export function TransactionGrid({
               else open(r.id);
             }}
           >
-            {action}
+            {match ? "Link transfer" : label}
           </button>
         );
       },

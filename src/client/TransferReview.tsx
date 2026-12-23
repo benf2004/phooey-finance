@@ -7,8 +7,9 @@ import {
   Search,
   Unlink2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
+  TransferCandidate,
   TransferCandidates,
   TransferEntry,
   TransferMatches,
@@ -146,10 +147,12 @@ function MorePages({
 }
 
 type TransferContext = {
-  transaction: Side & { linked: boolean };
+  transaction: TransferEntry & { linked: boolean };
+  isTransfer: boolean;
   disabled: boolean;
   startFinding?: boolean;
   onBusyChange: (busy: boolean) => void;
+  onConfirming: (confirming: boolean) => void;
   onLinkChange: () => void;
 };
 type View = "all" | "suggestions" | "linked" | "find";
@@ -164,12 +167,18 @@ function Review({
   open?: (id: string) => void;
   view?: View;
 }) {
-  const { refresh, version, notify } = useWorkspace();
+  const { accounts, refresh, version, notify } = useWorkspace();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState<string | null>(
     context?.startFinding || view === "find" ? "" : null,
   );
   const [query, setQuery] = useState("");
+  const [account, setAccount] = useState("");
+  const [selection, setSelection] = useState<{
+    first: TransferEntry;
+    other: TransferCandidate;
+  } | null>(null);
+  const confirmation = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -177,6 +186,14 @@ function Review({
   const manual = !!current && !current.linked && search !== null;
   const finding = view === "find";
   const filtering = (manual || finding) && query.trim() !== search;
+  const onConfirming = context?.onConfirming;
+  useEffect(() => {
+    if (!selection || current?.linked) return;
+    onConfirming?.(true);
+    confirmation.current?.focus({ preventScroll: true });
+    confirmation.current?.scrollIntoView({ block: "nearest" });
+    return () => onConfirming?.(false);
+  }, [selection, current?.linked, onConfirming]);
   useEffect(() => {
     if (!filtering) return;
     const timer = window.setTimeout(() => find(query.trim()), 200);
@@ -187,6 +204,7 @@ function Review({
     limit: current ? "4" : "20",
   });
   if (current) params.set("transaction_id", current.id);
+  if (manual && account) params.set("account_id", account);
   if (search !== null && (manual || finding)) params.set("q", search);
   if (!manual) params.set("view", view);
   const path = (manual ? "/transfers/candidates?" : "/transfers?") + params;
@@ -200,8 +218,12 @@ function Review({
   }, [path, version]);
   const disabled = busy || context?.disabled || result.loading || filtering;
   function find(value: string | null) {
+    setSelection(null);
     setSearch(value);
-    if (value === null) setQuery("");
+    if (value === null) {
+      setQuery("");
+      setAccount("");
+    }
     setPage(1);
     setError(null);
     setStatus("");
@@ -231,6 +253,7 @@ function Review({
       )
         setPage(page - 1);
     } catch (e) {
+      setSelection(null);
       setError((e as Error).message);
     } finally {
       refresh();
@@ -305,9 +328,26 @@ function Review({
               <Button
                 type="button"
                 disabled={disabled}
-                onClick={() => apply("link", first, other)}
+                onClick={() =>
+                  current
+                    ? setSelection({
+                        first: current,
+                        other: {
+                          ...other,
+                          tax_payment: pair.tax_payment,
+                          dismissed: !!pair.dismissed,
+                        },
+                      })
+                    : apply("link", first, other)
+                }
               >
-                <Link2 size={15} /> {finding ? "Link transfer" : "Link"}
+                {current ? (
+                  "Select"
+                ) : (
+                  <>
+                    <Link2 size={15} /> {finding ? "Link transfer" : "Link"}
+                  </>
+                )}
               </Button>
             </>
           )}
@@ -318,6 +358,50 @@ function Review({
 
   const { candidates = [], pairs = [], more = false } = result.data ?? {};
   const empty = !candidates.length && !pairs.length;
+  if (current && selection && !current.linked) {
+    const { first, other } = selection;
+    const [debit, credit] = first.amount < 0 ? [first, other] : [other, first];
+    const changed =
+      first.revision !== current.revision || first.id !== current.id;
+    return (
+      <section
+        className="transfer-detail"
+        aria-label="Transfer"
+        ref={confirmation}
+        tabIndex={-1}
+      >
+        <h3>Link these transactions?</h3>
+        <Entry entry={debit} />
+        <Entry entry={credit} />
+        {other.dismissed && <p>Previously dismissed match.</p>}
+        {other.tax_payment && <span className="badge amber">Tax payment</span>}
+        <p className="muted">
+          Both entries will be marked as transfers and excluded from income and
+          expenses. You can unlink them to restore their saved categories.
+        </p>
+        {changed && (
+          <p role="alert">This transaction changed. Choose the match again.</p>
+        )}
+        <div className="transfer-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => setSelection(null)}
+          >
+            Back to matches
+          </Button>
+          <Button
+            type="button"
+            disabled={disabled || changed}
+            onClick={() => apply("link", first, other)}
+          >
+            <Link2 size={15} /> Confirm link
+          </Button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       className={
@@ -335,7 +419,7 @@ function Review({
             {current.linked
               ? "Other side of transfer"
               : manual
-                ? "Find a transfer"
+                ? "Link matching transaction"
                 : pairs.length
                   ? "Possible transfers"
                   : "Transfer"}
@@ -343,7 +427,7 @@ function Review({
           {!current.linked && (
             <Button
               type="button"
-              variant="secondary"
+              variant={manual || !context?.isTransfer ? "secondary" : "primary"}
               disabled={busy || context?.disabled}
               onClick={() => find(manual ? null : "")}
             >
@@ -351,12 +435,37 @@ function Review({
                 "Back to suggestions"
               ) : (
                 <>
-                  <Search size={15} /> Find a match
+                  <Link2 size={16} /> Link matching transaction
                 </>
               )}
             </Button>
           )}
         </div>
+      )}
+      {manual && (
+        <select
+          aria-label="Matching account"
+          value={account}
+          disabled={busy}
+          onChange={(e) => {
+            setAccount(e.target.value);
+            find(query.trim());
+          }}
+        >
+          <option value="">All other accounts</option>
+          {accounts
+            .filter(
+              (a) =>
+                !a.archived &&
+                a.id !== current.account_id &&
+                a.currency === current.currency,
+            )
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </select>
       )}
       {(manual || finding) && (
         <div className="transfer-search">
@@ -372,7 +481,7 @@ function Review({
             placeholder={
               finding
                 ? "Account, description, date or amount"
-                : "Account or description"
+                : "Description, date or amount"
             }
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -385,21 +494,21 @@ function Review({
           <Button
             type="button"
             variant="secondary"
+            aria-label="Search"
             disabled={busy}
             onClick={() => find(query.trim())}
           >
-            <Search size={15} /> Search
+            <Search size={15} /> <span>Search</span>
           </Button>
         </div>
       )}
       {manual && (
         <p className="muted">
-          Equal and opposite amounts across all dates, including dismissed
-          matches.
+          Equal and opposite amounts across all dates, closest dates first.
         </p>
       )}
       <ErrorNotice error={error ?? result.error} />
-      {current && (
+      {current && (status || current.linked) && (
         <p role={status ? "status" : undefined} className="muted">
           {status ? status + ". " : ""}Transfer changes save immediately.
         </p>
@@ -431,10 +540,10 @@ function Review({
               ) : current ? (
                 <p className="muted">
                   {manual
-                    ? search
-                      ? "No results. Try a different account or description."
+                    ? search || account
+                      ? "No results. Try another account, description, date or amount."
                       : "No posted, unlinked transaction in another account has the opposite amount in this currency."
-                    : "No suggestions within three days. Choose Find a match to search all dates."}
+                    : "No suggestions within three days. You can search all dates."}
                 </p>
               ) : finding ? (
                 <Empty
@@ -482,13 +591,23 @@ function Review({
                   candidates.map((candidate) => (
                     <li className="transfer-pair" key={candidate.id}>
                       <Entry entry={candidate} />
-                      <Button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => apply("link", current, candidate)}
-                      >
-                        <Link2 size={15} /> Link
-                      </Button>
+                      <div className="transfer-actions">
+                        {candidate.dismissed && (
+                          <small className="muted">Previously dismissed</small>
+                        )}
+                        {candidate.tax_payment && (
+                          <span className="badge amber">Tax payment</span>
+                        )}
+                        <Button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() =>
+                            setSelection({ first: current, other: candidate })
+                          }
+                        >
+                          Select
+                        </Button>
+                      </div>
                     </li>
                   ))}
               </ul>

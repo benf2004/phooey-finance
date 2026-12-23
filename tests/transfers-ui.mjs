@@ -3,7 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { hash } from "bcryptjs";
 import { randomBytes } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
 const origin = "http://127.0.0.1";
@@ -16,6 +16,8 @@ const mf = new Miniflare(
     d1Databases: { DB: "transfer-ui" },
     r2Buckets: ["FILES"],
     queueProducers: { JOBS: "jobs" },
+    outboundService: () =>
+      new Response("External requests are disabled", { status: 403 }),
     bindings: {
       ADMIN_USERNAME: "test-admin",
       ADMIN_PASSWORD_HASH: await hash("test-only original password", 4),
@@ -32,27 +34,20 @@ try {
     );
   await db.exec(
     `
-    INSERT INTO accounts(id,name) VALUES('bank','Checking'),('card','Visa'),('other','Amex');
-    INSERT INTO categories(id,name,type) VALUES('office','Office','expense');
+    INSERT INTO accounts(id,name,kind,balance) VALUES('bank','Checking','checking',123456),('card','Visa','credit',-31400),('other','Amex','credit',-7700);
+    INSERT INTO categories(id,name,type) VALUES('office','Office','expense'),('sales','Sales','income'),('repayment','Card repayment','transfer');
     INSERT INTO transactions(id,account_id,posted,amount,description,type,category_id,reviewed) VALUES
     ('withdrawal','bank','2026-12-20',-50000,'Card payment','expense','office',1),
     ('visa','card','2026-12-22',50000,'Visa payment','income',NULL,1),
     ('amex','other','2026-12-22',50000,'Amex payment','income',NULL,0),
     ('late','card','2026-12-29',50000,'Late credit','income',NULL,0),
     ('wire-out','bank','2026-11-01',-12840,'Reserve withdrawal','expense','office',1),
-    ('wire-in','card','2026-11-27',12840,'Wire settlement','income',NULL,1);
+    ('wire-in','card','2026-11-27',12840,'Wire settlement','income','sales',1),
+    ('auto-out','bank','2026-10-01',-32742,'Automatic payment','expense','office',1),
+    ('auto-in','card','2026-10-04',32742,'Card account deposit','income','sales',1),
+    ('unmatched','bank','2026-09-09',-1987,'Unmatched debit','expense','office',0);
   `.replaceAll("\n", " "),
   );
-  const login = await mf.dispatchFetch(origin + "/api/login", {
-    method: "POST",
-    headers: { Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      username: "test-admin",
-      password: "test-only original password",
-    }),
-  });
-  expect(login.status).toBe(200);
-  const cookie = login.headers.get("Set-Cookie").split(";")[0];
   browser = await chromium.launch(
     existsSync(chromium.executablePath())
       ? {}
@@ -65,6 +60,15 @@ try {
     viewport: { width: 1200, height: 900 },
   });
   const errors = [];
+  async function capture(stage) {
+    if (process.env.PHOOEY_TRANSFER_SHOTS !== "1") return;
+    await mkdir(".private", { recursive: true });
+    await page.screenshot({
+      animations: "disabled",
+      path: `.private/finance-transfer-${page.viewportSize().width}-${stage}.png`,
+    });
+  }
+  page.setDefaultTimeout(10000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/*", async (route) => {
     const request = route.request(),
@@ -73,15 +77,20 @@ try {
     if (url.pathname.startsWith("/api/")) {
       const response = await mf.dispatchFetch(url.href, {
         method: request.method(),
-        headers: { ...request.headers(), origin, cookie },
+        headers: await request.allHeaders(),
         body: request.postData() ?? undefined,
       });
       const body = await response.text();
-      if (!response.ok)
-        console.error(request.method(), url.pathname, response.status, body);
+      if (
+        !response.ok &&
+        !(url.pathname === "/api/session" && response.status === 401)
+      )
+        errors.push([request.method(), url.pathname, response.status, body]);
+      const cookie = response.headers.get("Set-Cookie");
       return route.fulfill({
         status: response.status,
         contentType: "application/json",
+        ...(cookie ? { headers: { "Set-Cookie": cookie } } : {}),
         body,
       });
     }
@@ -95,6 +104,9 @@ try {
   const register = page.getByRole("table", { name: "Transactions" });
   const results = page.getByRole("region", { name: "Transfer results" });
   const details = editor.getByRole("region", { name: "Transfer" });
+  const search = details.getByRole("searchbox", {
+    name: "Search for the other transaction",
+  });
   const row = (scope, match) =>
     scope.getByRole("listitem").filter({ hasText: match });
   const pairSearch = page.getByRole("searchbox", {
@@ -102,6 +114,83 @@ try {
     exact: true,
   });
   const wire = row(results, "Reserve withdrawal");
+  const read = (path) =>
+    page.evaluate(async (path) => {
+      const response = await fetch("/api/" + path);
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    }, path);
+  async function mutate(action, method, path, expected = 200) {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === method &&
+          new URL(r.url()).pathname === "/api/transfers" + path,
+      ),
+      action.click(),
+    ]);
+    expect(response.status(), await response.text()).toBe(expected);
+    if (expected !== 200)
+      expect(errors.pop()).toEqual([
+        method,
+        "/api/transfers" + path,
+        expected,
+        await response.text(),
+      ]);
+    return response.json();
+  }
+  async function confirmCandidate(description) {
+    await button(row(details, description), "Select").click();
+    await expect(details).toContainText(description);
+    await expect(button(editor, "Save transaction")).toHaveCount(0);
+    const linked = await mutate(button(details, "Confirm link"), "POST", "");
+    expect(linked.transfer_id).toEqual(expect.any(String));
+    await expect(button(details, "Unlink transfer")).toBeVisible();
+    return linked.transfer_id;
+  }
+  async function filterCandidates(value, count) {
+    const [response] = await Promise.all([
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname === "/api/transfers/candidates" &&
+          url.searchParams.get("q") === value
+        );
+      }),
+      search.fill(value),
+    ]);
+    expect((await response.json()).items).toHaveLength(count);
+    await expect(details.getByRole("listitem")).toHaveCount(count);
+  }
+  async function checkPair(out, incoming, month, amount, transferId) {
+    const [debit, credit, report, accounts] = await Promise.all([
+      read("transactions/" + out),
+      read("transactions/" + incoming),
+      read(`report?from=2026-${month}-01&to=2026-${month}-30`),
+      read("accounts"),
+    ]);
+    expect(debit).toMatchObject({
+      account_id: "bank",
+      amount: -amount,
+      transfer_id: transferId,
+      category_id: transferId ? null : "office",
+      type: transferId ? "transfer" : "expense",
+    });
+    expect(credit).toMatchObject({
+      account_id: "card",
+      amount,
+      transfer_id: transferId,
+      category_id: transferId ? null : "sales",
+      type: transferId ? "transfer" : "income",
+    });
+    expect(report.groups.USD).toMatchObject({
+      income: transferId ? 0 : amount,
+      expenses: transferId ? 0 : amount,
+      net: 0,
+    });
+    expect(accounts.find((a) => a.id === "bank").balance).toBe(123456);
+    expect(accounts.find((a) => a.id === "card").balance).toBe(-31400);
+  }
   async function findPairs() {
     await button(page, "Find a match").click();
     await expect(page).toHaveURL(
@@ -114,7 +203,8 @@ try {
     await expect(wire).toContainText("Wire settlement");
   }
   async function linkWire() {
-    await button(wire, "Link transfer").click();
+    const linked = await mutate(button(wire, "Link transfer"), "POST", "");
+    expect(linked.transfer_id).toEqual(expect.any(String));
     await expect(wire).toHaveCount(0);
     await expect(results.getByRole("status")).toHaveCount(0);
     await expect(pairSearch).toBeVisible();
@@ -122,13 +212,47 @@ try {
     await button(page, "Linked").click();
     await expect(wire).toContainText("Wire settlement");
     await expect(button(wire, "Unlink")).toBeVisible();
+    await page.reload();
+    await expect(wire).toContainText("Linked manually");
+    await checkPair("wire-out", "wire-in", "11", 12840, linked.transfer_id);
   }
   await page.goto(origin + "/transactions?account=bank");
+  await page.getByLabel("Username").fill("test-admin");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("test-only original password");
+  await button(page, "Sign in").click();
+  await expect(
+    button(register, "Linked transfer for Automatic payment"),
+  ).toBeVisible();
+  const autoId = (await read("transactions/auto-out")).transfer_id;
+  expect(autoId).toEqual(expect.any(String));
+  await page.reload();
+  await checkPair("auto-out", "auto-in", "10", 32742, autoId);
+  await button(register, "Unmatched debit").click();
+  await button(details, "Link matching transaction").click();
+  await expect(details).toContainText("No posted, unlinked transaction");
+  await expect(button(details, "Select")).toHaveCount(0);
+  await button(editor, "Close dialog").click();
   await button(page, "Transfer matches").click();
+  const auto = row(results, "Automatic payment");
+  await expect(auto).toContainText("Auto-linked");
+  await mutate(button(auto, "Unlink"), "DELETE", "/auto-out");
+  await page.reload();
+  await checkPair("auto-out", "auto-in", "10", 32742, null);
   await expect(results.getByRole("listitem")).toHaveCount(2);
   await button(row(results, "Amex payment"), "Dismiss").click();
   await expect(results.getByRole("listitem")).toHaveCount(1);
-  await button(row(results, "Visa payment"), "Link").click();
+  const chosen = await mutate(
+    button(row(results, "Visa payment"), "Link"),
+    "POST",
+    "",
+  );
+  await page.reload();
+  expect((await read("transactions/visa")).transfer_id).toEqual(
+    chosen.transfer_id,
+  );
+  expect((await read("transactions/amex")).transfer_id).toBeNull();
   await expect(
     results.getByText("Linked manually", { exact: true }),
   ).toBeVisible();
@@ -136,7 +260,9 @@ try {
   await expect(results.getByRole("listitem")).toHaveCount(1);
   await findPairs();
   await linkWire();
-  await button(wire, "Unlink").click();
+  await mutate(button(wire, "Unlink"), "DELETE", "/wire-out");
+  await page.reload();
+  await checkPair("wire-out", "wire-in", "11", 12840, null);
   await expect(results.getByRole("listitem")).toHaveCount(1);
   await button(page, "Suggestions").click();
   await expect(results).toContainText("No suggestions to review");
@@ -182,12 +308,11 @@ try {
   await editor
     .getByRole("combobox", { name: "Type", exact: true })
     .selectOption("transfer");
-  await button(editor, "Find a match").click();
-  await details.getByRole("searchbox").fill("Late credit");
-  await details.getByRole("searchbox").press("Enter");
+  await button(details, "Link matching transaction").click();
+  await search.fill("Late credit");
+  await search.press("Enter");
   await expect(details.getByRole("listitem")).toHaveCount(1);
-  await button(row(details, "Late credit"), "Link").click();
-  await expect(button(editor, "Unlink transfer")).toBeVisible();
+  await confirmCandidate("Late credit");
   await expect(
     editor.getByRole("textbox", { name: "Notes", exact: true }),
   ).toHaveValue("Note survives unlink");
@@ -224,7 +349,7 @@ try {
   // One selected row opens the manual search directly in transaction details.
   await register.getByRole("checkbox", { name: "Select Card payment" }).check();
   await button(page, "Find a match").click();
-  await expect(details.getByRole("searchbox")).toBeVisible();
+  await expect(search).toBeVisible();
   await expect(row(details, "Late credit")).toBeVisible();
   await button(editor, "Close dialog").click();
   await expect(editor).toHaveCount(0);
@@ -260,10 +385,10 @@ try {
   await create
     .getByRole("combobox", { name: "Type", exact: true })
     .selectOption("transfer");
-  await button(create, "Save and find a match").click();
-  await expect(details.getByRole("searchbox")).toBeVisible();
-  await button(row(details, "Card account credit"), "Link").click();
-  await expect(button(details, "Unlink transfer")).toBeVisible();
+  await expect(button(create, "Save and find a match")).toBeVisible();
+  await button(create, "Link matching transaction").click();
+  await expect(search).toBeVisible();
+  await confirmCandidate("Card account credit");
   await expect(editor.getByLabel("Description")).toHaveValue("Manual payment");
   await expect(page).not.toHaveURL(/new=1/);
   expect(
@@ -275,12 +400,151 @@ try {
         .first()
     ).count,
   ).toBe(1);
-  // The same saved transfer offers a direct action in both register layouts.
+  // Unlink before testing the direct register and spreadsheet actions below.
   await button(details, "Unlink transfer").click();
   await expect(button(details, "Unlink transfer")).toHaveCount(0);
   await button(editor, "Close dialog").click();
+  // Start with a saved transfer that has no link. Near dates are ambiguous.
+  // The intended credit is outside the automatic window.
+  await db.exec(
+    `
+    INSERT INTO accounts(id,name,kind) VALUES('reserve-card','Reserve card','credit');
+    INSERT INTO transactions(id,account_id,posted,amount,description,type,category_id) VALUES
+    ('saved','bank','2026-07-01',-41023,'Saved card payment','transfer',NULL),
+    ('near','card','2026-07-02',41023,'First credit','income',NULL),
+    ('rival','reserve-card','2026-07-04',41023,'Second credit','income',NULL),
+    ('chosen','card','2026-07-25',41023,'Actual card credit','income','sales'),
+    ('extra','card','2026-09-24',1987,'New credit','income','sales');
+    `.replaceAll("\n", " "),
+  );
+  await page.goto(origin + "/transactions");
+  // A transfer category selected on an existing expense should immediately
+  // offer pairing. Undo restores the category last saved before the link.
+  await button(register, "Unmatched debit").click();
+  await button(editor, "Category").click();
+  await editor.getByRole("option", { name: /Card repayment/ }).click();
+  await expect(
+    editor.getByRole("combobox", { name: "Type", exact: true }),
+  ).toHaveValue("transfer");
+  await button(details, "Link matching transaction").click();
+  await confirmCandidate("New credit");
+  await expect(button(editor, "Category")).toHaveText("Linked transfer");
+  await button(editor, "Close dialog").click();
+  await expect(editor).toHaveCount(0);
+  await page.reload();
+  await button(register, "Unmatched debit").click();
+  await expect(details).toContainText("New credit");
+  await button(details, "Unlink transfer").click();
+  await expect(button(editor, "Category")).toHaveText("Office");
+  await button(editor, "Close dialog").click();
+  const savedAction = "Link matching transaction for Saved card payment";
+  async function checkSaved(id) {
+    const [debit, credit, report] = await Promise.all([
+      read("transactions/saved"),
+      read("transactions/chosen"),
+      read("report?from=2026-07-01&to=2026-07-31"),
+    ]);
+    expect(debit).toMatchObject({
+      transfer_id: id,
+      amount: -41023,
+      type: "transfer",
+      account_id: "bank",
+      posted: "2026-07-01",
+    });
+    expect(credit).toMatchObject({
+      transfer_id: id,
+      amount: 41023,
+      account_id: "card",
+      posted: "2026-07-25",
+      type: id ? "transfer" : "income",
+      category_id: id ? null : "sales",
+    });
+    expect(report.groups.USD).toMatchObject({
+      expenses: 0,
+      income: (id ? 2 : 3) * 41023,
+    });
+  }
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await button(register, "Saved card payment").click();
+    await expect(
+      editor.getByRole("combobox", { name: "Type", exact: true }),
+    ).toHaveValue("transfer");
+    await expect(row(details, "First credit")).toBeVisible();
+    await capture("actions");
+    await button(details, "Link matching transaction").click();
+    await expect(search).toBeVisible();
+    await expect(details.getByRole("listitem")).toHaveCount(3);
+    await expect(details.getByRole("listitem").first()).toContainText(
+      "First credit",
+    );
+    await capture("picker");
+    const account = details.getByRole("combobox", { name: "Matching account" });
+    await expect(account.getByRole("option", { name: "Checking" })).toHaveCount(
+      0,
+    );
+    await account.selectOption("reserve-card");
+    await expect(details.getByRole("listitem")).toHaveCount(1);
+    await expect(row(details, "Second credit")).toBeVisible();
+    await account.selectOption("card");
+    await expect(details.getByRole("listitem")).toHaveCount(2);
+    await expect(row(details, "Second credit")).toHaveCount(0);
+    await account.selectOption("");
+    await expect(details.getByRole("listitem")).toHaveCount(3);
+    await filterCandidates("No such account", 0);
+    await expect(button(details, "Confirm link")).toHaveCount(0);
+    await filterCandidates("Visa", 2);
+    await filterCandidates("$410.23", 3);
+    await expect(row(details, "Actual card credit")).toBeVisible();
+    await filterCandidates("2026-07-25", 1);
+    await button(row(details, "Actual card credit"), "Select").click();
+    await expect(details).toContainText("Actual card credit");
+    await expect(button(details, "Confirm link")).toBeVisible();
+    await capture("selected");
+    await checkSaved(null);
+    await button(details, "Back to matches").click();
+    await expect(search).toHaveValue("2026-07-25");
+    if (width === 1200) {
+      // Simulate a second editor changing the chosen credit before confirmation.
+      await button(row(details, "Actual card credit"), "Select").click();
+      const revision = (await read("transactions/chosen")).revision;
+      await page.evaluate(async (revision) => {
+        const response = await fetch("/api/transactions/chosen", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            revision,
+            edit: { field: "notes", value: "Reviewed elsewhere" },
+          }),
+        });
+        if (!response.ok) throw new Error(await response.text());
+      }, revision);
+      await mutate(button(details, "Confirm link"), "POST", "", 409);
+      await expect(details.getByRole("alert")).toBeVisible();
+      await expect(search).toHaveValue("2026-07-25");
+      await checkSaved(null);
+    }
+    const linked = await confirmCandidate("Actual card credit");
+    await expect(details).toContainText("Actual card credit");
+    await capture("linked");
+    expect(
+      await editor.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.reload();
+    await checkSaved(linked);
+    expect((await read("transactions/chosen")).notes).toBe(
+      "Reviewed elsewhere",
+    );
+    await button(register, "Actual card credit").click();
+    await expect(details).toContainText("Saved card payment");
+    await mutate(button(details, "Unlink transfer"), "DELETE", "/chosen");
+    await page.reload();
+    await expect(button(register, savedAction)).toBeVisible();
+    await checkSaved(null);
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
   await page.goto(origin + "/transactions?type=transfer");
-  const manualAction = "Find a match for Manual payment";
+  const manualAction = "Link matching transaction for Manual payment";
   await button(register, manualAction).click();
   await expect(row(details, "Card account credit")).toBeVisible();
   await button(editor, "Close dialog").click();

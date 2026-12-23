@@ -21,7 +21,11 @@ export type TransferPair = {
 };
 
 export type TransferMatches = { items: TransferPair[]; more: boolean };
-export type TransferCandidates = { items: TransferEntry[]; more: boolean };
+export type TransferCandidate = TransferEntry & {
+  dismissed: boolean;
+  tax_payment: boolean;
+};
+export type TransferCandidates = { items: TransferCandidate[]; more: boolean };
 export type TransferProgress = {
   remaining: number;
   waiting: boolean;

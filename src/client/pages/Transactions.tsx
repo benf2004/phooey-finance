@@ -103,6 +103,7 @@ export function TransactionEditor({
   const [blank, setBlank] = useState(() => fresh(accounts[0]?.id ?? "")),
     [draft, setDraft] = useState<Partial<TransactionInput>>({}),
     [transferBusy, setTransferBusy] = useState(false),
+    [confirmingLink, setConfirmingLink] = useState(false),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [attachmentBusy, setAttachmentBusy] = useState(false),
@@ -137,9 +138,8 @@ export function TransactionEditor({
   const fields = Object.keys(draft) as (keyof TransactionInput)[];
   const transferChanged = fields.some(
     (key) =>
-      ["amount", "account_id", "pending", "category_id", "splits"].includes(
-        key,
-      ) ||
+      ["amount", "account_id", "pending", "splits"].includes(key) ||
+      (key === "category_id" && data.type !== "transfer") ||
       (key === "type" && draft.type !== "transfer"),
   );
   const needsSave = !saved || transferChanged || draft.posted !== undefined;
@@ -195,7 +195,7 @@ export function TransactionEditor({
   const submission = useRef<{ json: string; key: string } | null>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || attachmentBusy || locked) return;
+    if (busy || attachmentBusy || locked || confirmingLink) return;
     setBusy(true);
     setError(null);
     const json = JSON.stringify({ data, revision });
@@ -244,6 +244,7 @@ export function TransactionEditor({
               <strong>{data.description}</strong>
               <span>{formatMoney(data.amount, currency)}</span>
               <small>
+                {accounts.find((a) => a.id === data.account_id)?.name} ·{" "}
                 {data.posted} · {currency} ·{" "}
                 {data.pending ? "Pending" : "Posted"}
               </small>
@@ -258,15 +259,38 @@ export function TransactionEditor({
                 !data.splits.length &&
                 data.amount !== 0)) ? (
               <TransactionTransfer
-                transaction={{ id: saved.id, revision, linked }}
+                transaction={{ ...saved, linked }}
+                isTransfer={data.type === "transfer"}
                 startFinding={startFinding && !linked}
                 disabled={busy || attachmentBusy || locked}
                 onBusyChange={setTransferBusy}
+                onConfirming={setConfirmingLink}
                 onLinkChange={() => {
-                  setDraft(({ type, ...edits }) => edits);
-                  if (fields.every((key) => key === "type")) setDirty(false);
+                  // Linking replaces the transfer classification on both entries.
+                  setDraft(({ type, category_id, ...edits }) => edits);
+                  if (
+                    fields.every(
+                      (key) => key === "type" || key === "category_id",
+                    )
+                  )
+                    setDirty(false);
                 }}
               />
+            ) : canFindAfterSave ? (
+              <section className="transfer-detail" aria-label="Transfer">
+                <Button
+                  type="submit"
+                  disabled={
+                    busy || attachmentBusy || locked || !data.account_id
+                  }
+                >
+                  <Link2 size={16} /> Link matching transaction
+                </Button>
+                <p className="muted">
+                  This saves your changes and opens the search in other
+                  accounts.
+                </p>
+              </section>
             ) : (
               <p className="muted">
                 {data.pending
@@ -275,14 +299,12 @@ export function TransactionEditor({
                     ? "Only unsplit transactions can be linked as transfers."
                     : data.amount === 0
                       ? "Enter a nonzero amount to find the other side of this transfer."
-                      : canFindAfterSave
-                        ? "Save this transfer to choose the matching transaction in another account."
-                        : "Save your changes before matching this transaction."}
+                      : "Save your changes before matching this transaction."}
               </p>
             ))}
           <fieldset
             className="transaction-fields"
-            disabled={busy || transferBusy}
+            disabled={busy || transferBusy || confirmingLink}
             onInput={() => setDirty(true)}
           >
             <div className="field-row">
@@ -346,7 +368,13 @@ export function TransactionEditor({
                   <CategoryPicker
                     value={data.category_id ?? ""}
                     disabled={linked}
-                    empty={linked ? "Linked transfer" : "Uncategorized"}
+                    empty={
+                      linked
+                        ? "Linked transfer"
+                        : data.type === "transfer"
+                          ? "Transfer"
+                          : "Uncategorized"
+                    }
                     label="Category"
                     onChange={(value) => {
                       const cat = categories.find((c) => c.id === value);
@@ -503,7 +531,7 @@ export function TransactionEditor({
           </fieldset>
           <TransactionAttachments
             transactionId={transactionId}
-            disabled={busy || transferBusy}
+            disabled={busy || transferBusy || confirmingLink}
             onBusyChange={setAttachmentBusy}
             onPreviewChange={setAttachmentPreviewOpen}
             autoFocus={focusAttachments}
@@ -522,56 +550,60 @@ export function TransactionEditor({
                 : error)
             }
           />
-          <div className="form-footer">
-            {transactionId && (
+          {!confirmingLink && (
+            <div className="form-footer">
+              {transactionId && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy || attachmentBusy || linked || locked}
+                  onClick={async () => {
+                    if (
+                      !confirm(
+                        "Delete this transaction? Bank sync will preserve this deletion.",
+                      )
+                    )
+                      return;
+                    setBusy(true);
+                    try {
+                      await post(
+                        "/transactions/" + transactionId,
+                        { revision },
+                        "DELETE",
+                      );
+                      refresh();
+                      notify("Transaction deleted");
+                      onClose();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Delete
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="danger"
-                disabled={busy || attachmentBusy || linked || locked}
-                onClick={async () => {
-                  if (
-                    !confirm(
-                      "Delete this transaction? Bank sync will preserve this deletion.",
-                    )
-                  )
-                    return;
-                  setBusy(true);
-                  try {
-                    await post(
-                      "/transactions/" + transactionId,
-                      { revision },
-                      "DELETE",
-                    );
-                    refresh();
-                    notify("Transaction deleted");
-                    onClose();
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                variant="secondary"
+                disabled={busy || attachmentBusy || transferBusy}
+                onClick={dismiss}
               >
-                <Trash2 size={15} />
-                Delete
+                Cancel
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy || attachmentBusy || transferBusy}
-              onClick={dismiss}
-            >
-              Cancel
-            </Button>
-            <Button
-              busy={busy}
-              disabled={attachmentBusy || locked || !data.account_id}
-              type="submit"
-            >
-              {canFindAfterSave ? "Save and find a match" : "Save transaction"}
-            </Button>
-          </div>
+              <Button
+                busy={busy}
+                disabled={attachmentBusy || locked || !data.account_id}
+                type="submit"
+              >
+                {canFindAfterSave
+                  ? "Save and find a match"
+                  : "Save transaction"}
+              </Button>
+            </div>
+          )}
           {history.length > 0 && (
             <details className="details">
               <summary>Edit history</summary>

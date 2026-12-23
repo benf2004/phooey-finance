@@ -228,9 +228,11 @@ export function Register({
                     {type ? (
                       <button
                         className="cell-content"
-                        title={match ? "Find a match for this transfer" : type}
+                        title={match ? "Link matching transaction" : type}
                         aria-label={
-                          (match ? "Find a match" : type) + " for " + name
+                          (match ? "Link matching transaction" : type) +
+                          " for " +
+                          name
                         }
                         onClick={() => (match ? match(t.id) : open(t.id))}
                       >
@@ -239,7 +241,7 @@ export function Register({
                         ) : (
                           <Link2 size={16} />
                         )}
-                        <span>{match ? "Find a match" : type}</span>
+                        <span>{match ? "Link transfer" : type}</span>
                       </button>
                     ) : (
                       <CategoryPicker

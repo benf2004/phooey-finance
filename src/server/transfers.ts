@@ -18,6 +18,7 @@ const matchesQuery = pagination.extend({
   q: z.string().trim().max(500).default(""),
 });
 const candidateQuery = pagination.extend({
+  account_id: z.string().min(1).optional(),
   transaction_id: z.string().min(1),
   q: z.string().trim().max(500).default(""),
 });
@@ -39,6 +40,14 @@ function entry(tx: string, account: string) {
 
 type MatchesQuery = z.infer<typeof matchesQuery>;
 
+function searchAmount(q: string) {
+  const amount = q
+    .replace(/[$,\s]/g, "")
+    .replace(/^[+−-]/, "")
+    .replace(/^\((.+)\)$/, "$1");
+  return /^\d*\.?\d*$/.test(amount) && /\d/.test(amount) ? amount : "";
+}
+
 // Search individual entries before pairing them. An empty query starts from
 // debits only. When both entries match the search, keep the debit's result.
 function findPairs(
@@ -48,17 +57,13 @@ function findPairs(
   const args: string[] = [];
   let seeds = "SELECT * FROM transfer_eligible WHERE amount<0";
   if (q) {
-    const amount = q
-      .replace(/[$,\s]/g, "")
-      .replace(/^[+−-]/, "")
-      .replace(/^\((.+)\)$/, "$1");
-    const numeric = /^\d*\.?\d*$/.test(amount) && /\d/.test(amount);
+    const amount = searchAmount(q);
     seeds = `SELECT e.id,e.account_id,e.posted,e.amount,e.currency FROM transfer_eligible e
       JOIN transactions t ON t.id=e.id JOIN accounts a ON a.id=e.account_id
       WHERE instr(lower(t.description||' '||t.merchant||' '||a.name||' '||e.posted),lower(?))>0
-      ${numeric ? "OR instr(printf('%.2f',abs(e.amount)/100.0),?)>0" : ""}`;
+      ${amount ? "OR instr(printf('%.2f',abs(e.amount)/100.0),?)>0" : ""}`;
     args.push(q);
-    if (numeric) args.push(amount);
+    if (amount) args.push(amount);
   }
   if (transaction_id) args.push(transaction_id, transaction_id);
   const order = "dismissed, distance, latest DESC, source_id, other_id";
@@ -158,21 +163,37 @@ export async function transferCandidates(
   db: D1Database,
   input: unknown,
 ): Promise<TransferCandidates> {
-  const { page, limit, transaction_id, q } = candidateQuery.parse(input);
+  const { page, limit, transaction_id, account_id, q } =
+    candidateQuery.parse(input);
+  const amount = searchAmount(q);
+  const args = [transaction_id];
+  if (account_id) args.push(account_id);
+  args.push(q);
+  if (amount) args.push(amount);
   const { results } = await db
     .prepare(
       `
-    SELECT ${entry("t", "a")} candidate FROM transfer_eligible s
+    SELECT ${entry("t", "a")} candidate,
+      d.first_id IS NOT NULL dismissed,
+      EXISTS(SELECT 1 FROM tax_payments WHERE transaction_id IN (s.id,o.id)) tax_payment
+    FROM transfer_eligible s
     JOIN transfer_eligible o ON o.account_id<>s.account_id AND o.currency=s.currency AND o.amount=-s.amount
     JOIN transactions t ON t.id=o.id JOIN accounts a ON a.id=t.account_id
-    WHERE s.id=? AND instr(lower(t.description||' '||t.merchant||' '||a.name||' '||t.posted||' '||t.id),lower(?))>0
-    ORDER BY abs(julianday(s.posted)-julianday(o.posted)),o.posted DESC,o.id LIMIT ? OFFSET ?`,
+    LEFT JOIN transfer_dismissals d ON d.first_id=min(s.id,o.id) AND d.second_id=max(s.id,o.id)
+    WHERE s.id=? ${account_id ? "AND o.account_id=?" : ""}
+      AND (instr(lower(t.description||' '||t.merchant||' '||a.name||' '||t.posted||' '||t.id),lower(?))>0
+        ${amount ? "OR instr(printf('%.2f',abs(o.amount)/100.0),?)>0" : ""})
+    ORDER BY dismissed,abs(julianday(s.posted)-julianday(o.posted)),o.posted DESC,o.id LIMIT ? OFFSET ?`,
     )
-    .bind(transaction_id, q, limit + 1, (page - 1) * limit)
-    .all<{ candidate: string }>();
+    .bind(...args, limit + 1, (page - 1) * limit)
+    .all<{ candidate: string; dismissed: number; tax_payment: number }>();
   return {
     more: results.length > limit,
-    items: results.slice(0, limit).map((row) => JSON.parse(row.candidate)),
+    items: results.slice(0, limit).map((row) => ({
+      ...JSON.parse(row.candidate),
+      dismissed: !!row.dismissed,
+      tax_payment: !!row.tax_payment,
+    })),
   };
 }
 

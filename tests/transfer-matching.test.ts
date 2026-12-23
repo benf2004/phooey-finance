@@ -156,6 +156,7 @@ it("checks uniqueness in both directions, dismisses one pair and still permits a
     q: "vISA",
   });
   expect(candidates.items.map((item) => item.id)).toEqual(["credit"]);
+  expect(candidates.items[0].dismissed).toBe(true);
   await ledger.linkTransfer("one", "credit", [1, 1]);
   expect((await transferMatches(env.DB, {})).items.map((p) => p.kind)).toEqual([
     "manual",
@@ -191,9 +192,38 @@ it("leaves tax payments for review and includes only eligible accounts and posti
   const manual = await transferCandidates(env.DB, { transaction_id: "debit" });
   expect(manual.items.map((e) => e.id)).toEqual(["candidate", "later"]);
   expect(manual.items[0]).not.toHaveProperty("raw_json");
+  expect(manual.items.every((item) => item.tax_payment)).toBe(true);
   const found = await transferMatches(env.DB, { view: "find" });
   expect(found.items.map((p) => p.incoming.id)).toEqual(["candidate", "later"]);
   expect(found.items.every((p) => p.tax_payment)).toBe(true);
+});
+
+it("filters a single saved transfer by account and search without widening eligibility", async () => {
+  entry("payment", "bank", -123456);
+  entry("statement credit", "card", 123456, 28);
+  entry("deposit", "other", 123456, 27);
+  entry("same account", "bank", 123456, 12);
+  entry("wrong direction", "card", -123456, 12);
+  entry("other currency", "euro", 123456, 12);
+  db.raw.exec(
+    "UPDATE transactions SET type='transfer' WHERE id IN ('payment','statement credit')",
+  );
+  const search = async (q: string, account_id?: string) => {
+    const result = await transferCandidates(env.DB, {
+      transaction_id: "payment",
+      q,
+      account_id,
+    });
+    return result.items.map((t) => t.id);
+  };
+  expect(await search("$1,234.56")).toEqual(["deposit", "statement credit"]);
+  for (const q of ["", "viSA", "statement", "2026-12-28", "−1,234.56"]) {
+    expect(await search(q, "card")).toEqual(["statement credit"]);
+  }
+  expect(await search("2026-12-28", "other")).toEqual([]);
+  expect(await search("1234.56", "bank")).toEqual([]);
+  expect(await search("1234.56", "euro")).toEqual([]);
+  expect(await search("1234.57")).toEqual([]);
 });
 
 it("finds both sides across years by account, description, merchant, date or partial amount", async () => {
