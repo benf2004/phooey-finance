@@ -41,17 +41,25 @@ If an institution isn't listed or can't connect, use [CSV import in Budget](budg
 
 ## 3. Create a setup token
 
-1. Open the SimpleFIN Bridge app connections area.
-2. Create a new setup token using [the setup-token page](https://bridge.simplefin.org/simplefin/create).
-3. Copy the token, then immediately return to Phooey.
+In SimpleFIN Bridge, open **My account**. Under Apps, select **New app connection**.
 
-![Diagram: create a one-time token in SimpleFIN Bridge, paste into Budget or Finance, then choose which accounts to sync](assets/simplefin-token-flow.svg)
+![New app connection button highlighted](assets/simplefin-connection-menu.png)
 
-*Illustration.*
+**Where to click:** ① New app connection.
 
-**Where to click:** ① Create the setup token in SimpleFIN → ② Paste in Phooey Connections → ③ Choose accounts → ④ Start your first sync.
+Enter a name that describes the app, such as Phooey Budget or Phooey Finance, and select **Create Setup Token**.
 
-A setup token is a one-time credential. Treat it like a password. Never paste it into support messages, screenshots, or shared documents. Phooey exchanges it for an access credential automatically. You do not need to copy that second credential.
+![Name / Description field and Create Setup Token button highlighted](assets/simplefin-create-token.png)
+
+**Where to click:** ① Name / Description → ② Create Setup Token.
+
+On the next screen, select **Copy to clipboard** and return to Phooey. SimpleFIN shows the setup token only once.
+
+![Setup Token Created screen, with the private token blacked out and Copy to clipboard highlighted](assets/simplefin-copy-token.png)
+
+**Where to click:** ① Copy to clipboard.
+
+A setup token is a one-time credential. Treat it like a password. Never share it in support messages or screenshots. Phooey exchanges it for an access credential automatically.
 
 ## 4. Connect Phooey and select accounts
 
@@ -64,7 +72,7 @@ To connect both apps, create a separate setup token for each. Their ledgers and 
 
 ## 5. Check your first sync
 
-After choosing accounts and a starting date, start the import. Check that each intended account appears and that recent transactions and balances look right. Available history depends on the financial institution; older dates may not return every transaction.
+After choosing accounts and a starting date, start the import. Check that each intended account appears and that recent transactions and balances look right. How far back transactions go depends on your bank. If it doesn't provide the history you need, import a CSV in [Budget](budget/import-csv.md) or [Finance](finance/import-csv.md).
 
 SimpleFIN imports financial data; it does not initiate payments or move money.
 
