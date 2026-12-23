@@ -297,7 +297,9 @@ export async function acceptBudgetInvite(
     409,
     "This sign-in could not be connected. Choose the invited verified identity or ask the owner for help.",
   );
-  const response = await finishSession(env, personal, 0, "/cloud/budget");
+  // An email invite may be opened in a fresh browser. Start at Budget so it
+  // creates its own browser-bound nonce; the portal handoff cannot begin directly.
+  const response = await finishSession(env, personal, 0);
   response.headers.append("Set-Cookie", cookie(tokenCookie, "", 0));
   return response;
 }

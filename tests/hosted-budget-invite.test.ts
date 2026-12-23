@@ -182,6 +182,8 @@ describe("optional signup invitation", () => {
     const result = await f.open(link, work);
     expect(result.status).toBe(303);
     expect(cookie(result, "budget_portal")).not.toBe("");
+    // Email recipients do not have a pre-existing Budget sign-in nonce.
+    expect(result.headers.get("Location")).toBe(f.env.BUDGET_ORIGIN + "/auth/login");
     expect(cookie(result, "session")).toBe("");
     expect(
       f.db.raw.prepare("SELECT count(*) n FROM suite_budget_invites").get()?.n,
