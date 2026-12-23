@@ -72,7 +72,13 @@ function host() {
     });
     const html = await page.text();
     expect(html).toContain(
-      'name="budgetSeparate" id="budget-separate">Use a different login for Budget',
+      'name="budgetSeparate" id="budget-separate" aria-label="Use a different login for Budget">',
+    );
+    expect(html).toContain(
+      'href="https://getbudget.phooey.foo/" target="_blank" rel="noopener noreferrer">Budget</a>',
+    );
+    expect(html).toContain(
+      'role="tooltip">Use your personal email for Budget instead of your work email.',
     );
     expect(html).not.toContain("Choose your sign-ins");
     if (process.env.PHOOEY_INVITE_PREVIEW_DIR)
