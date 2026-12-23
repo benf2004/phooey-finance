@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { gatewayFixture, app } from "./fixtures/hosted";
-import { issueSession, identityNamespace, portal } from "../src/hosted/control";
+import { completeSignIn, issueSession, identityNamespace, portal } from "../src/hosted/control";
 import { hash } from "../src/server/util";
+import { authenticator } from "./finance-authenticator";
 const account = "https://account.phooey.foo";
 const cookie = (res: Response) => res.headers.getSetCookie()[0].split(";")[0];
 const location = (res: Response) => new URL(res.headers.get("location")!, account).href;
@@ -97,6 +98,37 @@ describe("optional shared account host", () => {
       expect(callback.protocol).toBe("phooeyfinance:");
       expect(callback.searchParams.get("state")).toBe(state);
       expect(callback.searchParams.get("code")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    } finally { db.raw.close(); }
+  });
+  it("retains the root identity while enrolling a new account-domain passkey", async () => {
+    const subject = "https://accounts.google.com|owner";
+    const { db, env, request } = gatewayFixture(subject);
+    try {
+      env.MELODY = {} as Fetcher;
+      db.raw.prepare("INSERT INTO account_admins(customer) VALUES(?)").run("owner");
+      const c = (r: Response, name: string) => r.headers.getSetCookie().find(value => value.startsWith("__Host-phooey_"+name+"="))!.split(";")[0];
+      const post = (origin: string, path: string, Cookie: string, body: unknown = {}) => request(origin+"/cloud/security/"+path, {method:"POST",headers:{Origin:origin,Cookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+      async function enroll(origin: string, session: string) {
+        const key=authenticator(origin);
+        const challenge=await post(origin,"register/options",session,{role:"primary",label:origin});
+        expect(challenge.status).toBe(200);
+        const enrolled=await post(origin,"register/finish",session+"; "+c(challenge,"ceremony"),key.register((await challenge.json() as {challenge:string}).challenge));
+        expect(enrolled.status).toBe(200);
+        return key;
+      }
+      const old = await enroll(app,(await issueSession(env,"owner",app)).split(";")[0]);
+      env.ACCOUNT_ORIGIN=account;
+      const verified = await completeSignIn(env,subject,"owner@example.test");
+      const fresh = await enroll(account,c(verified,"session"));
+      const stale = await post(account,"login/options","");
+      expect((await post(account,"login/finish",c(stale,"ceremony"),old.authenticate((await stale.json() as {challenge:string}).challenge,"owner"))).status).toBe(403);
+      const login = await post(account,"login/options","");
+      const loggedIn=await post(account,"login/finish",c(login,"ceremony"),fresh.authenticate((await login.json() as {challenge:string}).challenge,"owner"));
+      expect(loggedIn.status).toBe(200);
+      const verifiedOwner=db.raw.prepare("SELECT customer,audience FROM sessions WHERE digest=?").get(await hash(c(loggedIn,"session").split("=")[1]));
+      expect(verifiedOwner).toMatchObject({customer:"owner",audience:account});
+      expect(db.raw.prepare("SELECT customer FROM account_admins WHERE customer='owner'").get()).toBeTruthy();
+      expect(db.raw.prepare("SELECT count(*) AS n FROM login_keys WHERE customer='owner'").get()?.n).toBe(2);
     } finally { db.raw.close(); }
   });
   it("preserves OAuth authorization request through account sign-in", async () => {
