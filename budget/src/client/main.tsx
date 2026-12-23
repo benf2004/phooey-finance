@@ -637,6 +637,11 @@ function Frame({
   );
 }
 
+function PromoRedirect({ url }: { url: string }) {
+  useEffect(() => location.replace(url), [url]);
+  return null;
+}
+
 function App() {
   const { route, change } = useLocation();
   const { demo, invite, page } = route;
@@ -705,6 +710,8 @@ function App() {
         }}
       />
     );
+  else if (!user && config?.promoUrl)
+    content = <PromoRedirect url={config.promoUrl} />;
   else if (!user)
     content = (
       <Landing config={config} error={error} retry={() => void verify()} />

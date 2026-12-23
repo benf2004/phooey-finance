@@ -12,7 +12,17 @@ Record the commit SHA in each deployment message. Check that `origin/main` still
 
 The commercial portal and workspace Workers are separate from the personal deployment. The portal holds customer identity, subscription state, sign-in challenges, and the workspace registry in CONTROL. Each provisioned workspace has a distinct ledger D1 database, private R2 bucket, queue, hostname, and encryption key. The paid beta uses a pre-provisioned pool. A workspace is reserved before opening checkout. An occupied slot stays assigned on cancellation. Never assign an existing customer's ledger or bucket to another person. Provision additional empty slots as demand grows.
 
-The portal serves the public site on getfinance.phooey.foo. The app domain finance.phooey.foo hosts sign-in, provider callbacks, account, billing, Finance and Invoicer. Its root sends signed-out visitors to the marketing site. For signed-in users, the portal selects their assigned workspace and forwards requests through its private service binding while keeping the browser on finance.phooey.foo. The workspace independently checks the app session, owner and subscription. Existing workspace API and mobile URLs remain available. Public invoice links are disabled. Send recipients a PDF instead. Invoicer has a private Worker and D1 database per workspace. Its service binding has no public route.
+Each hosted app sends signed-out visitors from its root to its own public site. The **Sign in** links start the appropriate session on the app domain.
+
+| App domain | Public site | Sign-in path |
+| --- | --- | --- |
+| finance.phooey.foo | getfinance.phooey.foo | `/cloud/start` |
+| budget.phooey.foo | getbudget.phooey.foo | `/auth/login` |
+| invoicer.phooey.foo | getinvoicer.phooey.foo | `/auth/login` |
+
+Budget checks the session in the browser for HTML visits so that links such as `/#demo/budget` and household invitations stay on the app domain. The browser keeps these URL fragments out of HTTP requests.
+
+The app domain finance.phooey.foo hosts sign-in, provider callbacks, account settings and billing. For signed-in users, the portal selects their assigned workspace and forwards requests through its private service binding while keeping the browser on the app domain. The workspace independently checks the app session, owner and subscription. Existing workspace API and mobile URLs remain available. Public invoice links are disabled. Send recipients a PDF instead. Invoicer has a private Worker and D1 database per workspace. Its service binding has no public route.
 
 The release pins Melody Auth to commit `da208cd90545b7f5b42891d7e3dd83f91c5e984f`. The profile patch carries Apple’s verified-email claim and the underlying Google or Apple account ID into Finance. Reuse the same Google client and Apple Services ID when migrating existing customers. Finance matches the provider subject to the existing ledger. The upstream checkout and its MIT license are under `.private/launch/melody-source` after installation.
 

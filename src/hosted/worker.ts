@@ -34,7 +34,7 @@ import {
 import { beginMobile, authorizeMobile, exchangeMobile } from "./mobile";
 import {budgetPromo} from "./budget-promo";
 import {budgetDomain, budgetHandoff} from "./budget-domain";
-import { invoiceDomain, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
+import { invoiceAlias, invoiceDomain, invoiceEntry, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
 import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
 import { checkout, billingPortal, webhook, refreshCheckout } from "./billing";
@@ -65,7 +65,7 @@ function workspaceService(env: HostedEnv, slot: Slot) {
   return env[`WORKSPACE_SERVICE_${slot.id.replaceAll("-", "_")}`];
 }
 function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
-  if (invoice && invoiceOrigin(env)) return invoiceOrigin(env) + "/";
+  if (invoice && invoiceOrigin(env)) return invoiceEntry(env);
   return workspaceService(env, slot)
     ? portal(env) + (invoice ? "/invoicer/" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
@@ -136,7 +136,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   }
   if (isPortal && invoiceOrigin(env) && url.origin === invoiceOrigin(env)) return invoiceDomain(req,env);
   if (isPortal && url.origin === portal(env) && p === "/cloud/invoicer" && req.method === "GET" && invoiceOrigin(env)) return invoiceHandoff(req,env);
-  if (url.origin === portal(env) && invoiceOrigin(env) && /^\/invoicer(?:\/|$)/.test(p) && ['GET','HEAD'].includes(req.method) && !p.startsWith('/invoicer/api/') && !p.startsWith('/invoicer/auth/')) return redirect(invoiceOrigin(env) + (p.slice('/invoicer'.length) || '/') + url.search);
+  if (url.origin === portal(env) && invoiceOrigin(env) && /^\/invoicer(?:\/|$)/.test(p) && ['GET','HEAD'].includes(req.method) && !p.startsWith('/invoicer/api/') && !p.startsWith('/invoicer/auth/')) return invoiceAlias(env, url);
   const isMarketing = isPortal && url.origin === marketing(env);
   const isApp = isPortal && url.origin === portal(env);
   const read = req.method === "GET" || req.method === "HEAD";
@@ -525,7 +525,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   );
   return legacy.fetch(
     req as Parameters<typeof legacy.fetch>[0],
-    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? (invoiceOrigin(env) || "/invoicer/") : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
+    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? invoiceEntry(env) : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
     ctx,
   );
 }

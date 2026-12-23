@@ -178,6 +178,10 @@ async function route(req: Request, env: Env, prefix: string) {
     return Response.json({
       hosted: hosted(env),
       portal,
+      promoUrl:
+        hosted(env) && env.BUDGET_PROMO_ORIGIN
+          ? env.BUDGET_PROMO_ORIGIN + "/"
+          : undefined,
       loginUrl: hosted(env) ? "/auth/login" : "",
     });
   check(

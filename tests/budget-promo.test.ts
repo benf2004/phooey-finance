@@ -1,6 +1,40 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { fixture, app } from "./fixtures/hosted";
+import { issueSession } from "../src/hosted/control";
+
+it("redirects signed-out Budget home requests without forwarding query data", async () => {
+  const { env, request, db } = fixture();
+  const budget = "https://budget.example.test";
+  env.BUDGET_ORIGIN = budget;
+  env.BUDGET_PROMO_ORIGIN = "https://getbudget.example.test";
+  const service = vi.fn(async () => new Response("Budget"));
+  env.BUDGET = { fetch: service } as unknown as Fetcher;
+  const Cookie = (await issueSession(env, "owner", budget)).split(";")[0];
+  const signedIn = await request(budget + "/", { headers: { Cookie } });
+  expect(await signedIn.text()).toBe("Budget");
+  db.raw.exec("UPDATE sessions SET expires=0");
+  const other = (await issueSession(env, "owner", app)).split(";")[0];
+  for (const init of [
+    { method: "GET" },
+    { method: "HEAD" },
+    { headers: { Cookie } },
+    { headers: { Cookie: other } },
+  ]) {
+    const res = await request(budget + "/?next=private", init);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe(env.BUDGET_PROMO_ORIGIN + "/");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.has("Set-Cookie")).toBe(false);
+  }
+  expect(service).toHaveBeenCalledOnce();
+  const login = await request(budget + "/auth/login");
+  expect(login.headers.get("Location")).toContain(app + "/cloud/budget?nonce=");
+  delete env.BUDGET_PROMO_ORIGIN;
+  expect(await (await request(budget + "/")).text()).toBe("Budget");
+  db.raw.close();
+});
+
 it("serves only public Budget assets on the promo domain without cookies or app requests", async () => {
   const { env, request, db } = fixture();
   const promo = "https://getbudget.example.test",
@@ -101,6 +135,10 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     expect((await request(promo + p)).status).toBe(404);
   expect((await request(promo + "/", { method: "POST" })).status).toBe(405);
   expect(service).not.toHaveBeenCalled();
-  expect(await (await request(budget + "/")).text()).toBe("Private app");
+  // HTML navigations decide between a bare visit and a deep link in the browser.
+  const navigation = await request(budget + "/", {
+    headers: { Accept: "text/html,application/xhtml+xml" },
+  });
+  expect(await navigation.text()).toBe("Private app");
   db.raw.close();
 });

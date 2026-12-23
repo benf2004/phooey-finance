@@ -14,6 +14,7 @@ import {
 } from "./control";
 import { escape, form, page } from "./html";
 import { freshSession } from "./identities";
+import { invoiceEntry } from "./invoicer-domain";
 
 type Closure = {
   customer: string;
@@ -193,7 +194,7 @@ export async function closurePage(
       ),
     slot &&
       link(
-        env.INVOICER_ORIGIN || "/invoicer/",
+        invoiceEntry(env),
         "Open Invoicer to save invoices",
       ),
     home &&

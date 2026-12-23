@@ -41,6 +41,16 @@ export async function budgetHandoff(req: Request, env: HostedEnv) {
 }
 export async function budgetDomain(req: Request, env: HostedEnv) {
   const url = new URL(req.url);
+  // Browsers omit fragments from HTTP requests. Let the app distinguish a
+  // bare visit from /#demo, /#invite and other links before leaving Budget.
+  const acceptsHtml = req.headers.get("Accept")?.includes("text/html");
+  if (
+    url.pathname === "/" &&
+    env.BUDGET_PROMO_ORIGIN &&
+    (req.method === "HEAD" || (req.method === "GET" && !acceptsHtml)) &&
+    !(await customer(env, req))
+  )
+    return redirect(env.BUDGET_PROMO_ORIGIN + "/");
   assert(env.BUDGET, 503, "Budget is temporarily unavailable.");
   if (
     url.pathname === "/auth/login" &&

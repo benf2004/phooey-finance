@@ -2,6 +2,7 @@ import {
   invoicePath,
   currentPath,
   bundled,
+  loginUrl,
   budgetUrl,
   financeUrl,
 } from "./paths";
@@ -552,7 +553,7 @@ function App() {
                   className="button"
                   target="_blank"
                   rel="noreferrer"
-                  href={bundled ? "/" : invoicePath("/")}
+                  href={loginUrl}
                 >
                   Sign in <ArrowRight size={16} />
                 </a>
@@ -630,7 +631,7 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
             invoicer
           </div>
           <h1>Sign in to Invoicer</h1>
-          <a className="button primary" href="/">
+          <a className="button primary" href={loginUrl}>
             Continue to sign in <ArrowRight size={17} />
           </a>
         </div>

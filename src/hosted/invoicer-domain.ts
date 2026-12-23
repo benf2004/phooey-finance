@@ -2,6 +2,12 @@ import { assert, randomToken, hash } from '../server/util';
 import { challenge, consume, cookie, customer, hasAccess, issueSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
 
 export const invoiceOrigin = (env: HostedEnv) => env.INVOICER_ORIGIN || '';
+export const invoiceEntry = (env: HostedEnv) =>
+  env.INVOICER_ORIGIN ? env.INVOICER_ORIGIN + '/auth/login' : '/invoicer/';
+export function invoiceAlias(env: HostedEnv, url: URL) {
+  const path = url.pathname.slice('/invoicer'.length);
+  return redirect((!path || path === '/' ? invoiceEntry(env) : invoiceOrigin(env) + path) + url.search);
+}
 const invoiceService = (env: HostedEnv, id: string) => env[`WORKSPACE_SERVICE_${id.replaceAll('-','_')}`];
 // Only this host owns Invoicer cookies. One-use handoffs are bound to the browser
 // that started sign-in; Finance's cookie is never shared across subdomains.
@@ -16,7 +22,7 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
     return res;
   }
   if (/^\/(?:w\/[^/]+\/)?s(?:\/|$)/.test(p)) return new Response('Invoice link unavailable',{status:404,headers:{'Cache-Control':'no-store'}});
-  if (p.startsWith('/invoicer') && read) return redirect(origin+(p.slice('/invoicer'.length)||'/')+url.search);
+  if (/^\/invoicer(?:\/|$)/.test(p) && read) return invoiceAlias(env, url);
   if (read && /^\/(?:assets\/|fonts\/|phooey-wordmark\.svg$|favicon\.svg$|LICENSE\.txt$)/.test(p)) {
     assert(env.INVOICER_ASSETS,404,'Asset unavailable.');
     return env.INVOICER_ASSETS.fetch(new Request(url,{method:req.method}));
@@ -34,11 +40,14 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
   }
   const account = await customer(env,req);
   if (!account) {
+    if (read && p === '/' && env.INVOICER_MARKETING_ORIGIN)
+      return redirect(env.INVOICER_MARKETING_ORIGIN + '/');
     if (p.startsWith('/api/') || p === '/mcp' || p === '/auth/session') return Response.json({error:{message:'Please sign in'}},{status:401});
     const nonce = randomToken();
     return redirect(portal(env)+'/cloud/invoicer?nonce='+nonce,cookie('invoice_enter',nonce,300));
   }
   assert(hasAccess(account),402,'Open your Phooey account to renew your subscription.');
+  if (read && p === '/auth/login') return redirect('/');
   if (p === '/auth/logout' && req.method === 'POST') {
     assert(req.headers.get('Origin') === origin,403,'Use the Invoicer app.');
     await env.CONTROL.prepare('DELETE FROM sessions WHERE digest=? AND audience=?').bind(await hash(readCookie(req,'session')),origin).run();

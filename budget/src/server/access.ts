@@ -17,6 +17,7 @@ export interface Env {
   LUNCHFLOW_CLIENT_ID?: string;
   LUNCHFLOW_CLIENT_SECRET?: string;
   BUDGET_ORIGIN?: string;
+  BUDGET_PROMO_ORIGIN?: string;
   BUDGET_PAUSE_AUTOFUNDING?: string;
   PORTAL?: string;
   [binding: `BUDGET_DB_${string}`]: D1Database | undefined;

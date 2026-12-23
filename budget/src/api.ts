@@ -36,7 +36,12 @@ export function request<T>(
   return send<T>("/households/" + encodeURIComponent(id) + path, body, method);
 }
 export const bootstrap = () =>
-  send<{ hosted: boolean; loginUrl: string; portal?: string }>("/bootstrap");
+  send<{
+    hosted: boolean;
+    loginUrl: string;
+    portal?: string;
+    promoUrl?: string;
+  }>("/bootstrap");
 export async function session() {
   try {
     return await send<Session>("/session");

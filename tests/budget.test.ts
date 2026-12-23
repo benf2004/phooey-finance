@@ -109,6 +109,17 @@ const action: Action[] = [
 ];
 const write = { revision: 0, action, requestKey: "purchase-1" };
 describe("Budget product boundaries", () => {
+  it("provides the configured public home to browsers without requiring a session", async () => {
+    const { budget, call } = hosting();
+    expect(await (await call("", "/bootstrap")).json()).not.toHaveProperty("promoUrl");
+    budget.BUDGET_PROMO_ORIGIN = "https://getbudget.example.test";
+    expect(await (await call("", "/bootstrap")).json()).toMatchObject({
+      promoUrl: budget.BUDGET_PROMO_ORIGIN + "/",
+      loginUrl: "/auth/login",
+    });
+    expect((await call("", "/session")).status).toBe(401);
+  });
+
   it("opens the suite account page, preserves the annual offer and omits business fields on Budget signup", async () => {
     const { env, cookie, request } = hosting();
     const cookieHeader = await cookie("guest", app);

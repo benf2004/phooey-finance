@@ -381,6 +381,12 @@ async function main() {
     await writePrivate(resources, m);
   }
   if(m.budgetOrigin&&m.budgetPromoOrigin){
+    await verifyRedirect(m.budgetOrigin + "/", m.budgetPromoOrigin + "/");
+    const bootstrap = await fetch(m.budgetOrigin + "/api/bootstrap", {
+      redirect: "error", signal: AbortSignal.timeout(15000),
+    });
+    if (!bootstrap.ok || (await bootstrap.json()).promoUrl !== m.budgetPromoOrigin + "/")
+      throw Error("Check the Budget browser redirect configuration.");
     const promo=await fetch(m.budgetPromoOrigin+"/",{redirect:"error",signal:AbortSignal.timeout(15000)});
     const html=await promo.text();
     if(!promo.ok||![m.budgetSourceUrl,m.budgetOrigin+"/#demo/budget",m.budgetOrigin+"/auth/login"].every(link=>html.includes(link)))
@@ -393,6 +399,7 @@ async function main() {
   if (!landing.ok || !landingHtml.includes(app + "/cloud/signup") || !landingHtml.includes("14 days free. No credit card required."))
     throw Error("Check the free trial signup link on the marketing homepage.");
   await verifyRedirect(market + "/cloud/start", app + "/cloud/start");
+  await verifyRedirect(m.invoicerOrigin + "/", m.invoicerMarketingOrigin + "/");
   if (m.attachAppDomain) {
     await verifyRedirect(app + "/", market + "/");
     const signup = await fetch(app + "/cloud/signup", {

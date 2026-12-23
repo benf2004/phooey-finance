@@ -40,6 +40,7 @@ it("generates one private Budget service, verifies distinct DBs, and leaves exis
     const budget = file("budget"),
       portal = file("portal");
     expect(portal.vars.BUDGET_PROMO_ORIGIN).toBe(manifest.budgetPromoOrigin);
+    expect(budget.vars.BUDGET_PROMO_ORIGIN).toBe(manifest.budgetPromoOrigin);
     expect(portal.vars.BUDGET_SOURCE_URL).toBe(manifest.budgetSourceUrl);
     expect(portal.routes).toContainEqual({
       pattern: "getbudget.example.test",

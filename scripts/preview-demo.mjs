@@ -182,6 +182,7 @@ async function asset(request) {
           .replaceAll("https://getinvoicer.phooey.foo/", "/business/invoicer/")
           .replaceAll("https://getfinance.phooey.foo/business/", "/business/")
           .replaceAll("https://getfinance.phooey.foo/", "/business/")
+          .replaceAll("https://invoicer.phooey.foo/auth/login", "/invoicer/")
           .replaceAll("https://invoicer.phooey.foo/", "/invoicer/")
           .replaceAll("https://finance.phooey.foo/", "/"),
       );

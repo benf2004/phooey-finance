@@ -802,8 +802,12 @@ describe("subscriber workspace", () => {
   });
   it("routes signed-out app visitors to marketing and offers the configured social providers", async () => {
     const { request } = fixture();
-    const r = await request(app);
-    expect(r.headers.get("location")).toBe(market + "/");
+    for (const method of ["GET", "HEAD"]) {
+      const r = await request(app + "/?next=private", { method });
+      expect(r.status).toBe(303);
+      expect(r.headers.get("location")).toBe(market + "/");
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+    }
     expect(await (await request(market)).text()).toBe("Marketing");
     for (const path of ["/cloud/start", "/dashboard", "/cloud/account"]) {
       const old = await request(market + path + "?state=discard");
@@ -1376,6 +1380,41 @@ describe('Invoicer own-domain gateway', () => {
     f.env.INVOICER_ASSETS = {fetch: async (req:Request) => new Response(new URL(req.url).pathname,{headers:{'Content-Type':'text/javascript'}})} as Fetcher;
     return f;
   }
+  it("sends signed-out Invoicer home visits to marketing without starting a login", async () => {
+    const { request, env, service, db } = invoiceFixture();
+    const Cookie = (await issueSession(env, "owner", invoice)).split(";")[0];
+    db.raw.exec("UPDATE sessions SET expires=0");
+    for (const init of [{ method: "GET" }, { method: "HEAD" }, { headers: { Cookie } }]) {
+      const res = await request(invoice + "/?next=private", init);
+      expect(res.status).toBe(303);
+      expect(res.headers.get("Location")).toBe(env.INVOICER_MARKETING_ORIGIN + "/");
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+      expect(res.headers.has("Set-Cookie")).toBe(false);
+    }
+    expect((await request(invoice + "/auth/session")).status).toBe(401);
+    expect(service).not.toHaveBeenCalled();
+  });
+  it("keeps login available for protected links and deployments without a marketing site", async () => {
+    const { request, env } = invoiceFixture();
+    for (const path of ["/new", "/"]) {
+      if (path === "/") delete env.INVOICER_MARKETING_ORIGIN;
+      const res = await request(invoice + path);
+      expect(res.headers.get("Location")).toContain(app + "/cloud/invoicer?nonce=");
+    }
+  });
+  it("opens Invoicer through sign-in from suite links", async () => {
+    const { request, env, db } = invoiceFixture();
+    const login = invoice + "/auth/login";
+    for (const origin of [app, invoice]) {
+      for (const path of ["/invoicer", "/invoicer/"]) {
+        expect((await request(origin + path)).headers.get("Location")).toBe(login);
+      }
+    }
+    db.raw.exec("UPDATE customers SET display_name='Owner'");
+    const Cookie = (await issueSession(env, "owner", app)).split(";")[0];
+    const account = await request(app + "/cloud/account", { headers: { Cookie } });
+    expect(await account.text()).toContain(`href="${login}"`);
+  });
   it("keeps direct pricing links on the Invoicer site", async () => {
     const { request, env } = invoiceFixture();
     for (const path of ["/pricing", "/business/pricing/", "/business/pricing/index.html"]) {
@@ -1409,7 +1448,7 @@ describe('Invoicer own-domain gateway', () => {
   });
   it('binds the one-use login handoff to the initiating browser',async()=>{
     const f=invoiceFixture();
-    const start=await f.request(invoice+'/');
+    const start=await f.request(invoice+'/auth/login');
     const startCookie=start.headers.get('Set-Cookie')!.split(';')[0];
     const nonce=new URL(start.headers.get('Location')!).searchParams.get('nonce');
     const financeSession=await issueSession(f.env,'owner',app);
@@ -1417,7 +1456,11 @@ describe('Invoicer own-domain gateway', () => {
     expect(handoff.headers.get('Location')).toContain(invoice+'/auth/accept?ticket=');
     const accepted=await f.request(handoff.headers.get('Location')!,{headers:{Cookie:startCookie}});
     expect(accepted.status).toBe(303);
+    expect(accepted.headers.get('Location')).toBe('/');
     const cookie=accepted.headers.get('Set-Cookie')!.split(';')[0];
+    const headers = { Cookie: cookie };
+    expect((await f.request(invoice + '/auth/login', { headers })).headers.get('Location')).toBe('/');
+    expect((await f.request(invoice + '/', { headers })).status).toBe(200);
     const page=await f.request(invoice+'/api/v1/invoices',{headers:{Cookie:cookie}});
     expect(page.status).toBe(200);
     expect(new URL(f.service.mock.calls.at(-1)![0].url).pathname).toBe('/api/v1/invoices');

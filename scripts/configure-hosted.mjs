@@ -122,7 +122,11 @@ if (m.budgetOrigin) {
     compatibility_date:base.compatibility_date,compatibility_flags:base.compatibility_flags,
     workers_dev:false,preview_urls:false,
     assets:{...base.assets,run_worker_first:['/api/*','/mcp','/oauth/*','/.well-known/*'],directory:resolve(root,'budget/dist-hosted')},
-    vars:{BUDGET_ORIGIN:host,PORTAL:m.appOrigin},
+    vars: {
+      BUDGET_ORIGIN: host,
+      BUDGET_PROMO_ORIGIN: gateway.vars.BUDGET_PROMO_ORIGIN,
+      PORTAL: m.appOrigin,
+    },
     d1_databases:[structuredClone(base.d1_databases[0])],
     r2_buckets:[{binding:'FILES',bucket_name:'phooey-hosted-budget-files'}],
     queues:{producers:[{binding:'JOBS',queue}],consumers:[{queue,max_batch_size:1,max_retries:4}]},
