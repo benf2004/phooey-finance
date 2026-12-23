@@ -203,8 +203,9 @@ h1 span {
   grid-area: 1 / 1;
 }
 
-.jelly-poster[hidden] {
-  display: none;
+.jelly-poster {
+  pointer-events: none;
+  user-select: none;
 }
 
 .jelly-poster, .jelly canvas {

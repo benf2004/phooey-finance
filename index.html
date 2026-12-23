@@ -8,8 +8,9 @@
     <link rel="canonical" href="https://www.phooey.foo/">
     <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
     <link rel="preload" href="assets/phooey-brand/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css">
-    <script defer src="jelly.js"></script>
+    <!-- Refresh each version with the first 8 SHA-256 digits when that file changes. -->
+    <link rel="stylesheet" href="style.css?v=30362f40">
+    <script defer src="jelly.js?v=573a894f"></script>
   </head>
   <body id="top">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -43,7 +44,7 @@
       <section class="intro" aria-labelledby="greeting">
         <h1 id="greeting">Hi, I’m Ben<span>.</span></h1>
         <div class="jelly-slot">
-          <img class="jelly-poster" src="assets/phooey-brand/jelly.webp" alt="phooey!" width="900" height="330">
+          <img class="jelly-poster" src="assets/phooey-brand/jelly.webp" alt="phooey!" width="900" height="330" draggable="false">
           <div class="jelly-layer" role="group" aria-label="phooey! letters" hidden></div>
           <span id="jelly-help" hidden>Drag and throw individual letters. Tap or press Enter to toss a letter or bring it back. Use arrow keys to launch it in a direction. Escape resets the word.</span>
           <span class="jelly-cue" aria-hidden="true" hidden>Throw me

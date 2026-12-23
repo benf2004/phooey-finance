@@ -539,6 +539,8 @@ async function useSprites() {
 }
 
 async function start() {
+  // Keep the poster if the positioning rules failed to load.
+  if (getComputedStyle(layer).position !== 'absolute') return;
   try {
     const response = await fetch('assets/phooey-brand/jelly.glb');
     if (!response.ok) throw new Error('Model unavailable');
@@ -552,7 +554,7 @@ async function start() {
   }
   measure();
   paint();
-  poster.hidden = true;
+  poster.remove();
   layer.hidden = false;
   updateControls();
   listen();
