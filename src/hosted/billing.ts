@@ -57,7 +57,7 @@ export async function checkout(env: HostedEnv, c: Customer) {
   if (env.BUDGET_ORIGIN) {
     const ready = await env.CONTROL.prepare(
       `SELECT 1 FROM budget_households WHERE id=? AND binding=?
-       AND ((state='ready' AND owner IS NULL) OR (state='active' AND owner=?))`,
+       AND ((state='ready' AND owner IS NULL) OR (state='active' AND owner=(SELECT storage_owner FROM budget_entitlements e WHERE e.household=budget_households.id AND e.sponsor=?)))`,
     )
       .bind(reserved.id, "BUDGET_DB_" + reserved.id.replaceAll("-", "_"), c.id)
       .first();

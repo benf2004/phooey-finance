@@ -22,6 +22,7 @@ import {
   socialLogins,
 } from "./identities";
 import { annualPriceUsd } from "./pricing";
+import { budgetLoginFor,dedicatedBudgetEnabled } from "./suite-identities";
 
 export async function saveHostedName(
   env: HostedEnv,
@@ -255,6 +256,7 @@ export async function accountPage(
   const login = env.MELODY
     ? await passwordLogin(env, c).catch(() => null)
     : null;
+  const budgetLogin = dedicatedBudgetEnabled(env) ? await budgetLoginFor(env,c.id,"sponsor") : null;
   const name = c.display_name || "";
   const initials = (name || c.email)
     .split(/\s+/)
@@ -308,6 +310,7 @@ export async function accountPage(
         <section aria-labelledby="suite-title">
           <h2 id="suite-title">Shared account</h2>
           <div class="settings-panel">
+            ${budgetLogin ? '<a class="setting-row security-link" href="/cloud/signup/separate/manage"><div><h3>Separate Budget sign-in</h3><div class="setting-value">View, suspend or reconnect Budget access</div></div><span aria-hidden="true">›</span></a>' : ""}
             <a class="setting-row security-link" id="sessions" href="/cloud/sessions">
               <div><h3>Active sessions</h3><div class="setting-value">Review sign-ins and sign out remotely</div></div><span aria-hidden="true">›</span>
             </a>

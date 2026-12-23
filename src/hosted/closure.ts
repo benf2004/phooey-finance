@@ -78,6 +78,8 @@ export async function closurePage(
   c: Customer,
   ctx: ExecutionContext,
 ) {
+  assert(!(await env.CONTROL.prepare("SELECT 1 FROM suite_budget_logins WHERE sponsor=? OR personal=?").bind(c.id,c.id).first()),409,
+    "Separate sign-ins need a separate account-closure review. No account data was changed.");
   const session = await hash(readCookie(req, "session"));
   const fresh = await freshSession(env, session);
   if (!fresh) {

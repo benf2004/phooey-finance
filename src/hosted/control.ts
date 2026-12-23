@@ -7,6 +7,7 @@ import {
   socialAccounts,
   type Provider,
 } from "./identities";
+import { budgetLoginFor, canSplitNewSuite, dedicatedBudgetEnabled } from "./suite-identities";
 import { rateLimit, type AppEnv } from "../server/auth";
 import { assert, hash, id, now, randomToken } from "../server/util";
 
@@ -43,6 +44,8 @@ export type HostedEnv = AppEnv & {
   OPS_ALERT_URL?: string;
   STRIPE_AUTOMATIC_TAX?: string;
   SUITE_GIFT_CHECKOUT?: string;
+  // Local integration preview only; keep disabled in production.
+  SEPARATE_SIGNINS?: string;
 };
 export type Customer = {
   id: string;
@@ -93,6 +96,8 @@ export const setupReturnDestination = (value?: string) =>
   value === "/admin" ||
   value === reviewPath ||
   (value && workspacePages.has(value)) ||
+  value === "/cloud/signup/separate" ||
+  value === "/cloud/signup/separate/manage" ||
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/budget" ||
@@ -254,6 +259,8 @@ export async function startIdentity(
   request: Request,
   linkCustomer?: string,
   linkProvider?: Provider,
+  budgetSetup?: { owner: string; version: number; session: string; reconnect?: { personal: string; version: number } },
+  budgetLoginExpected?: { personal: string; sponsor: string; session: string },
 ) {
   assert(
     env.MELODY ? env.MELODY_CLIENT : env.IDENTITY_CLIENT && env.IDENTITY_SECRET,
@@ -276,12 +283,14 @@ export async function startIdentity(
     {
       verifier,
       destination,
-      customer: linkCustomer,
+      customer: budgetSetup?.owner ?? linkCustomer,
       linkCustomer,
       linkProvider,
       linkSession: linkCustomer
         ? await hash(readCookie(request, "session"))
         : undefined,
+      budgetSetup,
+      budgetLoginExpected,
     },
     600,
     linkProvider ? "link-" + linkProvider + "." : "",
@@ -298,7 +307,7 @@ export async function startIdentity(
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: "S256",
   }).toString();
-  if (env.MELODY && new URL(request.url).pathname === "/cloud/signup")
+  if (env.MELODY && (new URL(request.url).pathname === "/cloud/signup" || (budgetSetup && !budgetSetup.reconnect)))
     url.searchParams.set("step", "sign_up");
   const response = redirect(url.href, cookie("login", state, 600));
   // A fresh sign-in abandons outstanding checks for a previous identity.
@@ -317,7 +326,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     "Restart sign-in in this browser.",
   );
   const {
-    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa,
+    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa, budgetSetup, budgetLoginExpected,
   } = await consume(env, env.MELODY ? "melody" : "identity", state);
   assert(query.get("code"), 400, "Sign-in was cancelled.");
   const identityFetch = (legacy: string, melody: string, init: RequestInit) =>
@@ -378,6 +387,75 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     const subject = provider
       ? socialAccounts[provider].issuer + "|" + p.socialAccountId
       : "melody:" + portal(env) + "|" + p.authId;
+    if (budgetLoginExpected) {
+      // A dedicated Budget handoff must not overwrite the work account if
+      // the person selects the wrong provider or signs in to another account.
+      const work = await customer(env,req);
+      const pair = work && await budgetLoginFor(env,work.id,"sponsor");
+      const identity = await env.CONTROL.prepare(
+        "SELECT customer FROM login_identities WHERE subject=?",
+      ).bind(subject).first<{customer:string}>();
+      assert(dedicatedBudgetEnabled(env) && !linkCustomer && !budgetSetup &&
+        work?.id===budgetLoginExpected.sponsor && pair?.state==="active" &&
+        pair.personal===budgetLoginExpected.personal &&
+        await hash(readCookie(req,"session"))===budgetLoginExpected.session &&
+        identity?.customer===pair.personal,
+        403,"Use the verified separate Budget sign-in. Your work session was not changed.");
+    }
+    if (budgetSetup) {
+      // This callback proves the second identity, not an entitlement. No
+      // second customer, session, plan, or link is created before review.
+      const owner = await customer(env, req);
+      assert(
+        dedicatedBudgetEnabled(env) && !linkCustomer &&
+          owner !== null && owner.id === budgetSetup.owner &&
+          owner.security_version === budgetSetup.version &&
+          await hash(readCookie(req, "session")) === budgetSetup.session,
+        403,
+        "Restart the separate sign-in setup from your work account.",
+      );
+      if (budgetSetup.reconnect) {
+        const {personal,version} = budgetSetup.reconnect;
+        const linked = await budgetLoginFor(env,owner.id,"sponsor");
+        assert(linked?.state==="suspended" && linked.personal===personal,409,"Budget sign-in changed. Start again.");
+        const verified = await env.CONTROL.prepare(
+          `SELECT c.id FROM customers c JOIN login_identities i ON i.customer=c.id
+           WHERE c.id=? AND c.security_version=? AND i.subject=?
+           AND NOT EXISTS(SELECT 1 FROM login_totp WHERE customer=c.id)
+           AND NOT EXISTS(SELECT 1 FROM login_keys WHERE customer=c.id AND role='second')`,
+        ).bind(personal,version,subject).first();
+        // The supported reconnect proof is a verified provider identity with
+        // no independently enrolled local second factor. Do not bypass one.
+        assert(verified,403,"Use the original Budget sign-in. Additional local security-factor reconnect is not supported in this test yet.");
+        const candidate = await challenge(env,"budget-separate-reconnect",{
+          customer:owner.id,version:owner.security_version,session:budgetSetup.session,
+          personal,personalVersion:version,subject,email:p.email,
+        },600);
+        const response = redirect("/cloud/signup/separate/manage/review",cookie("budget_review",candidate,600));
+        response.headers.append("Set-Cookie",cookie("login","",0));
+        return response;
+      }
+      assert(await canSplitNewSuite(env,owner.id),409,"Existing accounts must be reviewed separately.");
+      assert(
+        !setupMfa,
+        409,
+        "Personal security setup is not available in this test flow yet. Restart without the optional extra factor.",
+      );
+      const collision = await env.CONTROL.prepare(
+        `SELECT 1 FROM customers WHERE subject=? OR email=? COLLATE NOCASE
+        UNION ALL SELECT 1 FROM login_identities WHERE subject=?
+        UNION ALL SELECT 1 FROM login_identity_emails WHERE email=? COLLATE NOCASE LIMIT 1`,
+      ).bind(subject,p.email,subject,p.email).first();
+      assert(!collision,409,"Choose another verified identity for Budget. Existing accounts cannot be combined here.");
+      const candidate = await challenge(env,"budget-separate-review",{
+        customer: owner.id, version: owner.security_version,
+        session: budgetSetup.session, subject, email: p.email,
+        name: signupProfile.safeParse(p.attributes).data?.displayName,
+      },600);
+      const response = redirect("/cloud/signup/separate/review",cookie("budget_review",candidate,600));
+      response.headers.append("Set-Cookie",cookie("login","",0));
+      return response;
+    }
     if (linkCustomer) {
       const owner = await customer(env, req);
       assert(
@@ -597,6 +675,7 @@ export async function afterPrimary(
     "Security settings changed. Sign in again.",
   );
   if (policy.otp || policy.security_key) {
+    const separate = await budgetLoginFor(env, owner, "personal");
     const pending = await challenge(
       env,
       "second",
@@ -613,7 +692,9 @@ export async function afterPrimary(
       cookie("pending", pending, 300),
     );
     res.headers.append("Set-Cookie", cookie("login", "", 0));
-    res.headers.append("Set-Cookie", cookie("session", "", 0));
+    // A Budget identity's additional factor must not clear a different
+    // signed-in work identity's portal session.
+    res.headers.append("Set-Cookie", cookie(separate ? "budget_portal" : "session", "", 0));
     return res;
   }
   return finishSession(env, owner, policy.security_version, destination);
@@ -625,16 +706,31 @@ export async function finishSession(
   destination?: string,
 ) {
   const token = randomToken();
+  const separate = await budgetLoginFor(env, owner, "personal");
+  if (separate) {
+    assert(
+      dedicatedBudgetEnabled(env) && separate.state === "active" &&
+        separate.budget_audience === env.BUDGET_ORIGIN &&
+        separate.portal_audience === portal(env) + "#budget_portal",
+      403,
+      "This Budget sign-in is unavailable.",
+    );
+  }
+  const audience = separate?.portal_audience ?? portal(env);
   const inserted = await env.CONTROL.prepare(
     `INSERT INTO sessions(digest,customer,audience,expires)
     SELECT ?,id,?,? FROM customers WHERE id=? AND security_version=? RETURNING customer`,
   )
-    .bind(await hash(token), portal(env), now() + 86400, owner, version)
+    .bind(await hash(token), audience, now() + 86400, owner, version)
     .first();
   assert(inserted, 403, "Security settings changed. Sign in again.");
   const res = redirect(
-    portal(env) + signInDestination(destination),
-    cookie("session", token, 86400),
+    separate
+      ? (signInDestination(destination) === "/cloud/budget"
+        ? portal(env) + "/cloud/budget"
+        : env.BUDGET_ORIGIN + "/auth/login")
+      : portal(env) + signInDestination(destination),
+    cookie(separate ? "budget_portal" : "session", token, 86400),
   );
   res.headers.append("Set-Cookie", cookie("login", "", 0));
   res.headers.append("Set-Cookie", cookie("pending", "", 0));

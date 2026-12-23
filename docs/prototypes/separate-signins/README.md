@@ -1,6 +1,6 @@
 # Separate sign-ins, one plan — implementation design and runnable preview
 
-**Status:** local design prototype and executable authorization model. Nothing is registered as a production route, no migrations are auto-run, and no identity or billing data has been changed. Open `index.html` to review the signup choice; the preview uses fictional accounts and deliberately does not collect credentials or contact an identity provider.
+**Status:** local design prototype, executable authorization model, and gated hosted integration. The hosted integration uses actual server routes and migration 0014, with signup selection available only when `SEPARATE_SIGNINS=true`, Melody is configured, and Budget has its own domain. No production configuration has been changed; no migrations have been run against live data and no real identity or billing records have been changed. Open `index.html` to review the signup choice; the preview uses fictional accounts and deliberately does not collect credentials or contact an identity provider.
 
 ## Recommended experience
 
@@ -8,7 +8,7 @@
 - Optional: work sign-in for Finance + Invoicer and separate verified personal sign-in for Budget. One plan, managed by the work login; no second checkout or duplicate trial. Choosing both is not required for a person who only needs one product; one-sign-in mode remains the simplest.
 - In the separate flow verify work first with the existing Melody/OIDC flow, then start a second independent verification for Budget (email/password or an allowed social provider; passkeys only through the verified identity's security settings). Do not accept a typed alternate email as proof. Verify both before committing; cancellation preserves the shared default.
 - Review the two verified identities and product groups, then explicitly confirm. Subsequent sign-ins from Budget use its own identity/session; Finance and Invoicer keep the work identity. A work sign-in is not a recovery credential for Budget.
-- Keep normal invitation and household access rules. A household invitation authenticates its recipient; it never creates a sponsor entitlement, reveals business data, or reserves a second workspace. If a person intentionally invites their work login as a Budget household member later, ordinary explicit sharing rules apply; no automatic access from the plan owner.
+- Keep normal invitation and household access rules. A household invitation authenticates its recipient; it never creates a sponsor entitlement, reveals business data, or reserves a second workspace. The current gated implementation intentionally prevents the work sponsor from opening Budget, even through an invitation; explicitly sharing the household back to that work login is a future, separately designed capability.
 - Settings: show the chosen sign-in arrangement; credential changes are per principal, and switching back to one login requires fresh authentication of both people, an explicit data-ownership change, and audit notification. An expired or suspended alternate login must never fall back to the work identity.
 - Clarify before final implementation whether a single plan payer may administratively request deletion of another principal's household. Recommendation: they can cancel billing, but cannot read or delete the personal household without its separately verified owner. Cancellation and account deletion are different actions; separate recovery/retention procedures needed.
 
@@ -38,3 +38,22 @@ The current hosted schema, through 0013_suite_lifecycle, uses `customers.id` as 
 ## Preview verification
 
 `index.html` is a standalone local design study and cannot submit a signup. Use the recommended or separate choice, navigate forward/back through the work and Budget proof screens, and see the explicit review. Real verification uses the existing provider flow, not these fictional placeholders.
+
+
+## Implemented gated flow
+
+- Choose one sign-in or separate sign-ins at the actual hosted signup route. The existing default route remains available without the flag.
+- Work sign-up uses existing Melody verification. A second independent verified password/social identity is required for Budget. Confirmation consumes server-held proof and creates a new distinct principal and sponsorship in one conditional transaction. Existing paid, provisioned or conflicting accounts are excluded; no data is transferred.
+- Billing remains on the work owner and one slot. Budget access follows that live entitlement; a separate principal cannot own a business workspace or receive the Finance/Invoicer/admin session. Budget host and mobile PKCE exchange use a distinct portal audience. A sponsor cannot use the separate household by falling back to the old identity.
+- Suspend/revoke personal access or reconnect the same personal identity after fresh work authentication and independent alternate proof. Revocation invalidates Budget sessions and MCP grants; local second-factor reconnect is deliberately rejected until supported rather than bypassed.
+- The first integration uses synthetic HTTP/SQLite tests through the real Worker route handlers, including default signup, verification, provider collision, races, cancellation, web/mobile handoff, and MCP revocation. Actual Chrome screenshots render the fixture-generated hosted HTML at desktop and mobile sizes.
+
+## Release gates still open
+
+1. Dedicated personal security settings, passkey enrollment/recovery and local MFA (including reconnect) must be implemented and tested before enabling the flag; the current gate does not bypass configured local factors.
+2. Existing paid/provisioned accounts cannot be split in this version. Define and verify a separately consented ownership migration, existing invitations, and rollback before extending scope.
+3. Combined account closure is explicitly blocked for separated accounts. Implement independently authorized personal/business deletion, export, notification, retention and recovery flows before launch. Plan cancellation is not personal data deletion.
+4. Test provider configuration with disposable staging users and exercise migration/rollback on isolated D1 Workers; current test fixtures do not prove real Melody/Apple/Google deployment behavior. Coordinate the migration number/order with other branches. Deploy migration before dependent code; keep feature flag disabled until reviewed.
+5. Native app handoff is covered in integration fixtures, not an actual iOS device flow. The signup choice is implemented in the hosted web flow; native onboarding and personal security settings still require dedicated UI/device coverage.
+
+Disabling the flag blocks new separate signup/management handoffs, not a retroactive data merge; already issued separate sessions remain subject to the database scope/revocation rules. Do not enable any production experiment until the above lifecycle issues are resolved.
