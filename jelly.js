@@ -1,7 +1,7 @@
 'use strict';
 
 // Render the seven meshes in one WebGL context, one square per letter.
-const TILE = 96;
+const TILE = 112;
 const VIEW = [7 * TILE, TILE];
 const centers = [-91, -57, -24, 9, 41, 73, 99];
 const elevation = [1, -1, -1, 0, 2, 1, -1];
@@ -12,7 +12,7 @@ const pitch = [.18, .26, .1, .23, .06, .17, .23];
 const vertexSource = `#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
-uniform vec2 offset, scale, bounds;
+uniform vec2 offset, scale, bounds, flex;
 uniform vec4 angles;
 out vec3 vNormal;
 out vec3 vPoint;
@@ -28,7 +28,7 @@ void main() {
   // Apply the inverse transpose of that deformation to the lighting normals.
   vec3 point = position * stretch;
   float bulge = (1. - scale.y) * -.018;
-  float bend = angles.w * .016;
+  float bend = angles.w * .012;
   float width = 1. + bulge * point.y;
   float slope = bulge * point.x + 2. * bend * point.y;
   point.x = point.x * width + bend * point.y * point.y;
@@ -37,6 +37,13 @@ void main() {
   n.y -= n.x * slope;
   vPoint = rotation * point;
   vNormal = rotation * n;
+  // On contact the middle rebounds first and the edges lag behind. Bend
+  // along the impact normal and turn the highlights with the curved surface.
+  vec2 tangent = vec2(-flex.y, flex.x) / max(length(flex), .0001);
+  float across = dot(vPoint.xy, tangent);
+  float curve = exp(-across * across / 215.);
+  vPoint.xy += flex * (curve - .58);
+  vNormal.xy += tangent * (2. * across / 215. * curve * dot(flex, vNormal.xy));
   vec2 xy = vPoint.xy * (1. + vPoint.z * .0025) + vec2(offset.x, -offset.y);
   gl_Position = vec4(2. * xy / bounds, -vPoint.z / 48., 1.);
 }`;
@@ -97,7 +104,7 @@ function makeRenderer(canvas, model) {
   gl.enable(gl.CULL_FACE);
 
   const uniforms = {};
-  for (const key of ['offset', 'scale', 'bounds', 'angles', 'pigment']) {
+  for (const key of ['offset', 'scale', 'bounds', 'angles', 'pigment', 'flex']) {
     uniforms[key] = gl.getUniformLocation(program, key);
   }
   const jsonSize = new DataView(model).getUint32(12, true);
@@ -137,6 +144,7 @@ function makeRenderer(canvas, model) {
       gl.uniform2f(uniforms.offset, x, y);
       gl.uniform4f(uniforms.angles, pitch, yaw, roll, pose.bend);
       gl.uniform2f(uniforms.scale, sx, sy);
+      gl.uniform2f(uniforms.flex, pose.flexX, -pose.flexY);
       gl.drawElements(gl.TRIANGLES, indices.count, indices.componentType, 0);
     });
   };
@@ -148,10 +156,11 @@ const poster = slot.querySelector('.jelly-poster');
 const cue = slot.querySelector('.jelly-cue');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const sheet = document.createElement('canvas');
+const textMetrics = document.createElement('canvas').getContext('2d');
 const sprites = new Image();
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-let render, unit, pixels, pageWidth, floor, platforms;
+let render, unit, pixels, pageWidth, floor, platforms, portrait;
 let drag, frame, lastTime;
 
 const letters = Array.from('phooey!', (char, i) => {
@@ -165,7 +174,8 @@ const letters = Array.from('phooey!', (char, i) => {
   layer.appendChild(button);
   return {
     i, button, canvas, ctx: canvas.getContext('2d'), docked: true,
-    vx: 0, vy: 0, squash: 0, spring: 0, angle: 0, spin: 0, compression: 0
+    vx: 0, vy: 0, squash: 0, spring: 0, angle: 0, spin: 0, compression: 0,
+    flexX: 0, flexY: 0, flexVX: 0, flexVY: 0
   };
 });
 
@@ -183,6 +193,21 @@ function measure() {
   const toggle = document.querySelector('.view-switch').getBoundingClientRect();
   if (toggle.width) {
     platforms.push({left: toggle.left - 24, right: toggle.right, top: toggle.top + scrollY});
+  }
+  const photo = document.querySelector('#about .portrait').getBoundingClientRect();
+  portrait = {x: photo.left + photo.width / 2, top: photo.top + scrollY, radius: photo.width / 2};
+
+  // Each line ends at its last character, leaving the rest of the row open.
+  const range = document.createRange();
+  for (const text of document.querySelectorAll('#about h2, #about p')) {
+    range.selectNodeContents(text);
+    const style = getComputedStyle(text);
+    textMetrics.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const metrics = textMetrics.measureText('A');
+    const inset = (metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent) - metrics.actualBoundingBoxAscent;
+    for (const line of range.getClientRects()) {
+      platforms.push({left: line.left, right: line.right, top: line.top + scrollY + inset});
+    }
   }
   unit = box.width / 225;
   const size = TILE * unit;
@@ -220,16 +245,16 @@ function measure() {
 
 function paint() {
   const poses = letters.map(b => {
-    const {i, angle, squash, vx, vy} = b;
-    const y = b.y + (b.grounded || b.compression ? b.foot * squash : 0);
+    const {i, angle, squash, vx, vy, flexX, flexY} = b;
+    const y = b.y + (b.grounded || b.compression ? b.foot * squash - Math.abs(flexY) * .32 * unit : 0);
     b.button.style.transform = `translate3d(${b.x}px,${y}px,0)`;
     // Keep settled meshes on their own canvases until they move again.
     const wasStill = b.still;
-    b.still = !(angle || squash || vx || vy);
+    b.still = !(angle || squash || vx || vy || flexX || flexY);
     if (b.still && wasStill) return null;
     return {
       x: (i - 3) * TILE, y: 0,
-      roll: .065 + tilt[i] + angle, bend: angle,
+      roll: .065 + tilt[i] + angle, bend: angle, flexX, flexY,
       yaw: yaw[i] + angle * .7 + (reduced.matches ? 0 : clamp(vx / 2800, -.58, .58)),
       pitch: pitch[i] + squash * .8 - (reduced.matches ? 0 : clamp(vy / 3200, -.46, .46)),
       sx: 1 + .7 * squash, sy: 1 - squash
@@ -242,11 +267,12 @@ function paint() {
     if (render) {
       ctx.drawImage(sheet, i * pixels, 0, pixels, pixels, 0, 0, pixels, pixels);
     } else {
-      const {roll, sx, sy} = poses[i];
+      const {roll, sx, sy, flexX, flexY} = poses[i];
       const tile = sprites.naturalHeight;
       const size = pixels * 72 / TILE;
       ctx.save();
       ctx.translate(pixels / 2, pixels / 2);
+      ctx.transform(1, flexY / 52, flexX / 52, 1, 0, 0);
       ctx.rotate(-roll);
       ctx.scale(sx, sy);
       ctx.drawImage(sprites, i * tile, 0, tile, tile, -size / 2, -size / 2, size, size);
@@ -265,6 +291,7 @@ function dock(b) {
   b.x = b.homeX;
   b.y = b.homeY;
   b.vx = b.vy = b.angle = b.spin = b.squash = b.compression = 0;
+  b.flexX = b.flexY = b.flexVX = b.flexVY = 0;
   b.spring = reduced.matches ? 0 : 4;
 }
 
@@ -279,31 +306,54 @@ function toss(b, vx, vy) {
   wake();
 }
 
-function support(x, bottom) {
-  let surface = floor;
+function support(b, bottom, previousX) {
+  let top = floor;
   for (const p of platforms) {
     // Leave a lane at the rounded corners, even on narrow phone screens.
-    if (x >= p.left + 8 && x <= p.right - 8 && bottom <= p.top + .5) {
-      surface = Math.min(surface, p.top);
+    if (b.x >= p.left + 8 && b.x <= p.right - 8 && bottom <= p.top + .5) {
+      top = Math.min(top, p.top);
     }
   }
-  return surface;
+  // A rounded letter rolls off the portrait. Check the previous contact point
+  // as well so a fast throw up the slope doesn't pass through the curve.
+  const dx = b.x - portrait.x;
+  if (Math.abs(dx) < portrait.radius && portrait.top < top) {
+    const radius = portrait.radius + .8 * b.radius;
+    const arc = offset => portrait.top + radius - Math.sqrt(Math.max(0, radius ** 2 - offset ** 2));
+    const y = arc(dx);
+    if (y < top && bottom <= arc(previousX - portrait.x) + .5) {
+      return {top: y, normalX: dx / radius};
+    }
+  }
+  return {top, normalX: 0};
 }
 
 const GRAVITY = 350; // CSS pixels per second squared, one sixth of the original pull.
+const SPEED = 1.5;
+const RESTITUTION = .65;
+
+function hit(b, nx, ny, speed) {
+  if (speed < 48 || reduced.matches) return;
+  const strength = Math.min(1, Math.sqrt(speed / 620));
+  b.spring = 12 * strength * (Math.abs(ny) - Math.abs(nx));
+  b.flexVX = 320 * strength * nx;
+  b.flexVY = 320 * strength * ny;
+}
 
 function fly(b, dt) {
   const bottom = b.y + b.foot;
+  const previousX = b.x;
   b.x += b.vx * dt;
   b.vx *= Math.exp(-(b.grounded ? 6 : .14) * dt);
   if (b.x < b.radius || b.x > pageWidth - b.radius) {
+    hit(b, b.x < b.radius ? 1 : -1, 0, Math.abs(b.vx));
     b.x = clamp(b.x, b.radius, pageWidth - b.radius);
-    b.vx *= -.68;
-    b.spring -= Math.min(7, Math.abs(b.vx) / 100);
+    b.vx *= -.78;
     b.spin += b.vx / 200;
   }
   // One-way platforms catch a descending letter only if it crosses their top.
-  const surface = support(b.x, bottom);
+  const {top: surface, normalX} = support(b, bottom, previousX);
+  b.maxY = surface - b.foot;
   if (b.compression > 0) {
     b.compression = Math.max(0, b.compression - dt);
     if (Math.abs(surface - bottom) < .01 && !reduced.matches) return;
@@ -313,68 +363,116 @@ function fly(b, dt) {
   b.y += b.vy * dt;
   b.grounded = false;
   if (b.y < b.head) {
+    hit(b, 0, 1, Math.abs(b.vy));
     b.y = b.head;
-    b.vy = Math.abs(b.vy) * .55;
-    b.spring = 6;
+    b.vy = Math.abs(b.vy) * .68;
   }
-  if (reduced.matches || b.y + b.foot > floor || (b.y + b.foot >= surface && b.vy >= 0)) {
+  // Resolve the impact perpendicular to the surface. On a flat ledge the
+  // normal points straight up, while the portrait also kicks letters sideways.
+  const normalY = -Math.sqrt(1 - normalX ** 2);
+  const impact = -(b.vx * normalX + b.vy * normalY);
+  if (reduced.matches || b.y + b.foot > floor || (b.y + b.foot >= surface && impact >= 0)) {
     b.y = surface - b.foot;
-    if (reduced.matches || b.vy < 48) {
+    if (reduced.matches || impact < 48) {
       b.vy = 0;
       b.grounded = true;
       if (reduced.matches || Math.abs(b.vx) < 3) b.vx = 0;
     } else {
       b.compression = .045;
-      b.spring = Math.min(11, b.vy / 43);
+      hit(b, normalX, normalY, impact);
       b.spin -= b.vx / 230;
-      b.vy *= -.5;
-      b.vx *= .74;
+      const friction = .74;
+      const impulse = (friction + RESTITUTION) * impact;
+      b.vx = b.vx * friction + impulse * normalX;
+      b.vy = b.vy * friction + impulse * normalY;
     }
   }
 }
 
-// Two damped springs let the bulk and rotation overshoot independently.
+// Bending, squash and rotation recover at different rates.
 function wobble(b, dt) {
   if (reduced.matches) {
     b.angle = b.spin = b.squash = b.spring = 0;
+    b.flexX = b.flexY = b.flexVX = b.flexVY = 0;
     return false;
   }
+  b.flexVX -= (330 * b.flexX + 8 * b.flexVX) * dt;
+  b.flexVY -= (330 * b.flexY + 8 * b.flexVY) * dt;
+  b.flexX += b.flexVX * dt;
+  b.flexY += b.flexVY * dt;
   const stretch = clamp((Math.abs(b.vx) - Math.abs(b.vy)) / 4900, -.21, .17);
-  b.spring += (490 * (stretch - b.squash) - 13 * b.spring) * dt;
+  b.spring += (490 * (stretch - b.squash) - 10.5 * b.spring) * dt;
   b.squash = clamp(b.squash + b.spring * dt, -.3, .38);
   const lean = clamp(-b.vx / 2350, -.48, .48);
   b.spin += (175 * (lean - b.angle) - 10 * b.spin) * dt;
   b.angle = clamp(b.angle + b.spin * dt, -.75, .75);
-  if (Math.abs(b.squash) + Math.abs(b.angle) + .06 * (Math.abs(b.spring) + Math.abs(b.spin)) < .002) {
+  const bending = Math.abs(b.flexX) + Math.abs(b.flexY) + .06 * (Math.abs(b.flexVX) + Math.abs(b.flexVY));
+  if (bending < .04 && Math.abs(b.squash) + Math.abs(b.angle) + .06 * (Math.abs(b.spring) + Math.abs(b.spin)) < .002) {
     b.squash = b.spring = b.angle = b.spin = 0;
+    b.flexX = b.flexY = b.flexVX = b.flexVY = 0;
     return false;
   }
   return true;
 }
 
-// Loose letters nudge each other sideways so they can share a ledge.
-function bump() {
-  let moved = false;
-  const loose = letters.filter(b => !b.docked && b !== drag?.letter);
-  for (let i = 0; i < loose.length; i++) {
-    const a = loose[i];
-    for (let j = i + 1; j < loose.length; j++) {
-      const b = loose[j];
-      const overlap = a.radius + b.radius - Math.abs(b.x - a.x);
-      if (overlap < .5 || Math.abs(a.y - b.y) > 24 * unit) continue;
-      moved = true;
-      const sign = a.x < b.x ? 1 : -1;
-      a.x -= sign * overlap / 2;
-      b.x += sign * overlap / 2;
-      const impact = sign * (a.vx - b.vx);
-      if (impact > 0) {
-        a.vx -= sign * impact * .81;
-        b.vx += sign * impact * .81;
-        a.spring = b.spring = -Math.min(6, impact / 120);
+function loose(b) {
+  return !b.docked && b !== drag?.letter;
+}
+
+function push(b, nx, ny, distance, impulse) {
+  b.x = clamp(b.x + nx * distance, b.radius, pageWidth - b.radius);
+  b.y = clamp(b.y + ny * distance, b.head, b.maxY);
+  b.vx += nx * impulse;
+  b.vy += ny * impulse;
+  if (ny < 0 && impulse > 0) b.compression = 0;
+  if (b.vy < -1 || distance > .1) b.grounded = false;
+}
+
+// Each letter is a vertical capsule. Its rounded ends catch diagonal and
+// head-on impacts, including the descenders on p and y and the dot of !.
+function collide(a, b) {
+  let freeA = loose(a), freeB = loose(b);
+  if (!freeA && !freeB) return;
+  const radius = a.radius + b.radius;
+  const dx = b.x - a.x;
+  if (Math.abs(dx) >= radius) return;
+  const gap = Math.max(a.y - a.head - b.y - b.foot, b.y - b.head - a.y - a.foot);
+  if (gap >= 0) return;
+  const dy = reduced.matches ? 0 : Math.sign(b.y - a.y) * Math.max(0, gap + radius);
+  const distance = Math.hypot(dx, dy);
+  if (distance >= radius) return;
+  const nx = distance ? dx / distance : 1;
+  const ny = distance ? dy / distance : 0;
+  // The held letter and the untouched word act as bumpers. Don't drive a
+  // resting letter through a ledge when another lands on it.
+  if (freeA && freeB) {
+    if (a.grounded && ny < -.6) freeA = false;
+    if (b.grounded && ny > .6) freeB = false;
+  }
+  const share = freeA && freeB ? .5 : 1;
+  const shift = (radius - distance) * share;
+  const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  const bounce = closing > 48 && !reduced.matches;
+  const impulse = Math.max(0, closing) * (bounce ? 1.87 : 1) * share;
+  if (freeA) push(a, -nx, -ny, shift, impulse);
+  if (freeB) push(b, nx, ny, shift, impulse);
+  if (bounce) {
+    const kick = Math.min(10, closing / 50);
+    hit(a, -nx, -ny, closing);
+    hit(b, nx, ny, closing);
+    a.spin -= nx * kick * .5;
+    b.spin += nx * kick * .5;
+  } else if (closing >= 0 && Math.abs(ny) > .6) {
+    const upper = ny > 0 ? a : b;
+    const lower = ny > 0 ? b : a;
+    if (loose(upper) && (lower.grounded || lower.docked)) {
+      upper.grounded = true;
+      upper.vy = 0;
+      if (Math.abs(upper.vx) < 3 || upper.x <= upper.radius || upper.x >= pageWidth - upper.radius) {
+        upper.vx = 0;
       }
     }
   }
-  return moved;
 }
 
 function followPointer(b) {
@@ -393,27 +491,39 @@ function tick(now) {
   const elapsed = clamp((now - lastTime) / 1000, .001, .05);
   lastTime = now;
   let moving = false;
-  if (drag?.moved) {
+  const duration = elapsed * SPEED;
+  const held = drag?.moved ? drag.letter : null;
+  const startX = held?.x, startY = held?.y;
+  let travelX = 0, travelY = 0;
+  if (held) {
     const edge = Math.min(72, innerHeight * .15);
     const amount = Math.max(0, drag.y + edge - innerHeight) - Math.max(0, edge - drag.y);
     if (amount) scrollBy({top: clamp(amount / edge, -1, 1) * 960 * elapsed, behavior: 'instant'});
-    const b = drag.letter;
-    const x = b.x, y = b.y;
-    followPointer(b);
-    b.vx = clamp((b.x - x) / elapsed, -2000, 2000);
-    b.vy = clamp((b.y - y) / elapsed, -2000, 2000);
-    moving = !!b.vx || !!b.vy;
+    followPointer(held);
+    travelX = held.x - startX;
+    travelY = held.y - startY;
+    held.vx = clamp(travelX / duration, -1150, 1150);
+    held.vy = clamp(travelY / duration, -800, 800);
+    moving = !!travelX || !!travelY;
   }
-  const steps = Math.ceil(elapsed * 120);
+  // Sweep a quick drag across intermediate positions so it can hit a letter
+  // even when the pointer moves more than a letter width between frames.
+  const steps = Math.ceil(Math.max(duration * 120, Math.hypot(travelX, travelY) / (12 * unit)));
+  const dt = duration / steps;
+  const bodies = [...letters].sort((a, b) => b.y - a.y);
   for (let n = 0; n < steps; n++) {
-    for (const b of letters) {
-      if (!b.docked && b !== drag?.letter) {
-        fly(b, elapsed / steps);
-        if (!b.grounded || b.vx) moving = true;
-      }
-      if (wobble(b, elapsed / steps)) moving = true;
+    if (held) {
+      held.x = startX + travelX * (n + 1) / steps;
+      held.y = startY + travelY * (n + 1) / steps;
     }
-    if (bump()) moving = true;
+    for (const b of bodies) if (loose(b)) fly(b, dt);
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) collide(bodies[i], bodies[j]);
+    }
+    for (const b of bodies) {
+      if (loose(b) && (!b.grounded || b.vx)) moving = true;
+      if (wobble(b, dt)) moving = true;
+    }
   }
   paint();
   frame = moving ? requestAnimationFrame(tick) : null;
@@ -526,6 +636,8 @@ function listen() {
   observer.observe(document.body);
   observer.observe(slot);
   observer.observe(document.querySelector('.projects'));
+  observer.observe(document.querySelector('#about'));
+  document.fonts.ready.then(measure);
   window.addEventListener('resize', measure);
   reduced.addEventListener('change', resetWord);
 }
