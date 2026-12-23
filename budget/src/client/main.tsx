@@ -291,18 +291,18 @@ function Frame({
   const bundled = import.meta.env.BASE_URL === "/budget/";
   const portal = bundled ? undefined : session.portal;
   const suiteAccount = portal && (
-    <a aria-label="Suite account" href={portal + "/cloud/account"}>
+    <a aria-label="Suite account" href={session.accountUrl || portal + "/cloud/account"}>
       <CircleUserRound aria-hidden />
       <span>Suite account</span>
     </a>
   );
   const appLinks = (bundled || portal) && (
     <>
-      <a aria-label="Finance" href={bundled ? "/" : portal + "/cloud/open"}>
+      <a aria-label="Finance" href={bundled ? "/" : (session.financeUrl || portal) + "/cloud/open"}>
         <ChartPie aria-hidden />
         <span>Finance</span>
       </a>
-      <a aria-label="Invoicer" href={(portal ?? "") + "/invoicer/"}>
+      <a aria-label="Invoicer" href={(session.financeUrl || portal || "") + "/invoicer/"}>
         <ReceiptText aria-hidden />
         <span>Invoicer</span>
       </a>
@@ -748,7 +748,7 @@ function App() {
             "You can also check your suite subscription and set up your own household."}
         </p>
         {user.portal && (
-          <a className="primary" href={user.portal + "/cloud/account"}>
+          <a className="primary" href={user.accountUrl || user.portal + "/cloud/account"}>
             Suite account
           </a>
         )}

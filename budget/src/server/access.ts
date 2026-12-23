@@ -20,6 +20,7 @@ export interface Env {
   BUDGET_PROMO_ORIGIN?: string;
   BUDGET_PAUSE_AUTOFUNDING?: string;
   PORTAL?: string;
+  FINANCE_ORIGIN?: string;
   [binding: `BUDGET_DB_${string}`]: D1Database | undefined;
 }
 export type Actor = { id: string; name: string; email?: string };
@@ -233,6 +234,8 @@ export async function session(env: Env, actor: Actor): Promise<Session> {
     name: actor.name,
     hosted: hosted(env),
     portal: env.PORTAL,
+    accountUrl: env.PORTAL ? env.PORTAL + "/cloud/account" : undefined,
+    financeUrl: env.FINANCE_ORIGIN,
     households: (await accessList(env, actor.id)).map((h) => ({
       id: h.id,
       name: h.label,

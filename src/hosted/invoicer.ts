@@ -1,5 +1,5 @@
 import { assert } from "../server/util";
-import type { HostedEnv } from "./control";
+import { accountUrl, type HostedEnv } from "./control";
 
 export function publicInvoiceRead(req: Request, path: string) {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
@@ -41,7 +41,7 @@ export async function forwardInvoice(
     );
     if (url.pathname === "/auth/session")
       return Response.json(
-        { csrfToken: "" },
+        { csrfToken: "", accountUrl: accountUrl(env) },
         { headers: { "Cache-Control": "no-store" } },
       );
     assert(

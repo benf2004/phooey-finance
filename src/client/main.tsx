@@ -296,6 +296,7 @@ function App() {
       keyAuth?: boolean;
       invoicerUrl?: string;
       budgetUrl?: string;
+      accountUrl?: string;
       mcpUrl?: string;
       transferProgress?: TransferProgress;
       username: string;
@@ -547,6 +548,7 @@ function App() {
     <WorkspaceContext
       value={{
         hosted: session.hosted,
+        accountUrl: session.accountUrl,
         keyAuth: session.keyAuth,
         mcpUrl: session.mcpUrl,
         accounts,

@@ -7,6 +7,7 @@ import type { AppearanceSaveState } from "./appearance-autosave";
 export type Workspace = {
   brandSearch?: boolean;
   hosted?: boolean;
+  accountUrl?: string;
   keyAuth?: boolean;
   mcpUrl?: string;
   accounts: Account[];

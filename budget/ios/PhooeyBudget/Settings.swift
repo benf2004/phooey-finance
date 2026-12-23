@@ -11,10 +11,19 @@ func preferenceValue(_ store: BudgetStore, _ field: String) -> String {
     UserDefaults.standard.string(forKey: preferenceKey(store, field)) ?? ""
 }
 
+@MainActor
+func hostedAccountURL(_ store: BudgetStore) -> URL? {
+    guard store.session["hosted"].bool else { return nil }
+    let configured = store.session["accountUrl"].string
+    let legacy = store.session["portal"].string
+    let raw = configured.isEmpty ? legacy + "/cloud/account" : configured
+    guard let url = URL(string: raw), url.scheme == "https", url.host != nil else { return nil }
+    return url
+}
+
 struct HouseholdSettings: View {
     @Environment(BudgetStore.self) private var store
     @State private var showCalendar = false
-    private let portal = URL(string: "https://finance.phooey.foo/cloud/account")!
 
     var body: some View {
         List {
@@ -101,7 +110,7 @@ struct HouseholdSettings: View {
             }
 
             Section {
-                if !store.isDemo {
+                if !store.isDemo, let portal = hostedAccountURL(store) {
                     Link(destination: portal) { Label("Phooey Account", systemImage: "person.crop.circle") }
                 }
                 Link(destination: URL(string: "https://github.com/benf2004/phooey-finance")!) {
@@ -641,9 +650,9 @@ private struct HouseholdDataControls: View {
                 Text("These changes are permanent. Type “\(name)” to continue.")
             }
             Section {
-                Link(
-                    "Review Suite Account Closure",
-                    destination: URL(string: "https://finance.phooey.foo/cloud/account#closure")!)
+                if let account = hostedAccountURL(store), let closure = URL(string: account.absoluteString + "#closure") {
+                    Link("Review Suite Account Closure", destination: closure)
+                }
             } footer: {
                 Text("Closing the suite account affects Budget, Finance and Invoicer.")
             }

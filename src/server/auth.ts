@@ -9,6 +9,7 @@ export type AppEnv = Env & {
   hostedDisplayName?: string;
   invoicerUrl?: string;
   budgetUrl?: string;
+  accountUrl?: string;
   mcpUrl?: string;
   mcpRouting?: { db: D1Database; workspace: string; sharedClients: boolean };
   ADMIN_KEY?: string;

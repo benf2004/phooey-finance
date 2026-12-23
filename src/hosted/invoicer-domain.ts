@@ -1,5 +1,5 @@
 import { assert, randomToken, hash } from '../server/util';
-import { challenge, consume, cookie, customer, hasAccess, issueSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
+import { accountUrl, challenge, consume, cookie, customer, hasAccess, issueSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
 
 export const invoiceOrigin = (env: HostedEnv) => env.INVOICER_ORIGIN || '';
 export const invoiceEntry = (env: HostedEnv) =>
@@ -55,6 +55,7 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
   }
   const slot = await workspace(env,account.id), service = slot && invoiceService(env,slot.id);
   assert(service,503,'Your Invoicer workspace is temporarily unavailable.');
+  if (read && p === '/auth/session') return Response.json({csrfToken:'',accountUrl:accountUrl(env)},{headers:{'Cache-Control':'no-store'}});
   return service.fetch(new Request(new URL('/invoicer'+p+url.search,origin),req));
 }
 export async function invoiceHandoff(req: Request, env: HostedEnv) {

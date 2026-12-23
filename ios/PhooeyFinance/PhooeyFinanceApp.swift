@@ -35,6 +35,7 @@ final class WorkspaceSession: NSObject, ObservableObject,
   @Published var expired = false
   @Published var busy = false
   @Published var message: String?
+  @Published var accountURL = portal.appendingPathComponent("cloud/account")
   private let transport: URLSession = {
     let config = URLSessionConfiguration.ephemeral
     config.httpCookieStorage = .shared
@@ -178,6 +179,12 @@ final class WorkspaceSession: NSObject, ObservableObject,
   func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
     try JSONDecoder().decode(T.self, from: await data(path, query: query))
   }
+  func refreshAccountURL() async {
+    struct Information: Decodable { let accountUrl: URL? }
+    if let url = try? await get("api/session") as Information, let account = url.accountUrl, account.scheme == "https" {
+      accountURL = account
+    }
+  }
   func signOut() async {
     do {
       _ = try await data("api/logout", method: "POST", body: Data("{}".utf8))
@@ -221,7 +228,7 @@ struct FinanceWorkspace: View {
                   Menu {
                     Link(
                       "Manage subscription",
-                      destination: portal.appendingPathComponent("cloud/account"))
+                      destination: session.accountURL)
                     Button("Sign out everywhere", role: .destructive) { confirmLogout = true }
                   } label: {
                     Label("Account", systemImage: "person.crop.circle")
@@ -236,6 +243,7 @@ struct FinanceWorkspace: View {
             .tabItem { Label("Invoices", systemImage: "doc.text") }
         }
         .id(origin)
+        .task(id: origin) { await session.refreshAccountURL() }
         .overlay { if session.expired { signInView } }
         .confirmationDialog(
           "Sign out of all Phooey sessions?", isPresented: $confirmLogout, titleVisibility: .visible

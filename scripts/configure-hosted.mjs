@@ -41,6 +41,7 @@ checkId(m.controlDatabaseId);
 Object.assign(base.vars, {
   PORTAL_ORIGIN: origin(m.portalOrigin),
   APP_ORIGIN: m.appOrigin ? origin(m.appOrigin) : "",
+  ACCOUNT_ORIGIN: m.accountOrigin ? origin(m.accountOrigin) : "",
   INVOICER_ORIGIN: m.invoicerOrigin ? origin(m.invoicerOrigin) : "",
   INVOICER_MARKETING_ORIGIN: m.invoicerMarketingOrigin ? origin(m.invoicerMarketingOrigin) : "",
   CANONICAL_APP: m.appOrigin ? "true" : "false",
@@ -89,6 +90,13 @@ if (m.appOrigin) {
   if (m.attachAppDomain !== false)
     (configs[0][1].routes ??= []).push({ pattern: new URL(app).hostname, custom_domain: true });
 }
+if (m.accountOrigin) {
+  const account = origin(m.accountOrigin);
+  if (account !== "https://account.phooey.foo") throw Error("Use the dedicated Phooey Account domain.");
+  if (!m.appOrigin || origins.has(account)) throw Error("Account requires a distinct Finance app domain.");
+  origins.add(account);
+  (configs[0][1].routes ??= []).push({ pattern: new URL(account).hostname, custom_domain: true });
+}
 for (const host of [m.invoicerOrigin,m.invoicerMarketingOrigin].filter(Boolean)) {
   if (origins.has(origin(host))) throw Error("Use distinct Finance and Invoicer domains.");
   origins.add(origin(host));
@@ -125,7 +133,8 @@ if (m.budgetOrigin) {
     vars: {
       BUDGET_ORIGIN: host,
       BUDGET_PROMO_ORIGIN: gateway.vars.BUDGET_PROMO_ORIGIN,
-      PORTAL: m.appOrigin,
+      PORTAL: m.accountOrigin || m.appOrigin,
+      FINANCE_ORIGIN: m.appOrigin,
     },
     d1_databases:[structuredClone(base.d1_databases[0])],
     r2_buckets:[{binding:'FILES',bucket_name:'phooey-hosted-budget-files'}],

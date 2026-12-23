@@ -2,12 +2,12 @@ import { rateLimit } from "../server/auth";
 import { oauthMetadata, registerClient } from "../server/oauth";
 import { scopes } from "../shared/models";
 import { assert, hash, now, readJSON, readText } from "../server/util";
-import { portal, type HostedEnv } from "./control";
+import { financeOrigin, type HostedEnv } from "./control";
 
 // Resolve opaque credentials without cookies or trusting a caller's workspace ID.
 // A routing entry never grants access: the selected ledger authenticates again.
 export async function mcpGateway(req: Request, env: HostedEnv): Promise<Response | null> {
-  const origin = portal(env), path = new URL(req.url).pathname;
+  const origin = financeOrigin(env), path = new URL(req.url).pathname;
   const json = (body: unknown, status = 200, headers = {}) =>
     Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
   if (req.method === "GET" && path === "/.well-known/oauth-authorization-server")

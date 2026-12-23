@@ -12,7 +12,7 @@ const source = join(dir, "melody-source");
 const server = join(source, "server");
 const pin = "da208cd90545b7f5b42891d7e3dd83f91c5e984f";
 const name = "phooey-finance-melody";
-const app = "https://finance.phooey.foo";
+const legacyApp = "https://finance.phooey.foo";
 const config = join(server, "phooey.wrangler.json");
 const overlay = join(root, "hosted/melody");
 const run = (cmd, args, cwd, capture = false) => execFileSync(cmd, args, {
@@ -71,6 +71,10 @@ function runGitCheck(args) {
 }
 function deploy() {
   const providers = read(join(dir, "providers.json"));
+  const resources = read(join(dir, "resources.json"));
+  const app = resources.accountOrigin || resources.appOrigin || legacyApp;
+  if (app !== legacyApp && app !== "https://account.phooey.foo") throw Error("Use the approved Phooey identity origin.");
+  if (app !== legacyApp && process.env.PHOOEY_ACCOUNT_CUTOVER !== "confirmed") throw Error("Account-origin identity cutover needs explicit approval and verified provider callbacks.");
   for (const field of ["googleLoginClient", "appleLoginClient", "APPLE_LOGIN_SECRET", "RESEND_SENDER_ADDRESS", "RESEND_API_KEY"])
     if (!providers[field]?.trim()) throw Error("Set " + field + " in .private/launch/providers.json.");
   install();
@@ -118,6 +122,13 @@ function deploy() {
   wr(["d1", "execute", "DB", "--remote", "--file", resolve(root, "hosted/melody/client.sql")], config);
   const temp = mkdtempSync(join(dir, "melody-release-"));
   try {
+    {
+      // Preserve the same public client ID and existing identities, not a new app/client.
+      // Apply the actual manifest on every authorized deploy, including an explicit rollback.
+      const redirectSql = join(temp, "account-redirect.sql");
+      writeFileSync(redirectSql, `UPDATE app SET "redirectUris"='${app}/cloud/callback' WHERE "clientId"='phooey-finance' AND "deletedAt" IS NULL;`, { mode: 0o600 });
+      wr(["d1", "execute", "DB", "--remote", "--file", redirectSql], config);
+    }
     const keys = ["sessionSecret", "jwtPrivateSecret", "jwtPublicSecret"];
     const present = keys.filter(key => {
       const list = wr(["kv", "key", "list", "--prefix", key, "--binding", "KV", "--remote"], config, true);

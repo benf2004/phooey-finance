@@ -6,6 +6,7 @@ import {
   consume,
   cookie,
   portal,
+  identityNamespace,
   readCookie,
   redirect,
   type HostedEnv,
@@ -361,7 +362,7 @@ export async function eraseWorkspace(
 }
 
 async function removeLogins(env: HostedEnv, customer: string) {
-  const prefix = "melody:" + portal(env) + "|";
+  const prefix = "melody:" + identityNamespace(env) + "|";
   const subjects = (
     await env.CONTROL.prepare(
       "SELECT subject FROM login_identities WHERE customer=?",

@@ -13,6 +13,7 @@ import { assert, hash, id, now, randomToken } from "../server/util";
 export type HostedEnv = AppEnv & {
   CONTROL: D1Database;
   APP_ORIGIN?: string;
+  ACCOUNT_ORIGIN?: string;
   MELODY?: Fetcher;
   MELODY_CLIENT?: string;
   BUDGET?: Fetcher;
@@ -70,8 +71,13 @@ export const hasAccess = (
   account.paid_until > now();
 export type Slot = { id: string; origin: string; owner: string | null };
 export const marketing = (env: HostedEnv) => new URL(env.PORTAL_ORIGIN).origin;
-export const portal = (env: HostedEnv) =>
+// The optional account host owns identity; Finance remains the ledger/MCP resource.
+export const financeOrigin = (env: HostedEnv) =>
   new URL(env.APP_ORIGIN || env.PORTAL_ORIGIN).origin;
+export const portal = (env: HostedEnv) =>
+  new URL(env.ACCOUNT_ORIGIN || financeOrigin(env)).origin;
+export const identityNamespace = (env: HostedEnv) => financeOrigin(env);
+export const accountUrl = (env: HostedEnv) => portal(env) + "/cloud/account";
 export const reviewPath = "/cloud/security/review";
 export type LinkCandidate = {
   subject: string;
@@ -96,6 +102,7 @@ export const setupReturnDestination = (value?: string) =>
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/budget" ||
+  value === "/cloud/finance" ||
   value === "/cloud/invoicer" ||
   value === "/invoicer/" ||
   value === "/cloud/security"
@@ -377,7 +384,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
           : undefined;
     const subject = provider
       ? socialAccounts[provider].issuer + "|" + p.socialAccountId
-      : "melody:" + portal(env) + "|" + p.authId;
+      : "melody:" + identityNamespace(env) + "|" + p.authId;
     if (linkCustomer) {
       const owner = await customer(env, req);
       assert(
