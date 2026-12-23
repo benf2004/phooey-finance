@@ -25,6 +25,7 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   ArrowLeftRight,
+  Link2,
   Undo2,
   Split,
   Trash2,
@@ -260,6 +261,27 @@ export function TransactionForm({
     };
     if (foreign && !info.originalCurrency)
       throw Error("Enter the original currency.");
+    if (t && transfer && destination && canLink) {
+      if (stale) throw Error("Reopen this transfer before linking.");
+      if (value.pending) throw Error("Wait for this transfer to post.");
+      if (!source) throw Error("Choose an account first.");
+      const other = {
+        id: crypto.randomUUID(),
+        accountId: destination.id,
+        date: value.date,
+        type: "transfer" as const,
+        payee: (value.amount < 0 ? "From " : "To ") + source.name,
+        amount: cross
+          ? (value.amount < 0 ? 1 : -1) *
+            amountFor(received, destination.currency)
+          : -value.amount,
+      };
+      return save([
+        ...(changed ? [{ kind: "transaction" as const, value }] : []),
+        { kind: "transaction", value: other },
+        { kind: "linkTransfer", left: t.id, right: other.id },
+      ]);
+    }
     if (template.trim())
       return save([
         ...selected,
@@ -366,7 +388,7 @@ export function TransactionForm({
     fund([]);
     nameTemplate("");
     patch({ ...info, refundOf: undefined, refundSplit: undefined });
-    set({ type, parts: [], categoryId: "", occurrence: undefined });
+    set({ type, parts: [], categoryId: "", occurrence: undefined, to: "" });
   };
   const typeSelector = (
     <div className="entry-types" role="group" aria-label="Type">
@@ -451,11 +473,7 @@ export function TransactionForm({
         (row) => row.id !== t.id && row.transferId === t.transferId,
       )
     : undefined;
-  const origin =
-    t &&
-    partner &&
-    originalTransferEntry(data, partner) &&
-    originalTransferEntry(data, t);
+  const origin = t && partner && originalTransferEntry(data, t);
   const stale = original.revision !== data.revision;
   // Selecting Transfer in the editor is a shortcut to pairing. Keep the
   // original category for Unlink and never discard unrelated draft edits.
@@ -471,16 +489,68 @@ export function TransactionForm({
       : original.draft;
   const changed =
     canLink &&
-    (JSON.stringify(draft) !== JSON.stringify(expected) ||
+    (JSON.stringify({
+      ...draft,
+      to: original.draft.to,
+      value: draft.value || original.draft.value,
+    }) !== JSON.stringify(expected) ||
       JSON.stringify(info) !== JSON.stringify(original.info) ||
       tags !== original.tags ||
       foreign !== original.foreign ||
       !!template ||
       !!additions.length);
-  if (t && matching)
+  const incoming = !!t && t.amount > 0;
+  const targetLabel = incoming ? "From account" : "To account";
+  const accountLabel = transfer
+    ? incoming
+      ? "To account"
+      : "From account"
+    : "Account";
+  function linkDisabledReason() {
+    if (stale) return "Reopen this transaction to see the latest matches.";
+    if (!edit) return "You need edit access to link transactions.";
+    if (t?.pending) return "You can link this transaction once it posts.";
+    if (t?.splits?.length) return "Remove the split before linking.";
+    if (t?.transferId)
+      return "The other side is missing. Check the original transfer.";
+    if (t && !canLink) return "This entry is reserved and can’t be paired.";
+    if (!t && (draft.occurrence || scheduled))
+      return "Scheduled transfers create both entries.";
+    if (changed) return "Save your changes before linking.";
+    if (!source) return "Choose an account first.";
+    if (!draft.date) return "Choose a date first.";
+    if (!t && draft.value.trim() && !sample.amount)
+      return "Enter a positive amount or leave it blank.";
+    return "";
+  }
+  const reason = linkDisabledReason();
+  const linkButton = (
+    <>
+      <button
+        type="button"
+        className="secondary transfer-link"
+        disabled={!!reason}
+        onClick={() => setMatching(true)}
+      >
+        <Link2 aria-hidden="true" /> Link the other side
+      </button>
+      {reason && <small>{reason}</small>}
+    </>
+  );
+  if (matching)
     return (
       <TransferPicker
-        entry={t}
+        entry={
+          t ?? {
+            id: draft.id,
+            type: "transfer",
+            accountId: draft.accountId,
+            date: draft.date,
+            payee: "New withdrawal",
+            amount: -sample.amount,
+          }
+        }
+        adding={!t}
         partner={partner}
         back={() => setMatching(false)}
       />
@@ -499,8 +569,8 @@ export function TransactionForm({
           {t.payee} · {partner.payee}
         </p>
         <p>
-          Both entries stay in their accounts. Budget restores their original
-          types and categories and won’t automatically link them again.
+          Both entries stay in their accounts and return to their original
+          types.
         </p>
       </Dialog>
     );
@@ -559,8 +629,11 @@ export function TransactionForm({
             Open link
           </a>
         )}
+        {transfer && !partner && linkButton}
         {partner && (
           <p>
+            <strong>Other side</strong>
+            <br />
             {partner.payee} ·{" "}
             {data.accounts.find((a) => a.id === partner.accountId)?.name} ·{" "}
             {calendarDate(partner.date, true)} ·{" "}
@@ -569,6 +642,9 @@ export function TransactionForm({
               data.accounts.find((a) => a.id === partner.accountId)!.currency,
             )}
           </p>
+        )}
+        {partner && !origin && (
+          <p className="muted">This pair can’t be unlinked safely.</p>
         )}
         {origin && (
           <>
@@ -629,11 +705,13 @@ export function TransactionForm({
       step={creating?.kind}
       saveDisabled={!creating && !!split && !split.valid}
       action={
-        creating
-          ? "Use " + creating.kind
-          : t
-            ? "Save transaction"
-            : "Add transaction"
+        transfer && t && destination && canLink
+          ? "Add and link"
+          : creating
+            ? "Use " + creating.kind
+            : t
+              ? "Save transaction"
+              : "Add transaction"
       }
       secondaryActions={
         !creating &&
@@ -683,29 +761,6 @@ export function TransactionForm({
       <div className={transfer && !t ? "entry-transfer" : "entry-form"}>
         <fieldset className="stack entry-primary" disabled={!!creating}>
           {typeSelector}
-          {canLink && (
-            <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={stale || changed}
-                onClick={() => setMatching(true)}
-              >
-                <ArrowLeftRight /> Link matching transaction
-              </button>
-              {stale ? (
-                <small>
-                  Reopen this transaction to see its latest matches.
-                </small>
-              ) : (
-                changed && (
-                  <small>
-                    Save your changes before linking this transaction.
-                  </small>
-                )
-              )}
-            </>
-          )}
           <div className="pair transaction-start">
             <label>
               Amount ({currency})
@@ -738,14 +793,15 @@ export function TransactionForm({
             </label>
           </div>
           <label>
-            {transfer && !t ? "From account" : "Account"}
+            {accountLabel}
             <AccountPicker
-              label={transfer && !t ? "From account" : "Account"}
+              label={accountLabel}
               required
               disabled={locked}
               value={draft.accountId}
               include={draft.accountId}
               onChange={(accountId) => {
+                receive("");
                 fund([]);
                 patch({ ...info, refundOf: undefined, refundSplit: undefined });
                 set({ accountId, to: "", occurrence: undefined });
@@ -758,33 +814,52 @@ export function TransactionForm({
               history only.
             </p>
           )}
-          {transfer && !t ? (
-            <>
-              <label>
-                To account
-                <AccountPicker
-                  label="To account"
-                  required
-                  value={draft.to}
-                  onChange={(to) => set({ to, occurrence: undefined })}
-                  except={draft.accountId}
-                  crossCurrency
-                  empty="Choose account"
-                />
-              </label>
-              {destination && cross && (
-                <label>
-                  Amount received ({destination.currency})
-                  <input
-                    required
-                    inputMode="decimal"
-                    value={received}
-                    onChange={(e) => receive(e.target.value)}
-                  />
-                </label>
+          {transfer ? (
+            <div className="transfer-destination">
+              {(!t || canLink) && (
+                <>
+                  <label>
+                    {targetLabel}
+                    <AccountPicker
+                      label={targetLabel}
+                      required={!t}
+                      value={draft.to}
+                      onChange={(to) => {
+                        receive("");
+                        set({ to, occurrence: undefined });
+                      }}
+                      except={draft.accountId}
+                      crossCurrency
+                      empty={t ? "Leave unlinked" : "Choose account"}
+                    />
+                  </label>
+                  {destination && cross && (
+                    <label>
+                      {incoming ? "Amount sent" : "Amount received"} (
+                      {destination.currency})
+                      <input
+                        required
+                        inputMode="decimal"
+                        value={received}
+                        onChange={(e) => receive(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {t && destination && (
+                    <small>
+                      Add a new {incoming ? "withdrawal" : "deposit"} in{" "}
+                      {destination.name}.
+                    </small>
+                  )}
+                  <span className="transfer-or">or</span>
+                </>
               )}
-            </>
+              {linkButton}
+            </div>
           ) : (
+            canLink && linkButton
+          )}
+          {(!transfer || t) && (
             <>
               <label>
                 Payee
@@ -867,13 +942,7 @@ export function TransactionForm({
                   />
                 </label>
               )}
-              {transfer ? (
-                <small>
-                  Saving marks only this entry as a transfer.
-                  {canLink &&
-                    " Link a matching transaction to pair both sides."}
-                </small>
-              ) : draft.parts.length ? (
+              {transfer ? null : draft.parts.length ? (
                 <fieldset className="stack tight">
                   <legend>Split between categories</legend>
                   {split && (

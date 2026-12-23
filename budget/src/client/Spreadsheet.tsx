@@ -30,6 +30,7 @@ import { AccountIcon, PayeeIcon, TransactionIcon } from "./LedgerIcons";
 import { baseValue, ledgerIndex } from "./ledger-amount";
 import { pathAt } from "../planning";
 import { TransactionForm } from "./TransactionForm";
+import { TransferCell, useLinkableTransfers } from "./Register";
 import { tagNames, tone } from "./LedgerFields";
 import { parseTags } from "../server/categorization";
 import type { Transaction } from "../model";
@@ -305,6 +306,8 @@ export function Spreadsheet({
   const { data, household, session, edit, notice, open, save, today } =
     useBudget();
   const { columns: cols } = prefs;
+  const transferColumn = cols.includes("categoryId") ? "categoryId" : "type";
+  const linkable = useLinkableTransfers(rows);
   const { accounts } = ledgerIndex(data);
   const table = useRef<HTMLTableElement>(null);
   const [autosave] = useState(createCellAutosave);
@@ -844,6 +847,8 @@ export function Spreadsheet({
                     const editingNow = editing && sameCell(editing.cell, cell);
                     const select = editingNow && choices(key);
                     const locked = lockedCell(t, key);
+                    const transfer =
+                      t?.type === "transfer" && key === transferColumn;
                     const amount =
                       t && numeric(key)
                         ? key === "amount"
@@ -894,6 +899,12 @@ export function Spreadsheet({
                         }
                         onPointerDown={(e) => {
                           if (e.button || editingNow || busy || editing) return;
+                          // Keep range selection without pulling focus out of the dialog.
+                          if (transfer && !e.shiftKey) {
+                            setAnchor(cell);
+                            setFocus(cell);
+                            return;
+                          }
                           focusCell(cell, e.shiftKey);
                         }}
                         onPointerEnter={(e) => {
@@ -904,7 +915,9 @@ export function Spreadsheet({
                           )
                             focusCell(cell, true);
                         }}
-                        onDoubleClick={() => begin(cell)}
+                        onDoubleClick={() => {
+                          if (!transfer) begin(cell);
+                        }}
                         onKeyDownCapture={(e) => {
                           if (
                             editingNow &&
@@ -913,7 +926,16 @@ export function Spreadsheet({
                           )
                             keyDown(e, cell);
                         }}
-                        onKeyDown={(e) => keyDown(e, cell)}
+                        onKeyDown={(e) => {
+                          if (
+                            transfer &&
+                            ["Enter", " ", "F2"].includes(e.key)
+                          ) {
+                            e.preventDefault();
+                            if (!editing && !busy)
+                              open(<TransactionForm transaction={t} />);
+                          } else keyDown(e, cell);
+                        }}
                       >
                         {editingNow ? (
                           (cellPicker(key) ??
@@ -966,6 +988,13 @@ export function Spreadsheet({
                               onBlur={() => commit()}
                             />
                           )))
+                        ) : transfer ? (
+                          <TransferCell
+                            transaction={t}
+                            linkable={linkable?.has(t.id)}
+                            grid
+                            disabled={busy || !!editing}
+                          />
                         ) : (
                           <div className="sheet-value">
                             {t && key === "categoryId" && (

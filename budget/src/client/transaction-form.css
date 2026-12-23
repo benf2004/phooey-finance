@@ -248,3 +248,91 @@ dialog:has(.entry-form) .secondary-actions button {
     display: none;
   }
 }
+
+.transfer-destination {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--canvas);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.transfer-or {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.transfer-or::before,
+.transfer-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+button.secondary.transfer-link {
+  width: 100%;
+  justify-content: center;
+  color: var(--blue);
+  background: var(--paper);
+  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+}
+button.secondary.transfer-link:hover:enabled {
+  background: color-mix(in srgb, var(--blue) 6%, var(--paper));
+}
+.transfer-source {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
+.transfer-search {
+  position: relative;
+}
+.transfer-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  width: 16px;
+  color: var(--muted);
+}
+.transfer-search input {
+  padding-left: 32px;
+}
+.transfer-results {
+  overflow-y: auto;
+  max-height: min(36dvh, 320px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.transfer-results button {
+  display: flex;
+  width: 100%;
+  padding: 11px;
+  text-align: left;
+  gap: 8px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.transfer-results button + button {
+  border-top: 1px solid var(--line);
+}
+.transfer-results button > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.transfer-results small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.transfer-results button[aria-pressed="true"] {
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 9%, var(--paper));
+}

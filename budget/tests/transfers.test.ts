@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { initial } from "../src/initial";
 import { applyActions } from "../src/actions";
+import { applyDemo } from "../src/api";
 import { calculate } from "../src/engine";
 import { backupEnvelope, planRestore } from "../src/backup";
 import {
   autoMatchTransfers,
+  originalTransferEntry,
   transferCandidates,
   transferMatches,
+  unlinkPair,
 } from "../src/transfers";
 import type { Transaction, Data } from "../src/model";
 
@@ -300,16 +303,152 @@ describe("Budget transfer matching", () => {
     expect(transferMatches(d)).toMatchObject({ more: true, needsScan: false });
     expect(transferMatches(d, "", 100, "suggestion").items).toHaveLength(2);
     const explicit = transferMatches(d, "", 0, "manual").items[0];
-    expect(explicit.canUnlink).toBe(false);
-    expect(() =>
-      applyActions(d, {
-        kind: "unlinkTransfer",
-        left: explicit.outgoing,
-        right: explicit.incoming,
-      }),
-    ).toThrow();
+    expect(explicit.canUnlink).toBe(true);
+    const before = calculate(d, day);
+    applyActions(d, {
+      kind: "unlinkTransfer",
+      left: explicit.outgoing,
+      right: explicit.incoming,
+    });
+    expect(
+      d.transactions.slice(-2).map((t) => [t.id, t.type, t.transferId]),
+    ).toEqual([
+      [explicit.outgoing, "transfer", undefined],
+      [explicit.incoming, "transfer", undefined],
+    ]);
+    expect(calculate(d, day).balances).toEqual(before.balances);
     expect(() => applyActions(d, { kind: "matchTransfers" }, false)).toThrow(
       /import/,
     );
+  });
+
+  it("changes a native FX match without replacing any ledger entries", () => {
+    const d = household(credit);
+    applyActions(d, {
+      kind: "transfer",
+      from: "checking",
+      to: "eur",
+      date: day,
+      amount: 50000,
+      toAmount: 45678,
+    });
+    const [, payment, old] = d.transactions;
+    const before = calculate(d, day);
+    const [preview] = unlinkPair(d, payment, old);
+    expect(preview.transferId).toBeUndefined();
+    expect(payment.transferId).toBe(old.transferId);
+    expect(originalTransferEntry(d, old)?.type).toBe("transfer");
+    const next = applyDemo(d, [
+      { kind: "unlinkTransfer", left: payment.id, right: old.id },
+      { kind: "linkTransfer", left: payment.id, right: credit.id },
+    ]);
+    expect(next.transactions).toHaveLength(3);
+    const [matched, outgoing, former] = next.transactions;
+    expect(matched.transferId).toBeTruthy();
+    expect(outgoing.transferId).toBe(matched.transferId);
+    expect(outgoing.transferOrigin?.type).toBe("transfer");
+    expect(former).toMatchObject({
+      id: old.id,
+      type: "transfer",
+      amount: 45678,
+    });
+    expect(former.transferId).toBeUndefined();
+    expect(calculate(next, day).balances).toEqual(before.balances);
+  });
+
+  it("adds a single transfer against an existing entry in one save", () => {
+    const d = household(credit);
+    const add = {
+      kind: "transaction",
+      value: {
+        id: "new",
+        type: "transfer",
+        accountId: "checking",
+        date: day,
+        amount: -50000,
+        payee: "Card payment",
+      },
+    } as const;
+    const link = {
+      kind: "linkTransfer",
+      left: "new",
+      right: credit.id,
+    } as const;
+    expect(() => applyDemo(d, [add, { ...link, right: "missing" }])).toThrow();
+    expect(d.transactions).toEqual([credit]);
+    const next = applyDemo(d, [add, link]);
+    expect(next.transactions).toHaveLength(2);
+    expect(transferMatches(next).items).toEqual([
+      { outgoing: "new", incoming: credit.id, kind: "manual", canUnlink: true },
+    ]);
+    applyActions(next, {
+      kind: "unlinkTransfer",
+      left: "new",
+      right: credit.id,
+    });
+    expect(next.transactions[0]).toMatchObject(credit);
+    expect(next.transactions[1]).toMatchObject(add.value);
+  });
+
+  it("blocks unlinking protected entries and malformed pairs", () => {
+    const d = household();
+    applyActions(d, {
+      kind: "transfer",
+      from: "checking",
+      to: "card",
+      date: day,
+      amount: 50000,
+    });
+    const [a, b] = d.transactions;
+    const mutations: Partial<Transaction>[] = [
+      { transferOrigin: { type: "expense", automatic: false } },
+      { payee: "Balance adjustment" },
+      { source: "csv" },
+      { pending: true },
+      { providerId: "provider" },
+      { paymentId: "funded" },
+      { refundOf: "purchase" },
+      { occurrence: "bill:" + day },
+      { splits: [{ amount: -50000, categoryId: "groceries" }] },
+      { amount: -100 },
+      { accountId: b.accountId },
+      { type: "expense" },
+    ];
+    const extra = household(a, b, { ...b, id: "third" });
+    const archived = household(a, b);
+    archived.accounts[0].archived = true;
+    for (const data of [
+      extra,
+      archived,
+      ...mutations.map((m) => household({ ...a, ...m }, b)),
+    ]) {
+      expect(originalTransferEntry(data, b)).toBeUndefined();
+      expect(transferMatches(data).items[0].canUnlink).toBe(false);
+      expect(() =>
+        applyActions(data, { kind: "unlinkTransfer", left: a.id, right: b.id }),
+      ).toThrow();
+    }
+  });
+
+  it("uses complete legacy match history and rejects partial or invalid snapshots", () => {
+    const d = household(debit, credit);
+    const link = {
+      kind: "linkTransfer",
+      left: debit.id,
+      right: credit.id,
+    } as const;
+    applyActions(d, link);
+    const [a, b] = d.transactions;
+    a.transferOrigin!.type = "income";
+    expect(() => unlinkPair(d, a, b)).toThrow();
+    delete a.transferOrigin;
+    expect(() => unlinkPair(d, a, b)).toThrow();
+    delete b.transferOrigin;
+    expect(unlinkPair(d, a, b)).toEqual([
+      { ...debit, dismissed: [credit.id] },
+      credit,
+    ]);
+    d.edits![0].before.pop();
+    expect(() => unlinkPair(d, a, b)).toThrow();
   });
 });

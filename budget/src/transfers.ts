@@ -9,7 +9,7 @@ type Pair = {
   canUnlink: boolean;
 };
 
-function eligibleRows(data: Data, manual = false) {
+function transferRules(data: Data) {
   const accounts = new Map(
     data.accounts.filter((a) => !a.archived).map((a) => [a.id, a.currency]),
   );
@@ -19,24 +19,44 @@ function eligibleRows(data: Data, manual = false) {
   for (const asset of data.assets ?? [])
     for (const event of asset.activity ?? [])
       if (event.transactionId) reserved.add(event.transactionId);
-  // Only an explicit selection may join entries already marked Transfer.
   // Reconciliation writes a single synthetic entry, which must stay separate.
   const adjustment = (t: Transaction) =>
     (!t.source || t.source === "manual") &&
     (t.payee === "Balance adjustment" || t.rawPayee === "Balance adjustment");
-  const rows = data.transactions.filter(
-    (t) =>
+  function available(t: Transaction) {
+    return (
       accounts.has(t.accountId) &&
-      (t.type !== "transfer" || (manual && !adjustment(t))) &&
-      !t.transferId &&
+      ((t.transferOrigin?.type ?? t.type) !== "transfer" || !adjustment(t)) &&
       !t.paymentId &&
       !t.pending &&
       !t.splits?.length &&
       !t.refundOf &&
+      t.refundSplit === undefined &&
       !reserved.has(t.id) &&
-      !!t.amount,
+      Number.isSafeInteger(t.amount) &&
+      t.amount !== 0
+    );
+  }
+  function compatible(a: Transaction, b: Transaction) {
+    return (
+      a.accountId !== b.accountId &&
+      Math.sign(a.amount) !== Math.sign(b.amount) &&
+      (accounts.get(a.accountId) !== accounts.get(b.accountId) ||
+        a.amount === -b.amount)
+    );
+  }
+  return { available, compatible, accounts };
+}
+function eligibleRows(data: Data, manual = false) {
+  const rules = transferRules(data);
+  const rows = data.transactions.filter(
+    (t) =>
+      !t.transferId &&
+      !t.transferOrigin &&
+      (manual || t.type !== "transfer") &&
+      rules.available(t),
   );
-  return { accounts, rows };
+  return { ...rules, rows };
 }
 function newest(a: Transaction, b: Transaction) {
   return b.date.localeCompare(a.date) || a.id.localeCompare(b.id);
@@ -108,7 +128,7 @@ export function canLinkTransfer(data: Data, id: string) {
 }
 
 export function transferCandidates(data: Data, id = "") {
-  const { rows, accounts } = eligibleRows(data, true);
+  const { rows, compatible } = eligibleRows(data, true);
   if (!id) return rows.sort(newest).map((t) => t.id);
   const row = rows.find((t) => t.id === id);
   if (!row) return [];
@@ -116,27 +136,27 @@ export function transferCandidates(data: Data, id = "") {
   // automatic window. A previously dismissed pair is still searchable.
   const distance = (t: Transaction) => Math.abs(daysBetween(row.date, t.date));
   return rows
-    .filter(
-      (t) =>
-        t.accountId !== row.accountId &&
-        Math.sign(t.amount) !== Math.sign(row.amount) &&
-        (accounts.get(t.accountId) !== accounts.get(row.accountId) ||
-          row.amount === -t.amount),
-    )
+    .filter((t) => compatible(t, row))
     .sort((a, b) => distance(a) - distance(b) || newest(a, b))
     .map((t) => t.id);
 }
 
+function snapshot(
+  { type, categoryId, edited }: Transaction,
+  automatic: boolean,
+) {
+  return { type, categoryId, automatic, edited };
+}
 function pairEntries(a: Transaction, b: Transaction, automatic: boolean) {
   const transferId = crypto.randomUUID();
   return [a, b].map((row): Transaction => {
     if (row.transferId) throw Error("This transaction is already linked.");
-    const { categoryId, type, ...rest } = row;
+    const { categoryId, ...rest } = row;
     return {
       ...rest,
       type: "transfer",
       transferId,
-      transferOrigin: { type, categoryId, automatic, edited: row.edited },
+      transferOrigin: snapshot(row, automatic),
       edited: true,
     };
   });
@@ -214,35 +234,98 @@ export function autoMatchTransfers(
   return 0;
 }
 
-// Prior Budget versions remembered manually linked pairs as spreadsheet
-// edits. Recover their origins only from the exact surviving link.
+type Origin = NonNullable<Transaction["transferOrigin"]>;
+
+// Resolve both sides together. A missing snapshot on just one side must never
+// turn a broken match into a new pair of standalone transfers.
+function linkedOrigins(data: Data, only?: string) {
+  const { available, compatible } = transferRules(data);
+  const pairs = new Map<string, Transaction[]>();
+  for (const t of data.transactions) {
+    if (!t.transferId || (only && t.transferId !== only)) continue;
+    const pair = pairs.get(t.transferId) ?? [];
+    pair.push(t);
+    pairs.set(t.transferId, pair);
+  }
+  const categories = new Set(data.categories.map((c) => c.id));
+  const origins = new Map<string, Origin>();
+  for (const [id, pair] of pairs) {
+    const [a, b] = pair;
+    if (
+      pair.length !== 2 ||
+      a.id === b.id ||
+      !compatible(a, b) ||
+      pair.some((t) => t.type !== "transfer" || t.categoryId || !available(t))
+    )
+      continue;
+    let prior = pair.map((t) => t.transferOrigin);
+    if (prior.every((p) => p === undefined)) {
+      // Older manual links used the spreadsheet edit as their before-image.
+      const edit = data.edits?.find(
+        (e) =>
+          !e.undone &&
+          e.name === "Link transfer" &&
+          e.after.some((t) => t.transferId === id),
+      );
+      if (edit) {
+        prior = pair.map((t) => {
+          if (!edit.after.some((v) => v.id === t.id && v.transferId === id))
+            return;
+          const before = edit.before.find((v) => v.id === t.id);
+          if (before && !before.transferId) return snapshot(before, false);
+        });
+      } else {
+        // A direct Budget transfer created two manual rows on the same day.
+        // Keep both as transfers, with their original amounts (including FX).
+        if (
+          a.date !== b.date ||
+          pair.some(
+            (t) =>
+              t.source !== "manual" ||
+              t.providerId ||
+              t.importId ||
+              t.occurrence,
+          )
+        )
+          continue;
+        prior = pair.map((t) => snapshot(t, false));
+      }
+    }
+    if (
+      prior[0]?.automatic !== prior[1]?.automatic ||
+      prior.some(
+        (p, i) =>
+          !p ||
+          typeof p.automatic !== "boolean" ||
+          (p.edited !== undefined && typeof p.edited !== "boolean") ||
+          !["transfer", "income", "expense"].includes(p.type) ||
+          (p.type === "income" && pair[i].amount < 0) ||
+          (p.automatic && pair[i].amount > 0 && p.type !== "income") ||
+          (p.type === "transfer" && (p.automatic || p.categoryId)) ||
+          (p.categoryId !== undefined && !categories.has(p.categoryId)),
+      )
+    )
+      continue;
+    origins.set(a.id, prior[0]!);
+    origins.set(b.id, prior[1]!);
+  }
+  return origins;
+}
+
 export function originalTransferEntry(data: Data, t: Transaction) {
-  if (t.transferOrigin) return t.transferOrigin;
-  const history = data.edits?.find(
-    (e) =>
-      e.name === "Link transfer" &&
-      !e.undone &&
-      e.after.some((v) => v.id === t.id && v.transferId === t.transferId),
-  );
-  const prior = history?.before.find((v) => v.id === t.id);
-  if (!prior || prior.transferId) return;
-  return {
-    type: prior.type,
-    categoryId: prior.categoryId,
-    edited: prior.edited,
-    automatic: false,
-  };
+  if (t.transferId) return linkedOrigins(data, t.transferId).get(t.id);
 }
 
 export function unlinkPair(data: Data, left: Transaction, right: Transaction) {
   if (
     !left.transferId ||
     left.transferId !== right.transferId ||
-    left === right
+    left.id === right.id
   )
     throw Error("This pair changed. Review the current transfer.");
+  const origins = linkedOrigins(data, left.transferId);
   const rows = [left, right].map((t): Transaction => {
-    const original = originalTransferEntry(data, t);
+    const original = origins.get(t.id);
     if (!original)
       throw Error("This transfer has no original transactions to restore.");
     const { transferId, transferOrigin, ...rest } = t;
@@ -305,6 +388,7 @@ export function transferMatches(
     }
   }
   if (filter !== "suggestion") {
+    const origins = linkedOrigins(data);
     const incoming = new Map<string, Transaction>();
     const outgoing: Transaction[] = [];
     for (const t of data.transactions) {
@@ -321,15 +405,7 @@ export function transferMatches(
         continue;
       const kind = a.transferOrigin?.automatic ? "automatic" : "manual";
       if (filter !== "all" && kind !== filter) continue;
-      if (
-        append(
-          a,
-          b,
-          kind,
-          !!originalTransferEntry(data, a) && !!originalTransferEntry(data, b),
-        )
-      )
-        break;
+      if (append(a, b, kind, origins.has(a.id) && origins.has(b.id))) break;
     }
   }
   return page();

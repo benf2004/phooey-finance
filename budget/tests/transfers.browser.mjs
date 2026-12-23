@@ -152,12 +152,12 @@ try {
   await page.goto(origin + "/#transactions");
   await page.getByLabel("Access key", { exact: true }).fill(key);
   await button("Sign in").click();
-  const pick = dialog.getByRole("combobox", {
+  const pick = dialog.getByRole("searchbox", {
     name: "Matching transaction",
     exact: true,
   });
   const candidate = (text) =>
-    page.getByRole("option").filter({ hasText: text });
+    dialog.locator(".transfer-results button").filter({ hasText: text });
   const open = async (name) => button(name).click();
   const end = async (name) => {
     await button(name, dialog).click();
@@ -165,7 +165,7 @@ try {
   };
   const start = async (name) => {
     await open(name);
-    await button("Link matching transaction", dialog).click();
+    await button("Link the other side", dialog).click();
   };
   const checkWidth = async () => {
     expect(
@@ -250,11 +250,11 @@ try {
   // restores the old entry and creates exactly one new pair.
   await open("Card payment");
   await shot("details");
-  await button("Link matching transaction", dialog).click();
+  await button("Link the other side", dialog).click();
   await pick.click();
-  await expect(page.getByRole("option").first()).toContainText(
-    "Reserve payment",
-  );
+  await expect(
+    dialog.locator(".transfer-results button").first(),
+  ).toContainText("Reserve payment");
   await shot("picker");
   await candidate("Visa payment").click();
   await shot("confirm");
@@ -279,12 +279,12 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await open("Online payment");
   await button("Transfer", dialog).click();
-  await expect(button("Link matching transaction", dialog)).toBeEnabled();
+  await expect(button("Link the other side", dialog)).toBeEnabled();
   await end("Save transaction");
   await page.reload();
   await open("Online payment");
   await shot("details");
-  await button("Link matching transaction", dialog).click();
+  await button("Link the other side", dialog).click();
   await pick.fill("64.00");
   await candidate("Payment received").waitFor();
   await shot("picker");
@@ -307,7 +307,7 @@ try {
     "aria-pressed",
     "true",
   );
-  await expect(button("Link matching transaction", dialog)).toBeEnabled();
+  await expect(button("Link the other side", dialog)).toBeEnabled();
   const current = await records();
   expect(
     current.transactions.find((t) => t.id === "classified").transferId,
@@ -317,6 +317,16 @@ try {
   );
   await totals(35400, 29600);
   await end("Close dialog");
+  await page.setViewportSize({ width: 1250, height: 900 });
+  for (const view of ["Spreadsheet", "List"]) {
+    await button(view).click();
+    await open("Link transfer for Online payment");
+    await expect(button("Link the other side", dialog)).toBeEnabled();
+    await expect(
+      dialog.getByRole("combobox", { name: "To account" }),
+    ).toBeVisible();
+    await end("Close dialog");
+  }
   // The older two-select review also respects eligibility and all dates.
   await button("Transaction tools").click();
   await button("Review matches").click();
@@ -329,6 +339,139 @@ try {
   await button("Review transfer").click();
   await end("Link transfer");
   await totals(29000, 29600);
+  // Check the actual Transfer form with no amount or destination. Choosing
+  // two existing entries must never create a third one.
+  const link = button("Link the other side", dialog);
+  const count = current.transactions.length;
+  const addTransfer = async () => {
+    await button("Add transaction").first().click();
+    await button("Transfer", dialog).click();
+    await expect(
+      dialog.getByRole("combobox", { name: "To account" }),
+    ).toBeVisible();
+    await expect(link).toBeEnabled();
+    await checkWidth();
+    await shot("add");
+  };
+  for (const width of [1250, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await addTransfer();
+    await link.click();
+    await expect(pick).toBeVisible();
+    await shot("blank-search");
+    await pick.fill("Visa 220");
+    await expect(candidate("Wire received")).toBeVisible();
+    await checkWidth();
+    await button("Cancel", dialog).click();
+    await end("Close dialog");
+  }
+  expect((await records()).transactions).toHaveLength(count);
+  await addTransfer();
+  await link.click();
+  await dialog
+    .getByRole("combobox", { name: "From transaction" })
+    .fill("Sent wire");
+  await dialog.getByRole("option").filter({ hasText: "Sent wire" }).click();
+  await candidate("Wire received").click();
+  await end("Link transfer");
+  await page.reload();
+  await open("Linked transfer for Wire received");
+  await expect(dialog).toContainText("Sent wire");
+  expect((await records()).transactions).toHaveLength(count);
+  await button("Unlink transfer", dialog).click();
+  await end("Unlink transfer");
+  await totals(29000, 29600);
+  // An explicit amount filters deposits. A blank amount can instead use
+  // the selected deposit, adding only the missing withdrawal.
+  await addTransfer();
+  const input = dialog.getByLabel("Amount (USD)", { exact: true });
+  await input.fill("17.13");
+  await link.click();
+  await expect(dialog).toContainText("No matching transactions");
+  await expect(button("Add and link", dialog)).toBeDisabled();
+  await button("Cancel", dialog).click();
+  await input.fill("");
+  await link.click();
+  await candidate("Wire received").click();
+  await expect(dialog).toContainText("-$220.00");
+  await end("Add and link");
+  await page.reload();
+  await open("Wire received");
+  await expect(dialog).toContainText("To Visa");
+  await end("Close dialog");
+  const added = (await records()).transactions;
+  expect(added).toHaveLength(count + 1);
+  const pair = added.find((t) => t.id === "incoming").transferId;
+  expect(pair).toBeTruthy();
+  expect(added.filter((t) => t.transferId === pair)).toHaveLength(2);
+  expect(
+    added.find((t) => t.transferId === pair && t.id !== "incoming"),
+  ).toMatchObject({ amount: -22000, accountId: "checking" });
+  // Create a standard pair from the two account fields, then unlink it
+  // from its actual details panel. Both original records must remain.
+  await addTransfer();
+  await input.fill("73");
+  await dialog.getByRole("combobox", { name: "To account" }).fill("Reserve");
+  await dialog.getByRole("option").filter({ hasText: "Reserve" }).click();
+  await end("Add transaction");
+  await page.reload();
+  await open("To Reserve");
+  await expect(dialog).toContainText("From Checking");
+  await expect(button("Change match", dialog)).toBeEnabled();
+  await button("Unlink transfer", dialog).click();
+  await end("Unlink transfer");
+  await page.reload();
+  await open("To Reserve");
+  await expect(link).toBeEnabled();
+  await link.click();
+  await candidate("From Checking").click();
+  await end("Link transfer");
+  await page.reload();
+  await open("From Checking");
+  await expect(dialog).toContainText("To Reserve");
+  await end("Close dialog");
+  expect((await records()).transactions).toHaveLength(count + 3);
+  // An existing expense changed to Transfer can also add just the missing
+  // deposit. Unlink must restore its real classification and keep both rows.
+  await open("Corner store");
+  await button("Transfer", dialog).click();
+  await dialog.getByRole("combobox", { name: "To account" }).fill("Reserve");
+  await dialog.getByRole("option").filter({ hasText: "Reserve" }).click();
+  await end("Add and link");
+  await page.reload();
+  await open("Corner store");
+  await expect(dialog).toContainText("From Checking");
+  await button("Unlink transfer", dialog).click();
+  await end("Unlink transfer");
+  const restored = await records();
+  expect(restored.transactions).toHaveLength(count + 4);
+  expect(restored.transactions.find((t) => t.id === "alone")).toMatchObject({
+    type: "expense",
+    categoryId: "food",
+    amount: -4100,
+  });
+  await call(base + "actions", {
+    requestKey: randomUUID(),
+    revision: restored.revision,
+    action: {
+      kind: "transaction",
+      value: {
+        id: "pending-transfer",
+        payee: "Waiting for bank",
+        date: "2026-05-18",
+        type: "transfer",
+        accountId: "checking",
+        amount: -8100,
+        pending: true,
+      },
+    },
+  });
+  await page.reload();
+  await open("Waiting for bank");
+  await expect(link).toBeVisible();
+  await expect(link).toBeDisabled();
+  await expect(dialog).toContainText("once it posts");
+  await end("Close dialog");
   expect(errors).toEqual([]);
   console.log("Budget transfer browser checks passed.");
 } finally {

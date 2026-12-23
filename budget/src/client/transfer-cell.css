@@ -1,0 +1,25 @@
+.transaction-list .transfer-cell,
+.compact-sheet .transfer-cell {
+  height: calc(var(--row-height, 36px) - 1px);
+  width: 100%;
+  gap: 5px;
+  padding: 0;
+  font-size: 12px;
+  outline-offset: -2px;
+}
+.compact-sheet .transfer-cell {
+  padding-inline: 7px;
+}
+.transaction-list .transfer-cell bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 700px) {
+  .transaction-list .transfer-cell {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    font-size: 10px;
+    line-height: 1;
+  }
+}

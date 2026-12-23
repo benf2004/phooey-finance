@@ -1,7 +1,8 @@
 import { TagPills } from "../../../packages/shared/TagInput";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ArrowRight,
   Shapes,
@@ -13,6 +14,7 @@ import {
   SquareArrowOutUpRight,
 } from "lucide-react";
 import type { Data, Transaction } from "../model";
+import { transferCandidates } from "../transfers";
 import {
   ledgerDate,
   money,
@@ -28,10 +30,64 @@ import { TransactionForm } from "./TransactionForm";
 import { CategoryPicker } from "./Pickers";
 import { useBudget } from "./workspace";
 import "./register.css";
+import "./transfer-cell.css";
 
 export function visibleAmount(t: Transaction, query: RegisterQuery) {
   if (!t.splits?.length && !query.principal) return t.amount;
   return selectedParts(t, query).reduce((sum, part) => sum + part.amount, 0);
+}
+
+// Share the editor's eligibility rules without scanning the ledger per row.
+export function useLinkableTransfers(rows: Transaction[]) {
+  const { data, edit } = useBudget();
+  const check =
+    edit && rows.some((t) => t.type === "transfer" && !t.transferId);
+  return useMemo(
+    () => (check ? new Set(transferCandidates(data)) : undefined),
+    [check, data],
+  );
+}
+
+export function TransferCell({
+  transaction: t,
+  linkable,
+  grid = false,
+  disabled,
+}: {
+  transaction: Transaction;
+  linkable?: boolean;
+  grid?: boolean;
+  disabled?: boolean;
+}) {
+  const { open } = useBudget();
+  const action = t.transferId ? "Linked" : linkable ? "Link" : "";
+  const label = action ? action + " transfer" : "Transfer";
+  const Icon = action ? Link2 : ArrowLeftRight;
+  return (
+    <button
+      className="transfer-cell link"
+      type="button"
+      title={label}
+      aria-label={label + " for " + (t.payee || typeName(t))}
+      tabIndex={grid ? -1 : undefined}
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (grid && event.shiftKey) return;
+        open(<TransactionForm transaction={t} />);
+      }}
+    >
+      <Icon aria-hidden />
+      {action ? (
+        <bdi>
+          {action}
+          <span> transfer</span>
+        </bdi>
+      ) : (
+        <span>Transfer</span>
+      )}
+    </button>
+  );
 }
 
 function Accounts({ data, t }: { data: Data; t: Transaction }) {
@@ -115,6 +171,7 @@ export const Register = memo(function Register({
   check: (ids: string[]) => void;
 }) {
   const { data, edit, open } = useBudget();
+  const linkable = useLinkableTransfers(rows);
   const [editing, setEditing] = useState<{ id: string; revision: number }>();
   const checked = new Set(selected);
   const all = rows.length === checked.size;
@@ -231,9 +288,10 @@ export const Register = memo(function Register({
                 </td>
                 <td className="categoryId" title={label}>
                   {t.type === "transfer" ? (
-                    <span aria-label="Transfer" className="muted">
-                      —
-                    </span>
+                    <TransferCell
+                      transaction={t}
+                      linkable={linkable?.has(t.id)}
+                    />
                   ) : edit && quickCategory(data, t) ? (
                     editing?.id === t.id ? (
                       <div
