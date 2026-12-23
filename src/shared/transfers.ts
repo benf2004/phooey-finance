@@ -2,6 +2,7 @@ export type TransferEntry = {
   id: string;
   account_id: string;
   account_name: string;
+  category_name?: string | null;
   currency: string;
   description: string;
   merchant: string;

@@ -20,16 +20,9 @@ const changed =
   "A transaction or its matches changed. Refresh before continuing.";
 
 // The guard, snapshots, both sides of the transfer and audit entries commit together.
-async function commit(
-  ledger: Ledger,
-  guard: string,
-  statements: D1PreparedStatement[],
-) {
+async function commit(ledger: Ledger, statements: D1PreparedStatement[]) {
   try {
-    await ledger.db.batch([
-      ...statements,
-      ledger.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
-    ]);
+    await ledger.db.batch(statements);
   } catch (error) {
     if (String(error).includes("CHECK constraint"))
       throw new AppError(409, changed);
@@ -37,12 +30,15 @@ async function commit(
   }
 }
 
-export async function linkTransfer(
+// For a draft the caller inserts/updates the first row in this same D1 batch.
+// Recheck both rows after that write, before any matcher can see the new entry.
+export async function prepareTransfer(
   ledger: Ledger,
   a: string,
   b: string,
   expected?: [number, number],
   automatic = false,
+  draft?: Candidate,
 ) {
   assert(a !== b, 400, "Select two different transactions");
   const { db } = ledger;
@@ -55,7 +51,7 @@ export async function linkTransfer(
     )
     .bind(a, b)
     .all<Candidate>();
-  const left = results.find((row) => row.id === a);
+  const left = draft ?? results.find((row) => row.id === a);
   const right = results.find((row) => row.id === b);
   assert(left && right, 404, "Transaction not found");
   assert(
@@ -70,7 +66,7 @@ export async function linkTransfer(
     left.transfer_id &&
     left.transfer_id === right.transfer_id
   )
-    return { transfer_id: left.transfer_id };
+    return { transfer_id: left.transfer_id, statements: [] };
   assert(
     left.account_id !== right.account_id &&
       left.currency === right.currency &&
@@ -103,8 +99,10 @@ export async function linkTransfer(
   const statements = [
     db
       .prepare(
-        `INSERT INTO write_guards VALUES(?,(SELECT COUNT(*)=2 FROM transfer_eligible
-         WHERE (id=? AND revision=?) OR (id=? AND revision=?)) ${checkMatch})`,
+        `INSERT INTO write_guards VALUES(?,EXISTS(
+         SELECT 1 FROM transfer_eligible x JOIN transfer_eligible y
+           ON x.account_id<>y.account_id AND x.currency=y.currency AND x.amount=-y.amount
+         WHERE x.id=? AND x.revision=? AND y.id=? AND y.revision=?) ${checkMatch})`,
       )
       .bind(
         guard,
@@ -144,8 +142,28 @@ export async function linkTransfer(
         )
         .bind(a, b, a, b),
     );
+  statements.push(
+    db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
+  );
+  return { transfer_id: transfer, statements };
+}
+
+export async function linkTransfer(
+  ledger: Ledger,
+  a: string,
+  b: string,
+  expected?: [number, number],
+  automatic = false,
+) {
+  const { transfer_id, statements } = await prepareTransfer(
+    ledger,
+    a,
+    b,
+    expected,
+    automatic,
+  );
   try {
-    await commit(ledger, guard, statements);
+    if (statements.length) await commit(ledger, statements);
   } catch (error) {
     // A background match may have completed after a legacy client submitted both IDs.
     if (
@@ -154,7 +172,7 @@ export async function linkTransfer(
       error instanceof AppError &&
       error.status === 409
     ) {
-      const linked = await db
+      const linked = await ledger.db
         .prepare(
           `SELECT a.transfer_id FROM transactions a JOIN transactions b ON b.transfer_id=a.transfer_id
          WHERE a.id=? AND b.id=? AND a.deleted=0 AND b.deleted=0`,
@@ -165,7 +183,7 @@ export async function linkTransfer(
     }
     throw error;
   }
-  return { transfer_id: transfer };
+  return { transfer_id };
 }
 
 // Older links only kept the previous classification in their audit entry.
@@ -237,7 +255,7 @@ export async function unlinkTransfer(
     original(ledger, other),
   ]);
   const guard = id();
-  await commit(ledger, guard, [
+  await commit(ledger, [
     db
       .prepare(
         `INSERT INTO write_guards VALUES(?,(SELECT COUNT(*)=2 FROM transactions
@@ -271,6 +289,7 @@ export async function unlinkTransfer(
       .bind(key, other.id, key, other.id),
     ledger.auditStatement("transfer.unlink", key, tx, { other: other.id }),
     ledger.auditStatement("transfer.unlink", other.id, other, { other: key }),
+    db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
   ]);
   return { unlinked: true };
 }

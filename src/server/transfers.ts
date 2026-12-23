@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dateSchema, moneySchema } from "../shared/models";
 import type {
   TransferCandidates,
   TransferEntry,
@@ -17,12 +18,23 @@ const matchesQuery = pagination.extend({
   transaction_id: z.string().min(1).optional(),
   q: z.string().trim().max(500).default(""),
 });
-const candidateQuery = pagination.extend({
+const candidateFilters = pagination.extend({
   account_id: z.string().min(1).optional(),
-  transaction_id: z.string().min(1),
   q: z.string().trim().max(500).default(""),
 });
+const candidateQuery = z.union([
+  candidateFilters.extend({ transaction_id: z.string().min(1) }).strict(),
+  candidateFilters
+    .extend({
+      draft_account_id: z.string().min(1),
+      draft_amount: z.coerce.number().pipe(moneySchema),
+      draft_posted: dateSchema,
+      exclude_id: z.string().min(1).optional(),
+    })
+    .strict(),
+]);
 const revision = z.number().int().positive();
+export const matchSchema = z.object({ id: z.string().min(1), revision });
 export const pairSchema = z.object({
   first: z.string().min(1),
   second: z.string().min(1),
@@ -163,34 +175,70 @@ export async function transferCandidates(
   db: D1Database,
   input: unknown,
 ): Promise<TransferCandidates> {
-  const { page, limit, transaction_id, account_id, q } =
-    candidateQuery.parse(input);
+  const query = candidateQuery.parse(input);
+  const { page, limit, account_id, q } = query;
+  const saved = "transaction_id" in query;
+  // Drafts borrow the active account's currency without creating a ledger row.
+  // An empty amount lets the user pick either direction before filling the form.
+  const source = saved
+    ? "SELECT * FROM transfer_eligible WHERE id=?"
+    : `SELECT ? id,id account_id,? amount,? posted,currency
+       FROM accounts WHERE id=? AND archived=0`;
+  const args: (string | number | null)[] = saved
+    ? [query.transaction_id]
+    : [
+        query.exclude_id ?? null,
+        query.draft_amount,
+        query.draft_posted,
+        query.draft_account_id,
+      ];
   const amount = searchAmount(q);
-  const args = [transaction_id];
   if (account_id) args.push(account_id);
-  args.push(q);
+  if (q) args.push(q);
   if (amount) args.push(amount);
   const { results } = await db
     .prepare(
       `
-    SELECT ${entry("t", "a")} candidate,
+    WITH source AS (${source})
+    SELECT ${entry("t", "a")} candidate,c.name category_name,
       d.first_id IS NOT NULL dismissed,
       EXISTS(SELECT 1 FROM tax_payments WHERE transaction_id IN (s.id,o.id)) tax_payment
-    FROM transfer_eligible s
-    JOIN transfer_eligible o ON o.account_id<>s.account_id AND o.currency=s.currency AND o.amount=-s.amount
+    FROM source s CROSS JOIN transfer_eligible o
     JOIN transactions t ON t.id=o.id JOIN accounts a ON a.id=t.account_id
+    LEFT JOIN categories c ON c.id=t.category_id
     LEFT JOIN transfer_dismissals d ON d.first_id=min(s.id,o.id) AND d.second_id=max(s.id,o.id)
-    WHERE s.id=? ${account_id ? "AND o.account_id=?" : ""}
-      AND (instr(lower(t.description||' '||t.merchant||' '||a.name||' '||t.posted||' '||t.id),lower(?))>0
-        ${amount ? "OR instr(printf('%.2f',abs(o.amount)/100.0),?)>0" : ""})
+    WHERE o.account_id<>s.account_id AND o.currency=s.currency
+      ${saved || query.draft_amount ? "AND o.amount=-s.amount" : ""}
+      ${
+        !saved && query.exclude_id
+          ? `AND o.id<>s.id AND EXISTS (
+        SELECT 1 FROM transactions x JOIN accounts y ON x.account_id=y.id
+        WHERE x.id=s.id AND x.deleted=0 AND x.transfer_id IS NULL AND y.archived=0
+          AND (x.type='transfer' OR (x.amount<0 AND o.amount>0) OR (x.amount>0 AND o.amount<0))
+      )`
+          : ""
+      }
+      ${account_id ? "AND o.account_id=?" : ""}
+      ${
+        q
+          ? `AND (instr(lower(t.description||' '||t.merchant||' '||a.name||' '||t.posted||' '||t.id||' '||coalesce(c.name,'')),lower(?))>0
+        ${amount ? "OR instr(printf('%.2f',abs(o.amount)/100.0),?)>0" : ""})`
+          : ""
+      }
     ORDER BY dismissed,abs(julianday(s.posted)-julianday(o.posted)),o.posted DESC,o.id LIMIT ? OFFSET ?`,
     )
     .bind(...args, limit + 1, (page - 1) * limit)
-    .all<{ candidate: string; dismissed: number; tax_payment: number }>();
+    .all<{
+      candidate: string;
+      category_name: string | null;
+      dismissed: number;
+      tax_payment: number;
+    }>();
   return {
     more: results.length > limit,
     items: results.slice(0, limit).map((row) => ({
       ...JSON.parse(row.candidate),
+      category_name: row.category_name,
       dismissed: !!row.dismissed,
       tax_payment: !!row.tax_payment,
     })),

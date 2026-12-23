@@ -18,7 +18,7 @@ import {
   type Filters,
 } from "../shared/models";
 import { assert, id, hash, AppError } from "./util";
-import { linkTransfer, unlinkTransfer } from "./transfer-links";
+import { linkTransfer, prepareTransfer, unlinkTransfer } from "./transfer-links";
 type StoredTransaction = Omit<Transaction, "tags"> & { tags: string };
 const withTags = (tx: StoredTransaction): Transaction => ({
   ...tx,
@@ -476,17 +476,15 @@ export class Ledger {
       source?: string;
       importId?: string;
       auto?: boolean;
+      match?: { id: string; revision: number };
     } = {},
   ) {
     const data = transactionSchema.parse(input);
-    assert(
-      await this.db
-        .prepare("SELECT id FROM accounts WHERE id=? AND archived=0")
-        .bind(data.account_id)
-        .first(),
-      400,
-      "Choose an active account",
-    );
+    const account = await this.db
+      .prepare("SELECT currency FROM accounts WHERE id=? AND archived=0")
+      .bind(data.account_id)
+      .first<{ currency: string }>();
+    assert(account, 400, "Choose an active account");
     const categories = await this.categories();
     for (const c of [
       data.category_id,
@@ -505,6 +503,7 @@ export class Ledger {
         data,
         id: options.id ?? null,
         revision: options.revision ?? null,
+        match: options.match,
       }),
     );
     if (requestKey) {
@@ -534,6 +533,30 @@ export class Ledger {
         400,
         "Bank transactions must stay in their provider account",
       );
+    if (options.match) {
+      assert(!existing?.transfer_id, 409, "This transfer is already linked.");
+      assert(
+        data.type === "transfer" &&
+          !data.pending &&
+          !data.splits.length &&
+          data.amount !== 0,
+        400,
+        "Choose a posted, unsplit transfer with a nonzero amount.",
+      );
+      assert(
+        !existing ||
+          existing.type === "transfer" ||
+          Math.sign(existing.amount) === Math.sign(data.amount),
+        400,
+        "Save the change in payment direction before linking a transfer.",
+      );
+      // Selecting Transfer is the link operation. Keep the saved classification
+      // in its snapshot so unlinking an edited transaction can restore it.
+      if (existing && !existing.splits.length) {
+        data.type = existing.type;
+        data.category_id = existing.category_id;
+      }
+    }
     if (existing?.transfer_id)
       assert(
         data.amount === existing.amount &&
@@ -624,7 +647,29 @@ export class Ledger {
       statements.push(
         this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
       );
-    const result = { id: key, revision };
+    if (options.match) {
+      const link = await prepareTransfer(
+        this,
+        key,
+        options.match.id,
+        [revision, options.match.revision],
+        false,
+        {
+          id: key,
+          revision,
+          account_id: data.account_id,
+          currency: account.currency,
+          amount: data.amount,
+          category_id: data.category_id,
+          type: data.type,
+          pending: +data.pending,
+          has_splits: data.splits.length,
+          transfer_id: null,
+        },
+      );
+      statements.push(...link.statements);
+    }
+    const result = { id: key, revision: revision + (options.match ? 1 : 0) };
     if (requestKey)
       statements.push(
         this.db

@@ -34,7 +34,7 @@ import {readPayees, savePayee, undoCorrection} from "./payees";
 
 import { checkSyncHistory } from "./sync-history";
 import { Ledger } from "./ledger";
-import { dismissTransfer, pairSchema, transferCandidates, transferMatches } from "./transfers";
+import { dismissTransfer, matchSchema, pairSchema, transferCandidates, transferMatches } from "./transfers";
 import { checkTransfers, runTransferScan, transferMessage, transferProgress } from "./transfer-scan";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
 import { taxState, taxLedger, saveTax, addPayment } from "./taxes";
@@ -307,24 +307,28 @@ app.put("/api/categories/:id", async (c) =>
 app.get("/api/transactions", async (c) =>
   c.json(await c.get("ledger").transactions(c.req.query())),
 );
-app.post("/api/transactions", async (c) =>
-  c.json(
-    await c.get("ledger").saveTransaction(await readJSON(c.req.raw), {
+app.post("/api/transactions", async (c) => {
+  const input = await readJSON(c.req.raw);
+  const { match } = z.object({ match: matchSchema.optional() }).parse(input);
+  return c.json(
+    await c.get("ledger").saveTransaction(input, {
+      match,
       requestKey: c.req.header("Idempotency-Key"),
     }),
-  ),
-);
+  );
+});
 app.get("/api/transactions/:id", async (c) =>
   c.json(await c.get("ledger").transaction(c.req.param("id"))),
 );
 app.put("/api/transactions/:id", async (c) => {
   const data = z
-    .object({ transaction: z.unknown(), revision: z.number().int() })
+    .object({ transaction: z.unknown(), revision: z.number().int(), match: matchSchema.optional() })
     .parse(await readJSON(c.req.raw));
   return c.json(
     await c.get("ledger").saveTransaction(data.transaction, {
       id: c.req.param("id"),
       revision: data.revision,
+      match: data.match,
       requestKey: c.req.header("Idempotency-Key"),
     }),
   );

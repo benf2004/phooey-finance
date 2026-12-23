@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AppEnv } from "../src/server/auth";
+import worker from "../src/server/index";
 import { Ledger } from "../src/server/ledger";
 import {
   runTransferScan,
@@ -224,6 +225,201 @@ it("filters a single saved transfer by account and search without widening eligi
   expect(await search("1234.56", "bank")).toEqual([]);
   expect(await search("1234.56", "euro")).toEqual([]);
   expect(await search("1234.57")).toEqual([]);
+});
+
+it("browses posted transactions for a draft without saving or exposing hidden accounts", async () => {
+  entry("credit", "card", 123456, 14);
+  entry("debit", "other", -123456, 11);
+  entry("same", "bank", 123456);
+  entry("foreign", "euro", 123456);
+  entry("pending", "card", 123456);
+  entry("split", "card", 123456);
+  entry("archived", "card", 123456);
+  entry("paired", "card", 123456);
+  entry("partner", "bank", -123456);
+  await ledger.linkTransfer("paired", "partner");
+  db.raw.exec(`
+    INSERT INTO categories(id,name,type) VALUES ('cat','Business supplies','expense');
+    UPDATE transactions SET category_id='cat',notes='Private note' WHERE id='debit';
+    UPDATE transactions SET pending=1 WHERE id='pending';
+    INSERT INTO splits(id,transaction_id,amount,type) VALUES('s','split',123456,'income');
+    INSERT INTO accounts(id,name,archived) VALUES('hidden','Hidden',1);
+    UPDATE transactions SET account_id='hidden' WHERE id='archived';`);
+  const draft = {
+    draft_account_id: "bank",
+    draft_amount: "0",
+    draft_posted: "2026-12-10",
+  };
+  const before = db.raw.prepare("SELECT total_changes() n").get();
+  const search = async (filters: Record<string, string> = {}) =>
+    (await transferCandidates(env.DB, { ...draft, ...filters })).items.map(
+      (t) => t.id,
+    );
+  expect(await search()).toEqual(["debit", "credit"]);
+  expect(await search({ limit: "1", page: "2" })).toEqual(["credit"]);
+  expect(await search({ draft_amount: "-123456" })).toEqual(["credit"]);
+  expect(await search({ draft_amount: "123456" })).toEqual(["debit"]);
+  expect(await search({ account_id: "card", q: "$1,234.56" })).toEqual([
+    "credit",
+  ]);
+  expect(await search({ exclude_id: "credit" })).toEqual(["debit"]);
+  expect(await search({ exclude_id: "archived" })).toEqual([]);
+  expect(await search({ draft_account_id: "hidden" })).toEqual([]);
+  const { items } = await transferCandidates(env.DB, {
+    ...draft,
+    q: "SUPPLIES",
+  });
+  expect(items).toMatchObject([
+    { id: "debit", category_name: "Business supplies" },
+  ]);
+  expect(items[0]).not.toHaveProperty("notes");
+  expect(db.raw.prepare("SELECT total_changes() n").get()).toEqual(before);
+});
+
+const draftTransfer = {
+  account_id: "bank",
+  posted: "2026-12-10",
+  amount: -4500,
+  type: "transfer",
+  description: "Card payment",
+};
+async function saveWithMatch(body: unknown, id = "", key = "draft") {
+  const pending: Promise<unknown>[] = [];
+  const origin = "https://finance.example.test";
+  const response = await worker.fetch(
+    new Request(origin + "/api/transactions" + (id ? "/" + id : ""), {
+      method: id ? "PUT" : "POST",
+      headers: {
+        Origin: origin,
+        "Idempotency-Key": key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }) as Parameters<typeof worker.fetch>[0],
+    { ...env, hostedCustomer: "test" },
+    {
+      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+    } as unknown as ExecutionContext,
+  );
+  await Promise.all(pending);
+  return response;
+}
+
+it("commits a chosen draft match before an automatic rival and retries without duplicating it", async () => {
+  entry("near", "other", 4500, 11);
+  entry("chosen", "card", 4500, 28);
+  const input = { ...draftTransfer, match: { id: "chosen", revision: 1 } };
+  const response = await saveWithMatch(input);
+  expect(response.status).toBe(200);
+  const saved = (await response.json()) as { id: string; revision: number };
+  expect(saved.revision).toBe(2);
+  expect(await (await saveWithMatch(input)).json()).toEqual(saved);
+  expect(
+    (await saveWithMatch({ ...input, match: { id: "near", revision: 1 } }))
+      .status,
+  ).toBe(409);
+  expect((await ledger.transaction("near")).transfer_id).toBeNull();
+  expect(
+    (await transferMatches(env.DB, { view: "linked" })).items,
+  ).toMatchObject([
+    { kind: "manual", outgoing: { id: saved.id }, incoming: { id: "chosen" } },
+  ]);
+  expect(db.raw.prepare("SELECT count(*) n FROM transactions").get()).toEqual({
+    n: 3,
+  });
+  expect((await transferProgress(env.DB)).remaining).toBe(0);
+});
+
+it("links edited transactions atomically and preserves the original category on unlink", async () => {
+  entry("purchase", "bank", -1000);
+  entry("credit", "card", 4500);
+  db.raw.exec(`
+    INSERT INTO categories(id,name,type) VALUES ('cat','Supplies','expense');
+    UPDATE transactions SET category_id='cat' WHERE id='purchase';`);
+  const input = {
+    transaction: draftTransfer,
+    revision: 1,
+    match: { id: "credit", revision: 1 },
+  };
+  expect((await saveWithMatch(input, "purchase")).status).toBe(200);
+  expect(await ledger.transaction("purchase")).toMatchObject({
+    type: "transfer",
+    category_id: null,
+    revision: 3,
+    amount: -4500,
+  });
+  await ledger.unlinkTransfer("credit");
+  expect(await ledger.transaction("purchase")).toMatchObject({
+    type: "expense",
+    category_id: "cat",
+    amount: -4500,
+  });
+});
+
+it("keeps the direction of an existing income or expense when matching from a draft", async () => {
+  entry("purchase", "bank", -4500);
+  entry("credit", "card", 4500);
+  entry("other debit", "other", -4500);
+  entry("other credit", "other", 4500);
+  for (const [id, amount, other] of [
+    ["purchase", 4500, "other debit"],
+    ["credit", -4500, "other credit"],
+  ] as const) {
+    const original = await ledger.transaction(id);
+    const candidates = await transferCandidates(env.DB, {
+      draft_account_id: original.account_id,
+      draft_posted: draftTransfer.posted,
+      draft_amount: 0,
+      exclude_id: id,
+    });
+    expect(candidates.items.map((item) => item.id)).not.toContain(other);
+    const result = await saveWithMatch(
+      {
+        transaction: {
+          ...draftTransfer,
+          account_id: original.account_id,
+          amount,
+        },
+        revision: 1,
+        match: { id: other, revision: 1 },
+      },
+      id,
+    );
+    expect(result.status).toBe(400);
+    expect(await ledger.transaction(id)).toEqual(original);
+  }
+});
+
+it("rejects invalid draft selections and rolls back a raced draft without any partial writes", async () => {
+  entry("credit", "card", 4500);
+  const input = { ...draftTransfer, match: { id: "credit", revision: 1 } };
+  for (const invalid of [
+    { pending: true },
+    { account_id: "card" },
+    { account_id: "euro" },
+    { amount: 4500 },
+    { splits: [{ amount: -4500, category_id: null, type: "expense" }] },
+    { match: { id: "credit" } },
+  ])
+    expect((await saveWithMatch({ ...input, ...invalid })).status).toBe(400);
+  db.raw.exec(`CREATE TRIGGER race AFTER INSERT ON transactions BEGIN
+    UPDATE transactions SET revision=revision+1 WHERE id='credit';
+  END;`);
+  expect((await saveWithMatch(input)).status).toBe(409);
+  expect(db.raw.prepare("SELECT id,revision FROM transactions").all()).toEqual([
+    { id: "credit", revision: 1 },
+  ]);
+  for (const table of [
+    "transfer_links",
+    "audit",
+    "idempotency",
+    "write_guards",
+  ])
+    expect(db.raw.prepare("SELECT count(*) n FROM " + table).get()).toEqual({
+      n: 0,
+    });
+  db.raw.exec("DROP TRIGGER race");
+  expect((await saveWithMatch(input)).status).toBe(200);
 });
 
 it("finds both sides across years by account, description, merchant, date or partial amount", async () => {
