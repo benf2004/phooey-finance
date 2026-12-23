@@ -96,4 +96,4 @@ The standalone connector at /business/tiller-connect/ is distributed with the pu
 
 ## Dashboard preview
 
-The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview. Choose a total in Overview to inspect the contributing transactions. The public invoice editor runs on the Invoicer marketing origin at /#editor. Both previews use sample data. For optional brand search setup, see [Payees and logos](payees.md).
+The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview. Choose a total in Overview to inspect the contributing transactions. The public invoice editor runs on the Invoicer marketing origin at /demo/. Older /#editor links open the same demo. Both previews use sample data. For optional brand search setup, see [Payees and logos](payees.md).

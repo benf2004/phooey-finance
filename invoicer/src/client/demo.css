@@ -1,8 +1,67 @@
-:host {
+@font-face {
+  font-family: "DM Sans";
+  src: url("/business/fonts/dm-sans-latin.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+body {
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 0 clamp(12px, 3vw, 28px) 32px;
+}
+.demo-heading,
+.demo-heading a {
+  display: flex;
+  align-items: center;
+}
+.demo-heading {
+  padding-block: 12px;
+  gap: 0 20px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.demo-heading a {
+  gap: 5px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 19px;
+  letter-spacing: -0.05em;
+  font-weight: 620;
+}
+.demo-heading img {
   display: block;
-  color-scheme: light dark;
-  border-radius: 22px;
-  padding: 0 clamp(10px, 2vw, 26px) clamp(12px, 2vw, 26px);
+}
+.demo-heading h1 {
+  border-left: 1px solid var(--border);
+  padding-left: 20px;
+  font-size: 20px;
+}
+.demo-heading p {
+  margin: 0 0 0 auto;
+}
+@media (max-width: 790px) {
+  .demo-heading {
+    justify-content: space-between;
+    gap: 4px;
+    padding-block: 4px 12px;
+  }
+  .demo-heading h1 {
+    font-size: 17px;
+    border: 0;
+    padding: 0;
+  }
+  .demo-heading p {
+    width: 100%;
+    font-size: 13px;
+  }
+}
+@media (scripting: none) {
+  #invoice-demo > [role="status"] {
+    display: none;
+  }
+}
+#invoice-demo :is(input, textarea, select, button, summary) {
+  scroll-margin-top: 110px;
 }
 .demo-tools,
 .demo-buttons,
@@ -132,4 +191,6 @@
 }
 .editor-layout.is-preview {
   grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+  margin-inline: auto;
 }

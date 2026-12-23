@@ -85,7 +85,7 @@ function Demo() {
     setFailure("");
     setDoc(sampleInvoice());
     setResetCount((n) => n + 1);
-    host.scrollIntoView({ block: "start" });
+    window.scrollTo(0, 0);
   }
   async function exportPdf(action: "preview" | "download") {
     if (disabled || error) return;
@@ -104,7 +104,7 @@ function Demo() {
         downloadBytes(data, "demo-invoice.pdf");
       } else {
         setPreview(true);
-        host.scrollIntoView({ block: "start" });
+        window.scrollTo(0, 0);
       }
     } catch (error) {
       setFailure(
@@ -134,9 +134,11 @@ function Demo() {
           <button
             className="button"
             disabled={disabled || !!error}
-            onClick={() =>
-              preview ? setPreview(false) : void exportPdf("preview")
-            }
+            onClick={() => {
+              if (!preview) return void exportPdf("preview");
+              setPreview(false);
+              window.scrollTo(0, 0);
+            }}
           >
             {preview ? (
               <>
@@ -212,15 +214,8 @@ function Demo() {
   );
 }
 
-// Isolate the actual app controls from the marketing page's typography and layout.
 const host = document.getElementById("invoice-demo")!;
-const shadow = host.attachShadow({ mode: "open" });
-const stylesheet = document.createElement("link");
-stylesheet.rel = "stylesheet";
-stylesheet.href = import.meta.env.BASE_URL + "editor.css";
-const mount = document.createElement("div");
-shadow.append(stylesheet, mount);
-const root = createRoot(mount);
+const root = createRoot(host);
 root.render(<Demo />);
 // A history traversal can restore an entire page from the browser cache.
 // Clear the document synchronously before the page is frozen.

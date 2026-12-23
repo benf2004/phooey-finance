@@ -99,7 +99,7 @@ describe("PDF renderer", () => {
         for (let i = 1; i <= pdf.numPages; i++) {
           const content = await (await pdf.getPage(i)).getTextContent();
           const marks = content.items.filter(
-            (item) => "str" in item && item.str === "Demo",
+            (item) => "str" in item && item.str === "DEMO",
           );
           expect(marks).toHaveLength(demo ? 1 : 0);
         }

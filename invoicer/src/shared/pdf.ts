@@ -479,17 +479,24 @@ export async function renderPdf(
   }
   pdf.getPages().forEach((p, i) => {
     if (resources.demo) {
-      const size = 106;
-      const half = bold.widthOfTextAtSize("Demo", size) / 2;
-      const angle = Math.PI / 6;
-      p.drawText("Demo", {
-        x: width / 2 - half * Math.cos(angle) + 18,
-        y: height / 2 - half * Math.sin(angle) - 32,
+      // Fit the rotated capitals across the sheet, including the corners of
+      // the first and last letters. The chosen invoice font can vary.
+      const label = "DEMO";
+      const unitWidth = bold.widthOfTextAtSize(label, 1);
+      const capHeight = 0.72;
+      const angle = 45;
+      const diagonal = Math.SQRT1_2;
+      const size = (width * 0.94) / ((unitWidth + capHeight) * diagonal);
+      const halfWidth = (unitWidth * size) / 2;
+      const halfHeight = (capHeight * size) / 2;
+      p.drawText(label, {
+        x: width / 2 - (halfWidth - halfHeight) * diagonal,
+        y: height / 2 - (halfWidth + halfHeight) * diagonal,
         size,
         font: bold,
-        rotate: degrees(30),
+        rotate: degrees(angle),
         color: rgb(0.36, 0.17, 0.32),
-        opacity: 0.19,
+        opacity: 0.16,
       });
     }
     if (pdf.getPageCount() > 1)

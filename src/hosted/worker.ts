@@ -135,10 +135,12 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (isPortal && p === "/business/assets/northline-0024.pdf" &&
       (req.method === "GET" || req.method === "HEAD") &&
       [marketing(env), env.INVOICER_MARKETING_ORIGIN, portal(env)].includes(url.origin))
-    return redirect((env.INVOICER_MARKETING_ORIGIN ?? "https://getinvoicer.phooey.foo") + "/#editor");
+    return redirect((env.INVOICER_MARKETING_ORIGIN ?? "https://getinvoicer.phooey.foo") + "/demo/");
   if (isPortal && env.INVOICER_MARKETING_ORIGIN === url.origin) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", {status:405});
     if (p === "/") return suiteOffer(env, await env.ASSETS.fetch(new Request(new URL("/business/invoicer/",url),req)));
+    if (p === "/demo" || p === "/demo/index.html") return redirect("/demo/");
+    if (p === "/demo/") return env.ASSETS.fetch(new Request(new URL("/business/invoicer/demo/", url), { method: req.method }));
     if (/^\/(?:business\/)?pricing(?:\/index\.html)?\/?$/.test(p))
       return redirect("/" + url.search + "#pricing");
     if (p.startsWith("/business/")) return env.ASSETS.fetch(req);

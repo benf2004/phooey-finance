@@ -382,7 +382,7 @@ for (const [index, name] of [
       amountPaid: (invoice.totals.total / 100).toFixed(2),
     });
 }
-const hub = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phooey local preview</title><link rel="stylesheet" href="/business/brand.css"><main><h1>Phooey local preview</h1><p>Fictional data in all three apps. Edit transactions, create invoices, and download sample PDFs. Restart the preview to reset everything.</p><ul><li><a href="/budget/#demo/budget">Budget dashboard</a></li><li><a href="/">Finance dashboard</a></li><li><a href="/invoicer/">Invoicer dashboard</a></li><li><a href="/business/budget/">Budget public page</a></li><li><a href="/business/">Finance public pages</a></li><li><a href="/business/invoicer/">Invoicer public page</a></li><li><a href="/business/pricing/">Pricing</a></li></ul><p>Bank connections, uploads, imports, and background jobs are unavailable in this design preview.</p></main></html>`;
+const hub = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phooey local preview</title><link rel="stylesheet" href="/business/brand.css"><main><h1>Phooey local preview</h1><p>Fictional data in all three apps. Edit transactions, create invoices, and download sample PDFs. Restart the preview to reset everything.</p><ul><li><a href="/budget/#demo/budget">Budget dashboard</a></li><li><a href="/">Finance dashboard</a></li><li><a href="/invoicer/">Invoicer dashboard</a></li><li><a href="/business/budget/">Budget public page</a></li><li><a href="/business/">Finance public pages</a></li><li><a href="/business/invoicer/">Invoicer public page</a></li><li><a href="/business/invoicer/demo/">Invoicer demo</a></li><li><a href="/business/pricing/">Pricing</a></li></ul><p>Bank connections, uploads, imports, and background jobs are unavailable in this design preview.</p></main></html>`;
 async function handle(request) {
   const url = new URL(request.url);
   if (
@@ -396,8 +396,10 @@ async function handle(request) {
     return url.pathname.startsWith("/budget/api/")
       ? new Response(null, { status: 404 })
       : asset(request);
+  if (/^\/business\/invoicer(?:\/demo)?$/.test(url.pathname))
+    return Response.redirect(origin + url.pathname + "/", 301);
   if (url.pathname === "/business/assets/northline-0024.pdf")
-    return Response.redirect(origin + "/business/invoicer/#editor", 301);
+    return Response.redirect(origin + "/business/invoicer/demo/", 301);
   if (url.pathname === "/preview" || url.pathname.startsWith("/cloud/"))
     return new Response(hub, {
       headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -434,6 +436,7 @@ for (const path of [
   "/business/budget/",
   "/budget/",
   "/business/invoicer/",
+  "/business/invoicer/demo/",
   "/business/assets/invoice-demo/editor.js",
   "/business/assets/invoice-demo/editor.css",
   "/invoicer/",

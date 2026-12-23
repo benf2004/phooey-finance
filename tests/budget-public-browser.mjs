@@ -29,7 +29,7 @@ const previews = {
   ],
   invoicer: [
     ["invoices", "/business/assets/invoicer-invoices.png"],
-    ["editor", "#editor"],
+    ["editor", "demo/"],
     ["customers", "/business/assets/invoicer-customers.png"],
     ["branding", "/business/assets/invoicer-branding.png"],
   ],
@@ -71,13 +71,6 @@ try {
       if (url.pathname === "/")
         return route.fulfill({ contentType: "text/html", body: html });
       if (!url.pathname.startsWith("/business/")) return route.abort();
-      if (url.pathname.startsWith("/business/assets/invoice-demo/"))
-        return route.fulfill({
-          path: "dist/client" + url.pathname,
-          ...(url.pathname.endsWith(".mjs")
-            ? { contentType: "text/javascript" }
-            : {}),
-        });
       return route.fulfill({ path: "public" + url.pathname });
     });
     await page.goto("https://promo.test/");
@@ -205,7 +198,7 @@ try {
         await expect(table).toBeHidden();
       }
       if (name === "pricing")
-        await expect(page.locator('a[href$="/#editor"]')).toHaveCount(1);
+        await expect(page.locator('a[href$="/demo/"]')).toHaveCount(1);
       const faq = page.locator("#faq details").first();
       await faq.locator("summary").click();
       await expect(faq.locator("p")).toBeVisible();

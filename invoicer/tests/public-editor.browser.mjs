@@ -19,6 +19,7 @@ try {
     });
     const origin = "https://promo.test";
     const base = origin + (width === 390 ? "/business/invoicer/" : "/");
+    const demo = base + "demo/";
     const errors = [];
     const requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -31,6 +32,7 @@ try {
         req.method() !== "GET" ||
         !(
           url.pathname === "/" ||
+          url.href === demo ||
           /^\/business\/(assets|fonts|invoicer)\//.test(url.pathname)
         )
       ) {
@@ -39,9 +41,11 @@ try {
       }
       requests.push(url.pathname);
       const file =
-        url.pathname === "/" || url.pathname === "/business/invoicer/"
-          ? "/business/invoicer/index.html"
-          : url.pathname;
+        url.href === demo
+          ? "/business/invoicer/demo/index.html"
+          : url.pathname === "/" || url.pathname === "/business/invoicer/"
+            ? "/business/invoicer/index.html"
+            : url.pathname;
       await route.fulfill({ path: assets + file });
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
@@ -65,28 +69,45 @@ try {
             ".png",
         });
     }
-    await page.goto(base + (width === 390 ? "#editor" : ""));
-    if (width === 1440) {
-      await shot("hero");
-      await expect(page.locator('.mast-links a[href="#editor"]')).toBeVisible();
-      await page.locator('.launch a[href="#editor"]').click();
-    }
+    await page.goto(base);
+    await page.evaluate(() => document.fonts.ready);
+    await shot("hero");
+    await expect(page.locator("#invoice-demo")).toHaveCount(0);
+    expect(requests.some((path) => path.includes("/invoice-demo/"))).toBe(
+      false,
+    );
+    const cta = page.locator('.launch a[href="demo/"]');
+    await expect(cta).toHaveAccessibleName("Try the demo");
+    if (width === 390) await cta.tap();
+    else await cta.press("Enter");
+    await expect(page).toHaveURL(demo);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Invoice demo",
+    );
+    await expect(page.locator(".gallery, .launch")).toHaveCount(0);
+    await expect(field("Item 1 quantity")).toHaveValue("8");
+    await field("Item 1 quantity").fill("12");
+    await page.goBack();
+    await expect(page).toHaveURL(base);
+    await page.goForward();
+    await expect(page).toHaveURL(demo);
+    await expect(field("Item 1 quantity")).toHaveValue("8");
+    await page.getByRole("link", { name: "Back to Phooey Invoicer" }).click();
+    await expect(page).toHaveURL(base);
+    await page.locator('label[for="view-editor"]').click();
+    await page.locator('.gallery .screen[href="demo/"]').click();
+    await expect(page).toHaveURL(demo);
+    await page.goto(base + "#editor");
+    await expect(page).toHaveURL(demo);
+    await page.reload();
     await expect(field("Item 1 quantity")).toHaveValue("8");
     await expect(page.locator(".demo-total")).toContainText("$850.00");
-    await expect(page.locator("#editor")).toBeInViewport();
     await expect(button("Choose customer")).toHaveCount(0);
     await expect(button("Save draft")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await shot("editor");
     await checkWidth();
     await field("Item 1 quantity").fill("10");
-    await expect(page.locator(".demo-total")).toContainText("$1,100.00");
-    // Browsing the product gallery must preserve edits in the live editor.
-    await page.locator('label[for="view-customers"]').click();
-    await page.locator('label[for="view-editor"]').click();
-    await page.locator('.gallery .screen[href="#editor"]').click();
-    await expect(page.locator("#editor")).toBeInViewport();
-    await expect(field("Item 1 quantity")).toHaveValue("10");
     await expect(page.locator(".demo-total")).toContainText("$1,100.00");
     await field("Upload logo").setInputFiles({
       name: "logo.png",
@@ -112,13 +133,27 @@ try {
     await button("Preview PDF").click();
     const pages = page.locator(".pdf-page");
     await expect(pages.first()).toContainText("$1,100.00", { timeout: 15000 });
-    await expect(pages.first()).toContainText("Demo");
+    await expect(pages.first()).toContainText("DEMO");
     await checkWidth();
     await shot("pdf");
+    if (process.env.INVOICER_SNAPSHOTS) {
+      await page.setViewportSize({ width, height: 1250 });
+      await pages.first().screenshot({
+        path:
+          process.env.INVOICER_SNAPSHOTS + "/public-" + width + "-sheet.png",
+      });
+      await page.setViewportSize({ width, height: 900 });
+    }
     async function comparePdf(multiple = false) {
       const download = page.waitForEvent("download");
       await button("Download PDF").click();
-      const bytes = await readFile(await (await download).path());
+      const file = await download;
+      if (process.env.INVOICER_SNAPSHOTS && width === 1440)
+        await file.saveAs(
+          process.env.INVOICER_SNAPSHOTS +
+            (multiple ? "/demo-a4.pdf" : "/demo-letter.pdf"),
+        );
+      const bytes = await readFile(await file.path());
       const task = getDocument({
         data: Uint8Array.from(bytes),
         useSystemFonts: true,
@@ -126,9 +161,15 @@ try {
       const pdf = await task.promise;
       if (multiple) expect(pdf.numPages).toBeGreaterThan(1);
       for (let i = 1; i <= pdf.numPages; i++) {
-        const content = await (await pdf.getPage(i)).getTextContent();
+        const pdfPage = await pdf.getPage(i);
+        const content = await pdfPage.getTextContent();
         const text = content.items.map((item) => item.str || "").join(" ");
-        expect(text).toContain("Demo");
+        const mark = content.items.find((item) => item.str === "DEMO");
+        expect(mark).toBeDefined();
+        const sheet = pdfPage.getViewport({ scale: 1 });
+        // A small stamp in the center should fail this check.
+        expect(mark.width).toBeGreaterThan(sheet.width);
+        expect(mark.transform[1]).toBeCloseTo(mark.transform[0]);
         await expect(pages.nth(i - 1)).toHaveText(text);
       }
       await expect(pages).toHaveCount(pdf.numPages);

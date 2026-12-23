@@ -27,10 +27,7 @@
     <link rel="stylesheet" href="/business/assets/promotion.css" />
     <link rel="stylesheet" href="/business/assets/showcase.css" />
     <link rel="stylesheet" href="/business/invoicer/style.css" />
-    <script
-      type="module"
-      src="/business/assets/invoice-demo/editor.js"
-    ></script>
+    <script defer src="/business/invoicer/legacy-editor.js"></script>
   </head>
   <body data-product="invoicer" class="marketing-home">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -44,7 +41,7 @@
         />invoicer</a
       >
       <div class="mast-links">
-        <a href="#features">Features</a><a href="#editor">Live editor</a
+        <a href="#features">Features</a><a href="demo/">Try the demo</a
         ><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
         <details class="switcher">
           <summary>
@@ -239,7 +236,7 @@
             >
               <path d="M5 12h14"></path>
               <path d="m12 5 7 7-7 7"></path></svg></a
-          ><a class="action secondary" href="#editor"
+          ><a id="editor" class="action secondary" href="demo/"
             ><svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"
@@ -262,7 +259,7 @@
               ></path>
               <path d="M8 18h1"></path>
             </svg>
-            Try the editor</a
+            Try the demo</a
           >
         </div>
         <small>14 days free. No credit card required.</small>
@@ -386,7 +383,7 @@
               >Editor</label
             >
             <figure class="preview">
-              <a class="screen" aria-label="Try the live editor" href="#editor"
+              <a class="screen" aria-label="Try the demo" href="demo/"
                 ><picture>
                   <source
                     media="(max-width: 610px)"
@@ -406,8 +403,8 @@
                 <span
                   >Edit line items, rates and payment terms directly on the
                   invoice.</span
-                ><a class="explore" href="#editor"
-                  >Try the live editor
+                ><a class="explore" href="demo/"
+                  >Try the demo
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="24"
@@ -592,24 +589,6 @@
           </div>
         </fieldset>
       </section>
-      <section id="editor" aria-labelledby="editor-title" tabindex="-1">
-        <div class="editor-intro">
-          <h2 id="editor-title">Make a PDF invoice.</h2>
-          <p>
-            Add your logo, line items, tax or discounts. Preview and download
-            the PDF without signing up.
-          </p>
-          <p>
-            Edits stay in this tab. Every PDF page carries a “Demo” watermark.
-          </p>
-        </div>
-        <div id="invoice-demo">
-          <p role="status">Loading the editor…</p>
-          <noscript>
-            <p>Enable JavaScript to edit the invoice and create a PDF.</p>
-          </noscript>
-        </div>
-      </section>
       <section class="planning" aria-labelledby="planning-title">
         <div class="planning-copy">
           <h2 id="planning-title">From draft to payment.</h2>
@@ -779,8 +758,8 @@
                 <dd>Unassigned</dd>
               </div>
             </dl>
-            <a class="explore" href="#editor"
-              >Try the editor
+            <a class="explore" href="demo/"
+              >Try the demo
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="24"

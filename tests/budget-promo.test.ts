@@ -62,7 +62,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
       host + "/business/assets/northline-0024.pdf",
     );
     expect(redirect.headers.get("Location")).toBe(
-      env.INVOICER_MARKETING_ORIGIN + "/#editor",
+      env.INVOICER_MARKETING_ORIGIN + "/demo/",
     );
   }
   const res = await request(promo + "/?token=sensitive", {

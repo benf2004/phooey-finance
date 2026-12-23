@@ -353,7 +353,7 @@ try {
   expect(text).toContain("Northline Studio");
   expect(text).toContain("Cedar & Co.");
   expect(text).toContain("850.00");
-  expect(text).not.toContain("Demo");
+  expect(text).not.toMatch(/demo/i);
   await task.destroy();
   await button("Edit invoice").click();
   expect(writes).toHaveLength(0);

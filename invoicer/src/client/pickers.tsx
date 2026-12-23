@@ -68,10 +68,10 @@ export function InvoicePicker({
     function positionMenu() {
       const anchor = button.getBoundingClientRect();
       const dialog = button.closest("dialog")?.getBoundingClientRect();
-      const app = button.closest(".invoice-app");
+      const app = button.closest(".invoice-app, #invoice-demo");
       const nav = app?.querySelector(".mobile-tabs")?.getBoundingClientRect();
       const toolbar = app
-        ?.querySelector(".editor-bar, .settings-heading")
+        ?.querySelector(".editor-bar, .settings-heading, .demo-tools")
         ?.getBoundingClientRect();
       const viewportTop = viewport?.offsetTop ?? 0;
       const viewportBottom = viewportTop + (viewport?.height ?? innerHeight);
