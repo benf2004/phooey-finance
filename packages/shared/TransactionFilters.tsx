@@ -106,8 +106,18 @@ export function TransactionFilters({
         !button.contains(node) &&
         !el.contains(node) &&
         !node.closest(".picker-menu,.filter-summary")
-      )
+      ) {
+        // A pointerdown closes the panel before the browser moves focus.
+        // Commit any pending blur-based edits while their controls are mounted.
+        const focused = document.activeElement;
+        if (
+          event.type === "pointerdown" &&
+          focused instanceof HTMLElement &&
+          el.contains(focused)
+        )
+          focused.blur();
         setOpen(false);
+      }
     };
     const observer = new ResizeObserver(place);
     observer.observe(button);

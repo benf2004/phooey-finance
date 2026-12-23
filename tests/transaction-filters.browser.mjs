@@ -62,6 +62,38 @@ try {
       await expect(summary).toHaveCount(0);
       console.log(app, layout, "keyboard check passed");
       if (app === "Finance") {
+        // A click outside the floating card must commit a valid, focused
+        // amount draft before its input is unmounted by the pointerdown.
+        await trigger.click();
+        await card.getByRole("tab", { name: "Date & amount" }).click();
+        await card
+          .getByRole("textbox", { name: "Minimum amount" })
+          .fill("12.50");
+        await page
+          .getByRole("heading", { name: "Transactions", exact: true })
+          .click();
+        await expect(card).toHaveCount(0);
+        await expect(summary).toContainText("Min 12.50");
+        await expect(page).toHaveURL(/(?:[?&])min=1250(?:&|$)/);
+        const amountExport = page.getByRole("link", {
+          name: "Export",
+          exact: true,
+        });
+        await expect(amountExport).toHaveAttribute("href", /min=1250/);
+        const filteredAmount = await page.request.get(
+          origin + "/api/transactions?min=1250",
+        );
+        expect(filteredAmount.ok()).toBeTruthy();
+        const payload = await filteredAmount.json();
+        expect(payload.items.length).toBeGreaterThan(0);
+        expect(
+          payload.items.every((item) => Math.abs(item.amount) >= 1250),
+        ).toBeTruthy();
+        // The local Finance design preview intentionally blocks CSV downloads.
+        // Verify the export destination uses the same committed query.
+        console.log(app, layout, "outside amount commit/export link checks passed");
+        await summary.getByRole("button", { name: "Reset all" }).click();
+        await expect(summary).toHaveCount(0);
         // Both saved and bookmarked views can outlive catalog records.
         const stale = new URLSearchParams({
           account: "deleted-account",
