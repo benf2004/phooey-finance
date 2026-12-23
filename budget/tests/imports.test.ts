@@ -44,6 +44,8 @@ function panels(role: Role, demo = false) {
       households: [household],
     },
     go: noop,
+    darkMode: false,
+    changeDarkMode: noop,
     changeDay: noop,
     notice: noop,
     save: async () => {},

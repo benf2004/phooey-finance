@@ -35,6 +35,8 @@ export type Workspace = {
   result: Result;
   household: Household;
   session: Session;
+  darkMode: boolean;
+  changeDarkMode: (enabled: boolean) => void;
   demo: boolean;
   owner: boolean;
   edit: boolean;

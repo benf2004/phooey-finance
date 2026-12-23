@@ -25,7 +25,7 @@ export function applyPreferences(key: string) {
   configureFormat(get("language"), get("currency"));
 }
 export function Personal() {
-  const { household, session, data } = useBudget(),
+  const { household, session, data, darkMode, changeDarkMode } = useBudget(),
     key = household.id + ":" + session.userId;
   const [, redraw] = useState(0);
   const defaultKey = "budget-default:" + key;
@@ -59,10 +59,16 @@ export function Personal() {
         <Palette aria-hidden />
         Appearance
       </h2>
-      {select("theme", "Theme", [
-        ["", "Light"],
-        ["dark", "Dark"],
-      ])}
+      <label className="pref-line">
+        Theme
+        <select
+          value={darkMode ? "dark" : ""}
+          onChange={(e) => changeDarkMode(e.target.value === "dark")}
+        >
+          <option value="">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
       {select("density", "Navigation and row spacing", [
         ["", "Standard"],
         ["compact", "Compact"],

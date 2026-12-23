@@ -91,9 +91,6 @@ nav button {
   padding: 10px 12px;
   color: var(--muted);
 }
-nav button:last-child {
-  margin-top: 16px;
-}
 nav .selected {
   background: #e5edff;
   color: var(--blue);
@@ -103,8 +100,6 @@ nav .selected {
   font-size: 13px;
   margin-top: auto;
   color: var(--muted);
-  border-top: 1px solid var(--line);
-  padding: 20px 10px 0;
 }
 main {
   padding: 26px clamp(20px, 3vw, 54px);
@@ -601,8 +596,7 @@ dialog .split {
   background: var(--tint);
   color: var(--blue);
 }
-.choice small,
-.role {
+.choice small {
   text-transform: capitalize;
 }
 .products {
@@ -846,14 +840,14 @@ button.line:hover {
     margin: 0;
   }
   .expanded .user {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     align-items: center;
-    gap: 8px;
-    padding-top: 8px;
+    gap: 4px;
   }
-  .user span {
-    flex: 1;
+  .user small {
+    grid-column: 1 / -1;
   }
   .budget-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1043,9 +1037,6 @@ nav button[data-page="wealth"] {
 nav button[data-page="organize"] {
   --nav-tone: #b53979;
 }
-nav button[data-page="settings"] {
-  --nav-tone: #5a6583;
-}
 nav button svg {
   stroke-width: 2;
   color: var(--nav-tone);
@@ -1078,13 +1069,6 @@ nav button.selected,
   }
   .collapsed aside :is(.brand, span, small) {
     display: none;
-  }
-  .collapsed .user {
-    padding: 12px 0 0;
-    text-align: center;
-  }
-  .collapsed .user .quiet {
-    padding: 10px;
   }
 }
 @media (max-width: 850px) {

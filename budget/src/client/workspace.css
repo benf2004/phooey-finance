@@ -69,25 +69,18 @@ body {
   padding: 4px 8px;
   border-radius: 7px;
 }
-.shell aside .user {
-  overflow-wrap: anywhere;
-  margin-top: auto;
+.user small {
+  padding: 0 12px 6px;
 }
-.shell .user .quiet {
-  padding: 8px 0;
-}
-.shell .app-links {
-  margin-top: auto;
-}
-.shell .app-links + .user {
-  margin-top: 0;
-}
-.shell .app-links .products {
+.app-links {
   display: grid;
   gap: 3px;
+  margin-top: 12px;
 }
-.app-links .products a {
+.app-links a,
+.user :is(a, button) {
   font-size: 14px;
+  font-weight: 550;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -96,13 +89,43 @@ body {
   color: var(--muted);
   border-radius: 10px;
 }
-.app-links .products a:hover {
+.app-links a:hover,
+.user :is(a, button):hover,
+.user [aria-current="page"] {
   background: var(--tint);
   color: var(--blue);
 }
-.app-links .products svg {
+.app-links svg,
+.user svg {
+  flex: none;
   width: 18px;
   height: 18px;
+}
+.user button.theme-toggle {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  transition:
+    border-color 180ms ease-out,
+    transform 180ms ease-out;
+}
+.user .theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+.user .theme-toggle:hover {
+  border-color: var(--muted);
+}
+.user .theme-toggle:active {
+  transform: scale(0.97);
 }
 .shell #navigation {
   gap: 5px;
@@ -124,9 +147,6 @@ body {
 }
 .shell #navigation button[data-page="plan"] {
   --nav-tone: #5363c6;
-}
-.shell #navigation button[data-page="settings"] {
-  margin-top: 8px;
 }
 :root[data-density="compact"] .shell #navigation button {
   min-height: 34px;
@@ -388,8 +408,45 @@ main.welcome article > section {
   .shell.collapsed {
     grid-template-columns: 68px minmax(0, 1fr);
   }
-  .collapsed .app-links a {
+  .shell #navigation {
+    overflow-y: auto;
+    grid-auto-rows: max-content;
+    padding: 4px;
+    margin: -4px;
+  }
+  .user {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 3px;
+  }
+  .user :is(small, a, button:last-child) {
+    grid-column: 1 / -1;
+  }
+  .collapsed .user {
+    grid-template-columns: 1fr;
+  }
+  .collapsed .user .theme-toggle {
+    justify-self: center;
+  }
+  .collapsed .app-links a,
+  .collapsed .user :is(a, button) {
     justify-content: center;
+  }
+}
+@media (min-width: 851px) and (max-height: 760px) {
+  .shell > aside {
+    gap: 14px;
+    padding-block: 14px;
+  }
+  .shell #navigation {
+    gap: 3px;
+  }
+  .shell #navigation button,
+  .app-links a,
+  .user :is(a, button) {
+    min-height: 34px;
+    padding-block: 6px;
   }
 }
 @media (max-width: 850px) {
@@ -400,15 +457,19 @@ main.welcome article > section {
     gap: 10px;
     padding: 10px 16px;
   }
-  .shell .app-links {
-    display: none;
+  .app-links {
+    margin: 0;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .shell > aside.expanded .app-links {
-    display: block;
-    width: 100%;
+  .user small {
+    padding: 0 8px;
   }
-  .shell .app-links .products {
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  .app-links a,
+  .user :is(a, button) {
+    gap: 8px;
+    padding-inline: 8px;
+    min-height: 44px;
   }
   .shell #navigation button {
     white-space: normal;

@@ -4,6 +4,7 @@ import {
   Suspense,
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -22,6 +23,8 @@ import {
   Landmark,
   Shapes,
   Settings2,
+  Moon,
+  Sun,
   WalletCards,
   LogOut,
   PanelLeftClose,
@@ -83,7 +86,6 @@ const pages = [
   ["reports", "Reports", ChartNoAxesCombined],
   ["wealth", "Assets & debt", WalletCards],
   ["organize", "Organize", Shapes],
-  ["settings", "Settings", Settings2],
 ] as const;
 const demoUser: Session = {
   name: "Sample household",
@@ -124,14 +126,22 @@ function Frame({
 }: FrameProps) {
   const { data, replaceDemo, problem, save, refresh, notice, message } =
     useRecords(household.id, demo, onExpired);
-  useState(() => applyPreferences(household.id + ":" + session.userId));
-  useEffect(
-    () => () => {
+  const preferenceKey = household.id + ":" + session.userId;
+  const themeKey = "budget-theme:" + preferenceKey;
+  const [darkMode, setDarkMode] = useState(
+    () => localStorage.getItem(themeKey) === "dark",
+  );
+  function changeDarkMode(enabled: boolean) {
+    localStorage.setItem(themeKey, enabled ? "dark" : "");
+    setDarkMode(enabled);
+  }
+  useLayoutEffect(() => {
+    applyPreferences(preferenceKey);
+    return () => {
       delete document.documentElement.dataset.theme;
       delete document.documentElement.dataset.density;
-    },
-    [],
-  );
+    };
+  }, [preferenceKey, darkMode]);
   const prevPage = useRef(page);
   useEffect(() => {
     if (prevPage.current !== page) void refresh();
@@ -278,18 +288,52 @@ function Frame({
       <small>{h.role}</small>
     </button>
   ));
+  const bundled = import.meta.env.BASE_URL === "/budget/";
+  const portal = bundled ? undefined : session.portal;
+  const suiteAccount = portal && (
+    <a aria-label="Suite account" href={portal + "/cloud/account"}>
+      <CircleUserRound aria-hidden />
+      <span>Suite account</span>
+    </a>
+  );
+  const appLinks = (bundled || portal) && (
+    <>
+      <a aria-label="Finance" href={bundled ? "/" : portal + "/cloud/open"}>
+        <ChartPie aria-hidden />
+        <span>Finance</span>
+      </a>
+      <a aria-label="Invoicer" href={(portal ?? "") + "/invoicer/"}>
+        <ReceiptText aria-hidden />
+        <span>Invoicer</span>
+      </a>
+    </>
+  );
+  const settingsActive = page === "settings" || page === "household";
+  const themeLabel = darkMode ? "Switch to light mode" : "Switch to dark mode";
   const user = (
     <div className="user">
-      {demo ? (
-        <small>Changes reset on exit</small>
-      ) : (
-        <>
-          <span>{session.name}</span>
-          <small className="role">{household.role}</small>
-        </>
-      )}
+      {demo && <small>Changes reset on exit</small>}
       <button
-        className="quiet"
+        data-page="settings"
+        aria-label="Settings"
+        title={collapsed ? "Settings" : undefined}
+        aria-current={settingsActive ? "page" : undefined}
+        onClick={() => go("settings")}
+      >
+        <Settings2 aria-hidden />
+        <span>Settings</span>
+      </button>
+      <button
+        type="button"
+        className="theme-toggle"
+        aria-label={themeLabel}
+        title={themeLabel}
+        onClick={() => changeDarkMode(!darkMode)}
+      >
+        {darkMode ? <Sun aria-hidden /> : <Moon aria-hidden />}
+      </button>
+      {suiteAccount}
+      <button
         aria-label={demo ? "Exit sample" : "Sign out"}
         title={demo ? "Exit sample" : "Sign out"}
         onClick={() => void signOut()}
@@ -299,39 +343,6 @@ function Frame({
       </button>
     </div>
   );
-  const products =
-    import.meta.env.BASE_URL === "/budget/" ? (
-      <div className="products">
-        <a aria-label="Finance" href="/">
-          <ChartPie aria-hidden />
-          <span>Finance</span>
-        </a>
-        <a aria-label="Invoicer" href="/invoicer/">
-          <ReceiptText aria-hidden />
-          <span>Invoicer</span>
-        </a>
-      </div>
-    ) : (
-      session.portal && (
-        <div className="products">
-          <a
-            aria-label="Suite account"
-            href={session.portal + "/cloud/account"}
-          >
-            <CircleUserRound aria-hidden />
-            <span>Suite account</span>
-          </a>
-          <a aria-label="Finance" href={session.portal + "/cloud/open"}>
-            <ChartPie aria-hidden />
-            <span>Finance</span>
-          </a>
-          <a aria-label="Invoicer" href={session.portal + "/invoicer/"}>
-            <ReceiptText aria-hidden />
-            <span>Invoicer</span>
-          </a>
-        </div>
-      )
-    );
   return (
     <Context.Provider
       value={{
@@ -342,6 +353,8 @@ function Frame({
         demo,
         household,
         session,
+        darkMode,
+        changeDarkMode,
         owner,
         edit,
         go,
@@ -401,8 +414,8 @@ function Frame({
                 <span>{label}</span>
               </button>
             ))}
+            {appLinks && <div className="app-links">{appLinks}</div>}
           </nav>
-          {products && <div className="app-links">{products}</div>}
           {user}
         </aside>
         <main
@@ -550,7 +563,14 @@ function Frame({
                 key={location.hash}
                 sharing={page === "household"}
                 homes={homeChoices}
-                products={products}
+                products={
+                  appLinks && (
+                    <div className="products">
+                      {suiteAccount}
+                      {appLinks}
+                    </div>
+                  )
+                }
                 onRemoved={onExpired}
               />
             )}

@@ -189,6 +189,24 @@ try {
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: /Travel.*transactions/ }).waitFor();
     await check("scheduled");
+    const menu = button("Menu");
+    if (await menu.isVisible()) await menu.click();
+    const wasDark = width === 768 || width === 1280;
+    const toggle = button(
+      wasDark ? "Switch to light mode" : "Switch to dark mode",
+    );
+    await toggle.click();
+    await button("Settings").click();
+    await button(
+      "Preferences",
+      page.getByRole("group", { name: "Settings sections" }),
+    ).click();
+    const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+    assert.equal(await theme.inputValue(), wasDark ? "" : "dark");
+    await theme.selectOption(wasDark ? "dark" : "");
+    if (await menu.isVisible()) await menu.click();
+    await toggle.waitFor();
+    await check("sidebar theme");
     await page.close();
     console.log(
       "Dashboard, Budget, register Undo and project browser checks passed at width " +
