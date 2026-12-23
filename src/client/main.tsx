@@ -287,7 +287,7 @@ function App() {
     return () => window.removeEventListener(signInEvent, open);
   }, []);
   const sidebarRef = useRef<HTMLElement>(null);
-  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const navigationOpener = useRef<HTMLButtonElement>(null);
   const [compactNavigation, setCompactNavigation] = useState(
     () => matchMedia("(max-width: 850px)").matches,
   );
@@ -346,7 +346,10 @@ function App() {
     sidebar?.querySelector<HTMLButtonElement>(".mobile-nav-close")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
-      if (event.key === "Escape") setMobile(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobile(false);
+      }
       if (event.key !== "Tab") return;
       const controls = Array.from(
         sidebar?.querySelectorAll<HTMLElement>(
@@ -367,7 +370,7 @@ function App() {
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKey);
-      mobileToggleRef.current?.focus();
+      navigationOpener.current?.focus({ preventScroll: true });
     };
   }, [mobile, compactNavigation]);
   const appearanceAutosave = useMemo(
@@ -740,12 +743,14 @@ function App() {
           <div className="main" inert={compactNavigation && mobile}>
             <header className="topbar">
               <button
-                ref={mobileToggleRef}
                 className="icon-button mobile-toggle"
                 aria-label="Toggle navigation"
                 aria-controls="app-sidebar"
                 aria-expanded={mobile}
-                onClick={() => setMobile(!mobile)}
+                onClick={(event) => {
+                  navigationOpener.current = event.currentTarget;
+                  setMobile(true);
+                }}
               >
                 <Menu size={21} />
               </button>
@@ -794,7 +799,10 @@ function App() {
                   aria-label="More destinations"
                   aria-expanded={mobile}
                   aria-controls="app-sidebar"
-                  onClick={() => setMobile(true)}
+                  onClick={(event) => {
+                    navigationOpener.current = event.currentTarget;
+                    setMobile(true);
+                  }}
                 >
                   <Ellipsis size={21} />
                   <span>More</span>

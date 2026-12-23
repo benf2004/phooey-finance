@@ -15,7 +15,6 @@
   --primary: #a93824;
   --hover: #892d1d;
   --band: #371a35;
-  --band-accent: #ffc3a9;
   --band-copy: #efdcdf;
   --band-active: #693848;
   --band-active-ink: #fff6ef;
@@ -50,7 +49,7 @@
 .planning:has([value="draft"]:checked) .draft-sample,
 .planning:has([value="issue"]:checked) .issue-sample,
 .planning:has([value="payments"]:checked) .payments-sample {
-  display: grid;
+  visibility: visible;
 }
 #editor {
   padding-top: clamp(2.4rem, 5cqw, 4.5rem);
@@ -63,10 +62,7 @@
   text-align: center;
   margin-bottom: 1.5rem;
 }
-.editor-intro .eyebrow {
-  justify-content: center;
-}
-.editor-intro p:not(.eyebrow) {
+.editor-intro p {
   max-width: 68ch;
   color: var(--secondary);
   margin: 0.85rem auto 0;
@@ -81,8 +77,17 @@
   border: 1px solid var(--rule);
   box-shadow: 0 10px 32px #511b330a;
 }
-#invoice-demo > p {
+#invoice-demo > p,
+#invoice-demo > noscript > p {
   padding: 24px;
+}
+@media (scripting: none) {
+  #invoice-demo {
+    min-height: 0;
+  }
+  #invoice-demo > [role="status"] {
+    display: none;
+  }
 }
 .more {
   border: 0;

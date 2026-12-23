@@ -367,20 +367,38 @@ export function Accounts() {
               <h2>{currency} accounts</h2>
               <span className="muted">{calendarDate(today, true)}</span>
             </div>
-            <div className="summary row">
-              Cash <strong>{money(cash, currency)}</strong> Net worth{" "}
-              <strong>{money(netWorth, currency)}</strong>
-            </div>
+            <dl className="account-totals">
+              <div>
+                <dt>Cash</dt>
+                <dd>{money(cash, currency)}</dd>
+              </div>
+              <div>
+                <dt>Net worth</dt>
+                <dd>{money(netWorth, currency)}</dd>
+              </div>
+            </dl>
             <div className="scroll">
-              <table className="account-table">
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Balance</th>
-                    {edit && <th>Manage</th>}
+              <table className="account-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">
+                      Account
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Balance
+                    </th>
+                    {edit && (
+                      <th
+                        role="columnheader"
+                        scope="col"
+                        className="account-actions-heading"
+                      >
+                        Manage
+                      </th>
+                    )}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.accounts
                     .filter(
                       (a) =>
@@ -401,8 +419,8 @@ export function Accounts() {
                         balances.find((b) => b.accountId === account.id)
                           ?.balance ?? null;
                       return (
-                        <tr key={account.id}>
-                          <td>
+                        <tr key={account.id} role="row">
+                          <td role="cell">
                             <button
                               className="link"
                               onClick={() =>
@@ -425,6 +443,7 @@ export function Accounts() {
                             </small>
                           </td>
                           <td
+                            role="cell"
                             className={
                               balance != null && balance < 0
                                 ? "debit"
@@ -446,7 +465,7 @@ export function Accounts() {
                             )}
                           </td>
                           {edit && (
-                            <td>
+                            <td role="cell" className="account-actions">
                               <button
                                 className="quiet"
                                 onClick={() =>
@@ -455,16 +474,6 @@ export function Accounts() {
                               >
                                 Edit
                               </button>
-                              {owner && (
-                                <button
-                                  className="quiet danger-action"
-                                  onClick={() =>
-                                    open(<RemoveAccount account={account} />)
-                                  }
-                                >
-                                  Delete
-                                </button>
-                              )}
                               {!account.archived && !account.providerId && (
                                 <button
                                   className="quiet"
@@ -473,6 +482,16 @@ export function Accounts() {
                                   }
                                 >
                                   Reconcile
+                                </button>
+                              )}
+                              {owner && (
+                                <button
+                                  className="quiet danger-action"
+                                  onClick={() =>
+                                    open(<RemoveAccount account={account} />)
+                                  }
+                                >
+                                  Delete
                                 </button>
                               )}
                             </td>

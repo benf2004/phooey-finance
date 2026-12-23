@@ -4,7 +4,6 @@
 .editor-bar,
 .heading-actions,
 .editor-meta,
-.editor-owner,
 .save-state {
   display: flex;
   align-items: center;
@@ -37,19 +36,19 @@
   flex: 1;
   flex-wrap: wrap;
 }
-.editor-owner,
 .save-state {
   gap: 6px;
   min-width: 0;
-  font-weight: 610;
-  font-size: 13px;
-}
-.editor-owner {
-  overflow-wrap: anywhere;
-}
-.save-state {
   color: var(--muted);
   font-weight: 530;
+  font-size: 13px;
+}
+.editor-options-trigger {
+  display: none;
+}
+.modal .editor-options {
+  padding: 0;
+  border: 0;
 }
 .heading-actions {
   gap: 8px;
@@ -468,11 +467,6 @@
 .actions-panel h2 {
   font-size: 17px;
 }
-.actions-panel p {
-  font-size: 13px;
-  margin: 0 0 4px;
-  line-height: 1.55;
-}
 .actions-panel .button {
   justify-content: start;
   font-size: 13px;
@@ -623,6 +617,12 @@
   }
 }
 @media (max-width: 1080px) {
+  .invoice-app-editor .editor-aside > .editor-options {
+    display: none;
+  }
+  .editor-options-trigger {
+    display: inline-flex;
+  }
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -649,12 +649,6 @@
     flex-basis: 100%;
     justify-content: space-between;
     gap: 5px;
-  }
-  .editor-owner {
-    white-space: nowrap;
-    max-width: 53%;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .heading-actions {
     width: 100%;
@@ -694,7 +688,6 @@
   .download-text {
     display: none;
   }
-  .editor-owner,
   .save-state {
     font-size: 12px;
   }

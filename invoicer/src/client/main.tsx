@@ -408,7 +408,6 @@ function App() {
                       : undefined
                   }
                   navigate={navigate}
-                  businessName={selectedBusiness}
                   onDirtyChange={(dirty) => {
                     draftDirty.current = dirty;
                   }}

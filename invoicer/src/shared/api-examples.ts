@@ -67,5 +67,5 @@ print("Saved invoice.pdf")`}`;
 
 export function apiExamplesHtml(action: ExampleAction): string {
   const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return exampleLanguages.map(language => `<details${language === 'javascript' ? ' open' : ''}><summary>${exampleLabels[language]}</summary><p>${exampleInstructions[language]}</p><pre><code>${escapeHtml(apiExample(language, action))}</code></pre></details>`).join('');
+  return exampleLanguages.map(language => `<details${language === 'javascript' ? ' open' : ''}><summary>${exampleLabels[language]}</summary><p>${exampleInstructions[language]}</p><pre tabindex="0"><code>${escapeHtml(apiExample(language, action))}</code></pre></details>`).join('');
 }

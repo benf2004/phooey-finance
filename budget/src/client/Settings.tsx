@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Bell,
   CalendarDays,
-  ChevronRight,
   Check,
   CircleUserRound,
   Copy,
@@ -723,8 +722,7 @@ export function Settings({
               <h2>{session.name}</h2>
               {demo && (
                 <p className="muted">
-                  Explore this household with sample data. Your changes reset
-                  when you leave.
+                  Changes reset when you leave the sample.
                 </p>
               )}
               {session.hosted || demo ? (
@@ -742,27 +740,6 @@ export function Settings({
                 </p>
               )}
             </div>
-          </section>
-          <section className="settings-shortcuts">
-            {(
-              [
-                [1, "Appearance, currency and transaction defaults"],
-                [3, "Household members and permissions"],
-                [6, "Import, export and spreadsheet templates"],
-              ] as const
-            ).map(([i, detail]) => {
-              const [label, Icon, color] = tabs[i];
-              return (
-                <button key={i} type="button" onClick={() => set(i)}>
-                  <Icon style={{ color }} aria-hidden="true" />
-                  <span>
-                    <strong>{label}</strong>
-                    <small>{detail}</small>
-                  </span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              );
-            })}
           </section>
           {products}
           <section className="row">

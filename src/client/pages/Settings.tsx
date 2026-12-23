@@ -30,6 +30,7 @@ import {
   Field,
   Modal,
   ErrorNotice,
+  Loading,
   useAsync,
 } from "../ui";
 import { defaultMcpTokenDays, scopes, type Scope } from "../../shared/models";
@@ -71,6 +72,9 @@ export default function Settings() {
     [secret, setSecret] = useState<string | null>(null);
   const sync = useAsync(() => api<Sync>("/sync"), [version, tick]);
   const tokens = useAsync(() => api<Token[]>("/tokens"), [version]);
+  const sectionError = activeTab === "connections"
+    ? sync.error ?? tokens.error
+    : activeTab === "data" ? sync.error : null;
   useEffect(() => {
     const active = sync.data?.jobs.some((j) =>
       ["queued", "running"].includes(j.status),
@@ -106,7 +110,7 @@ export default function Settings() {
           </a>
         )}
       />
-      <ErrorNotice error={error ?? sync.error ?? tokens.error} />
+      <ErrorNotice error={error ?? sectionError} />
       <div className="tabs settings-tabs" role="tablist" aria-label="Settings sections">
         {settingsTabs.map((tab, index) => (
           <button key={tab.id} type="button" role="tab"
@@ -130,18 +134,28 @@ export default function Settings() {
         ))}
       </div>
       <SettingsTabPanel active={activeTab} id="connections">
-        <BankConnection connection={sync.data?.connection} syncing={sync.data?.jobs.some((job) => job.kind === "sync" && ["queued", "running"].includes(job.status))} />
-        <BankSyncQueue jobs={sync.data?.jobs.filter((job) => job.kind === "sync") ?? []}
-          loading={sync.loading && !sync.data} busy={busy}
-          onRetry={(jobId) => void run(() => post("/jobs/" + jobId + "/retry", {}), "Sync queued")} />
-        <Panel
-          title="AI & MCP access"
-          action={<Server size={19} className="muted" />}
-        >
+        {sync.data ? (
+          <>
+            <BankConnection
+              connection={sync.data.connection}
+              syncing={sync.data.jobs.some((job) => job.kind === "sync" && ["queued", "running"].includes(job.status))}
+            />
+            <BankSyncQueue
+              jobs={sync.data.jobs.filter((job) => job.kind === "sync")}
+              busy={busy}
+              onRetry={(jobId) => void run(() => post("/jobs/" + jobId + "/retry", {}), "Sync queued")}
+            />
+          </>
+        ) : sync.loading && (
+          <Panel title="Bank connection">
+            <Loading />
+          </Panel>
+        )}
+        <Panel title="AI & MCP access" className="full" action={<Server size={19} className="muted" />}>
           <div className="panel-body">
             <p>
-              Use this server URL in an MCP-compatible client. OAuth opens your
-              admin sign-in and shows the permissions requested.
+              Use this URL in your MCP client, then sign in to review its
+              requested permissions.
             </p>
             <div className="code-block">{serverUrl}</div>
             <Button
@@ -158,8 +172,8 @@ export default function Settings() {
             <div className="form-section">
               <h3>Personal access tokens</h3>
               <p>
-                For clients that support a Bearer authorization header. Start
-                with read access and add only the permissions you need.
+                For clients that support Bearer tokens. Grant only the access
+                the client needs.
               </p>
               <Button
                 variant="secondary"
@@ -203,7 +217,7 @@ export default function Settings() {
       <SettingsTabPanel active={activeTab} id="data">
         <Panel title="Import transactions">
           <div className="panel-body">
-            <p>Import a CSV into an account, review the column mapping and preview transactions before adding them.</p>
+            <p>Choose an account, match your CSV columns, and preview the rows before importing.</p>
             <Button variant="secondary" style={{ marginTop: 20 }} onClick={requestSignIn ?? (() => setImportDialog(true))}>
               <Upload size={15} /> Import CSV
             </Button>
@@ -212,8 +226,9 @@ export default function Settings() {
         <Panel title="Export & backup">
           <div className="panel-body">
             <p>
-              CSV works with spreadsheets. A JSON backup includes your ledger,
-              categories, rules, and saved tax plans. Credentials and attachment files are excluded; download receipts and invoices separately.
+              Export transactions as CSV or back up your ledger, categories,
+              rules, and tax plans as JSON. Download receipts and invoices
+              separately. Backups exclude credentials and attachment files.
             </p>
             <div className="actions" style={{ marginTop: 20 }}>
               <a className="button secondary" {...privateLink("/api/export")}>
@@ -229,9 +244,8 @@ export default function Settings() {
               <summary>Restore a backup</summary>
               <div>
                 <p>
-                  Restore into an empty ledger. Existing categories will be
-                  replaced with the backup. Bank credentials and MCP access must
-                  be connected again.
+                  Restore into an empty ledger. The backup replaces existing
+                  categories. Reconnect your bank and MCP clients afterward.
                 </p>
                 <Field label="Choose a Phooey JSON backup">
                   <input
@@ -263,7 +277,13 @@ export default function Settings() {
         <AttachmentSettings />
         <DataReset />
         <Panel title="Activity" caption="Import, export and bank sync jobs" className="full">
-          {sync.data?.jobs.length ? (
+          {sync.loading && !sync.data ? (
+            <Loading />
+          ) : sync.error && !sync.data ? (
+            <div className="panel-body">
+              <p>Couldn’t load activity.</p>
+            </div>
+          ) : sync.data?.jobs.length ? (
             <div className="table-scroll">
               <table>
                 <thead>
@@ -315,10 +335,7 @@ export default function Settings() {
             </div>
           ) : (
             <div className="panel-body">
-              <p>
-                No background jobs yet. Your next import or sync will appear
-                here.
-              </p>
+              <p>No activity yet.</p>
             </div>
           )}
         </Panel>

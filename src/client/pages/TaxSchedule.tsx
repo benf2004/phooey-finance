@@ -85,7 +85,7 @@ export function TaxSchedule({
             {p.transactionTag} profit <b>{usd(e.profit)}</b>
           </span>
           <span>
-            Est. tax <b>{usd(e.total)}</b>
+            Estimated tax <b>{usd(e.total)}</b>
           </span>
           {!!(p.withholding + p.stateWithholding) && (
             <span>
@@ -195,8 +195,8 @@ export function TaxSchedule({
         )}
       </div>
       <p className="tax-note">
-        Est. payment shows the change in tax for each period. Open a quarter to
-        see prior unpaid amounts, payments and withholding.
+        Estimated payments show each quarter’s change in tax. Open a quarter
+        to review unpaid amounts, payments, and withholding.
       </p>
     </>
   );

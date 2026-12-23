@@ -160,6 +160,8 @@ try {
         await expect(active).toHaveValue(screens.at(-2)[0]);
         await first.click();
         await expect(active).toHaveValue(screens[0][0]);
+        const planning = page.locator(".planning");
+        const planningHeight = await planning.evaluate((el) => el.offsetHeight);
         const sample = page.locator(".sample:visible");
         for (const [tool, text] of examples[name]) {
           await page
@@ -167,6 +169,11 @@ try {
             .filter({ has: page.locator('input[value="' + tool + '"]') })
             .click();
           await expect(sample).toContainText(text);
+          assert.equal(
+            await planning.evaluate((el) => el.offsetHeight),
+            planningHeight,
+            name + " example panel moves following sections at " + width,
+          );
           await checkWidth(width);
         }
       }

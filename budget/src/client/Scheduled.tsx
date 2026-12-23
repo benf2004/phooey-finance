@@ -578,13 +578,15 @@ export function Scheduled() {
           {edit && !active(data.accounts).length && "Add an account first."}
         </p>
       ) : (
-        <table className="schedule-table">
+        <table className="schedule-table" aria-label="Scheduled payments">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="schedule-due">Due</th>
-              <th>Amount</th>
-              <th>Payment</th>
+              <th scope="col">Item</th>
+              <th scope="col" className="schedule-due">
+                Due
+              </th>
+              <th scope="col">Amount</th>
+              <th scope="col">Payment</th>
             </tr>
           </thead>
           <tbody>
@@ -641,7 +643,9 @@ export function Scheduled() {
                     </div>
                   </td>
                   <td className="schedule-due">
-                    {state ?? calendarDate(date, true)}
+                    {state ?? (
+                      <time dateTime={date}>{calendarDate(date, true)}</time>
+                    )}
                     {pastDue}
                   </td>
                   <td
@@ -700,7 +704,7 @@ export function Scheduled() {
                           open(<Occurrences bill={bill} date={date} />)
                         }
                       >
-                        <History />
+                        <History aria-hidden="true" />
                       </button>
                     </div>
                   </td>

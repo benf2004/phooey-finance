@@ -10,6 +10,8 @@ import {
   useState,
   useEffect,
   useDeferredValue,
+  useId,
+  useRef,
 } from "react";
 import {
   ArrowLeft,
@@ -142,6 +144,8 @@ export function Transactions({
   );
   const [full, expand] = useState(false);
   const [menu, showMenu] = useState(false);
+  const toolsId = useId();
+  const toolsButton = useRef<HTMLButtonElement>(null);
   const change = useCallback(
     (patch: Partial<SheetSettings>) => {
       const next = { ...prefs, ...patch };
@@ -160,7 +164,11 @@ export function Transactions({
   useEffect(() => {
     if (!full) return;
     const exit = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
         expand(false);
     };
     window.addEventListener("keydown", exit);
@@ -380,7 +388,23 @@ export function Transactions({
     ],
   );
   return (
-    <div className={"stack ledger-main" + (full ? " expanded" : "")}>
+    <div
+      className={"stack ledger-main" + (full ? " expanded" : "")}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || !menu) return;
+        if (
+          event.target !== toolsButton.current &&
+          !(
+            event.target instanceof Element &&
+            event.target.closest(".ledger-tools")
+          )
+        )
+          return;
+        event.preventDefault();
+        showMenu(false);
+        toolsButton.current?.focus();
+      }}
+    >
       {(query.budgetScope || backTo) && (
         <div className="row register-scope">
           <button className="quiet" onClick={() => go(backTo ?? "plan")}>
@@ -473,17 +497,24 @@ export function Transactions({
           {full ? <Minimize2 /> : <Maximize2 />}
         </button>
         <button
+          ref={toolsButton}
           className="secondary"
           title="Transaction tools"
           aria-label="Transaction tools"
           aria-expanded={menu}
+          aria-controls={menu ? toolsId : undefined}
           onClick={() => showMenu(!menu)}
         >
           <Ellipsis />
         </button>
       </div>
       {menu && (
-        <div className="row ledger-tools">
+        <div
+          id={toolsId}
+          className="row ledger-tools"
+          role="group"
+          aria-label="Transaction tools"
+        >
           {edit &&
             [
               ["matches", "Review matches"],

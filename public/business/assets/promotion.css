@@ -203,7 +203,7 @@ footer a:hover {
   border-radius: 15px;
 }
 .products a {
-  min-height: 37px;
+  min-height: 44px;
   padding: 0.35rem 0.95rem;
   border-radius: 11px;
   color: var(--secondary);
@@ -522,6 +522,9 @@ footer .signature {
   justify-items: center;
 }
 .trial a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 0.9rem;
 }
 .faq {

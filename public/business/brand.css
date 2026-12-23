@@ -1206,3 +1206,40 @@ body > footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .finance-wordmark, .invoicer-wordmark { font-size: 22px; }
   .finance-wordmark img, .invoicer-wordmark img { width: 85px; }
 }
+
+.reading-page > header > .finance-wordmark,
+.reading-page > header nav a:last-child {
+  min-height: 44px;
+}
+.reading-page main:focus-visible {
+  outline: none;
+}
+.reading-page .intro {
+  padding-block: clamp(1.4rem, 4vw, 2.5rem);
+}
+.reading-page .intro p {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:has(> .reading-page) {
+    color-scheme: dark;
+    --ink: #fff6ef;
+    --muted: #d5c3d0;
+    --paper: #30212e;
+    --line: #493644;
+    --green: #ffbc9c;
+    color: var(--ink);
+    background: #1b161c;
+    scrollbar-color: auto;
+  }
+  .reading-page .finance-wordmark img {
+    filter: brightness(0) invert(1);
+  }
+  .reading-page > header nav a:last-child {
+    color: #382c36;
+  }
+  .reading-page :focus-visible {
+    outline-color: var(--green);
+  }
+}

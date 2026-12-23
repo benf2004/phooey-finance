@@ -14,7 +14,6 @@
   --primary: #2054d3;
   --hover: #153eae;
   --band: #10285e;
-  --band-accent: #bbd5ff;
   --band-copy: #ccdcf7;
   --band-active: #224586;
   --band-active-ink: #edf4ff;
@@ -75,7 +74,7 @@ progress::-moz-progress-bar {
 .planning:has([value="limits"]:checked) .budget-limits,
 .planning:has([value="savings"]:checked) .budget-savings,
 .planning:has([value="scheduled"]:checked) .budget-scheduled {
-  display: grid;
+  visibility: visible;
 }
 .budget-scheduled dd {
   color: #aa3024;

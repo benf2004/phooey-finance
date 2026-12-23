@@ -14,7 +14,6 @@
   --primary: #4b244d;
   --hover: #2e1334;
   --band: #24102f;
-  --band-accent: #ffbca9;
   --band-copy: #e1cfe4;
   --band-active: #513056;
   --band-active-ink: #fff7fe;
@@ -53,7 +52,7 @@
 .planning:has([value="totals"]:checked) .total-sample,
 .planning:has([value="category"]:checked) .category-sample,
 .planning:has([value="split"]:checked) .split-sample {
-  display: grid;
+  visibility: visible;
 }
 
 .rule-preview:has(#cards:checked) .period-table,

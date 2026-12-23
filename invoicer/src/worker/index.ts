@@ -70,7 +70,87 @@ app.post('/auth/logout', async c => {
 });
 app.get('/api/v1/openapi.json', c => c.json(openapi));
 app.get('/api/v1', c => c.redirect('/api/v1/docs'));
-app.get('/api/v1/docs', c => c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Invoicer API</title><style>body{font:16px system-ui;max-width:850px;margin:60px auto;padding:24px;color:#233047;line-height:1.6}pre{background:#f4f6fa;padding:20px;overflow:auto;border-radius:12px}a{color:#5367df}code{font-family:monospace}h2{margin-top:35px}details{margin:16px 0}summary{cursor:pointer;font-weight:600}summary:focus-visible{outline:2px solid currentColor;outline-offset:4px}</style></head><body><h1>Invoicer REST API</h1><p>Your businesses, invoices, and integrations.</p><p><a href="${c.env.APP_PREFIX || ''}/api/v1/openapi.json">Download the OpenAPI 3.1 specification</a> · <a href="${c.env.APP_PREFIX || ''}/">Open dashboard</a></p><h2>Authentication</h2><p>Send <code>Authorization: Bearer YOUR_API_KEY</code>. All data endpoints require this header or an authenticated dashboard session. Cookie mutations also require a same-origin request and <code>X-CSRF-Token</code>.</p><h2>Examples</h2><p>Set <code>INVOICER_URL</code> to your app URL (for example, <code>https://invoicer.phooey.foo</code>) and <code>INVOICER_API_KEY</code> to a read-and-write business key from <strong>API &amp; MCP</strong>. Run these examples locally or on your server; keep keys out of browser code.</p><h2>Generate a PDF without saving</h2><p>Downloads <code>invoice.pdf</code> without creating an invoice or allocating a number.</p>${apiExamplesHtml('render')}<h2>Save an invoice</h2><p>Use <code>POST /api/v1/invoices</code> with the same data. Add <code>"status":"issued"</code> to issue immediately. Business and customer names are required to issue. Defaults come from business settings and the default preset. Use <code>Idempotency-Key</code> to safely retry creation.</p><p>These examples create a draft. Set <code>INVOICER_IDEMPOTENCY_KEY</code> to a unique value for this invoice, such as <code>order-1042-invoice</code>. Reuse it for retries with the same payload; use a new value for each new invoice.</p>${apiExamplesHtml('save')}<h2>Update and lifecycle actions</h2><p>Every saved record has a <code>revision</code>. Include it in updates and invoice actions. Stale requests return 409. Only drafts allow content edits; issued invoices allow payment changes, voiding, archiving and restoration.</p><p><code>POST /invoices/{id}/issue</code>, <code>/duplicate</code>, <code>/payment</code>, <code>/void</code>, <code>/archive</code> and <code>/restore</code> accept a revision. Payment also accepts decimal-string <code>amountPaid</code>.</p><h2>Limits and totals</h2><p>JSON requests: 1 MiB. Logos: PNG/JPEG, 256 KiB, at most 2048 × 2048. Invoices: 200 lines. Monetary inputs and quantities are non-negative decimal strings with up to six decimal places. Totals are returned in currency minor units. Each line rounds half-up, followed by discount, tax on the discounted subtotal, shipping, and amount paid. Overpayment is rejected.</p><h2>Lists and errors</h2><p>Lists accept <code>page</code> and <code>limit</code> (maximum 100). Invoices additionally accept <code>q</code>, <code>status</code>, and <code>archived=true</code>. Errors use <code>{"error":{"code":"…","message":"…","details":[]}}</code>. See the specification for all payloads.</p></body></html>`));
+app.get('/api/v1/docs', c => c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoicer REST API</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: light-dark(#f7f4f6, #1d1820);
+      --surface: light-dark(#fffbfa, #29212b);
+      --ink: light-dark(#332634, #f5ebf2);
+      --muted: light-dark(#6a5867, #c9bbc7);
+      --accent: light-dark(#4b2948, #ffc6af);
+      --line: light-dark(#e0d5dd, #4a3b4c);
+      background: var(--canvas);
+      color: var(--ink);
+      font: 16px/1.6 system-ui, sans-serif;
+    }
+    body {
+      max-inline-size: 76ch;
+      margin: 0 auto;
+      padding: clamp(24px, 6vw, 72px) clamp(16px, 4vw, 38px);
+      overflow-wrap: anywhere;
+    }
+    h1, h2 { line-height: 1.2; text-wrap: balance; letter-spacing: -.025em; }
+    h1 { margin: 0 0 12px; font-size: clamp(29px, 6vw, 44px); }
+    h2 { margin: 32px 0 8px; font-size: 22px; }
+    p { margin: 8px 0 14px; text-wrap: pretty; }
+    nav { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--line); }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    nav a { display: inline-flex; align-items: center; min-block-size: 44px; }
+    details { border-top: 1px solid var(--line); }
+    summary { cursor: pointer; font-weight: 650; padding-block: 10px; }
+    a:focus-visible, summary:focus-visible, pre:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    details p { color: var(--muted); }
+    code { font-family: ui-monospace, monospace; font-size: .875em; }
+    pre {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 14px;
+      line-height: 1.6;
+      margin: 0 0 16px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Invoicer REST API</h1>
+    <nav aria-label="Invoicer links">
+      <a href="${c.env.APP_PREFIX || ''}/api/v1/openapi.json">OpenAPI 3.1 specification</a>
+      <a href="${c.env.APP_PREFIX || ''}/">Open dashboard</a>
+    </nav>
+    <h2>Authentication</h2>
+    <p>Send <code>Authorization: Bearer YOUR_API_KEY</code> or use an authenticated dashboard session. Dashboard changes require a same-origin request and <code>X-CSRF-Token</code>.</p>
+    <h2>Examples</h2>
+    <p>Set <code>INVOICER_URL</code> to your app URL, such as <code>https://invoicer.phooey.foo</code>. Set <code>INVOICER_API_KEY</code> to a read-and-write business key from <strong>API &amp; MCP</strong>. Run these examples locally or on your server. Keep keys out of browser code.</p>
+    <h2>Generate a PDF</h2>
+    <p>Downloads <code>invoice.pdf</code> without creating an invoice or assigning a number.</p>
+    ${apiExamplesHtml('render')}
+    <h2>Save an invoice</h2>
+    <p>Send the same data to <code>POST /api/v1/invoices</code> to save a draft. Add <code>"status":"issued"</code> to issue immediately. Issuing requires a business name and a customer name. Defaults come from business settings and the default preset.</p>
+    <p>Set a unique <code>INVOICER_IDEMPOTENCY_KEY</code> for each invoice. If you retry, keep the key and payload the same. The example sends the key in the <code>Idempotency-Key</code> header.</p>
+    ${apiExamplesHtml('save')}
+    <h2>Update an invoice</h2>
+    <p>Include the record’s <code>revision</code> in updates and invoice actions. A stale revision returns 409. Edit invoice details while the invoice is a draft. Issued invoices allow payments, voiding, archiving and restoration.</p>
+    <p><code>POST /invoices/{id}/issue</code>, <code>/duplicate</code>, <code>/payment</code>, <code>/void</code>, <code>/archive</code> and <code>/restore</code> accept a revision. Payment also accepts a decimal string for <code>amountPaid</code>.</p>
+    <h2>Limits and totals</h2>
+    <p>JSON requests: 1 MiB. Logos: PNG/JPEG, 256 KiB, at most 2048 × 2048. Invoices: 200 lines. Monetary inputs and quantities are non-negative decimal strings with up to six decimal places.</p>
+    <p>Totals use currency minor units. Each line rounds half-up, followed by discount, tax on the discounted subtotal, shipping, and amount paid. Overpayment is rejected.</p>
+    <h2>Lists and errors</h2>
+    <p>Lists accept <code>page</code> and <code>limit</code> (maximum 100). Invoices also accept <code>q</code>, <code>status</code>, and <code>archived=true</code>.</p>
+    <p>Errors use <code>{"error":{"code":"…","message":"…","details":[]}}</code>. See the OpenAPI specification for all payloads.</p>
+  </main>
+</body>
+</html>`));
 app.use('/api/v1/*', authenticate);
 app.use('/api/v1/*', async (c, next) => {
   const businessId = c.get('businessId');

@@ -23,12 +23,12 @@ export type SyncJob = {
 
 export function BankSyncQueue({
   jobs,
-  loading,
+  loading = false,
   busy,
   onRetry,
 }: {
   jobs: SyncJob[];
-  loading: boolean;
+  loading?: boolean;
   busy: boolean;
   onRetry: (id: string) => void;
 }) {
@@ -38,16 +38,14 @@ export function BankSyncQueue({
       title="Bank sync queue"
       caption={
         active
-          ? "Updates automatically. You can leave this page while syncing continues."
+          ? "You can leave this page while syncing continues."
           : undefined
       }
     >
       <div className="panel-body bank-sync-queue" aria-live="polite">
         {!jobs.length && (
           <p className="muted">
-            {loading
-              ? "Loading sync jobs…"
-              : "No bank syncs yet. Your imports will appear here."}
+            {loading ? "Loading sync jobs…" : "No bank syncs yet."}
           </p>
         )}
         {jobs.map((job) => {

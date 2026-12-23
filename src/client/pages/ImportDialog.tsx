@@ -1,6 +1,6 @@
 import { defaults } from "../../shared/payees";
 import { AccountPicker } from "../FinancePicker";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload, ArrowRight } from "lucide-react";
 import { useWorkspace } from "../context";
 import { post } from "../api";
@@ -38,13 +38,23 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     [skip, setSkip] = useState<Set<number>>(new Set()),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const previewSummary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (preview) previewSummary.current?.focus();
+  }, [preview]);
   const payload = { name, account_id: account, text, mapping };
+  const importCount = preview ? preview.length - skip.size : 0;
   return (
-    <Modal title="Import transactions" onClose={onClose} wide>
-      <div className="form-stack">
+    <Modal
+      title="Import transactions"
+      onClose={onClose}
+      wide
+      className="csv-import-dialog"
+    >
+      <div className="form-stack csv-import-fields">
         <Field
           label="CSV file"
-          hint="Up to 5,000 rows. Include a header row; amounts use two decimal places."
+          hint="Include headers and up to 5,000 rows. Amounts use two decimal places."
         >
           <input
             type="file"
@@ -81,8 +91,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           >
             Download template
           </a>{" "}
-          · Replace the sample rows. Use YYYY-MM-DD dates, negative expenses,
-          and positive income.
+          · Use YYYY-MM-DD dates, negative expenses, and positive income.
         </small>
         <Field label="Import into account">
           <AccountPicker
@@ -122,9 +131,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <details>
-              <summary>
-                Optional columns · tags, merchant, notes, category, type, status
-              </summary>
+              <summary>Optional columns</summary>
               <div className="form-stack">
                 {optionalCSVColumns.map(({ key, label, hint }) => (
                   <Field key={key} label={`${label} column`} hint={hint}>
@@ -151,8 +158,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   </Field>
                 ))}
                 <small>
-                  Account and currency come from the selected account. Splits,
-                  attachments, and transaction IDs are not imported.
+                  The selected account sets the currency. The import skips
+                  splits, attachments, and transaction IDs.
                 </small>
               </div>
             </details>
@@ -189,13 +196,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         )}
         {preview && (
           <>
-            <div className="notice">
+            <div className="notice" ref={previewSummary} tabIndex={-1}>
               {preview.length} rows ·{" "}
               {preview.filter((r) => r.duplicate).length} possible duplicates ·{" "}
-              {preview.filter((r) => r.error).length} invalid rows. Possible
-              duplicates are marked for review. Select the rows you want to
-              skip. Rules apply first. Saved payees can fill missing categories
-              and tags.
+              {preview.filter((r) => r.error).length} invalid. Select rows to
+              skip. Rules run before payee defaults.
             </div>
             <div className="import-preview">
               <table>
@@ -286,74 +291,72 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
+      </div>
+      <div className="form-footer">
         <ErrorNotice error={error} />
-        <div className="form-footer">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          {!preview ? (
-            <Button
-              disabled={!text || !account}
-              busy={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError(null);
-                try {
-                  const result = await post<{ rows: ImportRow[] }>(
-                    "/import/preview",
-                    payload,
-                  );
-                  setPreview(result.rows);
-                  setSkip(
-                    new Set(
-                      result.rows.filter((r) => r.error).map((r) => r.row),
-                    ),
-                  );
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Preview import <ArrowRight size={16} />
-            </Button>
-          ) : (
-            <Button
-              busy={busy}
-              disabled={
-                preview.every((r) => skip.has(r.row)) ||
-                preview.some((r) => r.error && !skip.has(r.row))
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        {!preview ? (
+          <Button
+            disabled={!text || !account}
+            busy={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                const result = await post<{ rows: ImportRow[] }>(
+                  "/import/preview",
+                  payload,
+                );
+                setPreview(result.rows);
+                setSkip(
+                  new Set(result.rows.filter((r) => r.error).map((r) => r.row)),
+                );
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
               }
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  const result = await post<{
-                    alreadyImported?: boolean;
-                    resumed?: boolean;
-                  }>("/import", { data: payload, skipRows: [...skip] });
-                  notify(
-                    result.resumed
-                      ? "Import resumed"
-                      : result.alreadyImported
-                        ? "Import already submitted"
-                        : "Import queued",
-                  );
-                  refresh();
-                  onClose();
-                  navigate("/settings");
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Upload size={16} />
-              Import {preview.length - skip.size} transactions
-            </Button>
-          )}
-        </div>
+            }}
+          >
+            Preview import <ArrowRight size={16} />
+          </Button>
+        ) : (
+          <Button
+            busy={busy}
+            disabled={
+              preview.every((r) => skip.has(r.row)) ||
+              preview.some((r) => r.error && !skip.has(r.row))
+            }
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const result = await post<{
+                  alreadyImported?: boolean;
+                  resumed?: boolean;
+                }>("/import", { data: payload, skipRows: [...skip] });
+                notify(
+                  result.resumed
+                    ? "Import resumed"
+                    : result.alreadyImported
+                      ? "Import already submitted"
+                      : "Import queued",
+                );
+                refresh();
+                onClose();
+                navigate("/settings");
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Upload size={16} />
+            Import {importCount} {importCount === 1 ? "transaction" : "transactions"}
+          </Button>
+        )}
       </div>
     </Modal>
   );

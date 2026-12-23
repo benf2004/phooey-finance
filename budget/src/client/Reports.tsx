@@ -980,7 +980,10 @@ function Forecast({
       />
       <section>
         <div className="heading">
-          <h2>Projected cash through {calendarDate(last.date, true)}</h2>
+          <h2>
+            Projected cash through{" "}
+            <time dateTime={last.date}>{calendarDate(last.date, true)}</time>
+          </h2>
           <select
             aria-label="Forecast length"
             value={horizon}

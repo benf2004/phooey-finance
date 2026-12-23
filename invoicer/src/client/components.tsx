@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { X, FileText } from "lucide-react";
 import { emptyParty, type Party } from "../shared/model";
 import { api, assetPath } from "./api";
@@ -115,10 +115,16 @@ export function Modal({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    el?.showModal();
-    return () => el?.close();
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const opener = document.activeElement;
+    el.showModal();
+    return () => {
+      el.close();
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
   }, []);
   return (
     <dialog

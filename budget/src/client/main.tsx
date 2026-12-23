@@ -155,12 +155,21 @@ function Frame({
     return () => window.removeEventListener("focus", check);
   }, [demo, page, refresh]);
   const [menu, setMenu] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!menu) return;
     const dismiss = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      ) {
         setMenu(false);
-        document.querySelector<HTMLElement>(".mobile-menu")?.focus();
+        requestAnimationFrame(() =>
+          (menuTrigger.current ?? mobileMenuButton.current)?.focus(),
+        );
       }
     };
     document.addEventListener("keydown", dismiss);
@@ -217,6 +226,10 @@ function Frame({
       );
     }
     setFilter(query);
+    if (menu)
+      requestAnimationFrame(() =>
+        pageHeading.current?.focus({ preventScroll: true }),
+      );
     setMenu(false);
     close();
     change((demo ? "#demo/" : "#") + target);
@@ -391,11 +404,15 @@ function Frame({
             </button>
           </div>
           <button
+            ref={mobileMenuButton}
             className="mobile-menu"
             aria-expanded={menu}
             aria-controls="navigation"
             aria-label="Menu"
-            onClick={() => setMenu(!menu)}
+            onClick={(event) => {
+              menuTrigger.current = event.currentTarget;
+              setMenu(!menu);
+            }}
           >
             {menu ? <X /> : <Menu />}
           </button>
@@ -423,7 +440,9 @@ function Frame({
           aria-label={demo ? "Sample budget" : undefined}
         >
           <header className="page-title">
-            <h1>{title}</h1>
+            <h1 ref={pageHeading} tabIndex={-1}>
+              {title}
+            </h1>
             {showPeriod && (
               <div className="period">
                 <button
@@ -599,11 +618,14 @@ function Frame({
             ))}
           <button
             aria-label="More pages"
-            onClick={() => {
+            aria-controls="navigation"
+            aria-expanded={menu}
+            onClick={(event) => {
+              menuTrigger.current = event.currentTarget;
               setMenu(true);
               window.scrollTo(0, 0);
               requestAnimationFrame(() =>
-                document.querySelector<HTMLElement>(".mobile-menu")?.focus(),
+                mobileMenuButton.current?.focus({ preventScroll: true }),
               );
             }}
           >

@@ -37,7 +37,7 @@ import type { PageProps } from "./pages";
 
 const pageSize = 20;
 const filters = [
-  ["all", "All invoices"],
+  ["all", "All"],
   ["draft", "Drafts"],
   ["issued", "Issued"],
   ["paid", "Paid"],
@@ -313,10 +313,15 @@ export function Invoices({
         </div>
       )}
       <div className="list-toolbar">
-        <div className="tabs" role="group" aria-label="Filter by status">
+        <div
+          className="tabs status-filters"
+          role="group"
+          aria-label="Filter by status"
+        >
           {filters.map(([key, name]) => (
             <button
               key={key}
+              aria-label={key === "all" ? "All invoices" : undefined}
               aria-pressed={status === key}
               onClick={() => filter({ status: key })}
             >
@@ -330,7 +335,7 @@ export function Invoices({
             <input
               type="search"
               aria-label="Search invoices"
-              placeholder="Customer or number"
+              placeholder="Customer or invoice #"
               maxLength={100}
               value={search}
               onChange={(e) => filter({ search: e.target.value })}
@@ -369,7 +374,9 @@ export function Invoices({
               title={filtered ? "No matching invoices" : "No invoices yet"}
               description={
                 filtered
-                  ? "Try a different status, customer or invoice number."
+                  ? archived
+                    ? "Try a different search or check active invoices."
+                    : "Try a different status, customer or invoice number."
                   : "Add your first customer and line items to create an invoice."
               }
             >

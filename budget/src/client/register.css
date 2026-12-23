@@ -311,6 +311,14 @@
   .transaction-list .payee {
     width: auto;
   }
+  .transaction-list .cell-content > span.payee-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .transaction-list .cell-content {
     gap: 4px;
   }

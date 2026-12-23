@@ -93,7 +93,6 @@ main > section {
 .auth,
 .launch,
 .action,
-.eyebrow,
 .explore,
 .symbol,
 .gallery label,
@@ -115,7 +114,7 @@ main > section {
   line-height: 1.25;
 }
 .mast .action {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.55rem 1rem;
 }
 .action.primary {
@@ -142,31 +141,15 @@ main > section {
   border-color: var(--accent);
   color: var(--accent);
 }
-.eyebrow {
-  justify-content: flex-start;
-  gap: 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 740;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-}
-.eyebrow .icon {
-  width: 18px;
-  height: 18px;
-}
 .intro {
   width: 100%;
   position: relative;
   isolation: isolate;
   overflow: clip;
   text-align: center;
-  padding: clamp(3.25rem, 5.6cqw, 5.5rem) 4% clamp(2.25rem, 4cqw, 3.5rem);
+  padding: clamp(2.25rem, 5cqw, 5rem) 4% clamp(1.6rem, 3.4cqw, 3rem);
   border-top: 1px solid var(--rule);
   background: linear-gradient(180deg, var(--wash), var(--canvas));
-}
-.intro .eyebrow {
-  justify-content: center;
 }
 .intro h1 {
   font-size: clamp(2rem, 5.25cqw, 4.65rem);
@@ -174,7 +157,7 @@ main > section {
   line-height: 1.025;
   font-weight: 680;
   letter-spacing: -0.064em;
-  margin: 1.05rem 0 1.25rem;
+  margin: 0 0 1.15rem;
 }
 .intro h1 span {
   display: block;
@@ -361,7 +344,7 @@ input:focus-visible + label,
   gap: 0.38rem;
   text-decoration: none;
   font-size: 0.95rem;
-  min-height: 38px;
+  min-height: 44px;
 }
 .explore:hover {
   text-decoration: underline;
@@ -384,16 +367,10 @@ input:focus-visible + label,
   border-radius: var(--corner);
   margin-top: clamp(3rem, 5cqw, 5rem);
 }
-.planning .eyebrow {
-  color: var(--band-accent);
-}
 h2 {
   font-size: clamp(1.83rem, 3.25cqw, 2.65rem);
   line-height: 1.1;
   font-weight: 660;
-}
-.eyebrow + h2 {
-  margin-top: 0.95rem;
 }
 .tool-list {
   margin-top: 1.6rem;
@@ -406,7 +383,7 @@ h2 {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 0.85rem;
-  padding: 0.88rem 1rem;
+  padding: 0.72rem 0.9rem;
   font-size: 0.96rem;
   color: var(--band-copy);
   line-height: 1.5;
@@ -436,16 +413,24 @@ h2 {
   opacity: 0.35;
 }
 .samples {
+  display: grid;
   min-width: 0;
 }
 .sample {
-  display: none;
+  /* Keep the following section anchored while the selected example changes. */
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  visibility: hidden;
   background: white;
   color: #172639;
   border-radius: 16px;
   padding: clamp(1.2rem, 3cqw, 2.2rem);
   color-scheme: light;
   --accent: var(--paper-link);
+}
+.sample > .explore {
+  margin-block-start: auto;
 }
 .sample-head {
   display: flex;
@@ -500,7 +485,7 @@ h2 {
 .automation {
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
 }
-.automation-copy > p:not(.eyebrow) {
+.automation-copy > p {
   margin: 1.15rem 0;
   color: var(--secondary);
   font-size: 1.06rem;
@@ -697,7 +682,6 @@ h2 {
   }
   .mast .action {
     padding: 0.5rem 0.74rem;
-    min-height: 38px;
   }
   .mast-links {
     justify-content: space-between;
@@ -707,11 +691,11 @@ h2 {
     gap: 2px;
   }
   .intro {
-    padding-block: 2.5rem 1.75rem;
+    padding-block: 2.05rem 1.45rem;
   }
   .intro h1 {
     font-size: clamp(1.93rem, 9.3vw, 3.25rem);
-    margin: 0.9rem 0;
+    margin-bottom: 0.85rem;
   }
   .intro-copy {
     font-size: 0.97rem;
@@ -727,17 +711,14 @@ h2 {
     gap: 0.35rem;
     padding: 0.7rem 0.86rem;
   }
-  .eyebrow {
-    font-size: 0.68rem;
-  }
   .gallery {
     gap: 0.15rem;
     justify-content: space-between;
   }
   .gallery label {
-    padding: 0.55rem 0.18rem;
-    flex: auto;
-    font-size: clamp(0.67rem, 2.95vw, 0.82rem);
+    padding: 0.55rem 0.22rem;
+    flex: 1 1 auto;
+    font-size: clamp(0.75rem, 3.2vw, 0.82rem);
     min-width: auto;
   }
   .gallery label .icon {
@@ -826,8 +807,7 @@ h2 {
     font-size: 0.76rem;
   }
   .gallery label {
-    font-size: 0.625rem;
-    padding-inline: 0.11rem;
+    padding-inline: 0.12rem;
   }
   .intro h1 {
     font-size: 9vw;
@@ -835,9 +815,6 @@ h2 {
   .launch .action {
     font-size: 0.8rem;
     padding-inline: 0.6rem;
-  }
-  .sample-head small {
-    display: none;
   }
   .purchase .symbol {
     width: 30px;

@@ -18,8 +18,7 @@ export function ThemeSettings() {
           </select>
         </Field>
         <p className="inline-note">
-          Applies immediately and is remembered on this browser. You can also
-          switch themes from the top bar.
+          Your choice is saved in this browser.
         </p>
       </div>
     </Panel>

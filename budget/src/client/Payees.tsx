@@ -891,7 +891,7 @@ function RuleList({ query, status }: { query: string; status: string }) {
           New transactions use the first active match.{" "}
           {edit &&
             (reorder
-              ? "Drag or use the arrows to change priority."
+              ? "Drag or use the arrows to reorder."
               : "Clear filters to reorder.")}
         </small>
         <HistoryControls />

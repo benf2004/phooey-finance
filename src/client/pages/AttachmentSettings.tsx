@@ -48,7 +48,7 @@ export function AttachmentSettings() {
       >
         <Field
           label="Image compression"
-          hint="Applies to future uploads. Existing attachments stay unchanged."
+          hint="Applies to future uploads."
         >
           <select
             disabled={loading || busy}
@@ -70,13 +70,12 @@ export function AttachmentSettings() {
         <p className="inline-note">
           {settings.preset === "original"
             ? "Keep supported images unchanged, up to 20 MB each."
-            : `Resize photos to at most ${preset.maxDimension.toLocaleString()} pixels on the longest edge, at ${Math.round(preset.quality * 100)}% JPEG quality. Keep the original if it is smaller.`}{" "}
+            : `Limit the longest edge to ${preset.maxDimension.toLocaleString()} pixels at ${Math.round(preset.quality * 100)}% JPEG quality. Keep smaller originals.`}{" "}
           Review small text after uploading.
         </p>
         <p className="inline-note">
-          PDFs stay unchanged to preserve every page. Up to 20 files per
-          transaction, 20 MB per stored file. JSON backups do not include
-          attachment files; download important receipts separately.
+          PDFs stay unchanged. Each transaction supports up to 20 attachments,
+          with a 20 MB limit per stored file.
         </p>
         <ErrorNotice error={error} />
         {saved && <p role="status">Image compression saved.</p>}

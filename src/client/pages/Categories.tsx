@@ -14,7 +14,7 @@ import {
   Field,
   Modal,
   ErrorNotice,
-  Empty,
+  Loading,
   MoneyInput,
   useAsync,
 } from "../ui";
@@ -79,6 +79,7 @@ export default function Categories() {
       <div className="tabs">
         <button
           className={tab === "categories" ? "active" : ""}
+          aria-pressed={tab === "categories"}
           onClick={() => setTab("categories")}
         >
           <Shapes size={16} /> Categories{" "}
@@ -86,6 +87,7 @@ export default function Categories() {
         </button>
         <button
           className={tab === "rules" ? "active" : ""}
+          aria-pressed={tab === "rules"}
           onClick={() => setTab("rules")}
         >
           <Workflow size={16} /> Categorization rules{" "}
@@ -107,13 +109,12 @@ export default function Categories() {
                 <th>Category</th>
                 <th>Type</th>
                 <th>Tax treatment</th>
-                <th />
               </tr>
             </thead>
             <tbody>
               {!categories.length && (
                 <tr>
-                  <td colSpan={4} className="muted">
+                  <td colSpan={3} className="muted">
                     No categories. Add one to get started.
                   </td>
                 </tr>
@@ -123,10 +124,12 @@ export default function Categories() {
                   <td>
                     <button
                       className="category-edit"
+                      aria-label={"Edit " + c.name}
                       onClick={() => setEdit(c)}
                     >
                       <CategorySymbol {...c} />
-                      {c.name}
+                      <span>{c.name}</span>
+                      <Pencil size={13} aria-hidden="true" />
                     </button>
                   </td>
                   <td>
@@ -135,15 +138,6 @@ export default function Categories() {
                     </span>
                   </td>
                   <td>{formatEnumLabel(c.tax_treatment)}</td>
-                  <td className="align-right">
-                    <button
-                      className="icon-button"
-                      aria-label={"Edit " + c.name}
-                      onClick={() => setEdit(c)}
-                    >
-                      <Pencil size={15} />
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -216,17 +210,10 @@ export default function Categories() {
                 </tbody>
               </table>
             </div>
-          ) : (
-            <Empty
-              title="No rules"
-              detail="Add a rule to categorize matching transactions."
-              action={
-                <Button onClick={() => setRule(null)}>
-                  <Workflow size={16} />
-                  Create your first rule
-                </Button>
-              }
-            />
+          ) : rules.loading ? (
+            <Loading />
+          ) : !rules.error && (
+            <p className="panel-body muted">No categorization rules yet.</p>
           )}
         </Panel>
       )}

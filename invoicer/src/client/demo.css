@@ -42,13 +42,7 @@
   padding: 8px 10px;
 }
 .demo-note {
-  padding: 12px;
-}
-.demo-note p {
-  line-height: 1.5;
-}
-.demo-note p + p {
-  margin-top: 12px;
+  padding-inline: 6px;
 }
 .demo-buttons .pdf-label {
   margin-left: -4px;
@@ -104,6 +98,8 @@
     font-size: 20px;
   }
   .demo-buttons {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
     gap: 5px;
   }
   .demo-buttons button {
@@ -112,7 +108,8 @@
     padding-inline: 9px;
   }
   .demo-buttons .text-button {
-    padding-left: 2px;
+    padding-inline: 6px;
+    min-width: 44px;
     margin: 0;
   }
   .demo-buttons .pdf-label {
@@ -132,4 +129,7 @@
   .demo-buttons button svg {
     display: none;
   }
+}
+.editor-layout.is-preview {
+  grid-template-columns: minmax(0, 1fr);
 }

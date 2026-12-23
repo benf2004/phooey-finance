@@ -32,6 +32,8 @@ export function InvoicePicker({
 }: PickerProps & { choices: Choice[] }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -58,8 +60,63 @@ export function InvoicePicker({
   }
   useLayoutEffect(() => {
     if (!open) return;
-    const node = list.current?.children[index];
-    node?.scrollIntoView({ block: "nearest" });
+    const button = trigger.current!;
+    const popup = menu.current!;
+    const options = list.current!;
+    const viewport = window.visualViewport;
+
+    function positionMenu() {
+      const anchor = button.getBoundingClientRect();
+      const dialog = button.closest("dialog")?.getBoundingClientRect();
+      const app = button.closest(".invoice-app");
+      const nav = app?.querySelector(".mobile-tabs")?.getBoundingClientRect();
+      const toolbar = app
+        ?.querySelector(".editor-bar, .settings-heading")
+        ?.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? innerHeight);
+      const top = Math.max(
+        viewportTop,
+        dialog?.top ??
+          (toolbar && toolbar.top < anchor.top ? toolbar.bottom : 0),
+      );
+      const bottom = Math.min(
+        viewportBottom,
+        dialog?.bottom ?? (nav?.height ? nav.top : viewportBottom),
+      );
+      const above = anchor.top - top;
+      const below = bottom - anchor.bottom;
+      const popupChrome = popup.offsetHeight - options.offsetHeight + 5;
+      const requiredSpace = popupChrome + Math.min(240, options.scrollHeight);
+      const openAbove = below < requiredSpace && above > below;
+      const optionSpace = (openAbove ? above : below) - popupChrome;
+      popup.dataset.placement = openAbove ? "above" : "below";
+      popup.style.setProperty(
+        "--picker-space",
+        `${Math.max(44, optionSpace)}px`,
+      );
+    }
+
+    positionMenu();
+    searchInput.current?.focus({ preventScroll: true });
+    viewport?.addEventListener("resize", positionMenu);
+    viewport?.addEventListener("scroll", positionMenu);
+    return () => {
+      viewport?.removeEventListener("resize", positionMenu);
+      viewport?.removeEventListener("scroll", positionMenu);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    const container = list.current;
+    const option = container?.children[index];
+    if (!container || !option) return;
+    const viewport = container.getBoundingClientRect();
+    const bounds = option.getBoundingClientRect();
+    if (bounds.top < viewport.top)
+      container.scrollTop += bounds.top - viewport.top;
+    if (bounds.bottom > viewport.bottom)
+      container.scrollTop += bounds.bottom - viewport.bottom;
   }, [open, index, search]);
 
   return (
@@ -92,11 +149,11 @@ export function InvoicePicker({
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (
-        <div className="picker-menu">
+        <div className="picker-menu" ref={menu}>
           <div className="picker-search">
             <Search size={16} aria-hidden="true" />
             <input
-              autoFocus
+              ref={searchInput}
               role="combobox"
               autoComplete="off"
               aria-autocomplete="list"

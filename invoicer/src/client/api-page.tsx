@@ -175,10 +175,9 @@ export function ApiPage({
         aria-labelledby="tab-keys"
         hidden={tab !== "keys"}
       >
-        <h2>Access to {business}</h2>
+        <h2>Keys for {business}</h2>
         <p>
-          Each key works only with this business. Use one per connection so you
-          can revoke access separately.
+          Create a key for each connection so you can revoke access separately.
         </p>
         {revealed && (
           <div className="key-reveal" role="status">
@@ -211,7 +210,7 @@ export function ApiPage({
         ) : !keys ? (
           <p role="status">Loading keys…</p>
         ) : !keys.length ? (
-          <p className="empty-keys">No active keys for this business.</p>
+          <p className="empty-keys">No active keys.</p>
         ) : (
           <ul className="key-list">
             {keys.map((key) => (
@@ -244,10 +243,7 @@ export function ApiPage({
         hidden={tab !== "setup"}
       >
         <h2>Connect an AI assistant</h2>
-        <p>
-          In your assistant’s MCP settings, add a remote server with this
-          address.
-        </p>
+        <p>Add this remote server in your assistant’s MCP settings.</p>
         <div className="mcp-endpoint">
           <code>{endpoint}</code>
           <button
@@ -258,14 +254,13 @@ export function ApiPage({
           </button>
         </div>
         <p>
-          Choose Bearer authentication and paste a key for {business} in the
-          token field. If your assistant asks for a header, use{" "}
+          Select Bearer authentication and paste a key for {business}. If a
+          header is required, use{" "}
           <code>Authorization: Bearer YOUR_API_KEY</code>.
         </p>
         <p>
-          Read-only access lets the assistant look up invoices and customers.
-          Choose read and write only if it should also prepare drafts, update
-          customers or record payments.
+          A read-only key lets the assistant look up invoices and customers. A
+          read-and-write key also allows draft, customer and payment changes.
         </p>
       </section>
       <section
@@ -305,18 +300,17 @@ export function ApiPage({
           </div>
         </div>
         <p>
-          Set <code>INVOICER_URL</code> to <code>{url}</code> and{" "}
-          <code>INVOICER_API_KEY</code> to a read-and-write key in your local or
-          server environment. Keep the key out of browser code.
+          In your local or server environment, set <code>INVOICER_URL</code> to{" "}
+          <code>{url}</code> and <code>INVOICER_API_KEY</code> to a
+          read-and-write key. Keep the key out of browser code.
         </p>
         <p>
           {action === "render" ? (
             "Downloads invoice.pdf without creating a record."
           ) : (
             <>
-              Set <code>INVOICER_IDEMPOTENCY_KEY</code> to a unique value for
-              this draft. To retry safely, send the same value and the same
-              invoice data. Use a new value for the next invoice.
+              Set a unique <code>INVOICER_IDEMPOTENCY_KEY</code> for each draft.
+              If you retry, reuse the key and invoice data.
             </>
           )}
         </p>

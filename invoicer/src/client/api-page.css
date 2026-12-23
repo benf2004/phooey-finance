@@ -68,16 +68,27 @@
   margin-bottom: 0;
 }
 @media (max-width: 580px) {
-  .api-tabs button {
-    flex-direction: column;
-    gap: 4px;
-    line-height: 1.25;
+  .page-heading.api-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+    margin-bottom: 10px;
+  }
+  .tabs.api-tabs button {
+    min-height: 44px;
+    padding-inline: 4px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+  .api-tabs button svg {
+    display: none;
   }
   .api-heading .text-button {
-    order: 3;
-    flex-basis: 100%;
     justify-content: start;
+    grid-row: 2;
+  }
+  .api-heading > .button {
+    grid-area: 1 / 2;
   }
   .api-panel .tabs button {
     padding-inline: 7px;

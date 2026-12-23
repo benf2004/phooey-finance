@@ -166,6 +166,9 @@
   .settings-layout .tools-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .settings-layout .tools-tabs button {
+    min-height: 44px;
+  }
   .settings-layout .pref-line:is(.member, .access-role) {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
@@ -241,10 +244,6 @@
   font-size: 13px;
   color: var(--muted);
 }
-.template-downloads small {
-  display: block;
-  margin-top: 6px;
-}
 @container (max-width:560px) {
   .settings-layout .device-settings .pref-line {
     grid-template-columns: 1fr;
@@ -264,41 +263,8 @@
   padding: 11px;
   border-radius: 14px;
 }
-.settings-layout .preferences .settings-shortcuts {
-  padding-block: 5px;
-}
-.settings-shortcuts button {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 11px 12px;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  border-radius: 10px;
-}
-.settings-shortcuts button:hover,
 .account-settings .products a:hover {
   background: color-mix(in srgb, var(--blue) 7%, transparent);
-}
-.settings-shortcuts small {
-  display: block;
-  margin-top: 3px;
-  font-weight: 450;
-  font-size: 12px;
-  color: var(--muted);
-}
-.settings-shortcuts svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.settings-shortcuts svg:last-child {
-  margin-left: auto;
-  color: var(--muted);
 }
 .account-settings .products {
   display: flex;

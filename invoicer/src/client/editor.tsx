@@ -34,7 +34,7 @@ import {
   Clock3,
   LoaderCircle,
   FileText,
-  Building2,
+  SlidersHorizontal,
   ArrowUpRight,
 } from "lucide-react";
 import { api, allPages, body, businessHeaders, assetPath } from "./api";
@@ -83,14 +83,12 @@ export function Editor({
   navigate,
   onDirtyChange,
   onDraftCreated,
-  businessName,
   notify,
 }: {
   id?: string;
   navigate: (path: string) => void;
   onDirtyChange: (dirty: boolean) => void;
   onDraftCreated: (path: string) => void;
-  businessName: string;
   notify: (m: string, error?: boolean) => void;
 }) {
   const [doc, setDoc] = useState<InvoiceDocument>(() => newDocument());
@@ -107,6 +105,7 @@ export function Editor({
   const [payment, setPayment] = useState(false);
   const [paidValue, setPaidValue] = useState("");
   const [confirmIssue, setConfirmIssue] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [presetId, setPresetId] = useState("");
   const mounted = useRef(false);
   const [writer] = useState(
@@ -374,6 +373,28 @@ export function Editor({
         </Empty>
       </div>
     );
+  const invoiceOptions = (
+    <InvoiceOptions
+      doc={doc}
+      update={update}
+      disabled={!editable || busy || uploading || (confirmIssue && saving)}
+      onCustomize={() => setPresetId("")}
+      preset={
+        <Field label="Branding preset">
+          <PresetPicker
+            label="Branding preset"
+            value={presetId}
+            presets={presets}
+            onChange={(id) => {
+              setPresetId(id);
+              const p = presets.find((p) => p.id === id);
+              if (p) update("branding", p.branding);
+            }}
+          />
+        </Field>
+      }
+    />
+  );
   return (
     <>
       <div className="editor-heading">
@@ -389,10 +410,13 @@ export function Editor({
       </div>
       <div className="editor-bar">
         <div className="editor-meta">
-          <span className="editor-owner">
-            <Building2 size={16} />
-            {businessName}
-          </span>
+          <button
+            className="text-button editor-options-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setShowOptions(true)}
+          >
+            <SlidersHorizontal size={15} /> Invoice options
+          </button>
           {editable && (
             <span className="save-state" role="status">
               {uploading ? (
@@ -436,7 +460,7 @@ export function Editor({
             {preview ? (
               <>
                 <FileText size={16} />
-                {editable ? "Edit invoice" : "Invoice"}
+                {editable ? "Edit invoice" : "Back to invoice"}
               </>
             ) : (
               <>
@@ -649,40 +673,20 @@ export function Editor({
           </div>
           <div className="panel actions-panel">
             <h2>
-              {saved?.archivedAt
-                ? "Archived invoice"
-                : editable
-                  ? "Issue invoice"
-                  : "Invoice actions"}
+              {saved?.archivedAt ? "Archived invoice" : "Invoice actions"}
             </h2>
             {editable ? (
-              <>
-                <p>
-                  Issuing locks the billing details. You can download the PDF
-                  and send it yourself.
-                </p>
-                <button
-                  className="button primary full"
-                  disabled={
-                    busy ||
-                    uploading ||
-                    !!calculationError ||
-                    saveError?.conflict
-                  }
-                  onClick={() => setConfirmIssue(true)}
-                >
-                  <Check size={16} /> Issue invoice
-                </button>
-              </>
+              <button
+                className="button primary full"
+                disabled={
+                  busy || uploading || !!calculationError || saveError?.conflict
+                }
+                onClick={() => setConfirmIssue(true)}
+              >
+                <Check size={16} /> Issue invoice
+              </button>
             ) : (
               <>
-                <p>
-                  {saved?.archivedAt
-                    ? "Restore it to make it available again."
-                    : saved?.status === "void"
-                      ? "Download the voided invoice or create a new draft from it."
-                      : "Download the invoice, record a payment, or create a new draft from it."}
-                </p>
                 {saved?.archivedAt ? (
                   <button
                     className="button full"
@@ -766,30 +770,14 @@ export function Editor({
               </>
             )}
           </div>
-          <InvoiceOptions
-            doc={doc}
-            update={update}
-            disabled={
-              !editable || busy || uploading || (confirmIssue && saving)
-            }
-            onCustomize={() => setPresetId("")}
-            preset={
-              <Field label="Branding preset">
-                <PresetPicker
-                  label="Branding preset"
-                  value={presetId}
-                  presets={presets}
-                  onChange={(id) => {
-                    setPresetId(id);
-                    const p = presets.find((p) => p.id === id);
-                    if (p) update("branding", p.branding);
-                  }}
-                />
-              </Field>
-            }
-          />
+          {invoiceOptions}
         </aside>
       </div>
+      {showOptions && (
+        <Modal title="Invoice options" onClose={() => setShowOptions(false)}>
+          {invoiceOptions}
+        </Modal>
+      )}
       {confirmIssue && (
         <Modal
           title="Issue this invoice?"

@@ -510,9 +510,8 @@ export function DataTools() {
             <strong>Blank transaction template</strong>
             <p>
               Use negative amounts for expenses and positive amounts for income.
-              Leave Account blank to use the selected account.
+              A blank Account uses the selected account.
             </p>
-            <small>2026-12-09 · Juniper Books · −24.50</small>
           </div>
           <div className="row">
             {(["csv", "xlsx"] as const).map((format) => (
@@ -528,7 +527,7 @@ export function DataTools() {
           </div>
         </div>
         {show && <Imports close={() => toggle(false)} />}
-        <div className="csv-columns">
+        <div className="csv-columns export-filters">
           <label>
             Account
             <AccountPicker
@@ -568,7 +567,7 @@ export function DataTools() {
               onClick={() => exportTransactions(data, rows, format)}
             >
               <Download aria-hidden="true" />
-              {format === "csv" ? "CSV" : "Excel"}
+              {format === "csv" ? "Export CSV" : "Export Excel"}
             </button>
           ))}
         </div>

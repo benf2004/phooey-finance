@@ -100,10 +100,7 @@ export function Customers({ notify }: PageProps) {
   return (
     <>
       <div className="page-heading">
-        <div>
-          <h1>Customers</h1>
-          <p>Choose a saved customer when you write an invoice.</p>
-        </div>
+        <h1>Customers</h1>
         <button className="button primary" onClick={() => edit("new")}>
           <Plus size={16} /> Add customer
         </button>
@@ -111,25 +108,30 @@ export function Customers({ notify }: PageProps) {
       <label className="search-field customer-search">
         <Search size={16} />
         <input
-          placeholder="Find a customer…"
+          type="search"
+          placeholder="Name or email"
           aria-label="Search customers"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </label>
       {loading ? (
-        <div className="loading-state">Loading customers…</div>
+        <div className="loading-state" role="status">
+          Loading customers…
+        </div>
       ) : filtered.length ? (
         <div className="customer-grid">
           {filtered.map((c) => (
             <div className="panel customer-card" key={c.id}>
               <div className="customer-top">
-                <span className="avatar">
+                <span className="avatar" aria-hidden="true">
                   {c.party.name.slice(0, 2).toUpperCase()}
                 </span>
                 <div>
                   <h2>{c.party.name}</h2>
-                  <span className="muted">{c.party.taxId || "Customer"}</span>
+                  {c.party.taxId && (
+                    <span className="muted">{c.party.taxId}</span>
+                  )}
                 </div>
                 <button
                   className="icon-button"
@@ -142,7 +144,7 @@ export function Customers({ notify }: PageProps) {
               {c.party.email && (
                 <p>
                   <Mail size={15} />
-                  {c.party.email}
+                  <span>{c.party.email}</span>
                 </p>
               )}
               {c.party.address && (
@@ -153,6 +155,7 @@ export function Customers({ notify }: PageProps) {
               )}
               <button
                 className="text-button danger"
+                aria-label={`Remove customer ${c.party.name}`}
                 onClick={() => {
                   if (
                     window.confirm(
@@ -170,7 +173,7 @@ export function Customers({ notify }: PageProps) {
                       .catch((e) => notify(e.message, true));
                 }}
               >
-                <Trash2 size={14} /> Remove from directory
+                <Trash2 size={14} /> Remove customer
               </button>
             </div>
           ))}
@@ -179,11 +182,21 @@ export function Customers({ notify }: PageProps) {
         <div className="panel">
           <Empty
             title={search ? "No matching customers" : "No customers yet"}
-            description="Save customer details to reuse on invoices."
+            description={
+              search
+                ? "Try another name or email address."
+                : "Save customer details to reuse on invoices."
+            }
           >
-            <button className="button primary" onClick={() => edit("new")}>
-              <Users size={16} /> Add a customer
-            </button>
+            {search ? (
+              <button className="button" onClick={() => setSearch("")}>
+                Clear search
+              </button>
+            ) : (
+              <button className="button primary" onClick={() => edit("new")}>
+                <Users size={16} /> Add a customer
+              </button>
+            )}
           </Empty>
         </div>
       )}
@@ -273,22 +286,22 @@ export function Presets({ notify }: PageProps) {
   return (
     <>
       <div className="page-heading">
-        <div>
-          <h1>Branding presets</h1>
-          <p>Set the logo and layout for your next invoice.</p>
-        </div>
+        <h1>Branding presets</h1>
         <button className="button primary" onClick={() => edit("new")}>
           <Plus size={16} /> New preset
         </button>
       </div>
       {!record ? (
-        <div className="loading-state">Loading presets…</div>
+        <div className="loading-state" role="status">
+          Loading presets…
+        </div>
       ) : items.length ? (
         <div className="preset-grid">
           {items.map((p) => (
             <div className="panel preset-card" key={p.id}>
               <div
                 className={`preset-preview ${p.branding.template}`}
+                aria-hidden="true"
                 style={
                   {
                     "--invoice-accent": p.branding.accentColor,
@@ -319,11 +332,17 @@ export function Presets({ notify }: PageProps) {
               </div>
               <div className="preset-info">
                 <div>
-                  <h2>{p.name}</h2>
+                  <h2 id={`preset-name-${p.id}`}>{p.name}</h2>
                   <p className="muted">
-                    {p.branding.template} ·{" "}
-                    {p.branding.paper === "a4" ? "A4" : "Letter"} ·{" "}
-                    {p.branding.font}
+                    {p.branding.template === "classic" ? "Classic" : "Modern"} ·{" "}
+                    {p.branding.paper === "a4" ? "A4" : "US Letter"} ·{" "}
+                    {
+                      {
+                        sans: "Noto Sans",
+                        serif: "Noto Serif",
+                        mono: "Noto Mono",
+                      }[p.branding.font]
+                    }
                   </p>
                 </div>
                 <button
@@ -337,6 +356,8 @@ export function Presets({ notify }: PageProps) {
               <div className="preset-actions">
                 <button
                   className={`text-button ${record.settings.defaultPresetId === p.id ? "is-default" : ""}`}
+                  aria-describedby={`preset-name-${p.id}`}
+                  aria-pressed={record.settings.defaultPresetId === p.id}
                   onClick={() => {
                     void api<SettingsRecord>("/settings", {
                       method: "PUT",
@@ -460,7 +481,11 @@ export function SettingsPage({ notify }: PageProps) {
   useEffect(load, []);
   if (loadError) return <ReloadPage error={loadError} retry={load} />;
   if (!record)
-    return <div className="loading-state">Loading business settings…</div>;
+    return (
+      <div className="loading-state" role="status">
+        Loading business settings…
+      </div>
+    );
   const settings = record.settings;
   const update = <K extends keyof typeof settings>(
     k: K,
@@ -485,11 +510,8 @@ export function SettingsPage({ notify }: PageProps) {
   }
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Business settings</h1>
-          <p>These details become the starting point for new invoices.</p>
-        </div>
+      <div className="page-heading settings-heading">
+        <h1>Business settings</h1>
         <button
           className="button primary"
           disabled={busy || uploading}
@@ -505,7 +527,7 @@ export function SettingsPage({ notify }: PageProps) {
             <div className="section-title">
               <Building2 size={20} />
               <div>
-                <h2>Your business</h2>
+                <h2>Business details</h2>
               </div>
             </div>
             <PartyFields
@@ -518,9 +540,7 @@ export function SettingsPage({ notify }: PageProps) {
               <FileText size={20} />
               <div>
                 <h2>Invoice defaults</h2>
-                <p>
-                  New invoices start here. Existing invoices keep their details.
-                </p>
+                <p>Changes apply to new invoices.</p>
               </div>
             </div>
             <div className="form-grid two">

@@ -114,6 +114,10 @@ body {
   border-radius: 9px;
   border: 1px solid transparent;
 }
+.app .settings-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
 .app .tabs .active,
 .app .tag-shelf [aria-pressed="true"] {
   color: var(--green);
@@ -203,6 +207,35 @@ body {
 }
 .app .modal .form-footer {
   flex-wrap: wrap;
+}
+.app .csv-import-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.app .csv-import-dialog > :is(header, .csv-import-fields, .form-footer) {
+  padding-inline: clamp(16px, 3vw, 24px);
+}
+.app .csv-import-dialog > header {
+  min-height: 56px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+}
+.app .csv-import-fields {
+  padding-block: 16px;
+  overflow-y: auto;
+  scroll-padding-block: 12px;
+  overscroll-behavior: contain;
+}
+.app .csv-import-dialog > .form-footer {
+  margin: 0;
+  padding-block: 12px;
+}
+.app .csv-import-dialog .form-footer .error-notice {
+  flex-basis: 100%;
+  margin: 0;
 }
 .app input[type="file"] {
   padding: 14px;
@@ -454,8 +487,8 @@ body {
     padding: 0;
   }
   .app .topbar :is(.search-trigger, .icon-button) {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .app .topbar .preview-info {
     min-height: 34px;
@@ -722,10 +755,16 @@ body {
 .category-edit:hover {
   text-decoration: underline;
 }
+.category-edit > svg {
+  flex: none;
+  color: var(--muted);
+}
 .app .account-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
 }
 .app .account-card {
+  display: flex;
+  flex-direction: column;
   padding: 20px;
   overflow-wrap: anywhere;
 }
@@ -737,6 +776,10 @@ body {
 .app .account-card .account-bottom {
   gap: 6px;
   flex-wrap: wrap;
+  margin-top: auto;
+}
+.app .account-card .account-balance-date {
+  margin-bottom: 12px;
 }
 .app .account-icon .finance-symbol {
   width: 40px;
@@ -1095,16 +1138,24 @@ body {
 }
 
 @media (max-width: 600px) {
-  .app .category-list tr > :last-child:not(:only-child) {
-    display: none;
+  .app .flow-switch button,
+  .app .flow-controls select,
+  .app .flow-legend select {
+    min-height: 44px;
   }
   .app .category-list :is(th, td) {
-    padding-inline: 8px;
+    padding: 8px 6px;
   }
   .app .category-list .category-edit {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px;
     min-height: 44px;
     overflow-wrap: anywhere;
+  }
+  .app .category-list .finance-symbol {
+    width: 26px;
+    height: 26px;
   }
 }
 

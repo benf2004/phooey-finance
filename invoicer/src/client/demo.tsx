@@ -169,7 +169,10 @@ function Demo() {
           </div>
         )}
       </div>
-      <div className="editor-layout" key={resetCount}>
+      <div
+        className={`editor-layout${preview ? " is-preview" : ""}`}
+        key={resetCount}
+      >
         <div className="invoice-workspace">
           {preview && pdf ? (
             <Suspense fallback={<div role="status">Opening preview…</div>}>
@@ -198,20 +201,12 @@ function Demo() {
             />
           )}
         </div>
-        <aside className="editor-aside" aria-label="Invoice controls">
-          {!preview && (
+        {!preview && (
+          <aside className="editor-aside" aria-label="Invoice controls">
             <InvoiceOptions doc={doc} update={update} disabled={disabled} />
-          )}
-          <div className="demo-note">
-            <h3>{preview ? "Ready to download" : "Make it yours"}</h3>
-            <p>
-              {preview
-                ? "Download this exact PDF or go back to change the invoice."
-                : "Click a label to rename it. Choose Branding & format to change the color, fonts or paper size."}
-            </p>
-            <p>Every sample page carries the Demo watermark.</p>
-          </div>
-        </aside>
+            <p className="demo-note">Click an invoice label to rename it.</p>
+          </aside>
+        )}
       </div>
     </>
   );

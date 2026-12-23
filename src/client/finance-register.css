@@ -40,7 +40,9 @@
 .ledger-workspace .filters-panel {
   grid-template-columns: repeat(auto-fit, minmax(min(178px, 100%), 1fr));
 }
-.ledger-workspace .filters-panel .actions {
+.ledger-workspace .filter-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
   flex-wrap: wrap;
 }
 .ledger-workspace .filters-panel :is(input, select) {
@@ -283,7 +285,7 @@
     --row-height: 42px;
   }
   .transactions-table .account,
-  .transactions-table .posted span,
+  .transactions-table .posted time span,
   .transactions-table .open-row {
     display: none;
   }
@@ -295,6 +297,9 @@
   }
   .transactions-table .posted {
     width: 56px;
+  }
+  .transactions-table th.posted button {
+    gap: 3px;
   }
   .transactions-table .amount {
     width: 108px;
@@ -321,6 +326,9 @@
   }
 }
 @container (max-width:555px) {
+  .register-scroll {
+    max-height: max(40vh, calc(100dvh - 426px));
+  }
   .transactions-table .category {
     width: 34px;
   }
@@ -354,32 +362,52 @@
     display: none;
   }
   .ledger-workspace .ledger-pages {
-    justify-content: center;
+    justify-content: flex-end;
   }
   .ledger-workspace .ledger-pages span {
+    margin-right: auto;
+  }
+  .ledger-workspace .ledger-pages:has(button:nth-of-type(6)) span {
     flex-basis: 100%;
     text-align: center;
   }
   .ledger-workspace .ledger-pages button {
-    min-height: 42px;
+    min-height: 44px;
     min-width: 36px;
   }
   .app .ledger-workspace .toolbar :is(.button, .view-switch button) {
-    min-width: 38px;
+    min-width: 44px;
+    min-height: 44px;
     justify-content: center;
+  }
+  .app .ledger-workspace .view-switch {
+    padding: 0;
+  }
+  .ledger-workspace .filters-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:420px) {
+  .transactions-table .payee .pf-avatar {
+    display: none;
+  }
+  .transactions-table .transaction-name .payee-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
   }
 }
 @container (max-width:337px) {
-  .transactions-table .payee .transaction-name > :first-child:not(.payee-text) {
-    display: none;
-  }
   .transactions-table :is(.posted, .amount) {
     font-size: 12px;
   }
 }
 @container (max-width:304px) {
-  .transactions-table .posted {
-    display: none;
+  .transactions-table {
+    min-width: 338px;
   }
 }
 

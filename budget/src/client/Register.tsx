@@ -386,7 +386,7 @@ export const Register = memo(function Register({
                         payeeId={t.payeeId}
                         name={t.payee}
                       />
-                      <span>{name}</span>
+                      <span className="payee-name">{name}</span>
                     </button>
                     <Status t={t} />
                   </div>

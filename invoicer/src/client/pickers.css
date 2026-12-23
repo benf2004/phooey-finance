@@ -73,6 +73,10 @@ select:not([multiple]) {
 .party-heading .picker-menu {
   inset-inline: auto 0;
 }
+.picker-menu[data-placement="above"] {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
 .picker-search {
   position: relative;
 }
@@ -85,7 +89,7 @@ select:not([multiple]) {
   padding-inline-start: 34px;
 }
 .picker-options {
-  max-height: min(240px, 35dvh);
+  max-height: min(240px, var(--picker-space, 35dvh));
   overflow-y: auto;
   overscroll-behavior: contain;
   margin-top: 6px;
@@ -123,6 +127,9 @@ select:not([multiple]) {
   padding-block: 5px;
 }
 @media (pointer: coarse) {
+  .invoice-paper .picker-menu .picker-search input {
+    font-size: 16px;
+  }
   .picker-trigger,
   .party-heading .picker-trigger,
   .picker-options [role="option"] {

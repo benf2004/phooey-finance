@@ -22,7 +22,7 @@ import {
 import type { Transaction } from "../shared/models";
 import { api, post, useSubmit } from "./api";
 import { useWorkspace } from "./context";
-import { Button, Field, PageHeading, useAsync } from "./ui";
+import { Button, ErrorNotice, Field, PageHeading, useAsync } from "./ui";
 import { FinancePanel } from "./FinancePanel";
 import { FinancePicker } from "./FinancePicker";
 import { CategorySymbol } from "./CategorySymbol";
@@ -306,7 +306,7 @@ type Candidate = {
   last: string;
 };
 export default function Payees() {
-  const { categories, payees = [], version } = useWorkspace();
+  const { categories, payees = [], version, brandSearch } = useWorkspace();
   const { data, error, loading } = useAsync(
     () => api<Candidate[]>("/payee-names"),
     [version],
@@ -366,7 +366,7 @@ export default function Payees() {
           <input
             type="search"
             aria-label="Search payees"
-            placeholder="Search names, aliases or tags"
+            placeholder="Search payees"
             value={query}
             onChange={(e) => {
               setLimit(50);
@@ -386,7 +386,8 @@ export default function Payees() {
           Saved only
         </Button>
       </div>
-      <div className="pf-table">
+      <ErrorNotice error={error} />
+      <div className="pf-table" aria-busy={loading}>
         <div className="pf-line pf-header">
           <span>
             <Users size={15} />
@@ -439,14 +440,15 @@ export default function Payees() {
             </button>
           );
         })}
-        {!filtered.length && (
-          <p className="pf-empty">
-            {error ||
-              (loading
-                ? "Loading payees…"
-                : query
-                  ? "No matching payees."
-                  : "Add a payee to recognize repeat purchases.")}
+        {!filtered.length && !error && (
+          <p className="pf-empty" role="status">
+            {loading
+              ? "Loading payees…"
+              : query.trim()
+                ? "No matching payees."
+                : saved
+                  ? "No saved payees."
+                  : "Add a payee to recognize repeat purchases."}
           </p>
         )}
       </div>
@@ -455,10 +457,12 @@ export default function Payees() {
           Show more payees
         </Button>
       )}
-      <p className="pf-note">
-        <Globe size={15} />
-        When logo search is enabled, unmatched payee names are sent to Logo.dev.
-      </p>
+      {brandSearch && (
+        <p className="pf-note">
+          <Globe size={15} aria-hidden="true" />
+          Logo search sends unmatched payee names to Logo.dev.
+        </p>
+      )}
       {editing && (
         <EditPayee item={editing} close={() => setEditing(undefined)} />
       )}

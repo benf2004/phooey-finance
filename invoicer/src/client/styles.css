@@ -420,7 +420,7 @@ html:has(dialog.modal[open]) {
   display: flex;
   align-items: flex-start;
   flex-direction: column;
-  gap: 13px;
+  gap: 9px;
   overflow-wrap: anywhere;
 }
 .customer-top,
@@ -439,6 +439,7 @@ html:has(dialog.modal[open]) {
 .customer-card h2,
 .preset-info h2 {
   font-size: 17px;
+  color: var(--ink);
 }
 .customer-top .muted,
 .preset-info p {
@@ -457,6 +458,9 @@ html:has(dialog.modal[open]) {
 }
 .customer-card .danger {
   margin-top: auto;
+}
+.customer-card .danger:not(:hover, :focus-visible) {
+  color: var(--muted);
 }
 .avatar {
   display: grid;
@@ -658,12 +662,21 @@ html:has(dialog.modal[open]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  align-items: start;
 }
 .settings-section + .settings-section {
   margin-top: 18px;
 }
-.settings-layout {
-  align-items: start;
+.settings-heading {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--suite-canvas);
+  padding-block: 6px;
+  margin-top: -6px;
+}
+.settings-layout :is(input, select, textarea, button, summary) {
+  scroll-margin-block-start: 90px;
 }
 .api-panel code,
 .key-reveal,
@@ -744,6 +757,12 @@ td:not(:first-child) {
   .modal {
     padding: 0 18px 20px;
     max-height: 86dvh;
+  }
+  .settings-heading h1 {
+    font-size: clamp(20px, 6vw, 26px);
+  }
+  .search-field.customer-search {
+    max-width: none;
   }
   input,
   select,

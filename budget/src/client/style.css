@@ -672,15 +672,22 @@ button.line:hover {
 .sections {
   gap: 30px;
 }
-.summary {
+.account-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
   color: var(--muted);
   font-size: 13px;
   margin: 12px 0 20px;
 }
-.summary strong {
+.account-totals dd {
+  margin: 2px 0 0;
   color: var(--ink);
-  margin-right: 20px;
   font-size: 17px;
+  font-weight: 650;
+}
+.account-table .danger-action {
+  color: var(--red);
 }
 :is(.schedule-table, .account-table) :is(th, td):first-child,
 .text {
@@ -915,9 +922,41 @@ button.line:hover {
   .categories td:first-child {
     width: 42%;
   }
-  .account-table td:last-child .quiet {
+  :is(.account-table, .account-table thead, .account-table tbody) {
     display: block;
-    margin: 0 0 0 auto;
+  }
+  .account-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-bottom: 1px solid var(--line);
+  }
+  .account-table .account-actions-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .account-table :is(th, td) {
+    border-bottom: 0;
+  }
+  .account-table td:first-child button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .account-table td.account-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-block: 0 4px;
+  }
+  .account-table td.account-actions .quiet {
+    min-height: 44px;
+    margin: 0;
+    padding-inline: 8px;
   }
   .schedule-table td {
     font-size: 12.5px;

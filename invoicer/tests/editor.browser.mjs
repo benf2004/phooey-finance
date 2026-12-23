@@ -230,6 +230,33 @@ try {
   }
   await page.goto(origin);
   await button("New invoice").click();
+  await page.setViewportSize({ width: 390, height: 660 });
+  const optionsTrigger = button("Invoice options");
+  await optionsTrigger.click();
+  const optionsDialog = page.getByRole("dialog", { name: "Invoice options" });
+  await expect(
+    optionsDialog.getByRole("button", { name: "Currency" }),
+  ).toHaveText("USD");
+  await shot("mobile-invoice-options");
+  await page.keyboard.press("Escape");
+  await expect(optionsDialog).not.toBeVisible();
+  await expect(optionsTrigger).toBeFocused();
+  await button("Choose customer").click();
+  const menu = await page
+    .locator(".picker-menu")
+    .evaluate((el) => el.getBoundingClientRect().toJSON());
+  const navTop = await page
+    .locator(".mobile-tabs")
+    .evaluate((el) => el.getBoundingClientRect().top);
+  const toolbarBottom = await page
+    .locator(".editor-bar")
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(menu.bottom).toBeLessThanOrEqual(navTop);
+  expect(menu.top).toBeGreaterThanOrEqual(toolbarBottom);
+  await shot("mobile-customer-picker");
+  await page.keyboard.press("Escape");
+  await expect(button("Choose customer")).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await button("Choose customer").click();
   await field("Search customers").fill("accounts@cedar");
   await expect(

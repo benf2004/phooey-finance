@@ -69,10 +69,10 @@ export default function Accounts() {
               <div className="stat-value">
                 {formatMoney(a.balance, a.currency)}
               </div>
-              <small>
+              <small className="account-balance-date">
                 {a.balance_at
                   ? "Updated " + new Date(a.balance_at).toLocaleDateString()
-                  : "Set your current balance"}
+                  : "Balance date unavailable"}
               </small>
               <div className="account-bottom">
                 <button

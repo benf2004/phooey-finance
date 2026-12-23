@@ -105,6 +105,8 @@ i.ledger-icon > svg,
 .schedule-table .schedule-controls button {
   justify-content: center;
   min-width: 32px;
+  min-height: 32px;
+  padding-inline: 6px;
   white-space: nowrap;
 }
 .schedule-table .schedule-controls button:hover {
@@ -122,13 +124,19 @@ i.ledger-icon > svg,
   .schedule-table .schedule-item {
     column-gap: 6px;
   }
-  .schedule-item .ledger-icon {
-    grid-row: 1;
-  }
-  .schedule-item small {
+  .schedule-table .schedule-item small {
     grid-column: 1 / -1;
   }
+  .schedule-table .schedule-item .ledger-icon {
+    grid-row: 1;
+  }
   .schedule-table .schedule-controls {
-    gap: 2px;
+    display: grid;
+    justify-items: end;
+    gap: 0;
+  }
+  .schedule-table .schedule-controls button {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
