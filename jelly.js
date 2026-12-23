@@ -79,8 +79,16 @@ void main() {
   spec += .69 * glint(r, vec3(.61,.55,.58), vec3(.16,.26,.16));
   spec += .54 * glint(r, vec3(-.9,.3,-.45), vec3(.15,.61,.25));
   spec += .36 * glint(r, vec3(.06,-.93,-.48), vec3(.66,.14,.16));
-  body = mix(body, vec3(1.), clamp(spec + .24 * rim, 0., 1.));
-  color = vec4(pow(max(body, vec3(0.)), vec3(1./2.2)), 1.);
+  // The page shows through the jelly. Curved edges hold more color, and
+  // reflections stay bright even over dark content.
+  float reflection = clamp(spec + .24 * rim, 0., 1.);
+  float opacity = mix(.5, .98, clamp(1.25 * (1. - front) + reflection, 0., 1.));
+  // Light spilling through the upper surface collects along the lower rim.
+  float glow = smoothstep(.08, .5, front) * smoothstep(.15, .83, -n.y + .25 * n.x);
+  body = pow(max(body, vec3(0.)), vec3(1.28)) + pigment * (.1 + .8 * glow);
+  body = mix(body, vec3(1.), min(1., reflection + .1 * glow));
+  // WebGL canvases composite into the page with premultiplied alpha.
+  color = vec4(pow(min(body, vec3(1.)), vec3(1./2.2)) * opacity, opacity);
 }`;
 
 // This GLB contains one untextured, indexed mesh per letter. The browser only
@@ -331,6 +339,7 @@ function support(b, bottom, previousX) {
 const GRAVITY = 350; // CSS pixels per second squared, one sixth of the original pull.
 const SPEED = 1.5;
 const RESTITUTION = .65;
+const RELEASE_SPEED = 225; // Only the speed into a docked letter counts.
 
 function hit(b, nx, ny, speed) {
   if (speed < 48 || reduced.matches) return;
@@ -443,19 +452,33 @@ function collide(a, b) {
   if (distance >= radius) return;
   const nx = distance ? dx / distance : 1;
   const ny = distance ? dy / distance : 0;
-  // The held letter and the untouched word act as bumpers. Don't drive a
-  // resting letter through a ledge when another lands on it.
+  const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  const bounce = closing > 48 && !reduced.matches;
+  // Release the struck letter before sharing the impulse. It skipped fly()
+  // this step, so it needs a fresh landing limit before push() can move it.
+  const target = a.docked ? a : b.docked ? b : null;
+  const dislodge = bounce && target && target !== drag?.letter && closing > RELEASE_SPEED;
+  if (dislodge) {
+    target.docked = false;
+    target.maxY = support(target, target.y + target.foot, target.x).top - target.foot;
+    freeA = freeB = true;
+  }
+  // Don't drive a resting letter through a ledge when another lands on it.
   if (freeA && freeB) {
     if (a.grounded && ny < -.6) freeA = false;
     if (b.grounded && ny > .6) freeB = false;
   }
   const share = freeA && freeB ? .5 : 1;
   const shift = (radius - distance) * share;
-  const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-  const bounce = closing > 48 && !reduced.matches;
   const impulse = Math.max(0, closing) * (bounce ? 1.87 : 1) * share;
   if (freeA) push(a, -nx, -ny, shift, impulse);
   if (freeB) push(b, nx, ny, shift, impulse);
+  if (dislodge) {
+    // Breaking the hold costs energy at each link in a chain reaction.
+    const retained = Math.sqrt(1 - (RELEASE_SPEED / closing) ** 2);
+    target.vx *= retained;
+    target.vy *= retained;
+  }
   if (bounce) {
     const kick = Math.min(10, closing / 50);
     hit(a, -nx, -ny, closing);
@@ -659,7 +682,7 @@ function listen() {
 }
 
 async function useSprites() {
-  sprites.src = 'assets/phooey-brand/jelly-letters.webp';
+  sprites.src = 'assets/phooey-brand/jelly-letters.webp?v=d66f4054';
   await sprites.decode();
   render = null;
   letters.forEach(b => { b.still = false; });
