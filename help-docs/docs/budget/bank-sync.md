@@ -4,24 +4,29 @@ Before starting, [set up SimpleFIN Bridge](../simplefin.md) and copy a new setup
 
 ## Connect the account
 
-1. Open **Settings → Connections → Bank sync**.
-2. Select **SimpleFIN**.
-3. Paste the one-time **SimpleFIN setup token** and select **Connect SimpleFIN**.
-4. When the list appears, select only the accounts you want to share with this household.
+Open **Settings** from the sidebar. You can also find Bank sync on the Accounts page.
+
+![Budget Accounts page with Settings highlighted](../assets/budget-bank-nav.png)
+
+**Where to click:** ① Settings.
+
+Select **Connections**, then **SimpleFIN** under Bank sync. Paste your setup token and connect.
+
+![Budget Connections tab with the setup token field and Connect SimpleFIN button highlighted](../assets/budget-bank-token.png)
+
+**Where to click:** ① Connections → ② SimpleFIN → ③ Paste setup token → ④ Connect SimpleFIN.
 
 ## Choose and map accounts
 
-![Illustration of selecting two example accounts, mapping to an existing account or a new account, and choosing an import start date](../assets/budget-simplefin-select.svg)
+![Budget account selection with example bank accounts, account mapping, start date and Save and sync](../assets/budget-bank-select.png)
 
-*Illustration with example accounts.*
+**Where to click:** ①–② Select accounts → ③ Import into → ④ Start importing on → ⑤ Save and sync.
 
-**Where to click:** ① Select and map checking. ② Select and map the credit card. ③ Leave unwanted accounts unselected. ④ Choose Start importing on. ⑤ Save and sync.
+For each selected account, choose its destination in **Import into**. Match it to an existing Budget account in the same currency, or select **New account**. Don't map two bank accounts to the same destination.
 
-For each selected account, choose **Import into**. Map it to the corresponding existing Budget account (in the same currency), or select **New account**. Don't map two different bank accounts to the same Budget account.
+Choose **Start importing on**. Budget defaults to approximately 90 days ago; how far back the transactions go depends on your bank.
 
-Choose **Start importing on**. Budget defaults to approximately 90 days ago; change the date if you want another period. Your bank may not provide history that far back.
-
-Select **Save and sync**. When it finishes, check **Accounts** and your recent transactions. All household members can see the imported data, subject to their access.
+Select **Save and sync**, then check your accounts and recent transactions. All household members can see the imported records, subject to their access.
 
 ## Manage the connection
 

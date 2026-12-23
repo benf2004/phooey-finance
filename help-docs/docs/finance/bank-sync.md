@@ -4,27 +4,27 @@
 
 ## Add the connection
 
-1. Open **Settings → Connections**.
-2. In **Bank connection**, paste the **SimpleFIN setup token**.
-3. Select **Connect SimpleFIN**.
+Open **Accounts → Connect a bank**. You can also use Account settings at the bottom of the sidebar.
 
-![Finance bank connection settings with token field and Connect SimpleFIN highlighted](../assets/finance-connections.png)
+![Finance Accounts with Accounts and Connect a bank highlighted](../assets/finance-bank-nav.png)
+
+**Where to click:** ① Accounts → ② Connect a bank.
+
+In **Connections**, paste your **SimpleFIN setup token** and select **Connect SimpleFIN**.
+
+![Finance Connections tab with the setup token field and Connect SimpleFIN button highlighted](../assets/finance-bank-token.png)
 
 **Where to click:** ① Connections → ② Paste setup token → ③ Connect SimpleFIN.
 
 ## Select accounts and start the first sync
 
-![Illustration of choosing bank accounts and the transaction start date](../assets/finance-simplefin-select.svg)
+![Finance account selection screen with the selected example accounts, import date and Import selected](../assets/finance-bank-select.png)
 
-*Illustration with example accounts.*
+**Where to click:** ①–② Select accounts → ③ Sync transactions from → ④ Import selected.
 
-**Where to click:** ① Check business checking. ② Check the business credit card. ③ Leave personal savings unchecked if not needed. ④ Choose Sync transactions from. ⑤ Import selected.
+Select only the accounts you want. Choose the earliest transaction date and select **Import selected**. When the sync finishes, review your Accounts and Transactions.
 
-1. In **Accounts to import**, select the accounts you want and deselect the others.
-2. Choose **Sync transactions from** to set the earliest transaction date for your first import.
-3. Select **Import selected**. Wait for the sync, then review your **Accounts** and **Transactions**.
-
-If your institution returns less history than requested, imported activity may begin later than your chosen date.
+How far back the transactions go depends on your bank.
 
 ## Update or pause bank syncing
 

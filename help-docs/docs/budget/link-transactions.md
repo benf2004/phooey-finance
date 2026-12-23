@@ -4,17 +4,17 @@ A transfer is money moving between accounts you own. Paying your credit card fro
 
 ## Link the existing records
 
-1. Open **Transactions** and open either of the two matching transactions.
-2. In the transaction editor, choose **Transfer**.
-3. Select **Link the other side**.
-4. Find the matching entry in the other account. Check the amount, date, and account. For example, a $125 checking withdrawal and a $125 credit card payment are two sides of the same transfer.
-5. Select **Link transfer**.
+Open **Transactions** and edit either matching transaction. Select **Link the other side**.
 
-![Illustration of the transaction editor showing the Link the other side action and the matching list](../assets/link-transfer.svg)
+![Budget Edit transaction dialog with Link the other side highlighted](../assets/budget-transfer-edit.png)
 
-*Illustration with example transactions.*
+**Where to click:** ① Link the other side.
 
-**Where to click:** ① Open the original transaction. ② Link the other side. ③ Select the matching record. ④ Link transfer.
+Find and select the matching transaction from the other account. Compare the date, amount and account before linking.
+
+![Budget matching transaction selected and Link transfer highlighted](../assets/budget-transfer-picker.png)
+
+**Where to click:** ① Select the matching record → ② Link transfer.
 
 The two records remain in their respective accounts but are linked as one transfer. They should no longer inflate your spending or income.
 
