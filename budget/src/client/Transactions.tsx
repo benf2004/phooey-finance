@@ -1,4 +1,10 @@
 import {
+  TransactionFilters,
+  criteria,
+  dayRange,
+  recordFilterLabel,
+} from "../../../packages/shared/TransactionFilters";
+import {
   useCallback,
   useMemo,
   useState,
@@ -278,6 +284,101 @@ export function Transactions({
     ],
     [data],
   );
+  const activeFilters = criteria(
+    [
+      "search",
+      query.search && "“" + query.search + "”",
+      () => changes({ search: "" }),
+    ],
+    [
+      "account",
+      recordFilterLabel(
+        query.account,
+        data.accounts.find((a) => a.id === query.account)?.name,
+        "account",
+      ),
+      () => changes({ account: "" }),
+    ],
+    [
+      "category",
+      query.category === "uncategorized"
+        ? "Uncategorized"
+        : recordFilterLabel(
+            query.category,
+            data.categories.find((c) => c.id === query.category)?.name,
+            "category",
+          ),
+      () => changes({ category: "" }),
+    ],
+    ["tag", query.tag && "#" + query.tag, () => changes({ tag: "" })],
+    [
+      "type",
+      query.type &&
+        {
+          expense: "Expense or refund",
+          income: "Income",
+          transfer: "Transfer",
+        }[query.type],
+      () => changes({ type: "" }),
+    ],
+    [
+      "date",
+      dayRange(query.start, query.end),
+      () => changes({ start: "", end: "" }),
+    ],
+    ["minimum", query.min && "Min " + query.min, () => changes({ min: "" })],
+    ["maximum", query.max && "Max " + query.max, () => changes({ max: "" })],
+    ["currency", query.currency, () => changes({ currency: "" })],
+    ["group", query.group, () => changes({ group: "" })],
+    [
+      "status",
+      query.status &&
+        { review: "Needs review", pending: "Pending", posted: "Posted" }[
+          query.status
+        ],
+      () => changes({ status: "" }),
+    ],
+    [
+      "source",
+      query.source &&
+        {
+          manual: "Manual",
+          csv: "File",
+          simplefin: "SimpleFIN",
+          lunchflow: "Lunch Flow",
+        }[query.source],
+      () => changes({ source: "" }),
+    ],
+    [
+      "details",
+      query.extra &&
+        {
+          refund: "Refunds",
+          linked: "Linked entries",
+          split: "Splits",
+          excluded: "Excluded",
+        }[query.extra],
+      () => changes({ extra: "" }),
+    ],
+    [
+      "report",
+      query.budgetScope ||
+        (query.sourceIds ||
+        query.categoryIds ||
+        query.allowed ||
+        query.principal
+          ? "Report selection"
+          : ""),
+      () =>
+        changes({
+          sourceIds: undefined,
+          categoryIds: undefined,
+          allowed: undefined,
+          budgetScope: undefined,
+          principal: undefined,
+        }),
+    ],
+  );
   return (
     <div className={"stack ledger-main" + (full ? " expanded" : "")}>
       {(query.budgetScope || backTo) && (
@@ -318,10 +419,14 @@ export function Transactions({
           title="Filters"
           aria-label="Filters"
           aria-expanded={filters}
+          aria-controls="transaction-filters"
           onClick={() => showFilters(!filters)}
         >
           <SlidersHorizontal />
           <span className="view-label">Filters</span>
+          {!!activeFilters.length && (
+            <span className="filter-count">{activeFilters.length}</span>
+          )}
         </button>
         <div
           className="sheet-switch"
@@ -421,161 +526,172 @@ export function Transactions({
           </div>
         </div>
       )}
-      {filters && (
-        <div className="filters">
-          <label>
-            Account
-            <AccountPicker
-              label="Account"
-              accounts={data.accounts}
-              empty="All accounts"
-              value={query.account ?? ""}
-              onChange={(account) => changes({ account })}
-            />
-          </label>
-          <label>
-            Category
-            <CategoryPicker
-              label="Category"
-              categories={data.categories}
-              empty={
-                query.categoryIds
-                  ? "Selected report categories"
-                  : "All categories"
-              }
-              extra={[{ value: "uncategorized", label: "Uncategorized" }]}
-              value={query.category ?? ""}
-              onChange={(category) =>
-                changes({ category, categoryIds: undefined })
-              }
-            />
-          </label>
-          <label>
-            Currency
-            <CurrencyPicker
-              label="Currency"
-              value={query.currency ?? ""}
-              empty="All currencies"
-              choices={data.accounts.map((a) => a.currency)}
-              onChange={(currency) => changes({ currency })}
-            />
-          </label>
-          <label>
-            Type
-            <select
-              value={query.type ?? ""}
-              onChange={(e) => changes({ type: e.target.value })}
-            >
-              <option value="">All types</option>
-              <option value="expense">Expense or refund</option>
-              <option value="income">Income</option>
-              <option value="transfer">Transfer</option>
-            </select>
-          </label>
-          <label>
-            Status
-            <select
-              value={query.status ?? ""}
-              onChange={(e) => changes({ status: e.target.value })}
-            >
-              <option value="">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="posted">Posted</option>
-              <option value="review">Needs review</option>
-            </select>
-          </label>
-          <label>
-            From
-            <input
-              type="date"
-              value={query.start ?? ""}
-              onChange={(e) => changes({ start: e.target.value })}
-            />
-          </label>
-          <label>
-            Through
-            <input
-              type="date"
-              value={query.end ?? ""}
-              onChange={(e) => changes({ end: e.target.value })}
-            />
-          </label>
-          <label>
-            Tag
-            <select
-              value={query.tag ?? ""}
-              onChange={(e) => changes({ tag: e.target.value })}
-            >
-              <option value="">All tags</option>
-              {tags.map((tag) => (
-                <option key={tag}>{tag}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Group
-            <select
-              value={query.group ?? ""}
-              onChange={(e) => changes({ group: e.target.value })}
-            >
-              <option value="">All groups</option>
-              {groups.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Source
-            <select
-              value={query.source ?? ""}
-              onChange={(e) => changes({ source: e.target.value })}
-            >
-              <option value="">All sources</option>
-              <option value="manual">Manual</option>
-              <option value="csv">File</option>
-              {!demo && (
-                <>
-                  <option value="simplefin">SimpleFIN</option>
-                  <option value="lunchflow">Lunch Flow</option>
-                </>
-              )}
-            </select>
-          </label>
-          <label>
-            Minimum
-            <input
-              type="number"
-              step="any"
-              min={0}
-              value={query.min ?? ""}
-              onChange={(e) => changes({ min: e.target.value })}
-            />
-          </label>
-          <label>
-            Maximum
-            <input
-              type="number"
-              step="any"
-              min={0}
-              value={query.max ?? ""}
-              onChange={(e) => changes({ max: e.target.value })}
-            />
-          </label>
-          <label>
-            Details
-            <select
-              value={query.extra ?? ""}
-              onChange={(e) => changes({ extra: e.target.value })}
-            >
-              <option value="">Any</option>
-              <option value="refund">Refunds</option>
-              <option value="split">Splits</option>
-              <option value="linked">Linked entries</option>
-              <option value="excluded">Excluded</option>
-            </select>
-          </label>
-        </div>
-      )}
+      <TransactionFilters
+        open={filters}
+        setOpen={showFilters}
+        active={activeFilters}
+        reset={() => changes({}, true)}
+        dates={!!(initial.start || initial.end)}
+        groups={[
+          <>
+            <label>
+              Account
+              <AccountPicker
+                label="Account"
+                accounts={data.accounts}
+                empty="All accounts"
+                value={query.account ?? ""}
+                onChange={(account) => changes({ account })}
+              />
+            </label>
+            <label>
+              Category
+              <CategoryPicker
+                label="Category"
+                categories={data.categories}
+                empty={
+                  query.categoryIds
+                    ? "Selected report categories"
+                    : "All categories"
+                }
+                extra={[{ value: "uncategorized", label: "Uncategorized" }]}
+                value={query.category ?? ""}
+                onChange={(category) =>
+                  changes({ category, categoryIds: undefined })
+                }
+              />
+            </label>
+            <label>
+              Tag
+              <select
+                value={query.tag ?? ""}
+                onChange={(e) => changes({ tag: e.target.value })}
+              >
+                <option value="">All tags</option>
+                {tags.map((tag) => (
+                  <option key={tag}>{tag}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Type
+              <select
+                value={query.type ?? ""}
+                onChange={(e) => changes({ type: e.target.value })}
+              >
+                <option value="">All types</option>
+                <option value="expense">Expense or refund</option>
+                <option value="income">Income</option>
+                <option value="transfer">Transfer</option>
+              </select>
+            </label>
+          </>,
+          <>
+            <label>
+              From
+              <input
+                type="date"
+                value={query.start ?? ""}
+                onChange={(e) => changes({ start: e.target.value })}
+              />
+            </label>
+            <label>
+              Through
+              <input
+                type="date"
+                value={query.end ?? ""}
+                onChange={(e) => changes({ end: e.target.value })}
+              />
+            </label>
+            <label>
+              Minimum
+              <input
+                type="number"
+                step="any"
+                min={0}
+                value={query.min ?? ""}
+                onChange={(e) => changes({ min: e.target.value })}
+              />
+            </label>
+            <label>
+              Maximum
+              <input
+                type="number"
+                step="any"
+                min={0}
+                value={query.max ?? ""}
+                onChange={(e) => changes({ max: e.target.value })}
+              />
+            </label>
+            <label>
+              Currency
+              <CurrencyPicker
+                label="Currency"
+                value={query.currency ?? ""}
+                empty="All currencies"
+                choices={data.accounts.map((a) => a.currency)}
+                onChange={(currency) => changes({ currency })}
+              />
+            </label>
+          </>,
+          <>
+            <label>
+              Group
+              <select
+                value={query.group ?? ""}
+                onChange={(e) => changes({ group: e.target.value })}
+              >
+                <option value="">All groups</option>
+                {groups.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Status
+              <select
+                value={query.status ?? ""}
+                onChange={(e) => changes({ status: e.target.value })}
+              >
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="posted">Posted</option>
+                <option value="review">Needs review</option>
+              </select>
+            </label>
+            <label>
+              Source
+              <select
+                value={query.source ?? ""}
+                onChange={(e) => changes({ source: e.target.value })}
+              >
+                <option value="">All sources</option>
+                <option value="manual">Manual</option>
+                <option value="csv">File</option>
+                {!demo && (
+                  <>
+                    <option value="simplefin">SimpleFIN</option>
+                    <option value="lunchflow">Lunch Flow</option>
+                  </>
+                )}
+              </select>
+            </label>
+            <label>
+              Details
+              <select
+                value={query.extra ?? ""}
+                onChange={(e) => changes({ extra: e.target.value })}
+              >
+                <option value="">Any</option>
+                <option value="refund">Refunds</option>
+                <option value="split">Splits</option>
+                <option value="linked">Linked entries</option>
+                <option value="excluded">Excluded</option>
+              </select>
+            </label>
+          </>,
+        ]}
+      />
       {edit && panel === "matches" && <MatchReview />}
       {edit && panel === "templates" && <Templates />}
       {edit && panel === "trash" && <Trash />}
@@ -586,11 +702,6 @@ export function Transactions({
       >
         {rows.length} {rows.length === 1 ? "transaction" : "transactions"}
         {query.sourceIds && !query.budgetScope ? " from report" : ""}
-        {Object.values(query).some(Boolean) && (
-          <button className="quiet" onClick={() => changes({}, true)}>
-            Clear filters
-          </button>
-        )}
         {saving && <span role="status">Saving category…</span>}
         {feedback?.error && (
           <div className="category-error" role="alert">

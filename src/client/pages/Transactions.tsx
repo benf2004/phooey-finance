@@ -1,4 +1,11 @@
 import {
+  TransactionFilters,
+  criteria,
+  dayRange,
+  recordFilterLabel,
+} from "../../../packages/shared/TransactionFilters";
+import { amountFilterText } from "../amount-filter";
+import {
   FinancePanel,
   canLeaveTransaction,
   useTransactionGuard,
@@ -787,7 +794,6 @@ function TransactionLedger() {
     return { ...result, query: requestQuery };
   }, [requestQuery, version]);
   useEffect(() => {
-    if (showDates) setFiltersOpen(true);
     setFocusAttachments(false);
     setFocusMatch(params.get("focus") === "match");
     setEditor(params.has("new") ? "new" : params.get("edit"));
@@ -925,6 +931,89 @@ function TransactionLedger() {
             : "asc",
     });
   const flow = params.get("flow") as Flow | null;
+  const activeFilters = criteria(
+    [
+      "search",
+      query && "“" + query + "”",
+      () => {
+        setQuery("");
+        change("q", "");
+      },
+    ],
+    [
+      "account",
+      recordFilterLabel(
+        params.get("account"),
+        accounts.find((a) => a.id === params.get("account"))?.name,
+        "account",
+      ),
+      () => change("account", ""),
+    ],
+    [
+      "category",
+      params.get("category") === "uncategorized"
+        ? "Uncategorized"
+        : recordFilterLabel(
+            params.get("category"),
+            categories.find((c) => c.id === params.get("category"))?.name,
+            "category",
+          ),
+      () => change("category", ""),
+    ],
+    [
+      "tag",
+      params.get("tag") && "#" + params.get("tag"),
+      () => change("tag", ""),
+    ],
+    [
+      "type",
+      { income: "Income", expense: "Expense", transfer: "Transfer" }[
+        params.get("type") ?? ""
+      ],
+      () => change("type", ""),
+    ],
+    [
+      "date",
+      range?.label || dayRange(bounds.from, bounds.to),
+      () => changeFilters({ period: "", from: "", to: "" }),
+    ],
+    [
+      "minimum",
+      params.get("min") && "Min " + amountFilterText(params.get("min")),
+      () => change("min", ""),
+    ],
+    [
+      "maximum",
+      params.get("max") && "Max " + amountFilterText(params.get("max")),
+      () => change("max", ""),
+    ],
+    ["currency", params.get("currency"), () => change("currency", "")],
+    [
+      "review",
+      { "0": "Needs review", "1": "Reviewed" }[params.get("reviewed") ?? ""],
+      () => change("reviewed", ""),
+    ],
+    [
+      "posting",
+      { "0": "Posted", "1": "Pending" }[params.get("pending") ?? ""],
+      () => change("pending", ""),
+    ],
+    [
+      "source",
+      { manual: "Manual", csv: "CSV import", simplefin: "SimpleFIN" }[
+        params.get("source") ?? ""
+      ],
+      () => change("source", ""),
+    ],
+    [
+      "sort",
+      sort !== "posted" || !descending
+        ? (registerColumns.find(([k]) => k === sort)?.[1] ?? sort) +
+          (descending ? " ↓" : " ↑")
+        : "",
+      () => changeFilters({ sort: "", direction: "" }),
+    ],
+  );
   const report = history.state?.returnToReport;
   return (
     <div className="finance-layout">
@@ -1040,10 +1129,14 @@ function TransactionLedger() {
             title="Filters"
             aria-label="Filters"
             aria-expanded={filtersOpen}
+            aria-controls="transaction-filters"
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             <SlidersHorizontal size={15} />
             <span className="action-label">Filters</span>
+            {!!activeFilters.length && (
+              <span className="filter-count">{activeFilters.length}</span>
+            )}
           </Button>
           {!tagsOnly && <ViewSwitch {...view} normal="List" />}
           <Button
@@ -1065,183 +1158,199 @@ function TransactionLedger() {
             <span className="action-label">Export</span>
           </a>
         </div>
-        {filtersOpen && (
-          <div className="filters-panel">
-            <Field label="Account">
-              <AccountPicker
-                label="Filter by account"
-                empty="All accounts"
-                value={params.get("account") ?? ""}
-                onChange={(v) => change("account", v)}
-              />
-            </Field>
-            <Field label="Category">
-              <CategoryPicker
-                filter
-                label="Filter by category"
-                empty="All categories"
-                value={params.get("category") ?? ""}
-                onChange={(v) => change("category", v)}
-              />
-            </Field>
-            <Field label="Currency">
-              <select
-                value={params.get("currency") ?? ""}
-                onChange={(e) => change("currency", e.target.value)}
-              >
-                <option value="">All currencies</option>
-                {[...new Set(accounts.map((a) => a.currency))].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Date range">
-              <DateRangeSelect
-                allowAll
-                ranges={ranges}
-                value={range ? period : customDates ? "custom" : "all"}
-                onChange={(value) => {
-                  changeFilters({
-                    period: value === "all" ? "" : value,
-                    ...(value === "custom" ? bounds : { from: "", to: "" }),
-                  });
-                }}
-              />
-            </Field>
-            <Field label="Sort by">
-              <select value={sort} onChange={(e) => changeSort(e.target.value)}>
-                {registerColumns.map(([key, title]) => (
-                  <option key={key} value={key}>
-                    {title}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Direction">
-              <select
-                value={descending ? "desc" : "asc"}
-                onChange={(e) => change("direction", e.target.value)}
-              >
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </select>
-            </Field>
-            {[
-              ["from", "From", "date"],
-              ["to", "To", "date"],
-            ].map(([key, label, type]) => (
-              <Field key={key} label={label}>
-                <input
-                  type={type}
-                  value={requestParams.get(key) ?? ""}
-                  onChange={(e) =>
-                    changeFilters({
-                      period: "custom",
-                      ...bounds,
-                      [key]: e.target.value,
-                    })
-                  }
+        <TransactionFilters
+          open={filtersOpen}
+          setOpen={setFiltersOpen}
+          active={activeFilters}
+          reset={() => {
+            setQuery("");
+            navigate(route.pathname);
+          }}
+          dates={showDates}
+          save={
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                if (requestSignIn) return requestSignIn();
+                const name = prompt("Name this saved view");
+                if (!name) return;
+                const list = [...saved, { name, query: queryString }].slice(
+                  -20,
+                );
+                await post("/preferences/saved-filters", list, "PUT");
+                setSaved(list);
+                notify("View saved");
+              }}
+            >
+              <Bookmark size={15} />
+              Save view
+            </Button>
+          }
+          groups={[
+            <>
+              <Field label="Account">
+                <AccountPicker
+                  label="Filter by account"
+                  empty="All accounts"
+                  value={params.get("account") ?? ""}
+                  onChange={(v) => change("account", v)}
                 />
               </Field>
-            ))}
-            <AmountFilter
-              label="Minimum amount"
-              value={params.get("min")}
-              navigationKey={queryString}
-              onCommit={(value) => change("min", value)}
-            />
-            <AmountFilter
-              label="Maximum amount"
-              value={params.get("max")}
-              navigationKey={queryString}
-              onCommit={(value) => change("max", value)}
-            />
-            <Field label="Transaction type">
-              <select
-                value={
-                  params.get("type") ?? (flow && flow !== "net" ? flow : "")
-                }
-                onChange={(e) => change("type", e.target.value)}
-              >
-                <option value="">All types</option>
-                <option value="income">Income</option>
-                <option value="expense">Expense</option>
-                <option value="transfer">Transfer</option>
-              </select>
-            </Field>
-            <Field label="Tag">
-              <select
-                value={params.get("tag") ?? ""}
-                onChange={(e) => change("tag", e.target.value)}
-              >
-                <option value="">All tags</option>
-                {[
-                  ...new Set([
-                    ...(tags.data ?? ["Business"]),
-                    ...(params.get("tag") ? [params.get("tag")!] : []),
-                  ]),
-                ].map((tag) => (
-                  <option key={tag} value={tag}>
-                    {tag}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Review status">
-              <select
-                value={params.get("reviewed") ?? ""}
-                onChange={(e) => change("reviewed", e.target.value)}
-              >
-                <option value="">All transactions</option>
-                <option value="0">Needs review</option>
-                <option value="1">Reviewed</option>
-              </select>
-            </Field>
-            <Field label="Posting status">
-              <select
-                value={params.get("pending") ?? ""}
-                onChange={(e) => change("pending", e.target.value)}
-              >
-                <option value="">All</option>
-                <option value="0">Posted</option>
-                <option value="1">Pending</option>
-              </select>
-            </Field>
-            <Field label="Source">
-              <select
-                value={params.get("source") ?? ""}
-                onChange={(e) => change("source", e.target.value)}
-              >
-                <option value="">All sources</option>
-                <option value="manual">Manual</option>
-                <option value="csv">CSV import</option>
-                <option value="simplefin">SimpleFIN</option>
-              </select>
-            </Field>
-            <div className="actions">
-              <Button variant="ghost" onClick={() => navigate("/transactions")}>
-                Clear filters
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  if (requestSignIn) return requestSignIn();
-                  const name = prompt("Name this saved view");
-                  if (!name) return;
-                  const list = [...saved, { name, query: queryString }].slice(
-                    -20,
-                  );
-                  await post("/preferences/saved-filters", list, "PUT");
-                  setSaved(list);
-                  notify("View saved");
-                }}
-              >
-                <Bookmark size={15} />
-                Save view
-              </Button>
-            </div>
-          </div>
-        )}
+              <Field label="Category">
+                <CategoryPicker
+                  filter
+                  label="Filter by category"
+                  empty="All categories"
+                  value={params.get("category") ?? ""}
+                  onChange={(v) => change("category", v)}
+                />
+              </Field>
+              <Field label="Tag">
+                <select
+                  value={params.get("tag") ?? ""}
+                  onChange={(e) => change("tag", e.target.value)}
+                >
+                  <option value="">All tags</option>
+                  {[
+                    ...new Set([
+                      ...(tags.data ?? ["Business"]),
+                      ...(params.get("tag") ? [params.get("tag")!] : []),
+                    ]),
+                  ].map((tag) => (
+                    <option key={tag} value={tag}>
+                      {tag}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Type">
+                <select
+                  value={
+                    params.get("type") ?? (flow && flow !== "net" ? flow : "")
+                  }
+                  onChange={(e) => change("type", e.target.value)}
+                >
+                  <option value="">All types</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+              </Field>
+            </>,
+            <>
+              <Field label="Date range">
+                <DateRangeSelect
+                  allowAll
+                  ranges={ranges}
+                  value={range ? period : customDates ? "custom" : "all"}
+                  onChange={(value) => {
+                    changeFilters({
+                      period: value === "all" ? "" : value,
+                      ...(value === "custom" ? bounds : { from: "", to: "" }),
+                    });
+                  }}
+                />
+              </Field>
+              {[
+                ["from", "From", "date"],
+                ["to", "To", "date"],
+              ].map(([key, label, type]) => (
+                <Field key={key} label={label}>
+                  <input
+                    type={type}
+                    value={requestParams.get(key) ?? ""}
+                    onChange={(e) =>
+                      changeFilters({
+                        period: "custom",
+                        ...bounds,
+                        [key]: e.target.value,
+                      })
+                    }
+                  />
+                </Field>
+              ))}
+
+              <AmountFilter
+                label="Minimum amount"
+                value={params.get("min")}
+                navigationKey={queryString}
+                onCommit={(value) => change("min", value)}
+              />
+              <AmountFilter
+                label="Maximum amount"
+                value={params.get("max")}
+                navigationKey={queryString}
+                onCommit={(value) => change("max", value)}
+              />
+
+              <Field label="Currency">
+                <select
+                  value={params.get("currency") ?? ""}
+                  onChange={(e) => change("currency", e.target.value)}
+                >
+                  <option value="">All currencies</option>
+                  {[...new Set(accounts.map((a) => a.currency))].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </Field>
+            </>,
+            <>
+              <Field label="Review status">
+                <select
+                  value={params.get("reviewed") ?? ""}
+                  onChange={(e) => change("reviewed", e.target.value)}
+                >
+                  <option value="">All transactions</option>
+                  <option value="0">Needs review</option>
+                  <option value="1">Reviewed</option>
+                </select>
+              </Field>
+              <Field label="Posting status">
+                <select
+                  value={params.get("pending") ?? ""}
+                  onChange={(e) => change("pending", e.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="0">Posted</option>
+                  <option value="1">Pending</option>
+                </select>
+              </Field>
+              <Field label="Source">
+                <select
+                  value={params.get("source") ?? ""}
+                  onChange={(e) => change("source", e.target.value)}
+                >
+                  <option value="">All sources</option>
+                  <option value="manual">Manual</option>
+                  <option value="csv">CSV import</option>
+                  <option value="simplefin">SimpleFIN</option>
+                </select>
+              </Field>
+              <Field label="Sort by">
+                <select
+                  value={sort}
+                  onChange={(e) => changeSort(e.target.value)}
+                >
+                  {registerColumns.map(([key, title]) => (
+                    <option key={key} value={key}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Direction">
+                <select
+                  value={descending ? "desc" : "asc"}
+                  onChange={(e) => change("direction", e.target.value)}
+                >
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                </select>
+              </Field>
+            </>,
+          ]}
+        />
         {saved.length > 0 && (
           <div className="saved-views">
             {saved.map((v, i) => (

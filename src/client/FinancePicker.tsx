@@ -229,7 +229,7 @@ export function FinancePicker({
                 id={id + "-" + i}
                 aria-selected={item.value === value}
                 data-active={i === active || undefined}
-                onPointerDown={(event) => event.preventDefault()}
+                onMouseDown={(event) => event.preventDefault()}
                 onPointerMove={(event) => {
                   if (event.pointerType === "mouse") setIndex(i);
                 }}

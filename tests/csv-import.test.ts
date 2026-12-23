@@ -492,6 +492,30 @@ describe("CSV preview, staging and commit with local D1/R2", () => {
     expect(rows[3].error).toContain("description:");
   });
 
+  it("keeps stale account and category filters in both the register and CSV until cleared", async () => {
+    await ledger.saveTransaction({
+      account_id,
+      posted: "2026-02-01",
+      amount: -1250,
+      description: "Filter fixture",
+      type: "expense",
+      category_id: "office",
+    });
+    for (const filter of [
+      { account: "deleted-account" },
+      { category: "deleted-category" },
+      { account: "deleted-account", category: "deleted-category" },
+    ]) {
+      expect((await ledger.transactions(filter)).total).toBe(0);
+      const csv = await new Response(await exportCSV(ledger, filter)).text();
+      expect(parseCSV(csv)).toHaveLength(1);
+    }
+    expect((await ledger.transactions({})).total).toBe(1);
+    const csv = await new Response(await exportCSV(ledger, {})).text();
+    expect(parseCSV(csv)).toHaveLength(2);
+    expect(csv).toContain("Filter fixture");
+  });
+
   it("round-trips supported export columns including JSON tags, multiline notes and explicit types", async () => {
     for (const row of [
       {
