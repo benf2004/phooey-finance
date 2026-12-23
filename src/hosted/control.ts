@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { workspacePages } from "../shared/workspace-return";
 import {
   AccountLinkRequired,
   providerOf,
@@ -85,10 +86,6 @@ export async function reviewCookie(env: HostedEnv, candidate: LinkCandidate) {
   return cookie("review", ticket, 600);
 }
 
-const workspacePages = new Set([
-  "/accounts", "/transactions", "/tags", "/categories", "/taxes", "/settings",
-  "/connections", "/payees", "/settings?tab=appearance",
-]);
 export const setupReturnDestination = (value?: string) =>
   (value?.startsWith("/oauth/authorize?") &&
     value.length <= 10000 &&

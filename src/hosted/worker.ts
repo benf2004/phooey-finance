@@ -1,6 +1,7 @@
 import { z } from "zod";
 import legacy from "../server/index";
 import { checkOrigin } from "../server/auth";
+import { workspaceReturnPath } from "../shared/workspace-return";
 import {
   AppError,
   assert,
@@ -339,7 +340,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       }
       if (!c && env.CANONICAL_APP === "true" && p !== "/" && p !== "/cloud/open") {
         if (p.startsWith("/invoicer")) return redirect("/cloud/start?next=/invoicer/");
-        const next = signInDestination(p === "/settings" && url.search === "?tab=appearance" ? p + url.search : p);
+        const next = workspaceReturnPath(url);
         return redirect(next === "/cloud/open" ? "/cloud/start" : "/cloud/start?next=" + encodeURIComponent(next));
       }
     }
