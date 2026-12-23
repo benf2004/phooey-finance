@@ -1,0 +1,250 @@
+.entry-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px 22px;
+}
+.entry-form :is(.entry-primary, .entry-options) {
+  min-width: 0;
+  align-content: start;
+}
+.entry-options {
+  padding-left: 22px;
+  border-left: 1px solid var(--line);
+}
+.entry-options textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+.entry-types {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  border-radius: 6px;
+  gap: 2px;
+}
+.entry-types button {
+  font-size: 13px;
+  padding: 7px 4px;
+  gap: 5px;
+  flex: 1 0 auto;
+  justify-content: center;
+  color: var(--muted);
+  --type-tint: var(--blue);
+}
+.entry-types button[data-kind="expense"] {
+  --type-tint: var(--red);
+}
+.entry-types button[data-kind="income"] {
+  --type-tint: var(--positive);
+}
+[data-theme="dark"] .entry-types button[data-kind="income"] {
+  --type-tint: #71d7a9;
+}
+.entry-types button[data-kind="refund"] {
+  --type-tint: #8958cc;
+}
+[data-theme="dark"] .entry-types button[data-kind="refund"] {
+  --type-tint: #be9cff;
+}
+.entry-types button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--type-tint);
+  stroke-width: 2;
+}
+.entry-types button:is([aria-pressed="true"], :hover:enabled) {
+  color: var(--type-tint);
+  background: color-mix(in srgb, var(--type-tint) 10%, var(--paper));
+}
+.entry-types button[aria-pressed="true"] {
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--type-tint) 22%, transparent);
+}
+.entry-form .split-meta summary {
+  font-size: 12px;
+  padding: 0;
+  color: var(--muted);
+}
+.entry-form .split-meta[open] summary {
+  margin-bottom: 6px;
+}
+.entry-form .split-choice button {
+  height: 36px;
+  font-size: 13px;
+}
+.entry-form .entry-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.entry-advanced {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.entry-advanced > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 0 2px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.entry-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.entry-advanced > summary strong {
+  font-weight: 650;
+  white-space: nowrap;
+}
+.entry-advanced > summary span {
+  font-size: 12px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.entry-advanced > summary svg {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+  flex: none;
+}
+.entry-advanced > summary svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.entry-advanced[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.entry-advanced[open] > summary span {
+  display: none;
+}
+.entry-advanced .entry-fields {
+  margin-top: 14px;
+  gap: 12px;
+}
+.entry-funding:not(:empty) {
+  margin-top: 10px;
+}
+.entry-funding .quiet {
+  justify-self: start;
+}
+.entry-form .check {
+  align-items: center;
+  font-size: 13px;
+}
+.entry-form .entry-options {
+  gap: 14px;
+}
+/* Keep the dialog and its action buttons steady as suggestions change. */
+.entry-form .pill-field {
+  position: relative;
+}
+.entry-form .pill-options {
+  position: absolute;
+  z-index: 3;
+  inset: calc(100% + 4px) 0 auto;
+  box-shadow: 0 6px 18px rgb(20 36 66 / 12%);
+}
+.entry-options small {
+  overflow-wrap: anywhere;
+}
+dialog:has(.entry-form) > form > .actions {
+  position: relative;
+  background: var(--paper);
+}
+dialog:has(.entry-form):focus {
+  outline: none;
+}
+dialog:has(.entry-form) .secondary-actions button {
+  padding-inline: 6px;
+}
+@media (max-width: 800px) {
+  .entry-form .entry-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .entry-advanced .entry-fields > label:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .entry-form .entry-options {
+    gap: 10px;
+  }
+  .entry-form .entry-advanced > summary {
+    padding-top: 10px;
+  }
+  .entry-advanced > summary span {
+    display: none;
+  }
+  dialog:has(.entry-form) {
+    width: min(600px, calc(100vw - 24px));
+  }
+  .entry-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .entry-options {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .entry-types button {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .entry-options textarea {
+    height: 42px;
+    min-height: 42px;
+  }
+  .entry-form .split-choice button {
+    height: 40px;
+  }
+  .entry-form .pair.transaction-start,
+  .entry-transfer .pair.transaction-start {
+    grid-template-columns: minmax(0, 1fr) minmax(148px, 1fr);
+  }
+  .entry-types button {
+    font-size: 12px;
+  }
+  .entry-form .transaction-start input[type="date"],
+  .entry-transfer .transaction-start input[type="date"] {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .entry-form .entry-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry-form .entry-types button {
+    padding-inline: 0;
+  }
+}
+
+.entry-form .entry-options[hidden] {
+  display: none;
+}
+.entry-form .entry-create h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.entry-form .entry-primary[disabled] {
+  opacity: 1;
+  color: var(--muted);
+  background: transparent;
+}
+.entry-form .entry-primary[disabled] :is(input, button, textarea):disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+.entry-form .entry-create .target-appearance {
+  display: flex;
+  align-items: end;
+}
+@media (max-width: 800px) {
+  .entry-form .entry-primary[disabled] {
+    display: none;
+  }
+}

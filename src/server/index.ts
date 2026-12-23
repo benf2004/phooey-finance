@@ -1,3 +1,4 @@
+import { brandResponse } from "../../packages/shared/brand-server";
 import { deleteAccount } from "./accounts";
 import { listAttachments, uploadAttachment, downloadAttachment, removeAttachment, cleanupAttachments } from "./attachments";
 import { readCompression, saveCompression } from "./attachment-settings";
@@ -29,8 +30,8 @@ import {
   readText,
   errorMessage,
 } from "./util";
-import { foundationData } from "./foundation";
-import { budgetKey } from "../shared/foundation";
+import {readPayees, savePayee, undoCorrection} from "./payees";
+
 import { checkSyncHistory } from "./sync-history";
 import { Ledger } from "./ledger";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
@@ -130,7 +131,9 @@ app.get("/api/session", async (c) =>
   c.json({
     username: c.env.ADMIN_USERNAME || "Admin",
     keyAuth: !!c.env.ADMIN_KEY,
+    brandSearch: !!c.env.LOGO_DEV_SECRET_KEY,
     invoicerUrl: c.env.invoicerUrl,
+    budgetUrl: c.env.budgetUrl,
     mcpUrl: c.env.mcpUrl,
     hosted: !!c.env.hostedCustomer,
     ...(await readAccountPreferences(c.env.DB)),
@@ -224,6 +227,50 @@ app.get("/api/transactions/:id/attachments", async (c) => c.json(await listAttac
 app.post("/api/transactions/:id/attachments", async (c) => c.json(await uploadAttachment(c.env, c.req.param("id"), c.req.raw)));
 app.get("/api/transactions/:id/attachments/:attachmentId", async (c) => downloadAttachment(c.env, c.req.param("id"), c.req.param("attachmentId"), c.req.query("download") === "1"));
 app.delete("/api/transactions/:id/attachments/:attachmentId", async (c) => c.json(await removeAttachment(c.env, c.req.param("id"), c.req.param("attachmentId"))));
+app.post("/api/brand", async (c) => {
+  if (
+    !c.env.LOGO_DEV_SECRET_KEY ||
+    (await c.env.DB.prepare("SELECT 1 FROM settings WHERE key='demo'").first())
+  )
+    return c.json({ logo: null });
+  await rateLimit(c.env.DB, "brand:" + c.get("principal").actor, 200, 60);
+  return brandResponse(
+    await readJSON(c.req.raw, 1024),
+    c.env.LOGO_DEV_SECRET_KEY,
+  );
+});
+app.get("/api/payee-names", async (c) =>
+  c.json(
+    (
+      await c.env.DB.prepare(
+        `
+  SELECT coalesce(nullif(trim(t.merchant),''),t.description) AS name, max(length(trim(t.merchant))>0) AS merchant, count(*) AS uses,max(t.posted) AS last
+  FROM transactions t INNER JOIN accounts a ON a.id=t.account_id
+  WHERE t.deleted=0 AND a.archived=0 AND t.type!='transfer'
+  GROUP BY coalesce(nullif(trim(t.merchant),''),t.description) COLLATE NOCASE ORDER BY last DESC`,
+      ).all()
+    ).results,
+  ),
+);
+app.get("/api/payees", async (c) => c.json((await readPayees(c.env.DB)).rows));
+app.post("/api/payees", async (c) =>
+  c.json(
+    await savePayee(
+      c.get("ledger"),
+      await readJSON(c.req.raw, 64000),
+      c.req.header("Idempotency-Key"),
+    ),
+  ),
+);
+app.post("/api/undo-category", async (c) =>
+  c.json(
+    await undoCorrection(
+      c.get("ledger"),
+      await readJSON(c.req.raw, 2048),
+      c.req.header("Idempotency-Key"),
+    ),
+  ),
+);
 app.get("/api/categories", async (c) =>
   c.json(await c.get("ledger").categories()),
 );
@@ -369,14 +416,6 @@ app.get("/api/report", async (c) => {
 });
 const year = (s: string) =>
   z.coerce.number().int().min(2000).max(2100).parse(s);
-app.get("/api/foundation/:year",async c=>c.json(await foundationData(c.get("ledger"),year(c.req.param("year")))));
-app.put("/api/foundation/:year/budget",async c=>{
- const y=year(c.req.param("year"));
- const d=z.object({currency:z.string().regex(/^[A-Z]{3}$/),month:z.number().int().min(1).max(12),category:z.string().min(1).max(80),amount:z.number().int().nonnegative().max(1e12)}).parse(await readJSON(c.req.raw,2000));
- assert(await c.env.DB.prepare("SELECT id FROM categories WHERE id=? AND type!='transfer'").bind(d.category).first(),400,"Choose an income or expense category.");
- await c.env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=settings.revision+1").bind("budget/"+y+"/"+budgetKey(d.currency,d.month,d.category),String(d.amount)).run();
- return c.json({ok:true});
-});
 app.get("/api/taxes/:year/ledger", async (c) => {
   const q = z
     .object({ asOf: dateSchema, tag: z.string().default("Business") })

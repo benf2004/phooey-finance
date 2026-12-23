@@ -4,9 +4,11 @@ import { assert, hash, now, randomToken, id } from "./util";
 import { scopeSchema, type Scope } from "../shared/models";
 import { passwordChangeSchema } from "../shared/password";
 export type AppEnv = Env & {
+  LOGO_DEV_SECRET_KEY?: string;
   hostedCustomer?: string;
   hostedDisplayName?: string;
   invoicerUrl?: string;
+  budgetUrl?: string;
   mcpUrl?: string;
   mcpRouting?: { db: D1Database; workspace: string; sharedClients: boolean };
   ADMIN_KEY?: string;

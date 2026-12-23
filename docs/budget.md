@@ -1,0 +1,151 @@
+# Operating phooey! budget
+
+Budget is a separate app in this repository. It shares parsers, a few bank transport helpers, and the hosted account and subscription with Finance. It never copies Finance entries, invoice payments, business names, categories, or bank credentials. A Budget household has one planning currency, one shared calendar and up to one connection each for SimpleFIN and Lunch Flow. Everyone in the household sees its full financial history.
+
+| Deployment | Address | Identity | Storage |
+| --- | --- | --- | --- |
+| [Standalone](../budget/README.md) | Worker root | Local Owner and member keys | One household D1, private R2 and queue |
+| Optional self-hosted suite | `/budget/` | Local Owner and member keys, separate Budget cookie | Dedicated Budget bindings in the suite Worker |
+| Hosted | Configured Budget domain | Portal handoff and a Budget-only session | Shared private Budget Worker, one bound D1 per household, shared private R2 and queue |
+
+## Local suite
+
+Use Node 24.11 or newer and run the following from the repository root.
+
+```sh
+npm ci
+npm --prefix invoicer ci
+npm --prefix budget ci
+npm run setup:suite
+npm run migrate:suite:local
+npm run dev:suite
+```
+
+Open the printed local address at `/budget/`. For a disposable example, use `/budget/#demo/budget`. Sign in with ADMIN_KEY from the root `.dev.vars` to work with local D1 instead. The setup command preserves existing keys and supplies missing ones. Do not use production keys locally. Access to Budget never gives an invited household member the suite administrator key.
+
+### First household
+
+1. Under Settings choose the time zone and planning currency. In Budget, use Set up budget to select the current period and included accounts. Check the next reset date. Each named budget can have its own frequency.
+2. Add a checking account with an opening balance immediately before activity on its starting date. Create a $200 Food budget and select Groceries. Add a $42.50 expense, reload and follow the spending amount back to the purchase. Food should show $157.50 remaining. Unassigned purchases belong under Outside budget.
+3. Enable rollover for budgets that should carry positive balances. Choose whether to carry an overage as well. Set a one-time exception, including zero, or change the recurring rule. Clearing an exception restores the recurring amount. Corrections recalculate later periods.
+4. Under Scheduled, choose a full amount when due or spread a bill over its remaining periods. Match the eventual payment to its occurrence. Use the Reports tables to check cash and savings. Only posted activity counts toward actual spending.
+5. Import a small CSV first. Check dates, amount direction, invalid records and possible duplicates. If wanted, the Owner connects SimpleFIN separately, chooses which accounts to share, and checks the last successful refresh. Disconnecting keeps imported history. SimpleFIN has its own billing.
+6. Under Settings → Household & sharing create a link for a Viewer or Editor and share it privately. Hosted links require the invited email. Local links can be redeemed by anyone who gets the link before expiry. They expire after 24 hours and work once. The recipient must save the new personal key. Revoke unused links and remove former members promptly.
+
+For envelope funding, follow the [Budget walkthrough](../budget/README.md#plan-a-household-budget). Review the [upgrade and recovery checks](../budget/docs/planning-upgrade.md) before changing a live Worker.
+
+## Upgrade a self-hosted suite
+
+Keep the two-product configuration and previous build for rollback. Back up both business databases, the Finance R2 bucket and current secrets. Record Worker name, routes, queues, invoice numbering, sample ledger totals and the last bank refresh. A replacement Worker with a second scheduler can duplicate work.
+
+1. Start from `wrangler.suite.jsonc`. Copy the existing Worker name, public routes, Finance and Invoicer binding IDs, Finance bucket and queue, compatibility settings and custom configuration. Preserve ADMIN_KEY and ENCRYPTION_KEY. For a fresh install, provision the two business apps following [self-hosting](self-hosted.md) first.
+2. Create new, private resources for Budget. Substitute unique resource names if already taken.
+
+```sh
+npx wrangler d1 create phooey-budget --no-update-config
+npx wrangler r2 bucket create phooey-budget-files
+npx wrangler queues create phooey-budget-jobs
+```
+
+3. Insert the new ID under BUDGET_DB. Match BUDGET_FILES, the BUDGET_JOBS producer, its consumer and BUDGET_QUEUE to the new resources. Do not reuse the Finance bindings. Set a new random BUDGET_SECRET of at least 32 characters using a password manager. Keep the configured schedule for each service.
+4. Verify the correct Worker and account before any remote command. The following secret and deployment commands change the target Worker.
+
+```sh
+npx wrangler secret put BUDGET_SECRET --config wrangler.suite.jsonc
+npm run build:suite
+npx wrangler deploy --dry-run --config wrangler.suite.jsonc
+npm run deploy:suite
+```
+
+5. Test purchase, report, export, guest access and logout on the deployed host. Compare the previous business ledger, next invoice number and sync state. Verify that both queues deliver to the correct handler. To disable Budget, pause its producer, drain or pause the consumer, and redeploy the saved two-app configuration using the same Worker name. Preserve all Budget storage and keys for a future restart.
+
+## Hosted rollout
+
+The public portal handles identity, verification, additional factors and entitlement. The Budget Worker has no public route. It receives the control database, Budget databases, dedicated R2, queue and Budget secret. It checks the portal session audience, household membership, active Owner entitlement and database identity on each financial request. The ID and expected binding must agree with the assigned workspace. Expiry suspends access and sync. Renewal restores access to retained data. Household deletion is separate from cancellation.
+
+Use the [existing launch guide](hosted-launch.md) and a private manifest. Leave `budgetOrigin` absent to operate only Finance and Invoicer. For the three-product deployment use a distinct HTTPS Budget origin and the suite app origin. Provide one unique `budgetDatabaseId` for each slot, alongside the existing Finance and Invoicer IDs. The example below shows the additional fields only. Do not overwrite the rest of the manifest.
+
+```json
+{
+  "budgetOrigin": "https://budget.example.com",
+  "budgetPromoOrigin": "https://getbudget.example.com",
+  "slots": [
+    {
+      "id": "west",
+      "budgetDatabaseId": "00000000-0000-4000-8000-000000000003"
+    }
+  ]
+}
+```
+
+* Create `phooey-hosted-budget-files` with public access disabled and `phooey-hosted-budget-jobs` in the correct Cloudflare account. The launch helper expects these to exist. Make sure there is one consumer and no active test route. Use a separate account and isolated names for staging.
+* Generate configs using `npm run hosted:configure -- <private-manifest> <output-directory>` with all IDs present. Check the Budget service, available Worker binding capacity, control migrations, portal origin and resource IDs. Build with `npm --prefix budget run build:hosted`. Use `npx wrangler deploy --dry-run --config <output-directory>/budget.json` and the corresponding portal config to check packaging.
+* For the existing production launch process, `npm run hosted:launch -- prepare` reads `.private/launch/resources.json`. If all Budget IDs are absent it prepares an independent key. Back up `.private/launch/budget-secret.json` separately. With preassigned IDs supply the original BUDGET_SECRET file before deployment. Do not generate a replacement over a live connection. The production deploy command requires the existing live provider configuration. Never use it to run a test pilot.
+* After approval for production, `npm run hosted:launch -- deploy` can create missing D1 databases named `phooey-hosted-<slot>-budget`. It applies migrations, seeds the immutable ID, checks the result, deploys the private service and registers slots. Registration preserves existing and retired assignments. Check Budget through the portal using synthetic staging accounts before opening enrollment. A failed readiness check blocks checkout. Existing eligible subscribers get Budget on first open. Guests can join without a trial or an available business slot.
+* The hosted offer remains one $19 annual subscription. Check the 14-day trial, renewal, replayed payment events, cancellation, recovery after expiry and existing subscriber access with test billing. Keep the pricing and privacy pages consistent with the enabled products.
+
+### Promo and release source
+
+The production launcher defaults to `https://getbudget.phooey.foo` for the public promo page. Set `budgetPromoOrigin` in the private manifest to override it. Reserve a separate hostname for the authenticated app. The promo handler serves the public landing page, stylesheet, local font and two brand assets only. It drops cookies and query strings before fetching assets. HTML is publicly cacheable for five minutes. Account and API requests do not work on this hostname.
+
+Set `budgetSourceUrl` to `https://github.com/OWNER/REPO/tree/FULL_40_CHARACTER_COMMIT` for the complete public checkout. Use the identical value for `VITE_BUDGET_SOURCE_URL` on manual builds. The production launcher supplies it during the build and checks the public release before provisioning. If absent, it uses the current commit in the Finance GitHub repository. Update the pinned value for each later release. Keep every deployed revision available free of charge and test the source link in a signed-out browser. [AGPL section 13](https://opensource.org/license/agpl-3.0) covers access to the corresponding source for remote users. Build the public tree in an empty checkout, including the shared packages. Avoid deploying the Budget links until that tree is published.
+
+### Bank access
+
+Owners can discover, select, pause or disconnect a feed in Settings → Connections. Link a previously imported account when reconnecting. Remove the existing mapping before changing providers. The bank controls amounts, dates and balances. Imported transactions remain after a disconnection. Revoke credentials separately with the provider. Only share accounts you have permission to share. Bank services have their own subscription terms.
+
+- SimpleFIN uses a [Bridge setup token](https://bridge.simplefin.org/info/developers). Existing encrypted connections remain in slot 1 after migration. Preserve `BUDGET_SECRET`.
+- For personal self-hosting, connect your own [Lunch Flow Personal API](https://www.lunchflow.app/docs/api/personal-api-overview) key. The key is encrypted in the household database. The hosted service rejects personal keys.
+- Hosted Lunch Flow needs an approved [Platform app](https://www.lunchflow.app/docs/api/platform-api-overview). New app registration was paused when this integration was prepared. Confirm partner eligibility and billing before enabling it. Register `https://YOUR-BUDGET-APP/auth/lunchflow` as the callback. Place `LUNCHFLOW_CLIENT_ID` and `LUNCHFLOW_CLIENT_SECRET` alongside `BUDGET_SECRET` in the private Budget secrets file, outside version control. Leave both absent to disable hosted Lunch Flow. The owner authorizes accounts on Lunch Flow and then selects which ones to import into Budget. [Provider terms](https://www.lunchflow.app/docs/guides/legal/terms) address personal access, use by businesses and sharing with others.
+- [Holdings](https://www.lunchflow.app/docs/api/personal-api/getAccountHoldings) are provider-dependent. The sync recognizes supported brokerage providers, positive quantities, same-currency quotes and symbols or security IDs. It leaves manually tracked activity and daily manual prices intact. Reconcile positions that disappear from the feed separately. The connector never infers sales or tax lots from missing holdings.
+- Rehearse with authorized nonproduction accounts before activation. Check pending and posted amounts, one-time consent, token refresh, revoked access, mapping conflicts, retry after a timeout and deletion during refresh. Automated tests use simulated responses.
+
+### Failure handling and capacity
+
+An unexpected binding or disabled marker returns 503. Stop traffic to the affected household, compare the manifest to CONTROL and inspect the actual database identity. Never rewrite an ID to make a check pass. If the wrong records were attached, keep the route disabled and restore the correct binding. Do not assign a populated database to another Owner.
+
+Monitor the `budget_capacity` and `budget_storage_failed` portal alerts. Alert on Worker events `budget.activation.failed`, `budget.schedule.failed`, `budget.cleanup.failed` and `budget.sync.overdue`. Inspect queue backlog, failed delivery and D1 scan volume alongside those events. Use the indexed scheduler and stage cleanup. Set an R2 lifecycle backstop for abandoned imports and sync snapshots that allows more than seven days for recovery. Keep browser tokens, bank credentials, provider responses, uploaded rows, amounts and merchant names out of operational logs.
+
+If a job stops, check whether the member still has permission and whether the connection generation matches. Resume paused imports as the Owner. A completed row batch and its cursor commit together. Reconnect SimpleFIN only when appropriate and explicitly map existing accounts. An empty refresh and an unsuccessful refresh have different meanings.
+
+## Backup, restore and deletion
+
+See the [file reference](budget-files.md) for the application restore flow and retention. Owner JSON exports include the live ledger, observations, categories, rules, named budgets, target versions, bills, funding settings, envelopes, allocations and reviews. They exclude secrets, pending jobs and membership. They are portable data copies. Full service recovery requires the corresponding database and configuration.
+
+1. Back up each D1, the hosted access registry, private files, binding manifest, migration versions and secrets. Keep secrets in a separate protected store. Set an explicit backup retention policy. Track the current D1 recovery window separately from retained exports.
+2. Restore a single database to an isolated target. Block external calls, disable all schedules, pause queue consumers, and attach an empty private test bucket. Do not point a staging Worker at live CONTROL, bank or billing credentials.
+3. Check the household ID, schema marker, latest commit revision, account balances, historical targets, net worth and current budget. Compare an Owner export with the restored ledger. Reconcile membership with current revocations and entitlement. Invalidate old sessions and outstanding links. Quarantine stale jobs and provider credentials before resuming. A database restored from an old backup must never reinstate revoked access.
+4. For a live recovery, reconcile newer valid writes and pending imports, verify the mapping through the running service and reconnect bank access if needed. Restore traffic first, then queue delivery and schedules. Monitor the first successful refresh. Avoid reverting financial changes as a side effect of an application rollback.
+5. Deletion revokes access and marks the assignment as deleting before clearing active records and private files. The scheduled job retries interrupted cleanup. A retired slot stays unavailable. Backups may retain information until their retention window expires. Keep a deletion record outside restored data and honor it before any restore.
+
+## Release rehearsal
+
+Run the checks on a clean checkout, then test standalone Budget from the public source tree and the bundled suite from the Finance archive. The browser test uses Playwright with installed Chrome and temporary local Workers with synthetic records. Set BUDGET_WEBKIT=1 to use a matching Playwright WebKit installation.
+
+```sh
+npm run check
+npm run test:budget:integration
+npm run test:budget:browser
+npm --prefix budget run check:deploy
+npm --prefix invoicer run check:deploy
+npm --prefix invoicer run test:integration
+npm audit --omit=dev --audit-level=high
+npm --prefix invoicer audit --omit=dev --audit-level=high
+npm --prefix budget audit --omit=dev --audit-level=high
+```
+
+Check UI responsiveness and keyboard access on phone and desktop. Before public release, run an isolated Cloudflare pilot with an existing subscriber, a new subscriber, an Editor and a Viewer. Include a real period boundary, corrections, account selection and a refresh. Measure Worker CPU, D1 rows read and written, queue retries, file usage and request volume for small and large households. Recheck capacity and annualized cost against the $19 gross price. The current client loads the household ledger and recalculates from the source records. Benchmark larger histories before assuming the same performance at scale.
+
+## Budget operations
+
+- [Assistant connections and OAuth](budget-assistants.md) covers endpoints, per-connection permissions and approvals.
+- [Files and recovery](budget-files.md) covers safe imports, the optional local Money converter and portable backups.
+- [Account lifecycle](suite-lifecycle.md) covers session revocation, gift redemption and permanent suite closure.
+
+Set optional Budget Worker secrets `RESEND_API_KEY` and `RESEND_SENDER_ADDRESS` for hosted email. Use a verified sender. Invitations are emailed only when the owner selects email delivery. Recipients can still use a single-use private link. Scheduled email reminders are opt-in, use the verified suite address and contain a reminder count without amounts or merchant names. Browser alerts work while Budget is open and follow personal in-app choices. Standalone installations keep in-app and browser reminders.
+
+Budget migrations 0003–0006 preserve existing connection identities and introduce an indexed, versioned ledger. Back up every household and the separate control database before upgrading. The first authorized load copies at most 50 pages of 500 old records, with a cursor committed after each page. Retry an interrupted upgrade to resume. A large replacement stages a separate generation and verifies counts and signed totals before publishing it. Only the active generation is readable. Never change the household identity marker as part of an upgrade.
+
+Settings → Danger zone separates three actions. Clearing data keeps the household, roles and reusable classifications while removing financial history, plans, bank connections and recovery points. Deleting a household retires only its assignment. Closing the suite takes place in the shared portal and affects owned records across all three products. Keep exports in a private location before any destructive action.
+
+Dashboard layout, presentation, account defaults and spreadsheet preferences are scoped to the current user and household in this browser. Household plans and saved report pivots are shared. A named bank or brokerage balance replaced by a linked holding is counted once. The consolidated value in Assets & debt uses dated rates and shows gaps when a price is missing. Currency-specific reports retain the original ledger currency. ECB observations are estimates. A manual rate or quote remains in force until removed. Price alerts use the instrument currency and a quote no older than seven days.

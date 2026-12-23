@@ -204,11 +204,11 @@
 .ledger-sheet .grid-chips span {
   padding: 0 8px;
   font:
-    12px/19px Arial,
+    600 12px/19px Arial,
     sans-serif;
   border-radius: 10px;
-  background: #e6f4ea;
-  color: #137333;
+  background: var(--green-soft);
+  color: var(--green);
 }
 .ledger-sheet.sheet-wrap .grid-value {
   white-space: pre-wrap;
@@ -430,28 +430,8 @@
   margin: 0;
   min-width: 0;
 }
-.sheet-tags-editor .transaction-tags .field {
-  margin: 0;
-}
-.sheet-tags-editor .transaction-tags .field > label,
-.sheet-tags-editor .transaction-tags .field > small,
-.sheet-tags-editor .tag-entry > button {
+.sheet-tags-editor .pill-field > label {
   display: none;
-}
-.sheet-tags-editor .tag-entry input {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #dadce0;
-  border-radius: 3px;
-}
-.sheet-tags-editor .tag-entry input:focus {
-  outline: 1px solid #7b4775;
-  border-color: #7b4775;
-  box-shadow: none;
-}
-.sheet-tags-editor .transaction-tags .tag-suggestions {
-  border: 0;
-  padding: 4px 0;
 }
 [data-theme="dark"] .sheet-dropdown-menu,
 [data-theme="dark"] .sheet-tags-editor {
@@ -486,30 +466,6 @@
   background: #c2dbff;
   color: inherit;
 }
-.sheet-tags-editor .tag-entry input {
-  min-height: 30px;
-  padding: 5px 8px;
-  font:
-    13px Arial,
-    sans-serif;
-  background: var(--surface);
-}
-.sheet-tags-editor .transaction-tag-list button {
-  min-height: 22px;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 12px;
-  font:
-    12px/18px Arial,
-    sans-serif;
-  background: #e8eaed;
-  color: #202124;
-}
-.sheet-tags-editor .transaction-tags .tag-suggestions [aria-selected="true"] {
-  background: #e8f0fe;
-  color: var(--green);
-}
-
 .ledger-sheet .sheet-new-row td {
   background: color-mix(
     in srgb,
@@ -636,4 +592,60 @@
 [data-theme="dark"] .sheet-calendar .sheet-calendar-heading button,
 [data-theme="dark"] .sheet-calendar button.sheet-calendar-today {
   color: #8ab4f8;
+}
+
+.ledger-sheet .sheet-dropdown-chip {
+  padding-inline: 6px 10px;
+  gap: 6px;
+  justify-content: flex-start;
+  border-radius: 6px;
+}
+.ledger-sheet .sheet-dropdown-chip > svg:last-child {
+  margin-left: auto;
+}
+.ledger-sheet .sheet-dropdown-chip .finance-symbol {
+  width: 16px;
+  height: 16px;
+}
+.ledger-sheet .sheet-dropdown-chip .finance-symbol svg {
+  width: 13px;
+  height: 13px;
+}
+.sheet-dropdown-menu .finance-symbol {
+  width: 22px;
+  height: 22px;
+}
+.sheet-dropdown-menu .sheet-dropdown-option {
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 36px;
+}
+.sheet-dropdown-option > svg {
+  margin-left: auto;
+}
+.sheet-dropdown-menu input {
+  position: sticky;
+  top: 0;
+  width: calc(100% - 14px);
+  margin: 0 7px 5px;
+  padding: 6px 8px;
+  min-height: 36px;
+  z-index: 1;
+}
+.sheet-dropdown-menu:has(input) {
+  scroll-padding-top: 42px;
+}
+.sheet-dropdown-menu p {
+  padding: 6px 12px;
+}
+
+.sheet-receipt .row-control {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 2px;
+  color: var(--green);
+}
+.sheet-receipt .receipt-upload {
+  color: var(--muted);
 }

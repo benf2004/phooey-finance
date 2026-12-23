@@ -1,0 +1,276 @@
+/* Keep the amounts aligned with the static metrics while making the two
+   drill-downs discoverable without hovering. */
+.budget-metrics .metric-action {
+  display: block;
+  text-align: left;
+  padding: 0;
+  color: var(--blue);
+  max-width: 100%;
+}
+.metric-action span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.metric-action svg,
+.plan-toolbar svg,
+.categories.dashboard td button svg,
+.balance-details button svg {
+  width: 15px;
+  height: 15px;
+}
+.metric-action:is(:hover, :focus-visible) span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.budget-metrics .metric-action:is(:hover, :focus-visible) {
+  background: transparent;
+}
+.budget-metrics .metric-action strong.positive-value {
+  color: var(--positive);
+}
+.budget-metrics .metric-action strong.negative {
+  color: var(--red);
+}
+.metric-action[aria-expanded="true"] svg,
+.balance-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.move-fields {
+  align-items: start;
+}
+.plan-section > .heading,
+.plan-toolbar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-toolbar {
+  display: flex;
+  align-items: center;
+}
+.plan-toolbar button,
+.balance-controls button.secondary {
+  min-height: 34px;
+  padding: 6px 10px;
+  gap: 5px;
+  font-size: 13px;
+}
+.plan-toolbar .secondary,
+.balance-controls .secondary {
+  border-color: var(--line);
+}
+.plan-toolbar .secondary svg,
+.balance-controls .secondary svg {
+  color: var(--blue);
+}
+
+.categories.dashboard {
+  table-layout: fixed;
+}
+.categories.dashboard tbody tr:not(.balance-row) td {
+  padding-block: 8px;
+  vertical-align: middle;
+}
+.categories.dashboard th:last-child {
+  padding-right: 29px;
+}
+.categories.dashboard .track {
+  height: 3px;
+  margin-top: 5px;
+  background: var(--line);
+}
+.categories.dashboard .plan-category {
+  min-height: 26px;
+}
+.categories.dashboard .plan-category button[aria-expanded] {
+  flex-basis: 24px;
+  justify-content: center;
+  min-height: 26px;
+}
+.categories.dashboard .edit-category {
+  gap: 6px;
+  min-height: 26px;
+}
+.categories.dashboard .edit-category span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.categories.dashboard td .edit-category svg {
+  color: var(--muted);
+  width: 12px;
+  height: 12px;
+}
+.categories.dashboard .edit-category:hover svg {
+  color: currentColor;
+}
+.categories.dashboard .mobile-target-icon {
+  display: none;
+}
+.categories.dashboard .compact-target .mobile-target-icon {
+  display: block;
+}
+.categories.dashboard .compact-target span {
+  display: block;
+  margin-top: 3px;
+}
+.categories.dashboard td :is(.assign-target, .plan-spent, .balance-toggle) {
+  max-width: 100%;
+  min-height: 30px;
+  text-align: right;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.categories.dashboard td .assign-target {
+  min-width: min(100%, 84px);
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  background: var(--paper);
+  color: var(--blue);
+  font-weight: 550;
+}
+.categories.dashboard td .assign-target:is(:hover, :focus-visible) {
+  border-color: var(--blue);
+  background: var(--tint);
+}
+.categories.dashboard td .plan-spent {
+  font-weight: 550;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-underline-offset: 4px;
+}
+.categories.dashboard td .plan-spent:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.categories.dashboard td .balance-toggle {
+  font-weight: 680;
+}
+.categories.dashboard td .balance-toggle svg {
+  color: var(--muted);
+}
+.categories.dashboard tr[data-expanded] td,
+.categories.dashboard tbody .balance-row td {
+  background: var(--canvas);
+}
+.categories.dashboard tr[data-expanded] td {
+  border-bottom-color: transparent;
+}
+.categories.dashboard tbody .balance-row td {
+  width: auto;
+  text-align: left;
+  padding: 4px 12px 12px;
+}
+.plan-section .plan-summary {
+  width: 100%;
+  color: var(--blue);
+  justify-content: flex-start;
+}
+.plan-summary strong {
+  margin-inline-start: auto;
+  color: var(--ink);
+}
+.balance-details {
+  font-size: 13px;
+  font-weight: 450;
+}
+.budget-metrics + .balance-details {
+  padding: 0 0 14px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.balance-details dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 10px;
+}
+.balance-details dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.balance-details dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.balance-notes,
+.balance-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 9px;
+}
+.balance-controls {
+  justify-content: space-between;
+}
+.categories.dashboard .balance-controls button {
+  font-size: 13px;
+  gap: 5px;
+  min-height: 32px;
+}
+.categories.dashboard .balance-controls .secondary {
+  padding: 5px 9px;
+}
+.balance-details .balance-controls .quiet {
+  background: none;
+  color: var(--blue);
+}
+
+@media (max-width: 610px) {
+  .plan-section .plan-toolbar {
+    gap: 5px;
+  }
+  .plan-toolbar button {
+    padding: 6px 8px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .plan-toolbar .tool-extra {
+    display: none;
+  }
+  .categories.dashboard .compact-target .assign-target {
+    justify-content: center;
+    min-width: 0;
+    padding: 3px 7px;
+    gap: 3px;
+  }
+  .categories.dashboard th:last-child {
+    padding-right: 22px;
+  }
+  .categories.dashboard td .balance-toggle {
+    gap: 2px;
+  }
+  .categories.dashboard .edit-category {
+    gap: 4px;
+  }
+  .categories.dashboard .plan-category {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .categories.dashboard .plan-category .edit-category {
+    flex: 1 1 56px;
+  }
+  .categories.dashboard .plan-category button[aria-expanded] {
+    flex-basis: 20px;
+  }
+  .balance-details dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .balance-controls {
+    gap: 4px 8px;
+  }
+}
+@media (pointer: coarse) {
+  .categories.dashboard
+    td
+    button:is(
+      .edit-category,
+      .balance-toggle,
+      .plan-spent,
+      .assign-target,
+      [aria-expanded]
+    ) {
+    min-height: 34px;
+  }
+}

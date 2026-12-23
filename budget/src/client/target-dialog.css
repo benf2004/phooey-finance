@@ -1,0 +1,88 @@
+.target-shortcuts,
+.target-checks {
+  display: flex;
+  align-items: center;
+  gap: 5px 16px;
+  flex-wrap: wrap;
+}
+.target-shortcuts:empty {
+  display: none;
+}
+.target-shortcuts .quiet,
+.target-appearance .quiet {
+  gap: 5px;
+  padding-block: 4px;
+}
+.target-checks .check {
+  min-height: 26px;
+  align-items: center;
+}
+.target-appearance {
+  display: grid;
+  grid-template-columns: 56px auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+.target-appearance input[type="color"] {
+  padding: 3px;
+  cursor: pointer;
+}
+.target-appearance .quiet {
+  min-height: 36px;
+}
+dialog .target-fields {
+  align-items: end;
+}
+dialog .target-fields .plan-preview {
+  line-height: 36px;
+}
+dialog .plan-stats {
+  padding-block: 8px;
+}
+dialog .plan-stats span {
+  display: grid;
+  align-content: space-between;
+}
+dialog .tracker-lines {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+dialog .tracker-lines button {
+  padding-block: 4px;
+}
+@media (min-width: 370px) {
+  dialog .pair.target-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .target-appearance {
+    grid-template-columns: 48px 36px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .target-appearance .quiet {
+    justify-content: center;
+    min-height: 40px;
+  }
+  .target-appearance .quiet span {
+    display: none;
+  }
+  dialog .symbol-picker {
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    gap: 3px;
+  }
+  dialog .symbol-picker button {
+    padding: 4px;
+    min-height: 34px;
+  }
+}
+dialog .symbol-picker button[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+dialog .symbol-picker .ledger-icon {
+  width: 24px;
+  height: 24px;
+}

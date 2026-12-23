@@ -1,5 +1,6 @@
 import {
   PDFDocument,
+  degrees,
   StandardFonts,
   rgb,
   type PDFFont,
@@ -19,6 +20,7 @@ export interface PdfResources {
   font: (name: string) => Promise<Uint8Array>;
   logo?: Uint8Array;
   state?: InvoiceState;
+  demo?: boolean;
 }
 export async function renderPdf(
   doc: InvoiceDocument,
@@ -476,6 +478,20 @@ export async function renderPdf(
     }
   }
   pdf.getPages().forEach((p, i) => {
+    if (resources.demo) {
+      const size = 106;
+      const half = bold.widthOfTextAtSize("Demo", size) / 2;
+      const angle = Math.PI / 6;
+      p.drawText("Demo", {
+        x: width / 2 - half * Math.cos(angle) + 18,
+        y: height / 2 - half * Math.sin(angle) - 32,
+        size,
+        font: bold,
+        rotate: degrees(30),
+        color: rgb(0.36, 0.17, 0.32),
+        opacity: 0.19,
+      });
+    }
     if (pdf.getPageCount() > 1)
       p.drawText(`${i + 1} / ${pdf.getPageCount()}`, {
         x: width - margin - 30,

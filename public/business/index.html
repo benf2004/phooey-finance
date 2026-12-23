@@ -2,145 +2,1340 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bookkeeping and invoices for solopreneurs · phooey! finance</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bookkeeping for one-person businesses · phooey! finance</title>
     <meta
       name="description"
-      content="Bookkeeping and invoicing for a one-person business. Try it free for 14 days without a card. Continue for $19/year. Optional bank syncing is billed separately."
+      content="Track income and expenses, split purchases, organize receipts and estimate quarterly taxes. Explore Phooey Finance in a live demo."
     />
-    <meta property="og:title" content="phooey! finance for solopreneurs" />
+    <meta
+      property="og:title"
+      content="Bookkeeping for one-person businesses · phooey! finance"
+    />
     <meta
       property="og:description"
-      content="Bookkeeping and invoicing for a one-person business. Try it free for 14 days without a card. Continue for $19/year. Optional bank syncing is billed separately."
+      content="Track income and expenses, split purchases, organize receipts and estimate quarterly taxes. Explore Phooey Finance in a live demo."
     />
     <link rel="icon" href="/business/assets/icon.svg" />
-    <link rel="preload" href="/business/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/business/brand.css" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/business/fonts/dm-sans-latin.woff2"
+    />
+    <link rel="stylesheet" href="/business/assets/promotion.css" />
+    <link rel="stylesheet" href="/business/assets/showcase.css" />
+    <link rel="stylesheet" href="/business/assets/finance-promo.css" />
   </head>
-  <body class="marketing-home">
+  <body data-product="finance" class="marketing-home">
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header>
-      <a class="finance-wordmark" href="/business/"><img src="/business/assets/phooey.svg" alt="phooey!"> finance</a>
-      <nav aria-label="Main navigation">
-        <a href="/dashboard-preview">Dashboard preview</a
-        ><a href="https://getinvoicer.phooey.foo/">Invoicer</a><a href="#faq">FAQ</a><a href="/business/pricing/">Pricing</a
-        ><a href="/dashboard">Open dashboard</a>
-      </nav>
+    <header class="mast">
+      <a class="identity" href="/business/"
+        ><img
+          src="/business/assets/phooey.svg"
+          alt="phooey!"
+          width="100"
+          height="34"
+        />finance</a
+      >
+      <div class="mast-links">
+        <a href="#features">Features</a
+        ><a href="/dashboard-preview">Live demo</a><a href="#pricing">Pricing</a
+        ><a href="#faq">FAQ</a>
+        <details class="switcher">
+          <summary>
+            Products
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-chevron-down icon"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </summary>
+          <nav class="products" aria-label="Phooey products">
+            <a href="/business/" aria-current="page"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
+                ></path>
+                <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path></svg
+              >Finance</a
+            >
+            <a href="https://getinvoicer.phooey.foo/"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M13 16H8"></path>
+                <path d="M14 8H8"></path>
+                <path d="M16 12H8"></path>
+                <path
+                  d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                ></path></svg
+              >Invoicer</a
+            >
+          </nav>
+        </details>
+      </div>
+      <div class="auth">
+        <a href="/dashboard">Sign in</a
+        ><a class="action primary" href="/cloud/signup">Try for free</a>
+      </div>
     </header>
     <main id="main-content" tabindex="-1">
-      <section class="hero">
-        <div>
-          <h1>Simple bookkeeping for your business.</h1>
-          <p>Track income and expenses, organize transactions, and create invoices. Finance and Invoicer cost $19 a year together.</p>
-          <div class="actions"><a class="button" href="/cloud/signup">Try it free for 14 days</a><a href="/dashboard-preview">Try the dashboard preview</a></div>
-          <p class="trial-terms">No card required</p>
+      <section class="intro">
+        <div class="side-sheet activity" aria-hidden="true">
+          <strong>Recent activity</strong>
+          <div>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-down-left icon"
+                aria-hidden="true"
+              >
+                <path d="M17 7 7 17"></path>
+                <path d="M17 17H7V7"></path></svg></span
+            >Studio North<b>+$3,200</b>
+          </div>
+          <div>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"
+                ></path>
+                <path d="M20.054 15.987H3.946"></path></svg></span
+            >Studio software<b>−$125</b>
+          </div>
+          <div>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M12 5v16"></path>
+                <path
+                  d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"
+                ></path></svg></span
+            >Paper &amp; Ink<b>−$52</b>
+          </div>
+          <div>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+                <path
+                  d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+                ></path>
+                <path
+                  d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"
+                ></path></svg></span
+            >Studio Market<b>−$100</b>
+          </div>
         </div>
-        <figure class="sample-report" aria-labelledby="sample-caption">
-          <figcaption id="sample-caption">
-            Cash flow <span>Jan–Jun · Example business</span>
-          </figcaption>
-          <dl>
-            <div>
-              <dt>Income</dt>
-              <dd>$30,000</dd>
-            </div>
-            <div>
-              <dt>Expenses</dt>
-              <dd>$9,000</dd>
-            </div>
-            <div>
-              <dt>Net</dt>
-              <dd>$21,000</dd>
-            </div>
-          </dl>
+        <div class="side-sheet limits" aria-hidden="true">
+          <strong>Year to date</strong
+          ><svg class="earnings" width="100%" viewBox="0 0 240 94">
+            <polyline
+              points="6,62 26,51 46,54 66,42 86,45 106,26 126,31 146,35 166,18 186,28 206,17 226,9"
+            />
+            <rect x="1" y="80" width="11" height="10" rx="2" />
+            <rect x="21" y="78" width="11" height="12" rx="2" />
+            <rect x="41" y="75" width="11" height="15" rx="2" />
+            <rect x="61" y="82" width="11" height="8" rx="2" />
+            <rect x="81" y="79" width="11" height="11" rx="2" />
+            <rect x="101" y="77" width="11" height="13" rx="2" />
+            <rect x="121" y="81" width="11" height="9" rx="2" />
+            <rect x="141" y="80" width="11" height="10" rx="2" />
+            <rect x="161" y="83" width="11" height="7" rx="2" />
+            <rect x="181" y="76" width="11" height="14" rx="2" />
+            <rect x="201" y="77" width="11" height="13" rx="2" />
+            <rect x="221" y="72" width="11" height="18" rx="2" />
+          </svg>
+          <div>Income<b>$77,500</b></div>
+          <div>Expenses<b>$14,924</b></div>
+        </div>
+        <p class="eyebrow">
           <svg
-            viewBox="0 0 420 170"
-            role="img"
-            aria-labelledby="sample-chart-title"
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-chart-column-increasing lucide-bar-chart-4 icon"
+            aria-hidden="true"
           >
-            <title id="sample-chart-title">
-              Monthly income rose from $3,000 to $7,000. Expenses ranged from
-              $1,000 to $2,000.
-            </title>
-            <g stroke="#d9e1d9" fill="none">
-              <path d="M35 20H405M35 80H405M35 140H405" />
-            </g>
-            <g fill="#52655d" font-size="10">
-              <text x="2" y="24">$8k</text>
-              <text x="2" y="84">$4k</text>
-              <text x="2" y="144">$0</text>
-            </g>
-            <g
-              stroke-width="3"
+            <path d="M13 17V9"></path>
+            <path d="M18 17V5"></path>
+            <path d="M3 3v16a2 2 0 0 0 2 2h16"></path>
+            <path d="M8 17v-3"></path>
+          </svg>
+          Small business bookkeeping
+        </p>
+        <h1>See your profit. <span>Plan for taxes.</span></h1>
+        <p class="intro-copy">
+          Track income and expenses, attach receipts and estimate quarterly tax
+          payments. Select a category to see the transactions behind its total.
+        </p>
+        <div class="launch">
+          <a class="action primary" href="/cloud/signup"
+            >Start free trial
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
               fill="none"
-              stroke-linejoin="round"
+              stroke="currentColor"
+              stroke-width="1.85"
               stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path></svg></a
+          ><a class="action secondary" href="/dashboard-preview"
+            ><svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
             >
               <path
-                stroke="#247451"
-                d="M38 95L111 72.5L184 80L257 50L330 57.5L403 35"
-              />
-              <path
-                stroke="#b35536"
-                d="M38 125L111 121.25L184 117.5L257 113.75L330 117.5L403 110"
-              />
-            </g>
-            <g fill="#52655d" font-size="10" text-anchor="middle">
-              <text x="38" y="162">Jan</text>
-              <text x="111" y="162">Feb</text>
-              <text x="184" y="162">Mar</text>
-              <text x="257" y="162">Apr</text>
-              <text x="330" y="162">May</text>
-              <text x="403" y="162">Jun</text>
-            </g>
-          </svg>
-          <div class="sample-legend">
-            <span>Income</span><span>Expenses</span>
+                d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"
+              ></path>
+              <circle cx="12" cy="12" r="10"></circle>
+            </svg>
+            Open live demo</a
+          >
+        </div>
+        <small>14 days free. No credit card required.</small>
+      </section>
+      <section aria-label="Finance previews" id="features">
+        <fieldset>
+          <legend class="sr-only">Choose a Finance screen to preview</legend>
+          <div class="gallery">
+            <input
+              type="radio"
+              name="preview"
+              id="view-overview"
+              value="overview"
+              checked
+            />
+            <label for="view-overview"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                <rect width="7" height="5" x="3" y="16" rx="1"></rect></svg
+              >Overview</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Overview in the live demo"
+                href="/dashboard-preview"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/finance-overview-mobile.png"
+                  />
+                  <img
+                    fetchpriority="high"
+                    width="1440"
+                    height="900"
+                    alt="Overview with income, expenses, net profit and a monthly chart"
+                    src="/business/assets/finance-overview.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Compare income, expenses and net profit by month or change
+                  the date range.</span
+                ><a class="explore" href="/dashboard-preview"
+                  >Open in live demo
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-transactions"
+              value="transactions"
+            />
+            <label for="view-transactions"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M8 3 4 7l4 4"></path>
+                <path d="M4 7h16"></path>
+                <path d="m16 21 4-4-4-4"></path>
+                <path d="M20 17H4"></path></svg
+              >Transactions</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Transactions in the live demo"
+                href="/dashboard-preview?view=transactions"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/finance-transactions-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Transaction register with accounts, categories, amounts and review controls"
+                    src="/business/assets/finance-transactions.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Search by payee, correct a category in place or edit several
+                  rows in the spreadsheet.</span
+                ><a class="explore" href="/dashboard-preview?view=transactions"
+                  >Open in live demo
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-payees"
+              value="payees"
+            />
+            <label for="view-payees"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M18 21a8 8 0 0 0-16 0"></path>
+                <circle cx="10" cy="8" r="5"></circle>
+                <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path></svg
+              >Payees</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Payees in the live demo"
+                href="/dashboard-preview?view=payees"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/finance-payees-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Saved payees with default categories and tags"
+                    src="/business/assets/finance-payees.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Group alternate merchant names under one payee and set
+                  defaults for new purchases.</span
+                ><a class="explore" href="/dashboard-preview?view=payees"
+                  >Open in live demo
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input type="radio" name="preview" id="view-tax" value="tax" />
+            <label for="view-tax"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-calculator icon"
+                aria-hidden="true"
+              >
+                <rect width="16" height="20" x="4" y="2" rx="2"></rect>
+                <line x1="8" x2="16" y1="6" y2="6"></line>
+                <line x1="16" x2="16" y1="14" y2="18"></line>
+                <path d="M16 10h.01"></path>
+                <path d="M12 10h.01"></path>
+                <path d="M8 10h.01"></path>
+                <path d="M12 14h.01"></path>
+                <path d="M8 14h.01"></path>
+                <path d="M12 18h.01"></path>
+                <path d="M8 18h.01"></path></svg
+              >Tax planner</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Tax planner in the live demo"
+                href="/dashboard-preview?view=taxes"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/finance-tax-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Quarterly payment estimates, payment status and unpaid balance"
+                    src="/business/assets/finance-tax.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Check each quarter’s estimated payment and see how much
+                  you’ve already paid.</span
+                ><a class="explore" href="/dashboard-preview?view=taxes"
+                  >Open in live demo
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
           </div>
-        </figure>
+        </fieldset>
       </section>
-      <section class="band">
-        <h2>Keep your books</h2>
-        <div class="feature-grid">
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><h3>Add transactions</h3><p>Enter, import a CSV, or sync your bank. Edit in a table or spreadsheet.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M8 12h8M8 16h5"/></svg><h3>Stay organized</h3><p>Accounts, categories, tags, and receipts—all in one place.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 15l4-5 4 2 5-7"/></svg><h3>See the numbers</h3><p>Cash flow, estimated taxes, and CSV or JSON exports.</p></article>
-</div>
-      </section>
-      <section class="band">
-        <h2>Send invoices</h2>
-        <div class="feature-grid">
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><h3>Edit and download</h3><p>Generate invoices on the fly and download a PDF.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><h3>Make it yours</h3><p>Save customers, logos, and branding for each business.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-7 4 2 2 3-3"/></svg><h3>Track payments</h3><p>Record payments and see what’s still owed.</p></article>
-</div>
-        <p class="feature-link"><a href="https://getinvoicer.phooey.foo/">More about Invoicer</a></p>
-      </section>
-      <section class="band prices">
-        <div><h2>What it costs</h2><p class="price">$19 <small>/ year</small></p></div>
-        <div>
-          <ul class="pricing-points">
-            <li>Finance + Invoicer included.</li>
-            <li>14-day free trial without a card.</li>
-            <li>Optional bank sync adds $15/year, billed by <a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a> ($34/year total).</li>
-          </ul>
-          <p class="price-note">Hosted prices are before applicable tax.</p>
-          <a href="/business/pricing/">Pricing and billing details</a>
+      <section class="planning" aria-labelledby="planning-title">
+        <div class="planning-copy">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
+              ></path>
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+            </svg>
+            Income and expenses
+          </p>
+          <h2 id="planning-title">See what makes up each total.</h2>
+          <div
+            class="tool-list"
+            role="radiogroup"
+            aria-label="See what makes up each total."
+          >
+            <label
+              ><input type="radio" name="tool" value="totals" checked /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M12 16v5"></path>
+                <path d="M16 14.639V21"></path>
+                <path d="M20 10.656V21"></path>
+                <path
+                  d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"
+                ></path>
+                <path d="M4 18.463V21"></path>
+                <path d="M8 14.656V21"></path></svg
+              ><span
+                ><strong>Profit over time</strong>Pick a date range and compare
+                income with expenses in a line chart, bar chart or table.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg></label
+            ><label
+              ><input type="radio" name="tool" value="category" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-shapes icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"
+                ></path>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                <circle cx="17.5" cy="17.5" r="3.5"></circle></svg
+              ><span
+                ><strong>Spending by category</strong>Select a category to see
+                each purchase that contributed to the total, including parts of
+                split transactions.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg></label
+            ><label
+              ><input type="radio" name="tool" value="split" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M16 3h5v5"></path>
+                <path d="M8 3H3v5"></path>
+                <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"></path>
+                <path d="m15 9 6-6"></path></svg
+              ><span
+                ><strong>Split purchases</strong>Divide one payment across
+                categories. Each category counts only its share of the
+                purchase.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg
+            ></label>
+          </div>
+        </div>
+        <div class="samples" aria-live="polite">
+          <div class="sample total-sample">
+            <div class="sample-head">
+              <span class="symbol green"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M16 7h6v6"></path>
+                  <path d="m22 7-8.5 8.5-5-5L2 17"></path></svg></span
+              >Profit<small>Year to date</small>
+            </div>
+            <p class="amount">$62,576 <span>net</span></p>
+            <dl>
+              <div>
+                <dt>Income</dt>
+                <dd>$77,500</dd>
+              </div>
+              <div>
+                <dt>Expenses</dt>
+                <dd>−$14,924</dd>
+              </div>
+              <div>
+                <dt>Currency</dt>
+                <dd>USD</dd>
+              </div>
+            </dl>
+            <a class="explore" href="/dashboard-preview"
+              >Explore the overview
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample category-sample">
+            <div class="sample-head">
+              <span class="symbol purple"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-pencil-line icon"
+                  aria-hidden="true"
+                >
+                  <path d="M13 21h8"></path>
+                  <path d="m15 5 4 4"></path>
+                  <path
+                    d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                  ></path></svg></span
+              >Office supplies<small>2 purchases</small>
+            </div>
+            <p class="amount">$82 <span>spent</span></p>
+            <dl>
+              <div>
+                <dt>Paper &amp; Ink</dt>
+                <dd>$52</dd>
+              </div>
+              <div>
+                <dt>Studio Market · split</dt>
+                <dd>$30</dd>
+              </div>
+            </dl>
+            <a
+              class="explore"
+              href="/business/assets/office-supplies.png"
+              target="_blank"
+              rel="noopener"
+              >View the category breakdown<span class="sr-only">
+                (opens in a new tab)</span
+              >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample split-sample">
+            <div class="sample-head">
+              <span class="symbol orange"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+                  <path
+                    d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+                  ></path>
+                  <path
+                    d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"
+                  ></path></svg></span
+              >Studio Market<small>Expense</small>
+            </div>
+            <p class="amount">$100 <span>purchase</span></p>
+            <dl>
+              <div>
+                <dt>Office supplies</dt>
+                <dd>$30</dd>
+              </div>
+              <div>
+                <dt>Software</dt>
+                <dd>$70</dd>
+              </div>
+              <div>
+                <dt>Left to assign</dt>
+                <dd>$0</dd>
+              </div>
+            </dl>
+            <a class="explore" href="/dashboard-preview?view=transactions"
+              >Explore transactions
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
         </div>
       </section>
-      <section class="band faq" id="faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
-        <details><summary>What’s included in the hosted plan?</summary><p>New subscribers get a 14-day free trial of Finance and Invoicer without a card. Add a payment method before the trial ends to continue for $19/year. SimpleFIN bills $15/year separately for optional bank sync.</p></details>
-        <details><summary>Can I try the dashboard before signing up?</summary><p>Yes. <a href="/dashboard-preview">Explore the interactive preview</a> with sample transactions, accounts, categories, and reports. Changes in the preview only affect the example data in your browser.</p></details>
-        <details><summary>Do I need to connect my bank?</summary><p>No. Import a CSV or enter transactions yourself. Bank syncing is optional.</p></details>
-        <details><summary>Can I invoice for more than one business?</summary><p>Yes. Switch businesses in Invoicer’s sidebar. Each business has its own customers, branding, invoice numbering, and API keys.</p></details>
-        <details><summary>Can an AI assistant work with my invoices?</summary><p>Yes. Create a business-specific API key in Invoicer’s API &amp; MCP page. Choose read-only or read-and-write access, and revoke it whenever you need.</p></details>
-        <details><summary>Can I host it myself?</summary><p>Yes. The source is on <a href="https://github.com/benf2004/phooey-finance">GitHub</a> under AGPL-3.0. Self-hosting uses your own Cloudflare account and resources.</p></details>
+      <section class="automation" aria-labelledby="auto-title">
+        <div class="automation-copy">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-calculator icon"
+              aria-hidden="true"
+            >
+              <rect width="16" height="20" x="4" y="2" rx="2"></rect>
+              <line x1="8" x2="16" y1="6" y2="6"></line>
+              <line x1="16" x2="16" y1="14" y2="18"></line>
+              <path d="M16 10h.01"></path>
+              <path d="M12 10h.01"></path>
+              <path d="M8 10h.01"></path>
+              <path d="M12 14h.01"></path>
+              <path d="M8 14h.01"></path>
+              <path d="M12 18h.01"></path>
+              <path d="M8 18h.01"></path>
+            </svg>
+            Tax planner
+          </p>
+          <h2 id="auto-title">Estimate quarterly payments.</h2>
+          <p>
+            Choose a cutoff date and a transaction tag. Finance calculates
+            profit from your recorded income and expenses in USD, then estimates
+            tax for each quarter.
+          </p>
+          <p>
+            Open a quarter to review the calculation. Record payments to keep
+            the unpaid estimate up to date. Filing and paying taxes happen
+            outside Finance.
+          </p>
+          <a class="explore" href="/dashboard-preview?view=taxes"
+            >Open the tax planner
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-arrow-up-right icon"
+              aria-hidden="true"
+            >
+              <path d="M7 7h10v10"></path>
+              <path d="M7 17 17 7"></path></svg
+          ></a>
+        </div>
+        <fieldset class="rule-preview">
+          <legend class="sr-only">
+            Display sample quarterly payments as cards or a table
+          </legend>
+          <div class="compare">
+            <input id="cards" name="tax-view" type="radio" checked /><label
+              for="cards"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-layout-grid icon"
+                aria-hidden="true"
+              >
+                <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+                <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+                <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+                <rect width="7" height="7" x="3" y="14" rx="1"></rect>
+              </svg>
+              Cards</label
+            >
+            <input id="table" name="tax-view" type="radio" /><label for="table"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-table-2 icon"
+                aria-hidden="true"
+              >
+                <path d="M3 9h18"></path>
+                <path d="M9 3v18"></path>
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              </svg>
+              Table</label
+            >
+          </div>
+          <p class="example-name">
+            Federal · 2026<span>Sample estimates in USD</span>
+          </p>
+          <div class="period-cards">
+            <div>Q1 · Jan–Mar<span>Est. payment</span><b>$2,545</b></div>
+            <div>Q2 · Apr–May<span>Est. payment</span><b>$2,002</b></div>
+            <div>Q3 · Jun–Aug<span>Est. payment</span><b>$3,665</b></div>
+            <div>Q4 · Sep–Dec<span>Est. payment</span><b>$5,429</b></div>
+          </div>
+          <table class="period-table">
+            <thead>
+              <tr>
+                <th>Quarter</th>
+                <th>Period</th>
+                <th>Est. payment</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Q1</td>
+                <td>Jan–Mar</td>
+                <td>$2,545</td>
+              </tr>
+              <tr>
+                <td>Q2</td>
+                <td>Apr–May</td>
+                <td>$2,002</td>
+              </tr>
+              <tr>
+                <td>Q3</td>
+                <td>Jun–Aug</td>
+                <td>$3,665</td>
+              </tr>
+              <tr>
+                <td>Q4</td>
+                <td>Sep–Dec</td>
+                <td>$5,429</td>
+              </tr>
+            </tbody>
+          </table>
+        </fieldset>
+      </section>
+      <section class="more" aria-labelledby="more-title">
+        <p class="eyebrow">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="icon"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 2v7.751a.25.25 0 00.407.195l2.28-1.834a.5.5 0 01.627 0l2.28 1.834A.25.25 0 0016 9.751V2"
+            ></path>
+            <path
+              d="M4 19.5v-15A2.5 2.5 0 016.5 2H19a1 1 0 011 1v18a1 1 0 01-1 1H6.5a1 1 0 010-5H20"
+            ></path>
+          </svg>
+          Bookkeeping tools
+        </p>
+        <h2 id="more-title">Organize your transactions.</h2>
+        <div class="directory">
+          <article>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M10 18v-7"></path>
+                <path
+                  d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"
+                ></path>
+                <path d="M14 18v-7"></path>
+                <path d="M18 18v-7"></path>
+                <path d="M3 22h18"></path>
+                <path d="M6 18v-7"></path></svg
+            ></span>
+            <h3>Bank imports</h3>
+            <p>
+              Enter transactions by hand, import a CSV statement or connect an
+              account through SimpleFIN for automatic imports.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M18 21a8 8 0 0 0-16 0"></path>
+                <circle cx="10" cy="8" r="5"></circle>
+                <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path></svg
+            ></span>
+            <h3>Payee recognition</h3>
+            <p>
+              Save alternate names for a payee. Choose a category and tags to
+              apply automatically to future transactions.
+            </p>
+          </article>
+          <article>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-paperclip icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"
+                ></path></svg
+            ></span>
+            <h3>Receipt attachments</h3>
+            <p>
+              Upload an image or a PDF to a transaction and open it again from
+              the same row.
+            </p>
+          </article>
+          <article>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                ></path>
+                <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                <path d="M8 13h2"></path>
+                <path d="M14 13h2"></path>
+                <path d="M8 17h2"></path>
+                <path d="M14 17h2"></path></svg
+            ></span>
+            <h3>Spreadsheet editing</h3>
+            <p>
+              Switch from the transaction list to a spreadsheet to correct
+              multiple rows. Export filtered transactions as a CSV.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"
+                ></path>
+                <path
+                  d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"
+                ></path>
+                <circle
+                  cx="10.5"
+                  cy="6.5"
+                  r=".5"
+                  fill="currentColor"
+                ></circle></svg
+            ></span>
+            <h3>Tags and review</h3>
+            <p>
+              Group spending by project or client. Filter for transactions that
+              still need review and mark them reviewed as you go.
+            </p>
+          </article>
+          <article>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 11h3.75a2 2 0 0 1 1.6.8l.45.6a4 4 0 0 0 6.4 0l.45-.6a2 2 0 0 1 1.6-.8H21"
+                ></path>
+                <path d="M3 7h18"></path>
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect></svg
+            ></span>
+            <h3>Account balances</h3>
+            <p>
+              Track checking accounts, cards and cash side by side. View totals
+              for each currency separately.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="plan-offer" id="pricing" aria-label="Pricing">
+        <div>
+          <h2>Finance + Invoicer</h2>
+          <p class="price">$19 a year</p>
+          <p>
+            Keep your books and create branded PDF invoices. Start without a
+            card. Optional bank sync costs extra.
+          </p>
+        </div>
+        <div class="trial">
+          <a class="button" href="/cloud/signup"
+            >Try it free for 14 days
+            <svg
+              class="icon"
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12h16m-7-7 7 7-7 7" /></svg></a
+          ><a href="/business/pricing/">Pricing and billing details</a>
+        </div>
+      </section>
+      <section class="faq" id="faq">
+        <h2>Frequently asked questions</h2>
+        <div class="questions">
+          <details>
+            <summary>Can I try Finance without an account?</summary>
+            <p>
+              Yes.
+              <a href="/dashboard-preview">Open the live demo</a> to try Finance
+              with sample data in your browser. Bank connections and receipt
+              uploads require an account.
+            </p>
+          </details>
+          <details>
+            <summary>Do I need to connect my bank?</summary>
+            <p>
+              No. Manual entry and CSV imports are included. For automatic
+              imports,
+              <a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a>
+              bills separately for the connection.
+            </p>
+          </details>
+          <details>
+            <summary>How does invoicing work?</summary>
+            <p>
+              Use <a href="https://getinvoicer.phooey.foo/">Invoicer</a> to save
+              clients, create branded PDF invoices and record payments you
+              receive. Each business keeps its own customers and branding.
+            </p>
+          </details>
+          <details>
+            <summary>What happens after 14 days?</summary>
+            <p>
+              Add a payment method before the trial ends to keep using the apps
+              for $19 per year plus applicable tax. Without one, the trial ends
+              automatically.
+            </p>
+          </details>
+        </div>
       </section>
     </main>
     <footer>
-      <a href="/business/privacy/">Privacy</a
-      ><a href="/business/terms/">Terms</a><a href="/cloud/contact">Support</a
-      ><a href="https://github.com/benf2004/phooey-finance">GitHub</a>
+      <a class="signature" href="/business/">phooey! finance</a>
+      <nav aria-label="Footer">
+        <a href="/business/privacy/">Privacy</a
+        ><a href="/business/terms/">Terms</a><a href="/cloud/contact">Support</a
+        ><a href="https://github.com/benf2004/phooey-finance"
+          >GitHub
+          <svg
+            class="icon"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m5 19 14-14M7 5h12v12" /></svg
+        ></a>
+      </nav>
     </footer>
   </body>
 </html>

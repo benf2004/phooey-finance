@@ -14,6 +14,10 @@ export type HostedEnv = AppEnv & {
   APP_ORIGIN?: string;
   MELODY?: Fetcher;
   MELODY_CLIENT?: string;
+  BUDGET?: Fetcher;
+  BUDGET_ORIGIN?: string;
+  BUDGET_PROMO_ORIGIN?: string;
+  BUDGET_SOURCE_URL?: string;
   INVOICER?: Fetcher;
   INVOICER_ASSETS?: Fetcher;
   INVOICER_ORIGIN?: string;
@@ -37,6 +41,7 @@ export type HostedEnv = AppEnv & {
   SUPPORT_EMAIL: string;
   OPS_ALERT_URL?: string;
   STRIPE_AUTOMATIC_TAX?: string;
+  SUITE_GIFT_CHECKOUT?: string;
 };
 export type Customer = {
   id: string;
@@ -82,7 +87,7 @@ export async function reviewCookie(env: HostedEnv, candidate: LinkCandidate) {
 
 const workspacePages = new Set([
   "/accounts", "/transactions", "/tags", "/categories", "/taxes", "/settings",
-  "/connections", "/reports", "/settings?tab=appearance",
+  "/connections", "/payees", "/settings?tab=appearance",
 ]);
 export const setupReturnDestination = (value?: string) =>
   (value?.startsWith("/oauth/authorize?") &&
@@ -93,6 +98,7 @@ export const setupReturnDestination = (value?: string) =>
   (value && workspacePages.has(value)) ||
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
+  value === "/cloud/budget" ||
   value === "/cloud/invoicer" ||
   value === "/invoicer/" ||
   value === "/cloud/security"
@@ -209,8 +215,11 @@ export async function workspace(env: HostedEnv, customerId: string) {
 export async function reserve(env: HostedEnv, customerId: string) {
   let slot = await workspace(env, customerId);
   if (slot) return slot;
+  const ready = env.BUDGET_ORIGIN
+    ? "AND EXISTS(SELECT 1 FROM budget_households h WHERE h.id=workspaces.id AND h.state='ready' AND h.owner IS NULL)"
+    : "";
   await env.CONTROL.prepare(
-    "UPDATE workspaces SET owner=? WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL ORDER BY id LIMIT 1) AND NOT EXISTS(SELECT 1 FROM workspaces WHERE owner=?)",
+    `UPDATE workspaces SET owner=? WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL ${ready} ORDER BY id LIMIT 1) AND NOT EXISTS(SELECT 1 FROM workspaces WHERE owner=?)`,
   )
     .bind(customerId, customerId)
     .run();

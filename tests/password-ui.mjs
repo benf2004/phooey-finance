@@ -106,9 +106,9 @@ try {
   await expect(page.getByRole("heading", { name: "Bank connection" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI & MCP access" })).toBeVisible();
   await expect(page.getByLabel("Display name", { exact: true })).toBeHidden();
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Spending Trends", exact: true })).toBeVisible();
-  await expect(page.locator(".fd-grid table").first()).toBeVisible();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Report start date")).toBeVisible();
   await page.goBack();
   await expect(connectionsTab).toHaveAttribute("aria-selected", "true");
   await page.screenshot({ path: "/tmp/phooey-settings-connections.png", animations: "disabled" });

@@ -1,8 +1,10 @@
+import { AccountPicker, CategoryPicker, FinancePicker } from "../FinancePicker";
+import { categoryIcons, CategorySymbol } from "../CategorySymbol";
 import { requestSignIn } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { CatalogGrid } from "../CatalogGrid";
 import { useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Workflow } from "lucide-react";
+import { Plus, Pencil, Trash2, Workflow, Shapes } from "lucide-react";
 import { useWorkspace } from "../context";
 import { api, post, useSubmit } from "../api";
 import {
@@ -51,8 +53,8 @@ function useRuleDeletion(onDeleted?: () => void) {
   return { busy, error, remove };
 }
 export default function Categories() {
-  const view=useGridView("categories");
-  const { categories, accounts, version, refresh, notify } = useWorkspace();
+  const view = useGridView("categories");
+  const { categories, version, refresh, notify } = useWorkspace();
   const [tab, setTab] = useState("categories"),
     [edit, setEdit] = useState<Category | null | undefined>(),
     [rule, setRule] = useState<Rule | null | undefined>(),
@@ -79,21 +81,27 @@ export default function Categories() {
           className={tab === "categories" ? "active" : ""}
           onClick={() => setTab("categories")}
         >
-          Categories <span className="badge-count">{categories.length}</span>
+          <Shapes size={16} /> Categories{" "}
+          <span className="badge-count">{categories.length}</span>
         </button>
         <button
           className={tab === "rules" ? "active" : ""}
           onClick={() => setTab("rules")}
         >
-          Categorization rules{" "}
+          <Workflow size={16} /> Categorization rules{" "}
           <span className="badge-count">{rules.data?.length ?? 0}</span>
         </button>
       </div>
-      <ViewSwitch {...view} normal="List"/>
+      <ViewSwitch {...view} normal="List" />
       <ErrorNotice error={deletion.error ?? error ?? rules.error} />
-      {view.grid ? <CatalogGrid table={tab === "categories" ? "categories" : "rules"} rules={rules.data ?? []}/> : tab === "categories" ? (
+      {view.grid ? (
+        <CatalogGrid
+          table={tab === "categories" ? "categories" : "rules"}
+          rules={rules.data ?? []}
+        />
+      ) : tab === "categories" ? (
         <div className="panel table-scroll">
-          <table>
+          <table className="category-list">
             <thead>
               <tr>
                 <th>Category</th>
@@ -113,11 +121,13 @@ export default function Categories() {
               {categories.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <span
-                      className="dot"
-                      style={{ background: c.color, marginRight: 10 }}
-                    />
-                    {c.name}
+                    <button
+                      className="category-edit"
+                      onClick={() => setEdit(c)}
+                    >
+                      <CategorySymbol {...c} />
+                      {c.name}
+                    </button>
                   </td>
                   <td>
                     <span className="badge neutral">
@@ -168,7 +178,14 @@ export default function Categories() {
                         {r.match_field} contains “{r.pattern}”
                       </td>
                       <td>
-                        {categories.find((c) => c.id === r.category_id)?.name}
+                        {categories
+                          .filter((c) => c.id === r.category_id)
+                          .map((c) => (
+                            <span className="category-inline" key={c.id}>
+                              <CategorySymbol {...c} />
+                              {c.name}
+                            </span>
+                          ))}
                       </td>
                       <td>
                         <div className="actions">
@@ -245,6 +262,7 @@ function CategoryEditor({
       type: category?.type ?? "expense",
       tax_treatment: category?.tax_treatment ?? "personal",
       color: category?.color ?? "#28634a",
+      icon: category?.icon ?? "",
     }),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
@@ -257,7 +275,6 @@ function CategoryEditor({
         className="form-stack"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (requestSignIn) return requestSignIn();
           setBusy(true);
           try {
             await submit(
@@ -319,13 +336,29 @@ function CategoryEditor({
             </select>
           </Field>
         </div>
-        <Field label="Color">
-          <input
-            type="color"
-            value={data.color}
-            onChange={(e) => setData({ ...data, color: e.target.value })}
-          />
-        </Field>
+        <div className="field-row">
+          <Field label="Icon">
+            <FinancePicker
+              label="Category icon"
+              value={data.icon}
+              choices={["", ...Object.keys(categoryIcons)].map((icon) => ({
+                value: icon,
+                label: icon
+                  ? icon.replace(/([a-z])([A-Z])/g, "$1 $2")
+                  : "Automatic",
+                icon: <CategorySymbol {...data} icon={icon} />,
+              }))}
+              onChange={(icon) => setData({ ...data, icon })}
+            />
+          </Field>
+          <Field label="Color">
+            <input
+              type="color"
+              value={data.color}
+              onChange={(e) => setData({ ...data, color: e.target.value })}
+            />
+          </Field>
+        </div>
         <ErrorNotice error={error} />
         <div className="form-footer">
           <Button variant="secondary" type="button" onClick={onClose}>
@@ -346,7 +379,7 @@ function RuleEditor({
 }) {
   const submit = useSubmit();
   const deletion = useRuleDeletion(onClose);
-  const { categories, accounts, refresh, notify } = useWorkspace();
+  const { categories, refresh, notify } = useWorkspace();
   const [data, setData] = useState({
       name: rule?.name ?? "",
       pattern: rule?.pattern ?? "",
@@ -453,17 +486,14 @@ function RuleEditor({
         </div>
         <div className="field-row">
           <Field label="Account">
-            <select
+            <AccountPicker
+              label="Account"
+              empty="Any account"
               value={data.account_id ?? ""}
-              onChange={(e) => change({ account_id: e.target.value || null })}
-            >
-              <option value="">Any account</option>
-              {accounts.map((a) => (
-                <option value={a.id} key={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+              onChange={(account_id) =>
+                change({ account_id: account_id || null })
+              }
+            />
           </Field>
           <Field label="Direction">
             <select
@@ -509,16 +539,12 @@ function RuleEditor({
           </Field>
         </div>
         <Field label="Assign category">
-          <select
+          <CategoryPicker
+            label="Assign category"
             value={data.category_id}
-            onChange={(e) => change({ category_id: e.target.value })}
-          >
-            {categories.map((c) => (
-              <option value={c.id} key={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            empty=""
+            onChange={(category_id) => change({ category_id })}
+          />
         </Field>
         <label className="checkbox-label">
           <input
@@ -582,7 +608,10 @@ function RuleEditor({
                     <tr key={t.id}>
                       <td>{t.description}</td>
                       <td className="money">
-                        <TransactionAmount amount={t.amount} currency={t.currency} />
+                        <TransactionAmount
+                          amount={t.amount}
+                          currency={t.currency}
+                        />
                       </td>
                     </tr>
                   ))}

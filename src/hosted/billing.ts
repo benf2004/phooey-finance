@@ -1,32 +1,9 @@
 import { assert, id, now, readText } from "../server/util";
 import { portal, reserve, type Customer, type HostedEnv } from "./control";
 import { annualPriceUsd, isAnnualPrice } from "./pricing";
+import { reconcileGift } from "./gifts";
 
-async function stripe(
-  env: HostedEnv,
-  path: string,
-  form?: Record<string, string>,
-  key?: string,
-) {
-  assert(
-    env.STRIPE_SECRET && env.STRIPE_PRICE,
-    503,
-    "Checkout is awaiting payment configuration.",
-  );
-  const headers: Record<string, string> = {
-    Authorization: "Bearer " + env.STRIPE_SECRET,
-    "Stripe-Version": "2024-06-20",
-  };
-  if (key) headers["Idempotency-Key"] = key;
-  const res = await fetch("https://api.stripe.com/v1/" + path, {
-    method: form ? "POST" : "GET",
-    headers,
-    body: form ? new URLSearchParams(form) : undefined,
-    redirect: "manual",
-  });
-  assert(res.ok, 502, "The payment provider is unavailable. Please retry.");
-  return (await res.json()) as any;
-}
+import { stripe } from "./stripe-call";
 export const eligibleForTrial = (c: Customer) =>
   !c.subscription && !c.paid_until && !c.trial_ends_at;
 // Version both reusable sessions and Stripe retries when trial terms change.
@@ -48,8 +25,16 @@ export async function refreshCheckout(env: HostedEnv, c: Customer) {
 }
 
 export async function checkout(env: HostedEnv, c: Customer) {
-  assert(!c.is_admin, 409, "Administrator accounts already include dashboard access.");
-  assert(!c.complimentary, 409, "Your account already has complimentary access.");
+  assert(
+    !c.is_admin,
+    409,
+    "Administrator accounts already include dashboard access.",
+  );
+  assert(
+    !c.complimentary,
+    409,
+    "Your account already has complimentary access.",
+  );
   assert(c.paid_until <= now(), 409, "Your subscription is already active.");
   if (c.subscription) {
     const previous = await stripe(
@@ -68,7 +53,29 @@ export async function checkout(env: HostedEnv, c: Customer) {
     503,
     `The $${annualPriceUsd} annual price is unavailable.`,
   );
-  await reserve(env, c.id);
+  const reserved = await reserve(env, c.id);
+  if (env.BUDGET_ORIGIN) {
+    const ready = await env.CONTROL.prepare(
+      `SELECT 1 FROM budget_households WHERE id=? AND binding=?
+       AND ((state='ready' AND owner IS NULL) OR (state='active' AND owner=?))`,
+    )
+      .bind(reserved.id, "BUDGET_DB_" + reserved.id.replaceAll("-", "_"), c.id)
+      .first();
+    const probe =
+      ready &&
+      env.BUDGET &&
+      (await env.BUDGET.fetch(
+        new Request(
+          "https://budget-internal.invalid/ready/" +
+            encodeURIComponent(reserved.id),
+        ),
+      ));
+    assert(
+      probe?.status === 204,
+      503,
+      "Budget capacity is temporarily unavailable. No charge was made.",
+    );
+  }
   if (!c.stripe_customer) {
     const account = await stripe(
       env,
@@ -154,7 +161,10 @@ export async function checkout(env: HostedEnv, c: Customer) {
       cancel_url: portal(env) + "/cloud/account",
     },
     (offer ? offer + "-" : "") +
-      "checkout-" + attempt.checkout_attempt + "-" + env.STRIPE_PRICE,
+      "checkout-" +
+      attempt.checkout_attempt +
+      "-" +
+      env.STRIPE_PRICE,
   );
   await env.CONTROL.prepare(
     "UPDATE customers SET checkout_id=? WHERE id=? AND checkout_attempt=?",
@@ -183,7 +193,13 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
   )
     .bind(probe.customer)
     .first<Customer>();
-  if (!customer) return;
+  if (
+    !customer ||
+    (await env.CONTROL.prepare("SELECT 1 FROM suite_closures WHERE customer=?")
+      .bind(customer.id)
+      .first())
+  )
+    return;
   const sub = await stripe(
     env,
     "subscriptions/" +
@@ -191,9 +207,13 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
       "?expand[]=latest_invoice",
   );
   const previousPrices = env.STRIPE_PREVIOUS_PRICES?.split(",") ?? [];
-  if (!sub.items?.data.some((item: any) =>
-    item.price.id === env.STRIPE_PRICE || previousPrices.includes(item.price.id),
-  ))
+  if (
+    !sub.items?.data.some(
+      (item: any) =>
+        item.price.id === env.STRIPE_PRICE ||
+        previousPrices.includes(item.price.id),
+    )
+  )
     return;
   if (
     customer.subscription &&
@@ -221,7 +241,7 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
       ? sub.current_period_end
       : Math.min(customer.paid_until, sub.ended_at ?? customer.paid_until));
   const result = await env.CONTROL.prepare(
-    "UPDATE customers SET subscription=?,paid_until=?,trial_ends_at=?,billing_revision=billing_revision+1 WHERE id=? AND billing_revision=?",
+    "UPDATE customers SET subscription=?,paid_until=MAX(?,gift_until),trial_ends_at=?,billing_revision=billing_revision+1 WHERE id=? AND billing_revision=?",
   )
     .bind(sub.id, until, trialEnd, customer.id, customer.billing_revision)
     .run();
@@ -272,6 +292,16 @@ export async function webhook(env: HostedEnv, request: Request) {
   }
   assert(valid, 400, "Invalid signature.");
   const event = JSON.parse(body);
+  if (
+    [
+      "checkout.session.completed",
+      "checkout.session.async_payment_succeeded",
+      "checkout.session.expired",
+    ].includes(event.type) &&
+    event.data.object.metadata?.suite_gift
+  ) {
+    await reconcileGift(env, event.data.object.id);
+  }
   if (event.type.startsWith("customer.subscription."))
     await reconcile(env, event.data.object.id);
   if (
@@ -284,4 +314,41 @@ export async function webhook(env: HostedEnv, request: Request) {
   )
     await reconcile(env, event.data.object.subscription);
   return Response.json({ received: true });
+}
+
+// A completed checkout may contain a subscription whose first webhook has
+// not reached the portal. Expire open checkouts before cancellation.
+export async function closeBilling(env: HostedEnv, c: Customer) {
+  const subscriptions = new Set<string>(c.subscription ? [c.subscription] : []);
+  if (c.checkout_id) {
+    const path = "checkout/sessions/" + encodeURIComponent(c.checkout_id);
+    const checkout = await stripe(env, path);
+    assert(
+      checkout.customer === c.stripe_customer,
+      409,
+      "Check the billing assignment.",
+    );
+    if (checkout.status === "open")
+      await stripe(env, path + "/expire", {}, "close-" + c.checkout_id);
+    if (checkout.subscription) subscriptions.add(checkout.subscription);
+  }
+  for (const subId of subscriptions) {
+    const path = "subscriptions/" + encodeURIComponent(subId);
+    const sub = await stripe(env, path);
+    assert(
+      c.stripe_customer &&
+        sub.customer === c.stripe_customer &&
+        sub.id === subId,
+      409,
+      "Check the billing assignment.",
+    );
+    if (!["canceled", "incomplete_expired"].includes(sub.status)) {
+      const closed = await stripe(env, path, undefined, undefined, "DELETE");
+      assert(
+        closed.status === "canceled" && closed.id === subId,
+        502,
+        "Cancellation is pending.",
+      );
+    }
+  }
 }

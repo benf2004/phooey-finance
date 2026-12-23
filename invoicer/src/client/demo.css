@@ -1,0 +1,135 @@
+:host {
+  display: block;
+  color-scheme: light dark;
+  border-radius: 22px;
+  padding: 0 clamp(10px, 2vw, 26px) clamp(12px, 2vw, 26px);
+}
+.demo-tools,
+.demo-buttons,
+.demo-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.demo-tools {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--suite-canvas);
+  justify-content: space-between;
+  padding: 16px 0;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.demo-total {
+  color: var(--muted);
+  font-weight: 560;
+}
+.demo-total strong {
+  color: var(--accent);
+  letter-spacing: -0.035em;
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+.demo-buttons .text-button {
+  margin-right: 6px;
+}
+.demo-tools :is([role="status"], .inline-error) {
+  margin: 0;
+  width: 100%;
+}
+.demo-tools .inline-error {
+  padding: 8px 10px;
+}
+.demo-note {
+  padding: 12px;
+}
+.demo-note p {
+  line-height: 1.5;
+}
+.demo-note p + p {
+  margin-top: 12px;
+}
+.demo-buttons .pdf-label {
+  margin-left: -4px;
+}
+@media (max-width: 1080px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(234px, 26vw, 278px);
+  }
+  .editor-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 840px) {
+  .editor-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .editor-aside {
+    order: -1;
+    width: 100%;
+  }
+  .editor-options {
+    padding: 12px;
+  }
+  .editor-options > .field {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+  .editor-options .template-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .demo-note {
+    display: none;
+  }
+  .invoice-workspace {
+    width: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .demo-tools {
+    padding-block: 10px;
+    gap: 6px;
+  }
+  .demo-total,
+  .demo-buttons {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .demo-total strong {
+    font-size: 20px;
+  }
+  .demo-buttons {
+    gap: 5px;
+  }
+  .demo-buttons button {
+    min-height: 44px;
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .demo-buttons .text-button {
+    padding-left: 2px;
+    margin: 0;
+  }
+  .demo-buttons .pdf-label {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .demo-buttons button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .demo-buttons .text-button svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .demo-buttons button svg {
+    display: none;
+  }
+}

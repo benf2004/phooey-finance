@@ -18,7 +18,15 @@ export function summarizeReport(rows: ReportEntry[]) {
       net: number;
       businessIncome: number;
       businessExpenses: number;
-      months: Record<string, { income: number; expenses: number }>;
+      months: Record<
+        string,
+        {
+          income: number;
+          expenses: number;
+          hasIncome?: boolean;
+          hasExpenses?: boolean;
+        }
+      >;
       categories: Record<string, { name: string; amount: number }>;
     }
   > = {};
@@ -37,10 +45,12 @@ export function summarizeReport(rows: ReportEntry[]) {
       expenses: 0,
     });
     if (r.type === "income") {
+      month.hasIncome = true;
       g.income += r.amount;
       month.income += r.amount;
     }
     if (r.type === "expense") {
+      month.hasExpenses = true;
       g.expenses -= r.amount;
       month.expenses -= r.amount;
       const cat = (g.categories[r.category_id ?? "uncategorized"] ??= {

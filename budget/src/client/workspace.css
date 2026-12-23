@@ -1,0 +1,636 @@
+/* Keep shell colors separate from the business apps. */
+:root {
+  --suite-ink: var(--ink);
+  --suite-muted: var(--muted);
+  --suite-line: var(--line);
+  --suite-surface: var(--paper);
+  --suite-canvas: var(--canvas);
+  --suite-brand: var(--blue);
+  --suite-on-brand: #fff;
+  --suite-tint: var(--tint);
+  --positive: #107452;
+  --canvas: #f4f7fc;
+  --line: #dfe5ee;
+  --blue: #2056d9;
+}
+:root[data-theme="dark"] {
+  --positive: #7adbb4;
+  --canvas: #101825;
+  --paper: #192333;
+  --line: #324055;
+}
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  min-height: 100dvh;
+}
+.shell > aside {
+  background: var(--paper);
+  gap: 27px;
+}
+.shell > main {
+  padding: 28px clamp(20px, 3vw, 48px) 50px;
+  max-width: 1510px;
+}
+.shell .page-title {
+  margin: 0 0 24px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-title .period {
+  background: var(--paper);
+  border-radius: 12px;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+}
+.page-title .period button {
+  min-height: 36px;
+}
+.page-title .period-name {
+  color: var(--ink);
+  gap: 7px;
+}
+.page-title .period-name svg {
+  color: var(--blue);
+  width: 16px;
+  height: 16px;
+}
+.page-title h1 {
+  letter-spacing: -0.045em;
+  font-weight: 720;
+}
+.shell .sample {
+  color: var(--blue);
+  background: var(--tint);
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+.shell aside .user {
+  overflow-wrap: anywhere;
+  margin-top: auto;
+}
+.shell .user .quiet {
+  padding: 8px 0;
+}
+.shell .app-links {
+  margin-top: auto;
+}
+.shell .app-links + .user {
+  margin-top: 0;
+}
+.shell .app-links .products {
+  display: grid;
+  gap: 3px;
+}
+.app-links .products a {
+  font-size: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  text-decoration: none;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.app-links .products a:hover {
+  background: var(--tint);
+  color: var(--blue);
+}
+.app-links .products svg {
+  width: 18px;
+  height: 18px;
+}
+.shell #navigation {
+  gap: 5px;
+}
+.shell #navigation button {
+  min-height: 42px;
+  font-weight: 560;
+  border-radius: 11px;
+}
+.shell #navigation button svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.9;
+}
+.shell #navigation button.selected {
+  color: var(--blue);
+  font-weight: 700;
+  background: var(--tint);
+}
+.shell #navigation button[data-page="plan"] {
+  --nav-tone: #5363c6;
+}
+.shell #navigation button[data-page="settings"] {
+  margin-top: 8px;
+}
+:root[data-density="compact"] .shell #navigation button {
+  min-height: 34px;
+}
+.budget-dock {
+  display: none;
+}
+button,
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea,
+.shell .picker-menu,
+.primary,
+.secondary {
+  border-radius: var(--suite-control);
+}
+button,
+a,
+input,
+select,
+textarea {
+  font-family: "DM Sans", sans-serif;
+}
+:is(button, a).primary {
+  font-weight: 660;
+  min-height: 38px;
+  border-radius: var(--suite-control);
+}
+:is(button, a).secondary {
+  border-radius: var(--suite-control);
+}
+.shell .secondary,
+.shell input:not([type="checkbox"], [type="radio"], [type="range"]),
+.shell textarea,
+.shell select {
+  background-color: var(--paper);
+}
+.shell .secondary:hover:enabled {
+  background-color: var(--tint);
+}
+:is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+:root dialog:not(.suite-panel) {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 72px #07173529;
+}
+:root dialog:not(.suite-panel)::backdrop {
+  background: #10213b60;
+}
+dialog .actions {
+  gap: 10px;
+}
+dialog .heading h2,
+.shell .heading h2 {
+  letter-spacing: -0.035em;
+}
+dialog .heading button[aria-label="Close dialog"] {
+  color: var(--muted);
+  border-radius: 50%;
+  background: var(--canvas);
+}
+dialog .heading button[aria-label="Close dialog"]:hover {
+  background: var(--tint);
+  color: var(--blue);
+}
+.shell .dialog-body,
+.shell .dialog-body label {
+  min-width: 0;
+}
+.shell .dashboard-edit {
+  grid-template-columns: 20px minmax(0, 1fr) minmax(75px, 100px) 30px 30px;
+}
+.dashboard-edit .widget-grip {
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  color: var(--muted);
+}
+.dashboard-edit .widget-grip svg {
+  width: 18px;
+}
+.dashboard-edit[data-moving] {
+  opacity: 0.6;
+}
+.dialog-body .split-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 10px;
+  background: var(--tint);
+  border-radius: 9px;
+  color: var(--blue);
+  font-size: 13px;
+}
+.split-balance .quiet {
+  padding: 4px;
+  background: transparent;
+  text-decoration: underline;
+}
+.shell .register-scroll {
+  container: register / inline-size;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.shell .transaction-list td {
+  border-right: 0;
+}
+.shell .transaction-list th {
+  background: var(--canvas);
+}
+.shell .transaction-list td.categoryId:has(.quick-picker) {
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+.transaction-list button.quick-category {
+  width: 100%;
+  padding: 3px;
+  min-height: 28px;
+  cursor: pointer;
+  text-align: left;
+}
+.transaction-list button.quick-category:hover {
+  box-shadow: inset 0 0 0 1px var(--blue);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.transaction-list .quick-picker {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: max(100%, 170px);
+  background: var(--paper);
+  border-radius: 8px;
+}
+.transaction-list .quick-picker input {
+  font-size: 14px;
+  min-width: 0;
+  padding-block: 6px;
+  height: 34px;
+}
+.shell .ledger-main .corrected {
+  color: var(--positive);
+  font-weight: 600;
+}
+.shell .ledger-main .register-count .quiet svg {
+  width: 15px;
+}
+.shell .ledger-main .register-count .quiet:enabled {
+  color: var(--blue);
+}
+:root .budget-panel {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+:root .budget-panel:not([open]) {
+  display: none;
+}
+.budget-panel .heading {
+  justify-content: space-between;
+}
+.budget-panel p {
+  line-height: 1.6;
+}
+.shell main > .stack:not(.ledger-main),
+.shell .setup,
+.shell .preferences,
+.shell .settings-panel,
+.shell .rp-filters,
+.shell .rp-metrics,
+.shell .rp-spending > section,
+.shell .reports > section,
+.shell .rp-ledger,
+.shell .rp-toolbar,
+.shell .settings-layout > section,
+.shell .directory,
+.shell .accounts-summary {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--suite-radius);
+  padding: clamp(14px, 1.6vw, 22px);
+  min-width: 0;
+}
+.shell main > .stack > .preferences {
+  padding: 0;
+  border: 0;
+}
+.shell .reports .rp-toolbar {
+  padding: 9px 12px;
+  gap: 10px;
+}
+.shell .rp-metrics {
+  margin-top: 0;
+}
+.shell .rp-metrics > div {
+  border-block: 0;
+}
+.shell .rp-toolbar button,
+.shell .rp-legend button,
+.shell .tools-tabs button {
+  border-radius: 9px;
+}
+.shell .reports .rp-tabs button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.shell .reports .rp-scroll {
+  border-radius: 10px;
+}
+.shell .reports .rp-note {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.shell .reports :is(.rp-note, .rp-compact) {
+  font-size: 13px;
+}
+.shell .empty {
+  background: var(--paper);
+  border-radius: var(--suite-radius);
+  border: 1px dashed var(--line);
+  padding: 36px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.shell .notice,
+.shell .error,
+.shell .setup {
+  border-radius: 12px;
+}
+main.gate > div.stack,
+main.welcome article > section {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(18px, 3vw, 34px);
+  background: var(--paper);
+  box-shadow: 0 10px 34px #1b37730a;
+}
+.welcome .primary,
+.gate .primary {
+  border-radius: 11px;
+}
+.welcome article > div h1 {
+  font-weight: 730;
+  letter-spacing: -0.055em;
+}
+@media (min-width: 851px) {
+  .shell {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+  .shell.collapsed {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  .collapsed .app-links a {
+    justify-content: center;
+  }
+}
+@media (max-width: 850px) {
+  .shell > main {
+    padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
+  }
+  .shell > aside {
+    gap: 10px;
+    padding: 10px 16px;
+  }
+  .shell .app-links {
+    display: none;
+  }
+  .shell > aside.expanded .app-links {
+    display: block;
+    width: 100%;
+  }
+  .shell .app-links .products {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .shell #navigation button {
+    white-space: normal;
+    text-align: left;
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  .shell #navigation button svg {
+    flex: none;
+  }
+  .shell .page-title {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .budget-dock:not([hidden]) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    box-shadow: 0 -3px 16px #17224308;
+  }
+  .budget-dock button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 6px 1px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .budget-dock button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .budget-dock button[aria-current] {
+    background: var(--tint);
+    color: var(--blue);
+    font-weight: 700;
+  }
+  .shell:has(.ledger-main.expanded) .budget-dock {
+    display: none;
+  }
+  html {
+    scroll-padding-bottom: 82px;
+  }
+}
+@media (max-width: 700px) {
+  .page-title .period {
+    order: 3;
+    flex: 1;
+    justify-content: space-between;
+    margin: 0;
+  }
+  .page-title .quiet {
+    order: 4;
+  }
+  .page-title .primary {
+    margin-left: auto;
+  }
+  .page-title:has(.period)::after {
+    content: "";
+    flex-basis: 100%;
+    height: 0;
+    order: 2;
+    margin-bottom: -10px;
+  }
+  .shell .page-title h1 {
+    font-size: 25px;
+  }
+  .shell .page-title .primary {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .shell .dashboard-edit {
+    grid-template-columns: minmax(0, 1fr) 80px 26px 26px;
+    gap: 4px;
+  }
+  .dashboard-edit .widget-grip {
+    display: none;
+  }
+  .transaction-list .quick-picker input {
+    font-size: 16px;
+  }
+  .shell .transaction-list .quick-picker .picker,
+  .shell .transaction-list .quick-picker .picker-icon {
+    clip-path: none;
+    width: 100%;
+    height: auto;
+    position: relative;
+  }
+  .shell .transaction-list .quick-picker .picker-icon {
+    width: 20px;
+    position: absolute;
+  }
+  .shell .transaction-list .categoryId {
+    width: 38px;
+  }
+  .shell .transaction-list .quick-category {
+    justify-content: center;
+    padding: 0;
+    min-height: 38px;
+  }
+  .shell .transaction-list .quick-category .ledger-icon {
+    width: 25px;
+    height: 25px;
+  }
+  .shell .transaction-list .pick {
+    width: 30px;
+  }
+  .shell .reports .rp-toolbar {
+    padding: 8px;
+  }
+}
+@media (max-width: 385px) {
+  .shell > main {
+    padding-inline: 12px;
+  }
+  .shell .page-title .primary {
+    font-size: 12px;
+    padding: 8px;
+    gap: 4px;
+  }
+  .shell .page-title h1 {
+    font-size: 22px;
+  }
+  .shell .page-title .period-name {
+    font-size: 12px;
+  }
+  .budget-dock button {
+    font-size: 11px;
+  }
+}
+
+.ledger-main .category-error {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  border-left: 3px solid var(--red);
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.ledger-main .category-error span:first-child {
+  color: var(--red);
+}
+
+/* Keep the payee and purchase amount together in the first viewport on tablets. */
+@media (min-width: 701px) {
+  @container register (min-width: 538px) and (max-width: 948px) {
+    .shell .transaction-list {
+      min-width: 0;
+    }
+    .shell .transaction-list :is(.note, .tags) {
+      display: none;
+    }
+    .shell .transaction-list .payee {
+      width: auto;
+    }
+    .shell .transaction-list .categoryId {
+      width: 18%;
+    }
+    .shell .transaction-list .accountId {
+      width: 19%;
+    }
+  }
+  @container register (min-width: 538px) and (max-width: 790px) {
+    .shell .transaction-list .baseAmount {
+      display: none;
+    }
+  }
+  @container register (min-width: 538px) and (max-width: 665px) {
+    .shell .transaction-list .accountId {
+      display: none;
+    }
+  }
+}
+
+@media (forced-colors: none) {
+  select:not([multiple]):not([size]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357667b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-position: right 10px center !important;
+    background-repeat: no-repeat !important;
+    padding-inline-end: 36px !important;
+    text-overflow: ellipsis;
+  }
+  [data-theme="dark"] select:not([multiple]):not([size]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23bac7df' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  }
+}
+
+:root dialog.edit-drawer[open] {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(530px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 16px 0 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html:has(dialog.edit-drawer[open]) {
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  :root dialog.edit-drawer[open] {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 88dvh;
+    height: auto;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}

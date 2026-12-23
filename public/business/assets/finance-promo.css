@@ -1,0 +1,119 @@
+:root {
+  --canvas: #fffdfe;
+  --text: #291b2d;
+  --secondary: #615067;
+  --rule: #e7dde7;
+  --surface: #f3e8f2;
+  --accent: #753d70;
+  --base: #25102f;
+  --ink: #fff9fa;
+  --mark: #ffb498;
+  --on-mark: #2e102d;
+  --corner: 20px;
+  --wash: #f9f3fa;
+  --primary: #4b244d;
+  --hover: #2e1334;
+  --band: #24102f;
+  --band-accent: #ffbca9;
+  --band-copy: #e1cfe4;
+  --band-active: #513056;
+  --band-active-ink: #fff7fe;
+  --paper-link: #673460;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #19121d;
+    --text: #fff5fb;
+    --secondary: #d7c5d9;
+    --rule: #463249;
+    --surface: #3c2540;
+    --accent: #ffbfa7;
+    --wash: #291630;
+    --primary: #72396e;
+    --hover: #84497e;
+  }
+}
+.earnings {
+  display: block;
+  height: 95px;
+}
+.earnings rect {
+  fill: #9770aa;
+}
+.earnings polyline {
+  fill: none;
+  stroke: #148468;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.limits > div {
+  justify-content: space-between;
+}
+.planning:has([value="totals"]:checked) .total-sample,
+.planning:has([value="category"]:checked) .category-sample,
+.planning:has([value="split"]:checked) .split-sample {
+  display: grid;
+}
+
+.rule-preview:has(#cards:checked) .period-table,
+.rule-preview:has(#table:checked) .period-cards {
+  display: none;
+}
+.period-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.period-cards div {
+  display: grid;
+  gap: 4px;
+  padding: 1rem;
+  background: var(--wash);
+  border-radius: 12px;
+}
+.period-cards b {
+  font-size: clamp(1.35rem, 2.2cqw, 1.65rem);
+  letter-spacing: -0.04em;
+}
+.period-cards span,
+.period-table th {
+  color: var(--secondary);
+  font-size: 0.82rem;
+  font-weight: 560;
+}
+.period-table {
+  text-align: left;
+  width: 100%;
+  border-collapse: collapse;
+}
+.period-table td,
+.period-table th {
+  padding: 0.78rem 0.2rem;
+  border-bottom: 1px solid var(--rule);
+}
+.period-table :is(td, th):last-child {
+  text-align: right;
+}
+.period-table td:last-child {
+  font-weight: 650;
+}
+.rule-preview .example-name {
+  margin: 1.2rem 0 0.85rem;
+  font-weight: 650;
+  font-size: 0.98rem;
+}
+.rule-preview .example-name span {
+  display: block;
+  color: var(--secondary);
+  font-size: 0.86rem;
+  font-weight: 480;
+}
+@media (max-width: 455px) {
+  .period-cards div {
+    padding: 0.78rem;
+  }
+  .period-table {
+    font-size: 0.88rem;
+  }
+}

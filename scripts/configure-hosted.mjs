@@ -75,6 +75,7 @@ function register(name, url, config) {
   configs.push([name, config]);
 }
 register("portal", m.portalOrigin, structuredClone(base));
+configs[0][1].vars.SUITE_GIFT_CHECKOUT = m.giftCheckout === true ? "true" : "false";
 if (m.melodyClient) {
   if (!m.appOrigin) throw Error("Configure the Finance app domain for Melody.");
   const gateway = configs[0][1];
@@ -93,11 +94,46 @@ for (const host of [m.invoicerOrigin,m.invoicerMarketingOrigin].filter(Boolean))
   origins.add(origin(host));
   (configs[0][1].routes ??= []).push({pattern:new URL(origin(host)).hostname,custom_domain:true});
 }
+if(m.budgetPromoOrigin&&!m.budgetOrigin)throw Error("Enable Budget before adding its promo origin.");
 const registry = [];
+let budget;
+if (m.budgetOrigin) {
+  const host=origin(m.budgetOrigin), gateway=configs[0][1];
+  if (!m.appOrigin || origins.has(host)) throw Error('Budget requires a separate domain and a suite app domain.');
+  origins.add(host);
+  gateway.vars.BUDGET_ORIGIN=host;
+  if (m.budgetPromoOrigin) {
+    const promo=origin(m.budgetPromoOrigin);
+    if(origins.has(promo))throw Error("Choose a separate Budget promo domain.");
+    origins.add(promo);
+    gateway.vars.BUDGET_PROMO_ORIGIN=promo;
+    (gateway.routes??=[]).push({pattern:new URL(promo).hostname,custom_domain:true});
+  }
+  if(m.budgetSourceUrl){
+    if(!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/tree\/[a-f0-9]{40}$/.test(m.budgetSourceUrl))
+      throw Error("Set budgetSourceUrl to the public GitHub tree at the full release commit.");
+    gateway.vars.BUDGET_SOURCE_URL=m.budgetSourceUrl;
+  }
+  (gateway.routes??=[]).push({pattern:new URL(host).hostname,custom_domain:true});
+  (gateway.services??=[]).push({binding:'BUDGET',service:'phooey-hosted-budget'});
+  const queue='phooey-hosted-budget-jobs';
+  budget={
+    name:'phooey-hosted-budget',main:resolve(root,'budget/src/worker.ts'),
+    compatibility_date:base.compatibility_date,compatibility_flags:base.compatibility_flags,
+    workers_dev:false,preview_urls:false,
+    assets:{...base.assets,run_worker_first:['/api/*','/mcp','/oauth/*','/.well-known/*'],directory:resolve(root,'budget/dist-hosted')},
+    vars:{BUDGET_ORIGIN:host,PORTAL:m.appOrigin},
+    d1_databases:[structuredClone(base.d1_databases[0])],
+    r2_buckets:[{binding:'FILES',bucket_name:'phooey-hosted-budget-files'}],
+    queues:{producers:[{binding:'JOBS',queue}],consumers:[{queue,max_batch_size:1,max_retries:4}]},
+    triggers:{crons:['*/10 * * * *']},observability:base.observability,limits:base.limits
+  };
+  configs.push(['budget',budget]);
+}
 for (const slot of m.slots) {
   if (
     !/^[a-z][a-z0-9-]{0,23}$/.test(slot.id) ||
-    slot.id === "portal" ||
+    slot.id === "portal" || (budget && slot.id === "budget") ||
     seen.has(slot.id)
   )
     throw Error("Invalid or duplicated workspace ID.");
@@ -105,6 +141,13 @@ for (const slot of m.slots) {
   checkId(slot.databaseId);
   const config = structuredClone(base),
     prefix = "phooey-hosted-" + slot.id;
+  if (budget) {
+    checkId(slot.budgetDatabaseId);
+    config.vars.BUDGET_ORIGIN = origin(m.budgetOrigin);
+    const binding='BUDGET_DB_'+slot.id.replaceAll('-','_');
+    budget.d1_databases.push({binding,database_name:prefix+'-budget',database_id:slot.budgetDatabaseId,migrations_dir:resolve(root,'budget/migrations')});
+    registry.push(`INSERT INTO budget_households(id,binding,state) VALUES('${slot.id}','${binding}','ready') ON CONFLICT(id) DO NOTHING;`);
+  }
   config.vars.WORKSPACE_ID = slot.id;
   if (m.appOrigin) {
     config.vars.CANONICAL_APP = "true";
@@ -121,6 +164,10 @@ for (const slot of m.slots) {
   });
   config.triggers.crons.push("47 6,18 * * *");
   config.r2_buckets = [{ binding: "FILES", bucket_name: prefix + "-files" }];
+  // Closure refuses unverified or shared buckets. The slot Worker checks
+  // this dedicated assignment and the control-plane owner before erasing.
+  config.vars.SUITE_FILES_BUCKET = config.r2_buckets[0].bucket_name;
+  config.vars.SUITE_HAS_INVOICER = String(Boolean(slot.invoiceDatabaseId));
   config.queues = {
     producers: [{ binding: "JOBS", queue: prefix + "-jobs" }],
     consumers: [{ queue: prefix + "-jobs", max_batch_size: 1, max_retries: 3 }],

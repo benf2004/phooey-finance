@@ -8,7 +8,7 @@ import {
 } from "@simplewebauthn/server";
 import { z } from "zod";
 import { decrypt, encrypt, rateLimit, checkOrigin } from "../server/auth";
-import { assert, hash, now, readJSON } from "../server/util";
+import { assert, hash, now, readJSON, readText } from "../server/util";
 import {
   afterPrimary,
   challenge,
@@ -25,6 +25,7 @@ import {
   setupReturnDestination,
   signInDestination,
   type HostedEnv,
+  type Customer,
 } from "./control";
 import { reviewLink } from "./link-review";
 import { escape, page } from "./html";
@@ -338,8 +339,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   const fresh = await freshSession(env, session);
   if (!isPost && path === "/setup") {
     const next = setupReturnDestination(setupNext ?? "/cloud/account");
-    if (otp || keys.some((key) => key.role === "second"))
-      return redirect(next);
+    if (otp || keys.some((key) => key.role === "second")) return redirect(next);
     const passkey = keys.some((key) => key.role === "primary")
       ? ""
       : `<section class="security-method">
@@ -649,5 +649,82 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         ? setupReturnDestination(values.next)
         : "/cloud/security",
     ),
+  );
+}
+
+// The browser receives neither the bearer cookie nor its stored digest.
+// Revocation handles resolve only within this customer's current sessions.
+export async function activeSessions(
+  req: Request,
+  env: HostedEnv,
+  c: Customer,
+) {
+  const current = await hash(readCookie(req, "session"));
+  const rows = (
+    await env.CONTROL.prepare(
+      "SELECT digest,audience,expires FROM sessions WHERE customer=? AND expires>? ORDER BY expires DESC,digest",
+    )
+      .bind(c.id, now())
+      .all<{ digest: string; audience: string; expires: number }>()
+  ).results;
+  const list = await Promise.all(
+    rows.map(async (r) => ({ ...r, id: await hash("revoke:" + r.digest) })),
+  );
+  if (req.method === "POST") {
+    await rateLimit(env.CONTROL, "sessions:" + c.id, 40, 300);
+    const revoke = new URLSearchParams(await readText(req, 512)).get("revoke");
+    if (revoke === "others") {
+      await env.CONTROL.prepare(
+        "DELETE FROM sessions WHERE customer=? AND digest<>?",
+      )
+        .bind(c.id, current)
+        .run();
+    } else {
+      const item = list.find((t) => t.id === revoke);
+      assert(item, 404, "That session is already signed out.");
+      await env.CONTROL.prepare(
+        "DELETE FROM sessions WHERE customer=? AND digest=?",
+      )
+        .bind(c.id, item.digest)
+        .run();
+      if (item.digest === current)
+        return redirect(
+          "/cloud/start?next=/cloud/account",
+          cookie("session", "", 0),
+        );
+    }
+    return redirect("/cloud/sessions");
+  }
+  assert(req.method === "GET", 405, "Use GET or POST.");
+  const revoke = (handle: string, label: string) =>
+    '<form method="post" action="/cloud/sessions"><button name="revoke" value="' +
+    escape(handle) +
+    '">' +
+    label +
+    "</button></form>";
+  return page(
+    "Active sessions",
+    "<p>Each product can have its own session on a device. Times are in UTC.</p>" +
+      list
+        .map((s) => {
+          const expires = new Date(s.expires * 1000)
+            .toISOString()
+            .slice(0, 16)
+            .replace("T", " ");
+          return (
+            '<section class="security-method"><div><h2>' +
+            escape(s.audience) +
+            (s.digest === current ? " · This session" : "") +
+            "</h2><p>Expires " +
+            expires +
+            "</p></div>" +
+            revoke(s.id, "Sign out") +
+            "</section>"
+          );
+        })
+        .join("") +
+      (list.length > 1 ? revoke("others", "Sign out other sessions") : ""),
+    200,
+    "security",
   );
 }

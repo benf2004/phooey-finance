@@ -1,0 +1,106 @@
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { fixture, app } from "./fixtures/hosted";
+it("serves only public Budget assets on the promo domain without cookies or app requests", async () => {
+  const { env, request, db } = fixture();
+  const promo = "https://getbudget.example.test",
+    budget = "https://budget.example.test",
+    source = "https://github.com/owner/suite/tree/" + "a".repeat(40);
+  env.BUDGET_PROMO_ORIGIN = promo;
+  env.BUDGET_ORIGIN = budget;
+  env.BUDGET_SOURCE_URL = source;
+  env.INVOICER_MARKETING_ORIGIN = "https://getinvoicer.example.test";
+  const service = vi.fn(async () => new Response("Private app"));
+  env.BUDGET = { fetch: service } as unknown as Fetcher;
+  const asset = vi.fn(async (req: Request) => {
+    expect(req.headers.get("cookie")).toBeNull();
+    expect(req.headers.get("authorization")).toBeNull();
+    expect(new URL(req.url).search).toBe("");
+    const path = new URL(req.url).pathname;
+    const body = new Uint8Array(
+      readFileSync("public" + path + (path.endsWith("/") ? "index.html" : "")),
+    );
+    return new Response(body, { headers: { "set-cookie": "bad=1" } });
+  });
+  env.ASSETS = { fetch: asset } as unknown as Fetcher;
+  for (const host of [env.INVOICER_MARKETING_ORIGIN, app]) {
+    const redirect = await request(
+      host + "/business/assets/northline-0024.pdf",
+    );
+    expect(redirect.headers.get("Location")).toBe(
+      env.INVOICER_MARKETING_ORIGIN + "/#editor",
+    );
+  }
+  const res = await request(promo + "/?token=sensitive", {
+    headers: { Cookie: "session=private", Authorization: "Bearer private" },
+  });
+  expect(res.status).toBe(200);
+  const html = await res.text();
+  for (const link of [
+    budget + "/#demo/budget",
+    ...[
+      "plan",
+      "transactions",
+      "reports",
+      "wealth",
+      "scheduled",
+      "organize/rules",
+    ].map((route) => budget + "/#demo/" + route),
+    budget + "/auth/login",
+    env.INVOICER_MARKETING_ORIGIN + "/",
+    app + "/cloud/signup",
+    source,
+    "$19 a year",
+  ])
+    expect(html).toContain(link);
+  expect(html).not.toContain("{{");
+  expect(html).not.toContain("source.tar.gz");
+  expect(html).not.toMatch(/<script|<iframe|<form|\son\w+=/i);
+  for (const name of ["preview", "tool", "sorting"])
+    expect(html).toContain('name="' + name + '"');
+  expect(html).toContain("/business/assets/household.png");
+  expect(res.headers.get("content-security-policy")).toContain(
+    "default-src 'none'",
+  );
+  expect(res.headers.has("set-cookie")).toBe(false);
+  expect(res.headers.get("cache-control")).toContain("public");
+  for (const path of [
+    "/business/budget/style.css",
+    "/business/assets/promotion.css",
+    "/business/assets/showcase.css",
+    "/business/assets/household.png",
+    "/business/assets/household-mobile.png",
+    "/business/assets/budget-plan.png",
+    "/business/assets/budget-transactions.png",
+    "/business/assets/budget-reports.png",
+    "/business/assets/budget-wealth.png",
+    "/business/assets/budget-plan-mobile.png",
+    "/business/assets/budget-transactions-mobile.png",
+    "/business/assets/budget-reports-mobile.png",
+    "/business/assets/budget-wealth-mobile.png",
+    "/business/assets/phooey.svg",
+    "/business/assets/icon.svg",
+    "/business/fonts/dm-sans-latin.woff2",
+  ]) {
+    if (path.endsWith(".png")) expect(html).toContain(path);
+    const publicAsset = await request(promo + path);
+    expect(publicAsset.status).toBe(200);
+    expect(publicAsset.headers.has("set-cookie")).toBe(false);
+  }
+  for (const p of [
+    "/api/session",
+    "/auth/login",
+    "/source.tar.gz",
+    "/cloud/account",
+    "/mcp",
+    "/business/pricing/",
+    "/business/assets/account.js",
+    "/business/assets/office-supplies.png",
+    "/business/assets/northline-0024.pdf",
+  ])
+    expect((await request(promo + p)).status).toBe(404);
+  expect((await request(promo + "/", { method: "POST" })).status).toBe(405);
+  expect(service).not.toHaveBeenCalled();
+  expect(await (await request(budget + "/")).text()).toBe("Private app");
+  db.raw.close();
+});

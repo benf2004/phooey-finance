@@ -1,0 +1,89 @@
+:root,
+[data-product="invoicer"] {
+  --canvas: #fffdfb;
+  --text: #351f32;
+  --secondary: #675466;
+  --rule: #ebdfdd;
+  --surface: #fceae1;
+  --accent: #aa422a;
+  --base: #46213e;
+  --ink: #fffbf6;
+  --mark: #ffbe9f;
+  --on-mark: #381632;
+  --corner: 20px;
+  --wash: #fff3ea;
+  --primary: #a93824;
+  --hover: #892d1d;
+  --band: #371a35;
+  --band-accent: #ffc3a9;
+  --band-copy: #efdcdf;
+  --band-active: #693848;
+  --band-active-ink: #fff6ef;
+  --paper-link: #973522;
+}
+@media (prefers-color-scheme: dark) {
+  :root,
+  [data-product="invoicer"] {
+    --canvas: #1c141a;
+    --text: #fff6ee;
+    --secondary: #e2cfcc;
+    --rule: #513b42;
+    --surface: #4a292b;
+    --accent: #ffb796;
+    --wash: #341e20;
+    --primary: #b8412c;
+    --hover: #9a3624;
+  }
+}
+.activity b {
+  font-weight: 600;
+  font-size: 0.77rem;
+}
+.limits > div {
+  justify-content: space-between;
+}
+.limits > div:last-child {
+  font-weight: 660;
+  color: var(--accent);
+  font-size: 1rem;
+}
+.planning:has([value="draft"]:checked) .draft-sample,
+.planning:has([value="issue"]:checked) .issue-sample,
+.planning:has([value="payments"]:checked) .payments-sample {
+  display: grid;
+}
+#editor {
+  padding-top: clamp(2.4rem, 5cqw, 4.5rem);
+  scroll-margin-top: 4px;
+}
+#editor:focus {
+  outline: none;
+}
+.editor-intro {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.editor-intro .eyebrow {
+  justify-content: center;
+}
+.editor-intro p:not(.eyebrow) {
+  max-width: 68ch;
+  color: var(--secondary);
+  margin: 0.85rem auto 0;
+  text-wrap: balance;
+}
+.editor-intro p + p {
+  font-size: 0.92rem;
+  font-weight: 540;
+}
+#invoice-demo {
+  min-height: 580px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 10px 32px #511b330a;
+}
+#invoice-demo > p {
+  padding: 24px;
+}
+.more {
+  border: 0;
+}

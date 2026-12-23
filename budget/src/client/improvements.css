@@ -1,0 +1,191 @@
+.tools-tabs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 6px;
+  margin: 0 0 20px;
+}
+.tools-tabs button {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.tools-tabs [aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 650;
+}
+.settings-layout {
+  max-width: 1040px;
+  min-width: 0;
+}
+.settings-layout .preferences {
+  max-width: 900px;
+}
+.settings-layout .choice {
+  width: 100%;
+  justify-content: space-between;
+}
+.settings-layout .choice.selected,
+.mark {
+  color: var(--blue);
+  background: var(--tint);
+}
+.mark {
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.pref-line.member {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 72px minmax(184px, auto);
+}
+.member .row {
+  justify-content: flex-end;
+}
+.approval {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--canvas);
+  padding: 14px;
+}
+.credit,
+.rp-link.credit,
+.rp-metrics .rp-total.credit {
+  color: var(--positive);
+}
+.debit,
+.danger-action,
+.rp-link.debit,
+.rp-metrics .rp-total.debit {
+  color: var(--red);
+}
+.reminder-table td:not(:first-child),
+.reminder-table th:not(:first-child) {
+  text-align: center;
+}
+.reminder-table input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+}
+.holding summary {
+  min-height: 34px;
+}
+.wealth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr));
+  gap: 12px;
+  margin-block: 14px;
+}
+.wealth-grid + p {
+  margin-bottom: 6px;
+}
+.valuation-table {
+  width: 100%;
+  font-size: 13px;
+}
+.valuation-table td {
+  text-align: right;
+}
+.holding {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+}
+.holding summary b {
+  float: right;
+}
+.holding summary small {
+  display: block;
+  color: var(--muted);
+  margin: 4px 0 0 14px;
+}
+.settings-layout :is(select, input, pre) {
+  max-width: 100%;
+}
+.settings-layout h2 + button,
+.settings-layout p + button,
+.settings-layout section + button {
+  margin-top: 12px;
+}
+:root[data-density="compact"] nav button {
+  padding-block: 6px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #161e2b;
+  --ink: #e5eaf6;
+  --canvas: #0e1623;
+  --muted: #b2bfd5;
+  --line: #34445b;
+  --tint: #203965;
+  --blue: #99b9ff;
+  --red: #ff9297;
+}
+[data-theme="dark"]
+  :is(
+    dialog,
+    table,
+    td,
+    select,
+    input,
+    textarea,
+    option,
+    .quiet,
+    .secondary,
+    .menu
+  ) {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+[data-theme="dark"] :is(th, aside, button:hover, nav .selected) {
+  background: var(--canvas);
+}
+[data-theme="dark"] .primary {
+  color: white;
+  background: #2358d2;
+}
+[data-theme="dark"] :is(.credit, .positive, .income) {
+  color: #71d7a9;
+}
+[data-theme="dark"] :is(.debit, .danger-action, .expense, .negative) {
+  color: #ff999f;
+}
+[data-theme="dark"] .brand img {
+  filter: brightness(0) invert(1);
+}
+@media (max-width: 850px) {
+  aside {
+    overflow: visible;
+    gap: 8px;
+  }
+  .tools-tabs {
+    gap: 2px;
+  }
+  .tools-tabs button {
+    padding: 8px;
+  }
+}
+@media (max-width: 620px) {
+  .pref-line.member {
+    grid-template-columns: 1fr auto;
+  }
+  .member .row {
+    grid-column: 1/-1;
+    justify-content: start;
+  }
+  .settings-layout .pref-line select {
+    max-width: 100%;
+  }
+  .settings-layout .tools-tabs {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .settings-layout .tools-tabs button {
+    justify-content: flex-start;
+  }
+}

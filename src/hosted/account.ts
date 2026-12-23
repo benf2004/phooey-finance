@@ -93,7 +93,8 @@ export async function accountUpdate(req: Request, env: HostedEnv, c: Customer) {
 }
 
 type Links = { dashboard: string; invoicer: string };
-function workspacePanel(c: Customer, links: Links | null) {
+function workspacePanel(c: Customer, links: Links | null, budgetOrigin?: string) {
+  const products = budgetOrigin ? "Finance, Invoicer, and Budget" : "Finance and Invoicer";
   const active = hasAccess(c);
   const inTrial =
     !c.is_admin && !c.complimentary && active && c.trial_ends_at > now();
@@ -117,9 +118,9 @@ function workspacePanel(c: Customer, links: Links | null) {
       ${
         !active
           ? trial
-            ? `<p>Try Finance and Invoicer without a card. Add a payment method to continue for $${annualPriceUsd}/year after the trial.</p>` +
+            ? `<p>Try ${products} without a card. Add a payment method to continue for $${annualPriceUsd}/year after the trial.</p>` +
               form("/cloud/checkout", "Start my 14-day free trial")
-            : `<p>Finance and Invoicer cost $${annualPriceUsd}/year. Optional bank syncing is billed separately.</p>` +
+            : `<p>${products} cost $${annualPriceUsd}/year. Optional bank syncing is billed separately.</p>` +
               form("/cloud/checkout", "Continue to billing")
           : ""
       }
@@ -129,6 +130,7 @@ function workspacePanel(c: Customer, links: Links | null) {
         <a class="button button-secondary" href="${escape(links.invoicer)}">Open Invoicer</a>`
           : ""
       }
+      ${budgetOrigin ? `<a class="button button-secondary" href="${escape(budgetOrigin)}/auth/login">Open Budget</a>` : ""}
       ${inTrial ? "<p>Use Manage billing to add a card or cancel. Without a payment method, your subscription ends automatically after the trial.</p>" : ""}
       ${c.stripe_customer ? form("/cloud/billing", "Manage billing") : ""}
       ${c.is_admin ? '<a class="admin-link" href="/admin">Manage hosted accounts <span aria-hidden="true">↗</span></a>' : ""}
@@ -303,8 +305,22 @@ export async function accountPage(
             ${backup("backup-phone", "Backup phone number", c.backup_phone)}
           </div>
         </section>
+        <section aria-labelledby="suite-title">
+          <h2 id="suite-title">Shared account</h2>
+          <div class="settings-panel">
+            <a class="setting-row security-link" id="sessions" href="/cloud/sessions">
+              <div><h3>Active sessions</h3><div class="setting-value">Review sign-ins and sign out remotely</div></div><span aria-hidden="true">›</span>
+            </a>
+            <a class="setting-row security-link" id="gifts" href="/cloud/gifts">
+              <div><h3>Suite gifts</h3><div class="setting-value">${env.SUITE_GIFT_CHECKOUT === "true" ? "Give or redeem a year of access" : "Redeem a gift code"}</div></div><span aria-hidden="true">›</span>
+            </a>
+            <a class="setting-row security-link" id="closure" href="/cloud/closure">
+              <div><h3>Close account</h3><div class="setting-value">Review data, backups and subscription cancellation</div></div><span aria-hidden="true">›</span>
+            </a>
+          </div>
+        </section>
       </div>
-      ${workspacePanel(c, links)}
+      ${workspacePanel(c, links, env.BUDGET_ORIGIN)}
     </div>
     <dialog id="editor" aria-labelledby="edit-title" aria-describedby="edit-help"
       data-name="${escape(name)}" data-email="${escape(login?.email || c.email)}"

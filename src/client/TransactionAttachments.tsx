@@ -48,14 +48,20 @@ export function TransactionAttachments({
   useEffect(() => {
     if (!autoFocus || loading || focused.current || !section.current) return;
     focused.current = true;
+    if (attachments.length === 1) {
+      previewTrigger.current =
+        section.current.querySelector(".attachment-name");
+      setPreview(attachments[0]);
+    }
     section.current.focus({ preventScroll: true });
     const dialog = section.current.closest("dialog");
     if (dialog)
       dialog.scrollTop +=
         section.current.getBoundingClientRect().top -
         dialog.getBoundingClientRect().top -
+        (dialog.querySelector("header")?.getBoundingClientRect().height ?? 0) -
         16;
-  }, [autoFocus, loading]);
+  }, [autoFocus, loading, attachments]);
   useEffect(() => {
     onPreviewChange(!!preview);
     if (!preview) previewTrigger.current?.focus();

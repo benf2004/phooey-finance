@@ -2,115 +2,309 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pricing · phooey! finance</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Plans and pricing · phooey!</title>
     <meta
       name="description"
-      content="Try Finance and Invoicer free for 14 days without a card. Continue for $19/year. SimpleFIN bills $15/year separately for optional bank sync."
+      content="Try Phooey free for 14 days without a card. Continue for $19 a year. See the cost of optional bank sync."
     />
-    <meta property="og:title" content="Pricing" />
+    <meta property="og:title" content="Plans and pricing · phooey!" />
     <meta
       property="og:description"
-      content="Try Finance and Invoicer free for 14 days without a card. Continue for $19/year. SimpleFIN bills $15/year separately for optional bank sync."
+      content="Try Phooey free for 14 days without a card. Continue for $19 a year. See the cost of optional bank sync."
     />
     <link rel="icon" href="/business/assets/icon.svg" />
     <link
       rel="preload"
-      href="/business/fonts/dm-sans-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin
+      href="/business/fonts/dm-sans-latin.woff2"
     />
-    <link rel="stylesheet" href="/business/brand.css" />
+    <link rel="stylesheet" href="/business/assets/promotion.css" />
     <link rel="stylesheet" href="/business/assets/pricing.css" />
   </head>
-  <body>
+  <body data-product="pricing" class="price-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header>
-      <a class="finance-wordmark" href="/business/"
-        ><img src="/business/assets/phooey.svg" alt="phooey!" /> finance</a
-      >
+      <nav class="products" aria-label="Phooey products">
+        <a href="https://getinvoicer.phooey.foo/"
+          ><svg
+            class="icon"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"
+            />
+            <path d="M14 3v6h6M8 13h8M8 17h5" /></svg
+          >Invoicer</a
+        ><a href="/business/"
+          ><svg
+            class="icon"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 3v17h18M8 15v-5m5 5V4m5 11V8" /></svg
+          >Finance</a
+        >
+      </nav>
       <nav aria-label="Main navigation">
-        <a href="/dashboard-preview">Dashboard preview</a
+        <a href="/dashboard-preview">Dashboard preview</a><a href="#faq">FAQ</a
         ><a href="/business/pricing/" aria-current="page">Pricing</a
-        ><a href="/dashboard">Open dashboard</a>
+        ><a class="login" href="/dashboard">Sign in</a>
       </nav>
     </header>
-    <main class="pricing-page" id="main-content" tabindex="-1">
-      <h1>Pricing</h1>
-      <div class="pricing-plan">
-        <section class="plan-offer">
+    <main id="main-content" tabindex="-1">
+      <section class="hero">
+        <div class="pitch pricing-intro">
+          <a class="wordmark" href="/business/"
+            ><span role="img" aria-label="phooey!"></span>pricing</a
+          >
+          <h1>What does <em>$19 a year</em> cover?</h1>
           <h2>Finance + Invoicer</h2>
-          <p class="price">$19 <small>/ year</small></p>
-          <a class="button" href="/cloud/signup">
-            Try it free for 14 days
+          <p>
+            Track income and expenses, create branded PDF invoices and record
+            payments. Use one account for the included apps.
+          </p>
+          <div class="actions">
+            <a class="button" href="/cloud/signup"
+              >Try it free for 14 days
+              <svg
+                class="icon"
+                aria-hidden="true"
+                focusable="false"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </div>
+          <small>No card required. Prices in USD before tax.</small>
+        </div>
+        <div class="art">
+          <svg
+            class="sketch"
+            aria-hidden="true"
+            viewBox="0 0 300 260"
+            fill="none"
+          >
+            <g stroke-linecap="round" stroke-linejoin="round">
+              <g>
+                <g transform="rotate(-12 142 115)">
+                  <rect
+                    x="59"
+                    y="21"
+                    width="145"
+                    height="176"
+                    rx="14"
+                    fill="var(--leaf)"
+                    stroke="var(--pen)"
+                    stroke-width="3"
+                  />
+                  <rect
+                    x="72"
+                    y="35"
+                    width="119"
+                    height="40"
+                    rx="5"
+                    fill="var(--flour)"
+                    stroke="var(--pen)"
+                    stroke-width="3"
+                  />
+                  <path
+                    d="M146 47l6-5v24M163 42h14v12h-14zM177 54v12h-14"
+                    stroke="var(--pen)"
+                    stroke-width="3"
+                  />
+                  <path
+                    d="M82 96h8m18 0h8m18 0h8m18 0h8m-86 24h8m18 0h8m18 0h8m18 0h8"
+                    stroke="var(--pen)"
+                    stroke-width="14"
+                  />
+                </g>
+                <g transform="rotate(15 210 79)">
+                  <path
+                    d="M178 31l8 6 9-6 9 6 9-6 9 6 9-6 9 6 10-6v122h-72Z"
+                    fill="var(--honey)"
+                    stroke="var(--pen)"
+                    stroke-width="3"
+                  />
+                  <path
+                    d="M192 57h42m-42 14h23m12 0h7m-42 14h23m12 0h7m-42 14h42"
+                    stroke="var(--pen)"
+                    stroke-width="3"
+                  />
+                </g>
+              </g>
+              <g stroke="var(--mark)" stroke-width="3.5">
+                <path
+                  d="M32 50v22m-11-11h22M260 8v13m-6-6h12m7 84v26m-13-13h26"
+                />
+                <path d="m39 92-15-5m22-9-4-3M12 99l11 3" stroke-width="2.5" />
+              </g>
+            </g>
+          </svg>
+          <div class="slip">
+            <div class="slip-title">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                focusable="false"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h3"
+                /></svg
+              ><strong>Annual cost</strong>
+            </div>
+            <div class="line"><span>Phooey apps</span><b>$19</b></div>
+            <div class="line">
+              <span>Manual entry &amp; CSV</span><b>Included</b>
+            </div>
+            <div class="balance"><span>Before tax</span><b>$19</b></div>
+          </div>
+        </div>
+      </section>
+      <section class="price-explainer">
+        <div>
+          <h2>Which costs are optional?</h2>
+          <p>
+            Enter transactions by hand or import CSV files at no extra cost. Add
+            a bank connection if it saves you time.
+          </p>
+        </div>
+        <div>
+          <article class="option">
             <svg
-              width="18"
-              height="18"
+              class="icon"
+              aria-hidden="true"
+              focusable="false"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="1.75"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
-              aria-hidden="true"
             >
-              <path d="M4 12h16m-7-7 7 7-7 7" />
+              <path d="m2 8 10-6 10 6zM6 11v7m6-7v7m6-7v7M3 21h18" />
             </svg>
-          </a>
-          <p class="trial-terms">No card required</p>
-        </section>
-        <div class="plan-details">
-          <section>
-            <h2>What’s included</h2>
-            <ul>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 3v17h17M8 15l4-5 4 2 5-7" />
-                </svg>
-                Income and expense reports
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <path d="M3 10h18M9 10v10" />
-                </svg>
-                Manual entry and CSV imports
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
-                  <path d="M14 3v6h6M8 13h8M8 17h5" />
-                </svg>
-                Invoices and payment tracking
-              </li>
-            </ul>
-          </section>
-          <section class="bank-sync">
-            <h2>Optional bank sync <span>+$15/year</span></h2>
-            <p>
-              Billed separately by
-              <a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a>.
-              <strong>$34/year combined.</strong>
-            </p>
-            <a class="coverage-link" href="https://beta-bridge.simplefin.org/search-institutions">
-              Check bank coverage
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 19 19 5M6 5h13v13" />
-              </svg>
-            </a>
-          </section>
+            <div>
+              <h3>Bank sync with SimpleFIN</h3>
+              <p>
+                <a href="https://beta-bridge.simplefin.org/"
+                  >SimpleFIN Bridge</a
+                >
+                bills $15/year separately. With a $19 Phooey subscription,
+                that’s <strong>$34/year</strong> before tax. Check that your
+                bank supports the accounts you want to connect.
+              </p>
+              <a
+                class="text-action"
+                href="https://beta-bridge.simplefin.org/search-institutions"
+                >Check bank coverage
+                <svg
+                  class="icon"
+                  aria-hidden="true"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m5 19 14-14M7 5h12v12" /></svg
+              ></a>
+            </div>
+          </article>
         </div>
-      </div>
-      <div class="pricing-terms">
-        <p>Paid plans renew yearly. USD before tax.</p>
-        <a href="/business/terms/">Billing and refund terms</a>
-      </div>
+      </section>
+      <section class="faq" id="faq">
+        <h2>Trials and billing</h2>
+        <div class="questions">
+          <details>
+            <summary>When will I be charged?</summary>
+            <p>
+              Start with 14 days free. If you add a payment method, Stripe
+              charges $19 plus applicable taxes when the trial ends, then
+              yearly. Without a payment method your trial ends automatically.
+            </p>
+          </details>
+          <details>
+            <summary>How do I cancel?</summary>
+            <p>
+              Open Manage billing before the trial ends or before your next
+              renewal. If you use SimpleFIN, cancel that service with SimpleFIN.
+              Read the
+              <a href="/business/terms/">billing and refund terms</a> for
+              details.
+            </p>
+          </details>
+          <details>
+            <summary>Can I take my records with me?</summary>
+            <p>
+              Download invoice PDFs and receipt files before access expires. CSV
+              and JSON export remain available for 30 days after a paid term
+              ends.
+            </p>
+          </details>
+          <details>
+            <summary>Can I see the apps before signing up?</summary>
+            <p class="preview-links">
+              Try the <a href="/dashboard-preview">Finance dashboard</a> with
+              fictional transactions or
+              <a href="https://getinvoicer.phooey.foo/#editor"
+                >make an invoice in the live editor</a
+              >
+              and download a PDF marked “Demo”.
+            </p>
+          </details>
+        </div>
+      </section>
     </main>
     <footer>
-      <a href="/business/privacy/">Privacy</a><a href="/business/terms/">Terms</a
-      ><a href="/cloud/contact">Support</a
-      ><a href="https://github.com/benf2004/phooey-finance">GitHub</a>
+      <a class="signature" href="/business/">phooey! finance</a>
+      <nav aria-label="Footer">
+        <a href="/business/privacy/">Privacy</a
+        ><a href="/business/terms/">Terms</a><a href="/cloud/contact">Support</a
+        ><a href="https://github.com/benf2004/phooey-finance"
+          >GitHub
+          <svg
+            class="icon"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m5 19 14-14M7 5h12v12" /></svg
+        ></a>
+      </nav>
     </footer>
   </body>
 </html>

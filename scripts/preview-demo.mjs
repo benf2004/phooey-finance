@@ -1,20 +1,24 @@
-// Run both real applications against disposable, in-memory sample databases.
+// Run the web applications against disposable, in-memory sample databases.
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes } from "node:crypto";
-import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { randomBytes, randomUUID } from "node:crypto";
+import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build as bundle } from "esbuild";
 import { build } from "vite";
 import react from "@vitejs/plugin-react";
+import { invoiceDemo } from "./invoice-demo.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const output = resolve(root, ".private/demo-preview");
-const assets = resolve(output, "client");
 const port = Number(process.env.PHOOEY_PREVIEW_PORT || 5174);
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Choose a preview port between 1024 and 65535.");
+const output = resolve(
+  root,
+  ".private/demo-preview" + (port === 5174 ? "" : "-" + port),
+);
+const assets = resolve(output, "client");
 const origin = `http://127.0.0.1:${port}`;
 await mkdir(output, { recursive: true });
 // Explicit configs avoid Cloudflare, .dev.vars, and the normal build outputs.
@@ -22,7 +26,7 @@ await build({
   root,
   configFile: false,
   envDir: false,
-  plugins: [react()],
+  plugins: [invoiceDemo(), react()],
   logLevel: "warn",
   build: { outDir: assets, emptyOutDir: true },
 });
@@ -35,6 +39,21 @@ await build({
   logLevel: "warn",
   build: { outDir: resolve(assets, "invoicer"), emptyOutDir: true },
 });
+await copyFile(
+  resolve(root, "invoicer/LICENSE"),
+  resolve(assets, "invoicer/LICENSE.txt"),
+);
+await build({
+  root: resolve(root, "budget"),
+  configFile: false,
+  envDir: false,
+  plugins: [react()],
+  base: "/budget/",
+  resolve: { dedupe: ["react", "react-dom", "zod"] },
+  logLevel: "warn",
+  build: { outDir: resolve(assets, "budget"), emptyOutDir: true },
+});
+await copyFile(resolve(root, "LICENSE"), resolve(assets, "budget/LICENSE.txt"));
 await bundle({
   entryPoints: [resolve(root, "src/self-hosted/worker.ts")],
   outfile: resolve(output, "worker.mjs"),
@@ -112,6 +131,7 @@ const mime = {
   ".ttf": "font/ttf",
   ".png": "image/png",
   ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
 };
 async function asset(request) {
   const pathname = decodeURIComponent(new URL(request.url).pathname);
@@ -129,6 +149,32 @@ async function asset(request) {
   }
   try {
     let bytes = await readFile(file);
+    if (file === resolve(assets, "business/budget/index.html"))
+      bytes = Buffer.from(
+        bytes
+          .toString()
+          .replaceAll('href="/"', 'href="/business/budget/"')
+          .replaceAll("{{budget}}/auth/login", "/budget/#demo/budget")
+          .replaceAll("{{budget}}", "/budget")
+          .replaceAll("{{portal}}", "")
+          .replaceAll("{{invoicer}}", "/business/invoicer")
+          .replaceAll("{{marketing}}/business/", "/business/")
+          .replaceAll("{{marketing}}/", "/business/")
+          .replaceAll("{{source}}", env.SOURCE_URL),
+      );
+    else if (pathname.startsWith("/business/") && extname(file) === ".html")
+      bytes = Buffer.from(
+        bytes
+          .toString()
+          .replace(
+            /<nav class="products"[^>]*>/,
+            '$&<a href="/business/budget/">Budget</a>',
+          )
+          .replace(
+            /(<(?:section|div) class="(?:plan-offer|pricing-intro)"[^>]*>[\s\S]*?<h2>[^<]*)<\/h2>/,
+            "$1 + Budget</h2>",
+          ),
+      );
     if (extname(file) === ".html")
       bytes = Buffer.from(
         bytes
@@ -156,6 +202,7 @@ const env = {
   ADMIN_USERNAME: "Demo workspace",
   ENCRYPTION_KEY: randomBytes(32).toString("base64"),
   SOURCE_URL: "https://github.com/benf2004/phooey-finance",
+  budgetUrl: "/budget/#demo/budget",
   ASSETS: { fetch: asset },
 };
 const ctx = {
@@ -236,6 +283,27 @@ const year = now.getUTCFullYear();
 const iso = (date) => date.toISOString().slice(0, 10);
 const relativeDate = (days) =>
   iso(new Date(Date.UTC(year, now.getUTCMonth(), now.getUTCDate() + days)));
+const suppliers = {
+  "Design software": "Design software",
+  "Studio supplies": "Paper & Ink",
+  "Workshop travel": "City Rail",
+};
+for (const [name, category, alias] of [
+  ["Paper & Ink", "office", "PAPER AND INK"],
+  ["City Rail", "travel", "CITYRAIL TICKETS"],
+]) {
+  await json("/api/payees", "POST", {
+    id: randomUUID(),
+    revision: 0,
+    value: {
+      name,
+      category_id: categories[category].id,
+      aliases: [alias],
+      tags: ["Business"],
+      domain: "",
+    },
+  });
+}
 for (let month = 0; month <= now.getUTCMonth(); month++) {
   for (const [day, description, category, amount, account] of [
     [2, "Cedar & Co. · design retainer", "income", 325000 + month * 12000, 0],
@@ -250,6 +318,8 @@ for (let month = 0; month <= now.getUTCMonth(); month++) {
       account_id: accounts[account].id,
       posted,
       description,
+      merchant: suppliers[description] || description.split(" · ")[0],
+      notes: description.split(" · ")[1] || "",
       category_id: categories[category].id,
       amount,
       type: amount > 0 ? "income" : "expense",
@@ -311,7 +381,7 @@ for (const [index, name] of [
       amountPaid: (invoice.totals.total / 100).toFixed(2),
     });
 }
-const hub = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phooey local preview</title><link rel="stylesheet" href="/business/brand.css"><main><h1>Phooey local preview</h1><p>Fictional data in both apps. Edit transactions, create invoices, and download sample PDFs. Restart the preview to reset everything.</p><ul><li><a href="/">Finance dashboard</a></li><li><a href="/invoicer/">Invoicer dashboard</a></li><li><a href="/business/">Finance public pages</a></li><li><a href="/business/invoicer/">Invoicer public page</a></li><li><a href="/business/pricing/">Pricing</a></li></ul><p>Bank connections, uploads, imports, and background jobs are unavailable in this design preview.</p></main></html>`;
+const hub = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phooey local preview</title><link rel="stylesheet" href="/business/brand.css"><main><h1>Phooey local preview</h1><p>Fictional data in all three apps. Edit transactions, create invoices, and download sample PDFs. Restart the preview to reset everything.</p><ul><li><a href="/budget/#demo/budget">Budget dashboard</a></li><li><a href="/">Finance dashboard</a></li><li><a href="/invoicer/">Invoicer dashboard</a></li><li><a href="/business/budget/">Budget public page</a></li><li><a href="/business/">Finance public pages</a></li><li><a href="/business/invoicer/">Invoicer public page</a></li><li><a href="/business/pricing/">Pricing</a></li></ul><p>Bank connections, uploads, imports, and background jobs are unavailable in this design preview.</p></main></html>`;
 async function handle(request) {
   const url = new URL(request.url);
   if (
@@ -319,6 +389,14 @@ async function handle(request) {
     (request.headers.has("Origin") && request.headers.get("Origin") !== origin)
   )
     return new Response("Use the local preview address.", { status: 403 });
+  if (url.pathname === "/budget" || url.pathname === "/budget/auth/login")
+    return Response.redirect(origin + "/budget/#demo/budget");
+  if (url.pathname.startsWith("/budget/"))
+    return url.pathname.startsWith("/budget/api/")
+      ? new Response(null, { status: 404 })
+      : asset(request);
+  if (url.pathname === "/business/assets/northline-0024.pdf")
+    return Response.redirect(origin + "/business/invoicer/#editor", 301);
   if (url.pathname === "/preview" || url.pathname.startsWith("/cloud/"))
     return new Response(hub, {
       headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -352,7 +430,14 @@ for (const path of [
   "/invoicer/api/v1/customers",
   `/invoicer/api/v1/invoices/${sampleInvoices[0].id}/pdf`,
   "/business/",
+  "/business/budget/",
+  "/budget/",
+  "/business/invoicer/",
+  "/business/assets/invoice-demo/editor.js",
+  "/business/assets/invoice-demo/editor.css",
   "/invoicer/",
+  "/invoicer/api/v1/docs",
+  "/invoicer/LICENSE.txt",
 ]) {
   const response = await handle(new Request(origin + path));
   if (!response.ok)

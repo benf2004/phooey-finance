@@ -1,0 +1,216 @@
+.plan-section {
+  min-width: 0;
+}
+.plan-inline,
+.plan-category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plan-inline {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.plan-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-category {
+  gap: 6px;
+}
+.plan-category button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.plan-category button[aria-expanded] {
+  flex: 0 0 18px;
+}
+.plan-category svg {
+  flex: none;
+}
+.plan-summary {
+  justify-content: space-between;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-total {
+  background: var(--canvas);
+}
+.shared-target td {
+  padding-block: 9px;
+}
+.plan-options {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.plan-options summary {
+  font-size: 14px;
+  color: var(--blue);
+  font-weight: 600;
+}
+.plan-options summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 4px;
+}
+.plan-options[open] summary {
+  margin-bottom: 12px;
+}
+.plan-picks {
+  display: grid;
+  gap: 6px;
+  max-height: 208px;
+  overflow: auto;
+  padding: 4px;
+}
+.plan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.plan-stats strong,
+.plan-preview {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.symbol-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 4px;
+}
+.symbol-picker button {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  min-height: 38px;
+}
+.symbol-picker button[aria-pressed="true"] {
+  color: white;
+  background: var(--blue);
+}
+.categories button.link.expense-value,
+.metrics strong.expense-value,
+.expense-value {
+  color: var(--red);
+}
+.categories button.link.positive-value,
+.metrics strong.positive-value,
+.positive-value {
+  color: var(--positive, #107452);
+}
+@media (max-width: 600px) {
+  .plan-section .heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .plan-section .heading > .plan-inline {
+    margin-inline-start: auto;
+  }
+  .plan-section .plan-inline {
+    gap: 8px;
+  }
+  .plan-category {
+    gap: 4px;
+  }
+  .plan-category svg {
+    height: 15px;
+    width: 15px;
+  }
+  .plan-stats {
+    font-size: 11px;
+  }
+  .plan-stats strong {
+    font-size: 12px;
+  }
+}
+.schedule-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.schedule-controls button {
+  min-height: 28px;
+}
+.occurrence-list {
+  max-height: 52dvh;
+  overflow: auto;
+  padding-inline: 4px;
+}
+.occurrence-item .line[aria-expanded="true"] {
+  background: var(--canvas);
+}
+.occurrence-item .plan-inline {
+  padding: 8px;
+}
+@media (max-width: 600px) {
+  .schedule-controls {
+    gap: 4px;
+  }
+  .schedule-table td {
+    overflow-wrap: anywhere;
+  }
+  .schedule-table .schedule-controls {
+    justify-content: end;
+  }
+}
+.tracker-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.tracker-panels .line {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.dashboard-section + .dashboard-section {
+  margin-top: 32px;
+}
+.dashboard-rail > .quiet {
+  margin-top: 24px;
+}
+.dashboard-rail .line .expense-value {
+  color: var(--red);
+}
+.dashboard-rail .line .positive-value {
+  color: var(--positive, #107452);
+}
+.dashboard-rail .line strong {
+  overflow-wrap: anywhere;
+}
+.dashboard-edit {
+  display: grid;
+  grid-template-columns: 1fr minmax(80px, 100px) 28px 28px;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-edit select {
+  min-width: 0;
+}
+.dashboard-edit button {
+  padding: 4px;
+}
+[data-theme="dark"] .dashboard-rail,
+[data-theme="dark"] .categories,
+[data-theme="dark"] .metrics,
+[data-theme="dark"] .tracker-panels {
+  --positive: #71d7a9;
+}
+[data-theme="dark"] .plan-category svg {
+  filter: brightness(1.6);
+}
+[data-theme="dark"] .symbol-picker button[aria-pressed="true"] {
+  color: var(--paper);
+}

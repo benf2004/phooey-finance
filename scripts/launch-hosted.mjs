@@ -30,7 +30,9 @@ function run(cmd, args, capture = false) {
   return r.stdout;
 }
 const wrangler = (args, capture) =>
-  run(join(root, "node_modules/.bin/wrangler"), args, capture);
+  run(join(root, "node_modules/.bin/wrangler"), args[0] === "deploy"
+    ? [...args, "--message", "Phooey suite " + run("git", ["rev-parse", "HEAD"], true).trim()]
+    : args, capture);
 const read = async (file) => JSON.parse(await readFile(file, "utf8"));
 async function writePrivate(file, value, exclusive = false) {
   const dest = exclusive ? file : file + "." + randomUUID();
@@ -59,6 +61,21 @@ async function verifyRedirect(origin, expected) {
   )
     throw Error("Unexpected signed-out redirect at " + origin);
 }
+// Verify anonymously. A private repository, a moving branch or a Finance-only
+// release cannot supply the corresponding source for the deployed Budget build.
+async function verifyBudgetSource(source) {
+  const match=/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/tree\/([a-f0-9]{40})$/.exec(source);
+  if(!match)throw Error("Configure the public GitHub tree at the Budget release commit.");
+  const [,repo,sha]=match;
+  const head=run("git",["rev-parse","HEAD"],true).trim();
+  if(head!==sha||run("git",["status","--porcelain","--","budget","packages","src/hosted","public/business/budget","scripts"],true).trim())
+    throw Error("Release from a clean Budget checkout matching the configured source commit.");
+  for(const path of ["budget/src/worker.ts","budget/package-lock.json","packages/bank/lunchflow.ts","packages/shared/csv.ts","LICENSE"]){
+    const url="https://raw.githubusercontent.com/"+repo+"/"+sha+"/"+path;
+    const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000)});
+    if(!res.ok||await res.text()!==await readFile(join(root,path),"utf8"))throw Error("Publish matching public release source for "+path+" before launch.");
+  }
+}
 async function main() {
   const mode = process.argv[2] || "prepare";
   if (!["prepare", "site", "deploy", "cutover"].includes(mode))
@@ -81,9 +98,25 @@ async function main() {
     throw Error("Unexpected public domains in the launch manifest.");
   m.invoicerOrigin = "https://invoicer.phooey.foo";
   m.invoicerMarketingOrigin = "https://getinvoicer.phooey.foo";
+  if(m.budgetOrigin){
+    m.budgetPromoOrigin??="https://getbudget.phooey.foo";
+    if(mode!=="prepare"){
+      m.budgetSourceUrl??="https://github.com/benf2004/phooey-finance/tree/"+run("git",["rev-parse","HEAD"],true).trim();
+      await verifyBudgetSource(m.budgetSourceUrl);
+      process.env.VITE_BUDGET_SOURCE_URL=m.budgetSourceUrl;
+    }
+  }
   await writePrivate(resources,m);
   // Validate IDs and origins before using slot identifiers in local filenames or provisioning D1.
-  configure();
+  if (m.budgetOrigin && m.slots.some(slot=>!slot.budgetDatabaseId)) {
+    // Check the existing suite before requesting IDs for the new databases.
+    // Do not publish this bootstrap configuration.
+    const bootstrap=join(dir,'budget-bootstrap.json');
+    await writePrivate(bootstrap,{...m,budgetOrigin:undefined,budgetPromoOrigin:undefined});
+    run(process.execPath,["scripts/configure-hosted.mjs",bootstrap,dir]);
+    if (m.slots.some(slot=>slot.id==="budget")) throw Error("The Budget Worker name is reserved.");
+    if (mode==="site" || mode==="cutover") throw Error("Provision Budget with deploy before a site-only update.");
+  } else configure();
   const providerDefaults = {
     googleLoginClient: m.googleLoginClient || "",
     appleLoginClient: m.appleLoginClient || "",
@@ -97,6 +130,9 @@ async function main() {
   const saved = await read(inputs);
   if (Object.keys(providerDefaults).some(key => !(key in saved)))
     await writePrivate(inputs, { ...providerDefaults, ...saved });
+  if(m.budgetOrigin && m.slots.every(s=>!s.budgetDatabaseId)){
+    await writePrivate(cfg("budget-secret"),{BUDGET_SECRET:randomBytes(32).toString("hex")},true);
+  }
   const factorKeyFile = cfg("factor-encryption");
   if (!m.factorEncryptionConfigured)
     await writePrivate(factorKeyFile, { ENCRYPTION_KEY: randomBytes(32).toString("base64") }, true);
@@ -115,6 +151,8 @@ async function main() {
       throw Error("Invalid invoice service key for " + slot.id);
     await writePrivate(cfg(slot.id + "-workspace-secret"), {
       INVOICER_KEY: key,
+      ...(typeof saved.LOGO_DEV_SECRET_KEY === "string" && saved.LOGO_DEV_SECRET_KEY.trim()
+        ? { LOGO_DEV_SECRET_KEY: saved.LOGO_DEV_SECRET_KEY.trim() } : {}),
     });
   }
   if (mode === "prepare") {
@@ -217,6 +255,16 @@ async function main() {
     const prefix = "phooey-hosted-" + slot.id;
     if (!bound(prefix + "-ledger", slot.databaseId))
       throw Error("Ledger database mismatch for " + slot.id);
+    if (m.budgetOrigin) {
+      const budgetName = prefix + "-budget";
+      if(!slot.budgetDatabaseId && mode==="deploy" && !dbs.some(d=>d.name===budgetName)) {
+        wrangler(["d1","create",budgetName,"--config",cfg("portal"),"--no-update-config"]);
+        dbs=databases();
+      }
+      if(!slot.budgetDatabaseId) slot.budgetDatabaseId=dbs.find(d=>d.name===budgetName)?.uuid;
+      if(!slot.budgetDatabaseId || !bound(budgetName,slot.budgetDatabaseId))
+        throw Error("Budget database mismatch for "+slot.id);
+    }
     const name = prefix + "-invoicer";
     if (
       !dbs.some((d) => d.name === name) &&
@@ -256,10 +304,31 @@ async function main() {
   if (mode === "deploy") run(process.execPath, ["scripts/deploy-melody.mjs", "deploy"]);
   await writePrivate(resources, m);
   configure();
+  if (m.budgetOrigin) run("npm",["--prefix","budget","run","build:hosted"]);
+  process.env.VITE_BUDGET_URL = m.budgetOrigin ? m.budgetOrigin + "/auth/login" : "";
   run("npm", ["--prefix", "invoicer", "run", "build:hosted"]);
   run("npm", ["run", "build"]);
   if (mode === "deploy") {
     migrate("portal", "CONTROL");
+    if(m.budgetOrigin){
+      const budgetSecret=await read(cfg("budget-secret"));
+      if(typeof budgetSecret?.BUDGET_SECRET!=="string" || budgetSecret.BUDGET_SECRET.length<32)
+        throw Error("Set BUDGET_SECRET in the private budget-secret.json before deploying.");
+      for(const slot of m.slots){
+        if(!/^[a-z][a-z0-9-]{0,23}$/.test(slot.id))throw Error("Invalid Budget slot.");
+        const binding="BUDGET_DB_"+slot.id.replaceAll("-","_");
+        migrate("budget",binding);
+        const command=`INSERT OR IGNORE INTO budget_identity(singleton,household) VALUES(1,'${slot.id}'); SELECT household,version FROM budget_identity WHERE singleton=1;`;
+        const response=JSON.parse(wrangler(["d1","execute",binding,"--remote","--config",cfg("budget"),"--command",command,"--json"],true));
+        const row=response.at(-1)?.results?.[0];
+        if(row?.household!==slot.id || ![0,1].includes(row?.version))throw Error("Unverified Budget database "+slot.id);
+        if(row.version===0){
+          const retired=JSON.parse(wrangler(["d1","execute","CONTROL","--remote","--config",cfg("portal"),"--command",`SELECT state FROM budget_households WHERE id='${slot.id}';`,"--json"],true));
+          if(!["deleting","retired"].includes(retired.at(-1)?.results?.[0]?.state))throw Error("Disabled Budget slot has an inconsistent assignment.");
+        }
+      }
+      wrangler(["deploy","--config",cfg("budget"),"--secrets-file",cfg("budget-secret")]);
+    }
     for (const slot of m.slots) {
       const invoice = slot.id + "-invoicer";
       migrate(slot.id, "DB");
@@ -311,11 +380,17 @@ async function main() {
     m.attachAppDomain = true;
     await writePrivate(resources, m);
   }
+  if(m.budgetOrigin&&m.budgetPromoOrigin){
+    const promo=await fetch(m.budgetPromoOrigin+"/",{redirect:"error",signal:AbortSignal.timeout(15000)});
+    const html=await promo.text();
+    if(!promo.ok||![m.budgetSourceUrl,m.budgetOrigin+"/#demo/budget",m.budgetOrigin+"/auth/login"].every(link=>html.includes(link)))
+      throw Error("Check the Budget promo source, demo and sign-in links.");
+  }
   const landing = await fetch(market + "/", {
     signal: AbortSignal.timeout(15000),
   });
   const landingHtml = await landing.text();
-  if (!landing.ok || !landingHtml.includes(app + "/cloud/signup") || !landingHtml.includes("14-day free trial"))
+  if (!landing.ok || !landingHtml.includes(app + "/cloud/signup") || !landingHtml.includes("14 days free. No credit card required."))
     throw Error("Check the free trial signup link on the marketing homepage.");
   await verifyRedirect(market + "/cloud/start", app + "/cloud/start");
   if (m.attachAppDomain) {

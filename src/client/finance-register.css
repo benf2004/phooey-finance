@@ -1,0 +1,401 @@
+.ledger-workspace .ledger-pages,
+.correction-notice,
+.ledger-workspace .ledger-pages button,
+.correction-notice button,
+.transactions-table .cell-content,
+.transactions-table th button,
+.transactions-table .row-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.app .ledger-workspace .toolbar {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.app .ledger-workspace .toolbar .button {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.app .ledger-workspace .view-switch {
+  margin: 0;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.app .ledger-workspace .view-switch button {
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.app .ledger-workspace .view-switch [aria-pressed="true"] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.app .ledger-workspace .toolbar .button[aria-expanded="true"] {
+  background: var(--green-soft);
+  border-color: currentColor;
+}
+.ledger-workspace .filters-panel {
+  grid-template-columns: repeat(auto-fit, minmax(min(178px, 100%), 1fr));
+}
+.ledger-workspace .filters-panel .actions {
+  flex-wrap: wrap;
+}
+.ledger-workspace .filters-panel :is(input, select) {
+  min-width: 0;
+}
+.ledger-workspace .review-banner .finance-picker {
+  max-width: 240px;
+}
+.register-scroll {
+  overflow: auto;
+  max-height: max(46vh, calc(100dvh - 310px));
+  scroll-padding-top: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.transactions-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  --row-height: 36px;
+}
+.transactions-table :is(td, th) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 8px;
+  height: var(--row-height);
+  border-right: 1px solid var(--line);
+  cursor: pointer;
+}
+.transactions-table :is(td, th):last-child {
+  border-right: 0;
+}
+.transactions-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 33px;
+  text-align: left;
+  padding: 0;
+  background: var(--surface-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+.transactions-table th button {
+  width: 100%;
+  height: 33px;
+  font: inherit;
+  font-weight: 650;
+  padding: 0 8px;
+  text-align: left;
+}
+.transactions-table th[aria-sort] button,
+.transactions-table button:hover {
+  color: var(--green);
+}
+.transactions-table :is(.posted, .notes) {
+  color: var(--muted);
+}
+.transactions-table .posted {
+  width: 102px;
+}
+.transactions-table .category {
+  width: 14%;
+}
+.transactions-table .category-heading {
+  display: none;
+}
+.transactions-table .amount {
+  width: 131px;
+  text-align: right;
+  font-weight: 650;
+}
+.transactions-table .amount button {
+  justify-content: flex-end;
+}
+.transactions-table .account {
+  width: 15.5%;
+}
+.transactions-table .payee {
+  width: 15%;
+}
+.transactions-table .tags {
+  width: 8%;
+}
+.transactions-table :is(.pick, .open-row, .review, .receipts-column) {
+  width: 34px;
+  padding: 0;
+  text-align: center;
+}
+.transactions-table th > svg,
+.transactions-table input[type="checkbox"] {
+  vertical-align: middle;
+  margin: 0;
+}
+.transactions-table .pick label {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  height: var(--row-height);
+}
+.transactions-table
+  :is(button.cell-content, .row-control, .register-category .choice-trigger) {
+  width: 100%;
+  padding: 0;
+  min-height: var(--row-height);
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.transactions-table .cell-content :is(span:last-of-type, .payee-text) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transactions-table .cell-content svg {
+  flex: none;
+}
+.transactions-table td.category {
+  padding: 0 6px;
+}
+.transactions-table .finance-symbol {
+  width: 23px;
+  height: 23px;
+}
+.transactions-table .finance-symbol svg {
+  width: 15px;
+}
+.transactions-table .register-category .choice-trigger > svg:last-child {
+  display: none;
+}
+.transactions-table .row-control {
+  justify-content: center;
+  color: var(--muted);
+}
+.transactions-table .row-control:hover,
+.transactions-table .choice-trigger:hover {
+  background: var(--green-soft);
+}
+.transactions-table .row-control.receipt-upload {
+  color: var(--muted);
+  opacity: 0.65;
+}
+.transactions-table .row-control.reviewed {
+  color: var(--flow-income);
+}
+.transactions-table .row-control.needs-review {
+  color: var(--flow-expenses);
+}
+.transactions-table .transaction-amount {
+  position: relative;
+}
+.amount-code {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.transactions-table tbody tr:is(:hover, :focus-within, [data-checked]) {
+  background: var(--green-soft);
+}
+.ledger-workspace .ledger-pages {
+  gap: 4px;
+  font-size: 13px;
+  padding-block: 10px;
+  flex-wrap: wrap;
+}
+.ledger-pages span {
+  margin-right: auto;
+  color: var(--muted);
+}
+.ledger-workspace .ledger-pages button {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 7px;
+}
+.ledger-pages button:is([aria-current], :enabled:hover) {
+  color: var(--green);
+  background: var(--green-soft);
+  font-weight: 700;
+}
+.correction-notice {
+  padding: 6px 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  margin: 8px 0;
+  flex-wrap: wrap;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.correction-notice button {
+  min-height: 32px;
+  justify-content: center;
+  font-weight: 650;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.correction-notice button:hover {
+  text-decoration: underline;
+}
+.correction-notice span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.correction-notice [role="alert"] {
+  color: var(--red);
+  flex-basis: 100%;
+}
+@container (max-width:940px) {
+  .transactions-table .tags {
+    display: none;
+  }
+  .transactions-table .payee {
+    width: 20%;
+  }
+}
+@container (max-width:815px) {
+  .transactions-table .notes {
+    display: none;
+  }
+  .transactions-table .category {
+    width: auto;
+  }
+  .transactions-table .payee {
+    width: 23%;
+  }
+  .transactions-table .account {
+    width: 20%;
+  }
+}
+@container (max-width:700px) {
+  .transactions-table {
+    --row-height: 42px;
+  }
+  .transactions-table .account,
+  .transactions-table .posted span,
+  .transactions-table .open-row {
+    display: none;
+  }
+  .transactions-table .payee {
+    width: auto;
+  }
+  .transactions-table .category {
+    width: 24%;
+  }
+  .transactions-table .posted {
+    width: 56px;
+  }
+  .transactions-table .amount {
+    width: 108px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .transactions-table :is(td, th, th button) {
+    padding-inline: 4px;
+  }
+  .transactions-table th {
+    padding: 0;
+  }
+  .transactions-table .amount-code {
+    display: block;
+  }
+  .register-scroll {
+    max-height: max(46vh, calc(100dvh - 384px));
+  }
+  .app .ledger-workspace .toolbar {
+    gap: 6px;
+  }
+  .app .ledger-workspace .toolbar :is(.button, .view-switch button) {
+    padding-inline: 8px;
+  }
+}
+@container (max-width:555px) {
+  .transactions-table .category {
+    width: 34px;
+  }
+  .transactions-table .category .category-heading {
+    display: block;
+  }
+  .transactions-table .category :is(button > span:last-of-type, th span),
+  .transactions-table .category button > .payee-text {
+    display: none;
+  }
+  .transactions-table .category button {
+    justify-content: center;
+  }
+  .transactions-table .category .choice-trigger > .finance-symbol {
+    display: inline-grid;
+  }
+  .transactions-table .amount {
+    width: 89px;
+  }
+  .transactions-table th.amount button {
+    gap: 3px;
+  }
+  .transactions-table .pick {
+    width: 27px;
+  }
+  .transactions-table .payee .transaction-name {
+    gap: 4px;
+  }
+  .app .ledger-workspace .view-switch button span,
+  .app .ledger-workspace .toolbar .action-label {
+    display: none;
+  }
+  .ledger-workspace .ledger-pages {
+    justify-content: center;
+  }
+  .ledger-workspace .ledger-pages span {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .ledger-workspace .ledger-pages button {
+    min-height: 42px;
+    min-width: 36px;
+  }
+  .app .ledger-workspace .toolbar :is(.button, .view-switch button) {
+    min-width: 38px;
+    justify-content: center;
+  }
+}
+@container (max-width:337px) {
+  .transactions-table .payee .transaction-name > :first-child:not(.payee-text) {
+    display: none;
+  }
+  .transactions-table :is(.posted, .amount) {
+    font-size: 12px;
+  }
+}
+@container (max-width:304px) {
+  .transactions-table .posted {
+    display: none;
+  }
+}
+
+.transactions-table .pf-avatar {
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+@container (max-width:555px) {
+  .transactions-table .pf-avatar {
+    width: 19px;
+    height: 19px;
+    font-size: 9px;
+  }
+  .transactions-table .payee {
+    font-size: 12px;
+  }
+}

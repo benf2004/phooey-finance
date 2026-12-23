@@ -8,6 +8,8 @@ export async function operationalAlert(
     | "feed_delayed"
     | "workbook_refresh_failed"
     | "workspace_capacity"
+    | "budget_capacity"
+    | "budget_storage_failed"
     | "billing_webhook_failed",
 ) {
   const slot = env.WORKSPACE_ID ?? "portal";

@@ -1,3 +1,5 @@
+import { defaults } from "../../shared/payees";
+import { AccountPicker } from "../FinancePicker";
 import { useState } from "react";
 import { Upload, ArrowRight } from "lucide-react";
 import { useWorkspace } from "../context";
@@ -13,7 +15,14 @@ import {
 import { TransactionAmount } from "../TransactionAmount";
 type ImportRow = CSVImportRow & { duplicate: string | null };
 export default function ImportDialog({ onClose }: { onClose: () => void }) {
-  const { accounts, categories, notify, refresh, navigate } = useWorkspace();
+  const {
+    accounts,
+    categories,
+    payees = [],
+    notify,
+    refresh,
+    navigate,
+  } = useWorkspace();
   const [name, setName] = useState(""),
     [text, setText] = useState(""),
     [headers, setHeaders] = useState<string[]>([]),
@@ -76,20 +85,14 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           and positive income.
         </small>
         <Field label="Import into account">
-          <select
+          <AccountPicker
+            label="Import into account"
             value={account}
-            onChange={(e) => {
-              setAccount(e.target.value);
+            onChange={(value) => {
+              setAccount(value);
               setPreview(null);
             }}
-          >
-            <option value="">Select account</option>
-            {accounts.map((a) => (
-              <option value={a.id} key={a.id}>
-                {a.name} · {a.currency}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         {headers.length > 0 && (
           <>
@@ -190,9 +193,9 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
               {preview.length} rows ·{" "}
               {preview.filter((r) => r.duplicate).length} possible duplicates ·{" "}
               {preview.filter((r) => r.error).length} invalid rows. Possible
-              duplicates are marked for review; select the rows you want to
-              skip. Matching rules may set the category and type for
-              uncategorized rows.
+              duplicates are marked for review. Select the rows you want to
+              skip. Rules apply first. Saved payees can fill missing categories
+              and tags.
             </div>
             <div className="import-preview">
               <table>
@@ -238,7 +241,20 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                       <td>
                         <details>
                           <summary>
-                            {(r.tags ?? ["Business"]).join(", ") || "No tags"}
+                            {(
+                              r.tags ??
+                              defaults(
+                                payees,
+                                {
+                                  ...r,
+                                  merchant: r.merchant ?? "",
+                                  type:
+                                    r.type ??
+                                    (r.amount >= 0 ? "income" : "expense"),
+                                },
+                                categories,
+                              ).tags ?? ["Business"]
+                            ).join(", ") || "No tags"}
                           </summary>
                           <div>Merchant: {r.merchant || "—"}</div>
                           <div>Notes: {r.notes || "—"}</div>
@@ -247,7 +263,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                             {categories.find((c) => c.id === r.category_id)
                               ?.name ||
                               r.category ||
-                              "Automatic rules"}
+                              "Automatic"}
                           </div>
                           <div>
                             Type:{" "}

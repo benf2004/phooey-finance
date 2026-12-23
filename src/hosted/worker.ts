@@ -32,6 +32,8 @@ import {
   type Slot,
 } from "./control";
 import { beginMobile, authorizeMobile, exchangeMobile } from "./mobile";
+import {budgetPromo} from "./budget-promo";
+import {budgetDomain, budgetHandoff} from "./budget-domain";
 import { invoiceDomain, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
 import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
@@ -44,7 +46,9 @@ import { operationalAlert } from "./operations";
 
 import { escape, page } from "./html";
 import { adminRoute } from "./admin";
-import { securityRoute } from "./security";
+import { securityRoute,activeSessions } from "./security";
+import { giftPage } from "./gifts";
+import {closurePage,closureStatus,eraseWorkspace,retryClosures} from "./closure";
 import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
 const json = (body: unknown) =>
@@ -66,6 +70,26 @@ function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
     ? portal(env) + (invoice ? "/invoicer/" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
+function suiteOffer(env: HostedEnv, response: Response) {
+  if (!env.BUDGET_ORIGIN || !response.headers.get("content-type")?.includes("text/html")) return response;
+  const href = escape(env.BUDGET_PROMO_ORIGIN || env.BUDGET_ORIGIN) + "/";
+  const wallet = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5M21 12h-4a1.5 1.5 0 0 0 0 3h4"/></svg>';
+  return new HTMLRewriter()
+    .on("nav.products", {
+      element(el) { el.prepend(`<a href="${href}">${wallet}Budget</a>`, { html: true }); },
+    })
+    .on(".plan-offer h2, .pricing-intro h2", {
+      element(el) { el.append(` + <a href="${href}">Budget</a>`, { html: true }); },
+    })
+    .on(".pricing-intro p", {
+      element(el) { el.append(" Plan household spending in Budget, with separate records for home and business."); },
+    })
+    .on(".preview-links", {
+      element(el) { el.append(` You can also <a href="${escape(env.BUDGET_ORIGIN!)}/#demo/budget">open a sample budget</a>.`, { html: true }); },
+    })
+    .transform(response);
+}
+
 async function marketingPage(env: HostedEnv, req: Request) {
   const res = await env.ASSETS.fetch(req);
   if (!res.headers.get("content-type")?.includes("text/html")) return res;
@@ -73,16 +97,38 @@ async function marketingPage(env: HostedEnv, req: Request) {
     element(link) {
       link.setAttribute("href", portal(env) + link.getAttribute("href"));
     },
-  }).transform(res);
+  }).transform(suiteOffer(env, res));
 }
 async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   const url = new URL(req.url),
     p = url.pathname,
     isPortal = !env.WORKSPACE_ID;
+  if(!isPortal&&url.origin==="https://closure-internal.invalid")return eraseWorkspace(req,env);
+  if (isPortal && env.BUDGET_ORIGIN && url.origin===env.BUDGET_PROMO_ORIGIN) return budgetPromo(req,env);
   if (/^\/invoicer\/s(?:\/|$)/.test(p)) return new Response("Invoice link unavailable", {status:404,headers:{"Cache-Control":"no-store"}});
+  if (isPortal && env.BUDGET_ORIGIN) {
+    if(url.origin===env.BUDGET_ORIGIN&&p==="/auth/lunchflow"&&req.method==="GET"){
+      const id=url.searchParams.get("state")?.split(".")[0]??"";
+      let ok=false;
+      if(/^[a-z][a-z0-9-]{0,23}$/.test(id)&&url.searchParams.has("code")){
+        url.pathname="/api/households/"+id+"/connection/lunchflow/accept";
+        const response=await budgetDomain(new Request(url,req),env);
+        ok=response.ok;
+      }
+      const result=redirect("/?lunchflow="+(ok?"connected":"failed")+"#connections");
+      result.headers.set("Referrer-Policy","no-referrer");
+      return result;
+    }
+    if (url.origin === env.BUDGET_ORIGIN) return budgetDomain(req,env);
+    if (url.origin === portal(env) && p === "/cloud/budget" && req.method === "GET") return budgetHandoff(req,env);
+  }
+  if (isPortal && p === "/business/assets/northline-0024.pdf" &&
+      (req.method === "GET" || req.method === "HEAD") &&
+      [marketing(env), env.INVOICER_MARKETING_ORIGIN, portal(env)].includes(url.origin))
+    return redirect((env.INVOICER_MARKETING_ORIGIN ?? "https://getinvoicer.phooey.foo") + "/#editor");
   if (isPortal && env.INVOICER_MARKETING_ORIGIN === url.origin) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", {status:405});
-    if (p === "/") return env.ASSETS.fetch(new Request(new URL("/business/invoicer/",url),req));
+    if (p === "/") return suiteOffer(env, await env.ASSETS.fetch(new Request(new URL("/business/invoicer/",url),req)));
     if (/^\/(?:business\/)?pricing(?:\/index\.html)?\/?$/.test(p))
       return redirect("/" + url.search + "#pricing");
     if (p.startsWith("/business/")) return env.ASSETS.fetch(req);
@@ -207,6 +253,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return response;
     }
   }
+  if(isApp&&p==="/cloud/closure/status"&&read)return closureStatus(req,env);
   if (isPortal && p === "/cloud/webhook" && req.method === "POST")
     return webhook(env, req);
   if (p === "/sheets" || p.startsWith("/addon/") || p.startsWith("/cloud/sheets/") || p === "/cloud/google/callback")
@@ -308,7 +355,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       if (env.MELODY) return startIdentity(env, req);
       if (providers.length) {
         const next = "?next=" + encodeURIComponent(destination);
-        return page("Sign in to phooey! finance", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
+        return page(destination === "/cloud/budget" ? "Sign in to phooey! budget" : "Sign in to phooey! finance", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
       }
       if (!env.IDENTITY_CLIENT || !env.IDENTITY_SECRET)
         return page("Sign-up is temporarily unavailable", '<p>Please try again shortly or <a href="/cloud/contact">contact support</a>.</p>', 503);
@@ -329,6 +376,9 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return redirect("/cloud/start?next=" + encodeURIComponent(next));
     }
     if (!c) return redirect("/cloud/start");
+    if(isApp&&p==="/cloud/sessions")return activeSessions(req,env,c);
+    if(isApp&&(p==="/cloud/gifts"||p.startsWith("/cloud/gifts/")))return giftPage(req,env,c);
+    if(isApp&&p==="/cloud/closure")return closurePage(req,env,c,ctx);
     if (p === "/cloud/mobile/authorize" && req.method === "POST") return authorizeMobile(env, req, c);
     if (p === "/cloud/checkout" && req.method === "POST")
       return redirect(c.is_admin ? "/cloud/open" : await checkout(env, c));
@@ -475,7 +525,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   );
   return legacy.fetch(
     req as Parameters<typeof legacy.fetch>[0],
-    { ...env, hostedCustomer: c.id, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? (invoiceOrigin(env) || "/invoicer/") : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
+    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? (invoiceOrigin(env) || "/invoicer/") : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
     ctx,
   );
 }
@@ -540,12 +590,26 @@ export default {
   },
   async scheduled(event: ScheduledController, env: HostedEnv) {
     if (!env.WORKSPACE_ID) {
+      await retryClosures(env);
       if (
         !(await env.CONTROL.prepare(
           "SELECT id FROM workspaces WHERE owner IS NULL LIMIT 1",
         ).first())
       )
         await operationalAlert(env, "workspace_capacity");
+      if (env.BUDGET_ORIGIN) {
+        const spare = await env.CONTROL.prepare(
+          `SELECT 1 FROM workspaces w JOIN budget_households h ON w.id=h.id
+           WHERE w.owner IS NULL AND h.owner IS NULL AND h.state='ready' LIMIT 1`,
+        ).first();
+        if (!spare) await operationalAlert(env, "budget_capacity");
+        const badMapping = await env.CONTROL.prepare(
+          `SELECT 1 FROM workspaces w LEFT JOIN budget_households h ON w.id=h.id
+           WHERE h.id IS NULL OR h.binding<>'BUDGET_DB_'||replace(w.id,'-','_')
+              OR (h.state='active' AND h.owner IS NOT w.owner) LIMIT 1`,
+        ).first();
+        if (badMapping) await operationalAlert(env, "budget_storage_failed");
+      }
       await env.CONTROL.batch(
         ["sessions", "challenges", "rate_limits", "mcp_routes"].map((t) =>
           env.CONTROL.prepare(

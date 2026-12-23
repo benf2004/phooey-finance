@@ -1,0 +1,183 @@
+.picker {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  color: var(--muted);
+}
+.picker > input[role="combobox"],
+.compact-sheet td.editing .picker > input {
+  padding-inline: 40px 36px;
+  width: 100%;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.picker > input[role="combobox"]:focus {
+  cursor: text;
+}
+.picker:has(input:disabled) > input {
+  cursor: default;
+}
+.compact-sheet td.editing .picker > input {
+  padding-inline: 32px 36px;
+}
+.compact-sheet .picker-icon {
+  left: 6px;
+}
+.picker-icon,
+.picker > .picker-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 10px;
+  width: 20px;
+  height: 20px;
+}
+.picker-icon > svg,
+.picker > .picker-caret {
+  width: 16px;
+  height: 16px;
+}
+.picker > .picker-caret {
+  left: auto;
+  right: 10px;
+}
+.picker:focus-within,
+.picker:hover {
+  color: var(--blue);
+}
+.picker input[aria-expanded="true"] + .picker-caret {
+  transform: translateY(-50%) rotate(180deg);
+}
+.picker-menu {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    0 6px 24px #101f3a24,
+    0 1px 4px #101f3a0a;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  font-weight: 400;
+}
+.picker-list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  min-height: 0;
+}
+.picker-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  border-radius: 4px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.picker-option[data-level="1"] {
+  padding-left: 24px;
+}
+.picker-option[data-level="2"] {
+  padding-left: 40px;
+}
+.picker-option[data-active="true"] {
+  background: var(--tint);
+}
+.picker-option[aria-selected="true"] {
+  color: var(--blue);
+  font-weight: 600;
+}
+.picker-label,
+.picker-create > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.picker-detail,
+.picker-label > small,
+.picker-message {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.picker-detail {
+  white-space: nowrap;
+}
+.picker-label > small {
+  display: block;
+}
+.picker-message {
+  padding: 12px 8px;
+  text-align: center;
+}
+.picker-option > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.picker-create {
+  flex: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--blue);
+  font-weight: 600;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.picker-create > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.picker-create > svg {
+  width: 20px;
+}
+.rp-filters .picker {
+  margin-top: 5px;
+}
+.rp-filters .picker > input {
+  margin-top: 0;
+}
+.settings-layout .device-settings .pref-line .picker {
+  width: min(200px, 100%);
+}
+@container (max-width:560px) {
+  .settings-layout .device-settings .pref-line .picker {
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .picker-option {
+    min-height: 44px;
+  }
+  .picker > input[role="combobox"] {
+    font-size: 16px;
+  }
+}
+.picker-menu[data-kind="record"] .picker-option {
+  min-height: 44px;
+  padding-block: 9px;
+}
+.picker-menu[data-kind="record"] .picker-detail {
+  text-align: right;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+.picker-menu[data-kind="record"] .picker-option:not([aria-selected="true"]) {
+  padding-right: 32px;
+}

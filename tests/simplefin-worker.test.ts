@@ -14,6 +14,7 @@ let bankHistory:
       posted: number;
       amount: string;
       description: string;
+      pending?: boolean;
     }[]
   | undefined;
 const requests: {
@@ -673,4 +674,53 @@ it("requires an explicit first-sync date and does not auto-sync before one is ch
     recordsProcessed: 2,
   });
   expect((await post("/sync", {})).status).toBe(200);
+});
+
+it("matches settled payees and protects past and corrected bank rows", async () => {
+  const posted = Math.floor(Date.now() / 1000) - 86400;
+  const entry = {
+    id: "current",
+    posted,
+    amount: "-12.50",
+    description: "SQ *JUNIPER BOOKS 042",
+  };
+  bankHistory = [
+    entry,
+    { ...entry, id: "hold", description: "Card hold", pending: true },
+    { ...entry, id: "corrected", description: "Card hold", pending: true },
+  ];
+  expect((await connect()).status).toBe(200);
+  await selection();
+  await finish(await queue());
+  await db.exec(
+    "INSERT INTO categories(id,name,type) VALUES('books','Books','expense'); UPDATE transactions SET user_edited=1 WHERE provider_id='corrected'",
+  );
+  const response = await post("/payees", {
+    id: crypto.randomUUID(),
+    revision: 0,
+    value: {
+      name: "Juniper Books",
+      aliases: [],
+      category_id: "books",
+      tags: ["Studio"],
+      domain: "",
+    },
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  bankHistory = ["current", "hold", "corrected", "new"].map((id) => ({
+    ...entry,
+    id,
+  }));
+  await finish(await queue());
+  const rows = await db
+    .prepare(
+      "SELECT provider_id,category_id,tags FROM transactions ORDER BY provider_id",
+    )
+    .all();
+  expect(rows.results).toEqual([
+    { provider_id: "corrected", category_id: null, tags: '["Business"]' },
+    { provider_id: "current", category_id: null, tags: '["Business"]' },
+    { provider_id: "hold", category_id: "books", tags: '["Studio"]' },
+    { provider_id: "new", category_id: "books", tags: '["Studio"]' },
+  ]);
 });

@@ -76,6 +76,17 @@ export async function financeAccount(c: Context<typeConfig.Context>) {
     }
     if (typeof authId !== 'string' || !isUUID(authId, '4')) return stale()
     const user = await userModel.getByAuthId(DB, authId)
+    if (action === 'close') {
+      if (!user) return c.json({ removed: true })
+      await Promise.all([
+        kvService.deletePasswordResetCode(KV, user.id),
+        kvService.invalidRefreshTokensByUser(KV, user.id),
+      ])
+      // Never select an identity by email. Retries are safe after deletion.
+      await DB.prepare('DELETE FROM "user" WHERE id=? AND "authId"=?')
+        .bind(user.id, authId).run()
+      return c.json({ removed: true })
+    }
     if (action === 'create') {
       if (!email || user) return stale()
       if (!validPassword(password)) return weak()

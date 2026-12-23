@@ -1,0 +1,119 @@
+:root {
+  --canvas: #fff;
+  --text: #13213a;
+  --secondary: #526179;
+  --rule: #dce3ef;
+  --surface: #edf3ff;
+  --accent: #2054d3;
+  --base: #123fae;
+  --ink: #fff;
+  --mark: #ffdf74;
+  --on-mark: #102044;
+  --corner: 20px;
+  --wash: #f2f6ff;
+  --primary: #2054d3;
+  --hover: #153eae;
+  --band: #10285e;
+  --band-accent: #bbd5ff;
+  --band-copy: #ccdcf7;
+  --band-active: #224586;
+  --band-active-ink: #edf4ff;
+  --paper-link: #174dca;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #101725;
+    --text: #eef4ff;
+    --secondary: #b8c5db;
+    --rule: #323f55;
+    --surface: #243452;
+    --accent: #9dbdff;
+    --wash: #17243d;
+  }
+}
+.limits div > span:last-child {
+  flex: 1;
+}
+.limits progress {
+  height: 6px;
+  margin-top: 6px;
+}
+progress {
+  display: block;
+  appearance: none;
+  background: #e2e8f3;
+  border: 0;
+  border-radius: 999px;
+  width: 100%;
+  overflow: hidden;
+  height: 9px;
+}
+progress::-webkit-progress-bar {
+  background: #e2e8f3;
+}
+progress::-webkit-progress-value {
+  background: var(--icon-fg);
+  border-radius: 999px;
+}
+progress::-moz-progress-bar {
+  background: var(--icon-fg);
+  border-radius: 999px;
+}
+.limits div:nth-child(2),
+.budget-limits {
+  --icon-fg: #07805b;
+}
+.limits div:nth-child(3) {
+  --icon-fg: #7041b9;
+}
+.limits div:nth-child(4) {
+  --icon-fg: #ce680e;
+}
+.budget-savings {
+  --icon-fg: #2359d1;
+}
+.planning:has([value="limits"]:checked) .budget-limits,
+.planning:has([value="savings"]:checked) .budget-savings,
+.planning:has([value="scheduled"]:checked) .budget-scheduled {
+  display: grid;
+}
+.budget-scheduled dd {
+  color: #aa3024;
+}
+.budget-scheduled dl div:nth-child(2) dd {
+  color: #026c53;
+}
+.budget-scheduled dl div {
+  padding: 1.2rem 0;
+}
+.rule-preview:has(#original:checked) .after,
+.rule-preview:has(#organized:checked) .before {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .budget-scheduled dt strong {
+    display: block;
+    margin-left: 0;
+  }
+  .budget-scheduled dl div {
+    padding: 0.6rem 0;
+  }
+}
+@media (max-width: 870px) {
+  .budget-scheduled dt strong {
+    display: inline;
+    margin-left: 0.3rem;
+  }
+  .budget-scheduled dl div {
+    padding: 1.16rem 0;
+  }
+}
+@media (max-width: 610px) {
+  .budget-scheduled dt strong {
+    display: block;
+    margin-left: 0;
+  }
+  .budget-scheduled dl div {
+    padding: 0.6rem 0;
+  }
+}

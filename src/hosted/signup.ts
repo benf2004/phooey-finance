@@ -94,6 +94,8 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     .first<{ payload: string }>();
   if (!pending) return expired();
 
+  const { subject, email, destination } = JSON.parse(pending.payload);
+  const budget = destination === "/cloud/budget" && !!env.BUDGET_ORIGIN;
   let displayName = "";
   let businessName = "";
   let setupMfa = false;
@@ -104,7 +106,7 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     // A second sign-in in another tab must not receive this form's names.
     if (form.get("flow") !== digest) return expired();
     displayName = form.get("displayName") ?? "";
-    businessName = form.get("businessName") ?? "";
+    businessName = budget ? "" : form.get("businessName") ?? "";
     setupMfa = form.get("setupMfa") === "on";
     const profile = signupProfile.safeParse({ displayName, businessName });
     if (profile.success) {
@@ -128,7 +130,6 @@ export async function finishSignup(req: Request, env: HostedEnv) {
         ? "Enter your name on one line, up to 80 characters."
         : "Use one line for your business name, up to 160 characters, or leave it blank.";
   }
-  const { subject, email, destination } = JSON.parse(pending.payload);
   const provider = providerOf(subject);
   const next = encodeURIComponent(signInDestination(destination));
   const invalid = (name: string) =>
@@ -142,10 +143,10 @@ export async function finishSignup(req: Request, env: HostedEnv) {
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}
       <label>Your name<input name="displayName" autocomplete="name" maxlength="80" required value="${escape(displayName)}"${invalid("displayName")}></label>
-      <details${businessName || invalidField === "businessName" ? " open" : ""}>
+      ${budget ? "" : `<details${businessName || invalidField === "businessName" ? " open" : ""}>
         <summary>Business name (optional)</summary>
         <label>Business name<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>
-      </details>
+      </details>`}
       <label class="signup-mfa"><input type="checkbox" name="setupMfa"${setupMfa ? " checked" : ""}><span>Set up two-factor authentication next</span></label>
       <button type="submit">Create account</button>
     </form>

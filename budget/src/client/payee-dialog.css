@@ -1,0 +1,5 @@
+@media (min-width: 360px) and (max-width: 610px) {
+  dialog .pair.compact-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

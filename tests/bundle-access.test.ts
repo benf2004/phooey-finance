@@ -62,7 +62,7 @@ describe("subscriber workspace", () => {
     const Cookie = (await issueSession(env, "owner", app)).split(";")[0];
     const headers = { Cookie, Origin: app };
     expect((await request(app + "/api/logout", { method: "POST", headers })).ok).toBe(true);
-    expect((await request(app + "/reports", { headers })).headers.get("location")).toBe("/cloud/start?next=%2Freports");
+    expect((await request(app + "/payees", { headers })).headers.get("location")).toBe("/cloud/start?next=%2Fpayees");
     for (const path of ["/transactions?search=private", "/transactions"]) {
       const res = await request(app + path, { headers });
       expect(res.headers.get("location")).toBe("/cloud/start?next=%2Ftransactions");

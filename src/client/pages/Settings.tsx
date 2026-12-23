@@ -11,6 +11,7 @@ import { BankConnection, type BankConnectionState } from "./BankConnection";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
+  Plug, Database, UserRound, Palette,
   Download,
   Upload,
   Copy,
@@ -44,10 +45,10 @@ type Token = {
   last_used_at: string | null;
 };
 const settingsTabs = [
-  { id: "connections", label: "Connections" },
-  { id: "data", label: "Data" },
-  { id: "profile", label: "Profile & password" },
-  { id: "appearance", label: "Appearance" },
+  { id: "connections", icon: Plug, label: "Connections" },
+  { id: "data", icon: Database, label: "Data" },
+  { id: "profile", icon: UserRound, label: "Profile & password" },
+  { id: "appearance", icon: Palette, label: "Appearance" },
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 export default function Settings() {
@@ -123,6 +124,7 @@ export default function Settings() {
               selectTab(settingsTabs[next].id);
               tabButtons.current[next]?.focus();
             }}>
+            <tab.icon size={16}/>
             {hosted && tab.id === "profile" ? "Profile" : tab.label}
           </button>
         ))}

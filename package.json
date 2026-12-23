@@ -14,7 +14,7 @@
     "build": "vite build && node scripts/build-source.mjs && node scripts/bundle-hosted.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm --prefix invoicer run typecheck && npm run build && npm run build:self-hosted && npm test && npm --prefix invoicer test",
+    "check": "npm run typecheck && npm --prefix invoicer run typecheck && npm run build && npm run build:self-hosted && npm test && npm --prefix invoicer test && npm run check:budget",
     "db:migrate": "wrangler d1 migrations apply phooey-finance --local",
     "setup:local": "node scripts/setup-local.mjs",
     "cf:types": "wrangler types",
@@ -25,7 +25,16 @@
     "hosted:auth": "node scripts/deploy-melody.mjs deploy",
     "hosted:admin": "node scripts/grant-hosted-admin.mjs",
     "hosted:configure": "node scripts/configure-hosted.mjs",
-    "preview:demo": "node scripts/preview-demo.mjs"
+    "preview:demo": "node scripts/preview-demo.mjs",
+    "setup:suite": "npm --prefix budget run setup:local -- --suite",
+    "dev:suite": "npm run build:suite && wrangler dev --config wrangler.suite.jsonc",
+    "build:suite": "SELF_HOSTED=true WITH_BUDGET=true vite build && VITE_BUDGET_URL=/budget/ npm --prefix invoicer run build:bundled && npm --prefix budget run build:bundled && node scripts/build-source.mjs",
+    "check:budget": "npm --prefix budget run typecheck && npm --prefix budget test && npm --prefix budget run build && npm --prefix budget run build:hosted && npm run build:suite",
+    "migrate:suite:local": "wrangler d1 migrations apply DB --local --config wrangler.suite.jsonc && wrangler d1 migrations apply INVOICER_DB --local --config wrangler.suite.jsonc && wrangler d1 migrations apply BUDGET_DB --local --config wrangler.suite.jsonc",
+    "migrate:suite:remote": "wrangler d1 migrations apply DB --remote --config wrangler.suite.jsonc && wrangler d1 migrations apply INVOICER_DB --remote --config wrangler.suite.jsonc && wrangler d1 migrations apply BUDGET_DB --remote --config wrangler.suite.jsonc",
+    "deploy:suite": "npm run build:suite && npm run migrate:suite:remote && wrangler deploy --config wrangler.suite.jsonc",
+    "test:budget:browser": "npm --prefix budget run test:integration -- --browser && npm --prefix budget run test:integration -- --browser --suite",
+    "test:budget:integration": "npm --prefix budget run test:integration && npm --prefix budget run test:integration -- --suite"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",

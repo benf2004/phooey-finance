@@ -136,7 +136,7 @@ function deploy() {
     }
     const secrets = join(temp, "provider.json");
     writeFileSync(secrets, JSON.stringify({ APPLE_AUTH_CLIENT_SECRET: providers.APPLE_LOGIN_SECRET, RESEND_API_KEY: providers.RESEND_API_KEY }), { mode: 0o600 });
-    wr(["deploy", "--minify", "--secrets-file", secrets], config);
+    wr(["deploy", "--minify", "--message", "Phooey identity " + run("git", ["rev-parse", "HEAD"], root, true).trim(), "--secrets-file", secrets], config);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

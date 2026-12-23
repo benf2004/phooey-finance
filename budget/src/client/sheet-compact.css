@@ -1,0 +1,199 @@
+.compact-sheet .sheet-scroll {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: auto;
+  max-height: 66dvh;
+  scroll-padding: 36px 0 0 68px;
+  position: relative;
+}
+.expanded .compact-sheet .sheet-scroll {
+  max-height: calc(100dvh - 225px);
+}
+.compact-sheet .sheet-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  position: relative;
+}
+.compact-sheet .sheet-tips span {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: min(275px, 78vw);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 5px;
+  text-align: left;
+  font-weight: 450;
+  padding: 8px 10px;
+  z-index: 4;
+  pointer-events: none;
+  visibility: hidden;
+}
+.compact-sheet .sheet-tips:is(:hover, :focus) span {
+  visibility: visible;
+}
+.compact-sheet .heading button {
+  padding: 6px 8px;
+  gap: 5px;
+}
+.compact-sheet table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  table-layout: fixed;
+  user-select: none;
+}
+.compact-sheet :is(td, th) {
+  text-align: left;
+  padding: 0;
+  height: 36px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  white-space: nowrap;
+  font-size: 13px;
+  transition: background-color 80ms;
+}
+.compact-sheet tr > :last-child {
+  border-right: none;
+}
+.compact-sheet tbody tr:last-child > * {
+  border-bottom: none;
+}
+.compact-sheet th {
+  position: sticky;
+  background: var(--canvas);
+  z-index: 1;
+}
+.compact-sheet thead th {
+  top: 0;
+  z-index: 2;
+}
+.compact-sheet th:first-child {
+  left: 0;
+  padding-inline: 8px;
+}
+.compact-sheet thead th:first-child {
+  z-index: 3;
+}
+.compact-sheet th .row {
+  gap: 2px;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.compact-sheet th button {
+  height: 32px;
+  font-size: 12px;
+  padding: 0 4px;
+  gap: 4px;
+  outline-offset: -2px;
+}
+.compact-sheet thead button {
+  width: 100%;
+  padding-inline: 8px;
+  height: 35px;
+  border-radius: 0;
+  font-weight: 650;
+}
+.compact-sheet thead button svg {
+  width: 14px;
+}
+.compact-sheet th small {
+  font-weight: 400;
+  margin-right: 2px;
+}
+.compact-sheet .sheet-value {
+  padding-inline: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.compact-sheet .sheet-value bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compact-sheet .numeric :is(button, .sheet-value) {
+  justify-content: flex-end;
+}
+.compact-sheet td.numeric {
+  font-weight: 600;
+  text-align: right;
+}
+.compact-sheet
+  :is([data-field="date"], [data-field="note"], .new-entry, .sheet-lock) {
+  color: var(--muted);
+}
+.compact-sheet .sheet-lock {
+  flex-shrink: 0;
+}
+.compact-sheet td[aria-readonly="false"] {
+  cursor: cell;
+}
+.compact-sheet tbody tr:hover > * {
+  background-color: color-mix(in srgb, var(--tint) 65%, var(--paper));
+}
+.compact-sheet tbody tr.checked > *,
+.compact-sheet tbody td[aria-selected="true"] {
+  background-color: var(--tint);
+}
+.compact-sheet tbody td:is(:focus, .editing) {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.compact-sheet td.editing :is(input, select) {
+  padding: 3px 7px;
+  border-radius: 0;
+  border: none;
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  width: 100%;
+  outline: none;
+  box-shadow: none;
+  text-align: inherit;
+}
+.compact-sheet td.editing[data-field="tags"] {
+  position: relative;
+}
+.compact-sheet .sheet-tag-editor {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 2;
+  width: max(100%, min(234px, 64vw));
+  max-height: 38dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: normal;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--blue);
+  border-radius: 5px;
+}
+.compact-sheet td:nth-child(-n + 3) .sheet-tag-editor {
+  inset-inline: 0 auto;
+}
+.compact-sheet .sheet-tag-editor .pill-field > label {
+  display: none;
+}
+.compact-sheet .sheet-tag-editor .pill-control {
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 0;
+  box-shadow: none;
+}
+.compact-sheet .sheet-tag-editor .pill-options {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.compact-sheet .sheet-tag-editor small {
+  padding: 0 6px 5px;
+}
+@media (pointer: coarse) {
+  .compact-sheet td.editing :is(input, select) {
+    font-size: 16px;
+  }
+}

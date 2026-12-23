@@ -1,0 +1,166 @@
+.budget-import {
+  min-width: 0;
+  padding-block: 20px;
+  border-block: 1px solid var(--line);
+  margin-block: 24px;
+}
+.budget-import :is(form, fieldset, label, select, input, .stack, .pair) {
+  min-width: 0;
+  max-width: 100%;
+}
+.budget-import fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.budget-import p {
+  max-width: 74ch;
+}
+.budget-import :is(strong, small, p, span) {
+  overflow-wrap: anywhere;
+}
+.budget-import a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+.budget-import a svg {
+  height: 13px;
+  width: 13px;
+  vertical-align: -2px;
+}
+.budget-import .job-heading {
+  justify-content: space-between;
+}
+.budget-import .bank-remove {
+  color: var(--red);
+}
+.budget-import .bank-date {
+  max-width: 215px;
+}
+.budget-import .bank-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.budget-import .bank-setup label {
+  flex: 1 1 230px;
+  max-width: 470px;
+}
+.budget-import .bank-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(45%, 330px));
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.budget-import .bank-link:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.budget-import .bank-link:has(:checked) {
+  color: var(--blue);
+}
+.budget-import .bank-link select {
+  color: var(--ink);
+}
+.budget-import label:has(input[type="file"]) {
+  align-self: start;
+}
+.budget-import input[type="file"] {
+  padding: 4px;
+  cursor: pointer;
+}
+.budget-import input::file-selector-button {
+  font: inherit;
+  color: var(--blue);
+  padding: 5px 9px;
+  border: 0;
+  background: var(--tint);
+  border-radius: 3px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+.budget-import .csv-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 12px;
+}
+.budget-import .csv-rows {
+  table-layout: fixed;
+}
+.budget-import .csv-rows :is(th, td) {
+  display: table-cell;
+  text-align: left;
+  padding-block: 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.budget-import .csv-rows :is(th, td):first-child {
+  width: 85px;
+}
+.budget-import .csv-rows :is(th, td):last-child {
+  width: min(30%, 170px);
+  text-align: right;
+}
+.budget-import .csv-skip {
+  color: var(--muted);
+}
+.budget-import .csv-warning {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.budget-import .job-history {
+  font-size: 13px;
+}
+.budget-import .job-history summary {
+  width: fit-content;
+  color: var(--blue);
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 550;
+}
+.budget-import .job-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.budget-import .job-row p {
+  max-width: none;
+  flex-basis: 100%;
+}
+.budget-import .job-row progress {
+  display: block;
+  height: 6px;
+  width: 100%;
+  margin-top: 5px;
+  accent-color: var(--blue);
+}
+@media (max-width: 600px) {
+  .budget-import .bank-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .budget-import .csv-rows :is(th, td) {
+    padding-inline: 4px;
+  }
+  .budget-import .csv-rows :is(th, td):first-child {
+    width: 65px;
+  }
+}
+.budget-import .csv-out {
+  color: var(--red);
+}
+.budget-import .csv-in {
+  color: #137046;
+}
+.budget-import .csv-rows td select {
+  display: block;
+  margin-top: 6px;
+}
+.budget-import .csv-rows :is(th, td):last-child {
+  font-variant-numeric: tabular-nums;
+}

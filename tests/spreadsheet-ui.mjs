@@ -215,6 +215,8 @@ try {
     .pressSequentially("Second line kept intact.");
   await page.screenshot({ path: "/tmp/phooey-spreadsheet-editor.png" });
   await page.getByRole("textbox", { name: "Notes", exact: true }).press("Tab");
+  await expect(cell("Receipts")).toBeFocused();
+  await cell("Receipts").press("Tab");
   await expect(cell("Review")).toBeFocused();
   await expect(cell("Notes")).toContainText("Second line kept intact.");
   expect((await cell("Notes").boundingBox()).width).toBe(initialWidth);
@@ -227,22 +229,50 @@ try {
     clippedHeight,
   );
 
-  // Typed tags are included on Tab, even without pressing Add tag.
+  // Enter edits the pill list without saving. Tab and outside clicks commit once.
   await cell("Tags").dblclick();
-  await page
-    .getByRole("combobox", { name: "Add a tag", exact: true })
-    .fill("Design");
-  await page
-    .getByRole("combobox", { name: "Add a tag", exact: true })
-    .press("Tab");
+  const tagInput = page.getByRole("combobox", {
+    name: "Add a tag",
+    exact: true,
+  });
+  const removeTag = (name) =>
+    page.getByRole("button", { name: "Remove tag " + name, exact: true });
+  const beforeTags = writes;
+  await expect(removeTag("Business")).toBeVisible();
+  await tagInput.fill("Temporary");
+  await tagInput.press("Enter");
+  await expect(tagInput).toBeFocused();
+  await expect(tagInput).toHaveValue("");
+  await tagInput.fill("temporary");
+  await tagInput.press("Enter");
+  await expect(
+    page.getByRole("button", { name: /^Remove tag temporary$/i }),
+  ).toHaveCount(1);
+  await removeTag("Temporary").click();
+  await expect(removeTag("Temporary")).toHaveCount(0);
+  await expect(tagInput).toBeFocused();
+  expect(writes).toBe(beforeTags);
+  await tagInput.fill("Design");
+  await tagInput.press("Tab");
   await expect(cell("Tags")).toContainText("Design");
   await expect(cell("Account")).toBeFocused();
+  expect(writes).toBe(beforeTags + 1);
   await cell("Tags").dblclick();
-  await page
-    .getByRole("combobox", { name: "Add a tag", exact: true })
-    .fill("Client");
+  await tagInput.fill("Client");
   await cell("Description", 2).click();
   await expect(cell("Tags")).toContainText("Client");
+  expect(writes).toBe(beforeTags + 2);
+  // Keep excess names for correction instead of silently saving a partial list.
+  await cell("Tags").dblclick();
+  await tagInput.fill(Array.from({ length: 20 }, (_, i) => i).join(","));
+  await tagInput.press("Tab");
+  await expect(tagInput).toBeFocused();
+  await expect(tagInput).toHaveValue("17, 18, 19");
+  await expect(page.getByText("Up to 20 tags.")).toBeVisible();
+  await tagInput.press("Escape");
+  await tagInput.press("Escape");
+  await expect(cell("Tags")).toBeFocused();
+  expect(writes).toBe(beforeTags + 2);
 
   await cell("Category").getByRole("button").click();
   await page
@@ -328,6 +358,17 @@ try {
   await page
     .getByRole("textbox", { name: "Notes", exact: true })
     .press("Escape");
+  await cell("Tags").dblclick();
+  const longTag = "LongMobileTag".repeat(3);
+  await tagInput.fill(longTag);
+  await tagInput.press("Enter");
+  const removeLong = removeTag(longTag);
+  await expect(removeLong).toBeInViewport();
+  await expect(tagInput).toBeInViewport();
+  await page.screenshot({ path: "/tmp/phooey-tags-mobile.png" });
+  await removeLong.click();
+  await tagInput.press("Tab");
+  await expect(cell("Account")).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 960 });
   // Date cells retain inline typing alongside a Sheets-style calendar.
   await cell("Date").dblclick();
@@ -406,6 +447,80 @@ try {
       name: /^Description, row \d+: New row edited successfully$/,
     }),
   ).toBeVisible();
+  // Pills are read-only in the register. Editing one does not submit the form.
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const changedRow = page.getByRole("row").filter({
+    has: page.getByRole("checkbox", {
+      name: "Select Updated software subscription",
+      exact: true,
+    }),
+  });
+  const registerTags = changedRow.locator("td.tags");
+  await expect(registerTags).toHaveAttribute(
+    "title",
+    "Business, Design, Client",
+  );
+  await expect(registerTags.locator(".tag-pill")).toHaveText("Business");
+  await expect(registerTags.locator(".tag-count")).toHaveText("+2");
+  await expect(registerTags.getByRole("button")).toHaveCount(0);
+  await registerTags.click();
+  await removeTag("Design").click();
+  await tagInput.fill("Studio");
+  await tagInput.press("Enter");
+  await expect(removeTag("Studio")).toBeVisible();
+  await expect(removeTag("Client")).toBeVisible();
+  await page.getByRole("button", { name: "Save transaction" }).click();
+  await expect(registerTags).toHaveAttribute(
+    "title",
+    "Business, Client, Studio",
+  );
+  await page.reload();
+  await expect(registerTags).toHaveAttribute(
+    "title",
+    "Business, Client, Studio",
+  );
+
+  // Preserve imported names with commas alongside selected and newly typed tags.
+  await post("/payees", {
+    id: crypto.randomUUID(),
+    revision: 0,
+    value: {
+      name: "Studio Paper",
+      tags: ["Agency, West"],
+      category_id: null,
+      aliases: [],
+      domain: "",
+    },
+  });
+  await page.goto(url + "/payees");
+  const payee = page.getByRole("button", { name: /Studio Paper/ });
+  await payee.click();
+  await expect(removeTag("Agency, West")).toBeVisible();
+  const defaults = page.getByRole("combobox", { name: "Default tags" });
+  await defaults.fill("Stu");
+  await page.getByRole("option", { name: "Studio", exact: true }).click();
+  await defaults.fill("Supplies");
+  await defaults.press("Enter");
+  await expect(removeTag("Supplies")).toBeVisible();
+  await page.getByRole("button", { name: "Save payee" }).click();
+  await expect(payee.locator(".tag-pill")).toHaveText([
+    "Agency, West",
+    "Studio",
+    "Supplies",
+  ]);
+  await payee.click();
+  await removeTag("Studio").click();
+  await page.getByRole("button", { name: "Save payee" }).click();
+  await expect(payee.locator(".tag-pill")).toHaveText([
+    "Agency, West",
+    "Supplies",
+  ]);
+  await page.reload();
+  await expect(payee.locator(".tag-pill")).toHaveText([
+    "Agency, West",
+    "Supplies",
+  ]);
+
   await page.goto(url + "/accounts");
   await page.getByRole("button", { name: "Spreadsheet", exact: true }).click();
   const accountCell = page.getByRole("gridcell", { name: /^Account, row 1:/ });

@@ -17,6 +17,11 @@ const paths = [
   "worker-configuration.d.ts",
   "index.html",
   "src",
+  "packages",
+  "wrangler.suite.jsonc",
+  // The Finance suite archive stays buildable with Budget and the packages
+  // above. Budget itself publishes a GitHub source link and LICENSE.txt only.
+  ...["README.md", "DESIGN.md", "docs/planning-upgrade.md", ".dev.vars.example", "index.html", "package.json", "package-lock.json", "src", "migrations", "scripts", "tests", "tsconfig.json", "vite.config.ts", "wrangler.jsonc"].map(name=>"budget/"+name),
   "ios/README.md",
   "ios/PhooeyFinance",
   "ios/PhooeyFinance.xcodeproj/project.pbxproj",

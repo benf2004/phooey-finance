@@ -1,0 +1,100 @@
+/* Shared by the three clients. Kept in the standalone Invoicer source archive. */
+:host,
+:root {
+  --suite-radius: 16px;
+  --suite-control: 10px;
+  --suite-ink: light-dark(#352734, #f7edf3);
+  --suite-muted: light-dark(#6f5e6b, #c6b9c4);
+  --suite-line: light-dark(#e5dce1, #493c48);
+  --suite-surface: light-dark(#fffdfb, #2a222b);
+  --suite-canvas: light-dark(#f8f5f6, #1e1921);
+  --suite-brand: light-dark(#4b2948, #ffc2ab);
+  --suite-on-brand: light-dark(#fff, #391e30);
+  --suite-tint: light-dark(#f3e7ee, #483342);
+  --suite-accent: light-dark(#e9997f, #f9af95);
+}
+:root:not([data-theme]),
+:root[data-theme="system"] {
+  color-scheme: light dark;
+}
+:root[data-theme="light"],
+:root[data-theme=""] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+dialog.suite-panel {
+  position: sticky;
+  inset: 18px auto auto;
+  align-self: start;
+  width: min(100%, 340px);
+  min-width: 0;
+  max-width: 100%;
+  max-height: calc(100dvh - 36px);
+  height: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--suite-surface);
+  color: var(--suite-ink);
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  box-shadow: none;
+  padding: 20px;
+  outline: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+dialog.suite-panel::backdrop {
+  background: rgb(21 18 34/0.38);
+}
+dialog.suite-panel:not([open]) {
+  display: none;
+}
+html:has(dialog.suite-panel:modal) {
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  dialog.suite-panel:modal {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    border-radius: 22px 22px 0 0;
+    max-height: 88dvh;
+    max-width: 100%;
+    width: 100%;
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 60px rgb(14 9 30 / 0.12);
+  }
+  dialog.suite-panel:modal::before {
+    display: block;
+    content: "";
+    height: 4px;
+    width: 36px;
+    background: var(--suite-line);
+    border-radius: 6px;
+    margin: 0 auto 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.suite-panel[open] {
+    animation: suite-arrive 0.16s ease-out;
+  }
+  @keyframes suite-arrive {
+    from {
+      opacity: 0.2;
+      translate: 0 6px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

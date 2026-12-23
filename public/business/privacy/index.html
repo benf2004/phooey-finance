@@ -33,7 +33,7 @@
       <section class="band">
         <h2>Where information goes</h2>
         <p>
-          Each hosted workspace has a dedicated ledger database, file bucket,
+          Each hosted Finance workspace has a dedicated ledger database, file bucket,
           and job queue. Hosted Invoicer uses a separate database for invoices, customer details, and logos. Cloudflare hosts the service. Your identity provider
           verifies your account. Stripe handles card payments. SimpleFIN
           provides the bank accounts you select. 
@@ -41,6 +41,12 @@
         <p>
           Anyone with an active invoice share link can view that invoice and download its PDF. Revoke the link from the invoice actions to end access.
         </p>
+      </section>
+      <section class="band">
+        <h2>Shared budgets</h2>
+        <p>When automatic business logos are enabled, Finance and Budget check known brands first. For other matches they may send the payee name to Logo.dev. A name can identify a person. Logo requests exclude amounts, account numbers, notes and tags. Sample workspaces use local artwork.</p>
+        <p>Each Budget household has a separate database. Every household member can see all its accounts and transactions. Personal records stay separate from Finance and Invoicer. The owner decides which accounts to import from SimpleFIN or, where available, Lunch Flow. Budget stores encrypted bank credentials. Disconnecting stops future updates and leaves previously imported records in the budget.</p>
+        <p>Budget uses private file storage and a shared queue to process imports and updates. Hosted recovery copies are kept for 30 days. In Settings, owners can export or restore a backup, clear data or delete the household. Deleting a household leaves the suite account open. Closing the suite account affects all owned products. Review connected apps and revoke any access you no longer need.</p>
       </section>
       <section class="band">
         <h2>Activity, retention and deletion</h2>

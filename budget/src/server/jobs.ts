@@ -1,0 +1,229 @@
+import { undoImport } from "./import-undo";
+import { fundScheduled } from "./funding";
+import { backups, dailyBackup } from "./backups";
+import { z } from "zod";
+import { connection, bankAction, syncBatch, syncJob } from "./bank";
+import { body, HttpError } from "./helpers";
+import { importBatch, previewCSV, queueCSV } from "./imports";
+import {
+  type Job,
+  type JobContext,
+  JobError,
+  check,
+  now,
+  permitted,
+  stage,
+} from "./jobs-common";
+export type { JobContext } from "./jobs-common";
+
+function json(value: unknown, status = 200) {
+  return Response.json(value, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
+}
+
+export async function handleJobs(
+  req: Request,
+  path: string,
+  ctx: JobContext,
+): Promise<Response | null> {
+  if (!/^\/(?:connection|imports|jobs|backups)(?:\/|$)/.test(path)) return null;
+  try {
+    if (path === "/backups" || path.startsWith("/backups/"))
+      return json(await backups(req, path, ctx));
+    if (path === "/jobs" && req.method === "GET") {
+      const kind = z
+        .enum(["sync", "import"])
+        .nullable()
+        .parse(new URL(req.url).searchParams.get("kind"));
+      const list = await ctx.db
+        .prepare(
+          "SELECT id,kind,status,processed,total,error,updated FROM budget_jobs WHERE (? IS NULL OR kind=?) ORDER BY updated DESC,rowid DESC LIMIT 50",
+        )
+        .bind(kind, kind)
+        .all();
+      return json({ jobs: list.results });
+    }
+    if (path.startsWith("/jobs/")) {
+      check(
+        ctx.role === "owner",
+        "Only the Owner can resume an interrupted job.",
+        403,
+      );
+      const match = path.match(/^\/jobs\/([a-f0-9-]+)\/resume$/);
+      check(match && req.method === "POST", "Unknown job operation.", 404);
+      const result = await ctx.db
+        .prepare(
+          `UPDATE budget_jobs SET status='queued',actor=?,attempts=0,lease=NULL,
+        lease_until=0,error=NULL,updated=unixepoch() WHERE id=? AND status IN ('paused','failed') AND
+        (kind='import' OR (EXISTS(SELECT 1 FROM budget_connection c WHERE c.generation=budget_jobs.generation)
+        AND NOT EXISTS(SELECT 1 FROM budget_jobs other WHERE other.generation=budget_jobs.generation AND kind='sync' AND status IN ('running','queued'))))`,
+        )
+        .bind(ctx.actorId, match[1])
+        .run();
+      check(
+        result.meta.changes,
+        "This job cannot be resumed. Check the current connection or refresh.",
+        409,
+      );
+      await ctx.enqueue(match[1]);
+      return json({ jobId: match[1] });
+    }
+    if (path === "/connection" || path.startsWith("/connection/")) {
+      const raw =
+        req.method === "POST"
+          ? await body(req)
+          : path === "/connection/lunchflow/accept"
+            ? Object.fromEntries(new URL(req.url).searchParams)
+            : undefined;
+      return json(await bankAction(ctx, path, req.method, raw));
+    }
+    check(
+      ctx.role === "editor" || ctx.role === "owner",
+      "Only the Owner or an Editor can import files.",
+      403,
+    );
+    if (path === "/imports/history" || path === "/imports/undo")
+      return json(await undoImport(ctx, req, path));
+    check(
+      req.method === "POST" &&
+        (path === "/imports" || path === "/imports/preview"),
+      "Unknown import operation.",
+      404,
+    );
+    const input = await body(req, 2_000_000);
+    const data = await ctx.load();
+    if (path === "/imports/preview") {
+      try {
+        return json(previewCSV(data, input));
+      } catch (e) {
+        if (e instanceof JobError) throw e;
+        throw new JobError(
+          "Choose a valid account, check the CSV layout, and import at most 5,000 rows.",
+        );
+      }
+    }
+    return json(await queueCSV(ctx, data, input), 202);
+  } catch (error) {
+    if (error instanceof HttpError || error instanceof JobError)
+      return json({ error: error.message }, error.status);
+    if (error instanceof z.ZodError)
+      return json(
+        { error: "Check your dates, account, and file fields." },
+        400,
+      );
+    return json(
+      { error: "Could not process this request. Refresh and try again." },
+      503,
+    );
+  }
+}
+
+export async function processJob(
+  jobId: string,
+  ctx: JobContext,
+): Promise<void> {
+  const job = await ctx.db
+    .prepare(
+      `UPDATE budget_jobs SET status='running',lease=?,lease_until=unixepoch()+180,
+    updated=unixepoch(),attempts=attempts+1 WHERE id=? AND
+    (status='queued' OR (status='running' AND lease_until<unixepoch())) RETURNING *`,
+    )
+    .bind(crypto.randomUUID(), jobId)
+    .first<Job>();
+  if (!job) return;
+  try {
+    if (!(await permitted(ctx, job))) return;
+    const completed =
+      job.kind === "import"
+        ? await importBatch(ctx, job)
+        : await syncBatch(ctx, job);
+    // Avoid an allocation against a half-imported statement. Each completed
+    // job has committed its checkpoint first. Cron retries a raced decision.
+    if (completed)
+      await fundScheduled(ctx, completed).catch(() =>
+        console.error("budget.funding.deferred"),
+      );
+  } catch (error) {
+    const retry =
+      job.attempts < 4 && (!(error instanceof JobError) || error.status >= 500);
+    const message =
+      error instanceof JobError
+        ? error.message
+        : "The job was interrupted. Retry when ready.";
+    const status = retry ? "queued" : "failed";
+    const result = await ctx.db
+      .prepare(
+        `UPDATE budget_jobs SET status=?,lease=NULL,lease_until=0,error=?,updated=unixepoch()
+        WHERE id=? AND lease=? AND status='running'`,
+      )
+      .bind(status, message, job.id, job.lease)
+      .run();
+    if (!result.meta.changes) {
+      // A checkpoint can commit before its follow-up queue send fails. Retry
+      // the current message in that case, without reviving a cancelled job.
+      const waiting = await ctx.db
+        .prepare("SELECT 1 FROM budget_jobs WHERE id=? AND status='queued'")
+        .bind(job.id)
+        .first();
+      if (waiting) throw new Error("Could not schedule the next batch.");
+      return;
+    }
+    if (retry)
+      await ctx.enqueue(job.id, Math.min(900, 15 * 2 ** (job.attempts - 1)));
+    else if (job.kind === "sync")
+      await ctx.db
+        .prepare(
+          `UPDATE budget_connection SET status='attention',error=?
+      WHERE generation=? AND NOT EXISTS(SELECT 1 FROM budget_jobs WHERE generation=budget_connection.generation AND kind='sync' AND status IN ('running','queued'))`,
+        )
+        .bind(message, job.generation)
+        .run();
+  }
+}
+
+export async function scheduleSync(ctx: JobContext): Promise<void> {
+  const stale = await ctx.db
+    .prepare(
+      `SELECT id FROM budget_jobs WHERE
+      (status='queued' AND updated<unixepoch()-300) OR (status='running' AND lease_until<unixepoch()) LIMIT 20`,
+    )
+    .all<{ id: string }>();
+  for (const row of stale.results) await ctx.enqueue(row.id);
+  const expired = await ctx.db
+    .prepare(
+      `SELECT id,kind,payload FROM budget_jobs
+      WHERE updated<unixepoch()-604800 AND status IN ('failed','paused','cancelled')
+      AND payload<>'{}' LIMIT 20`,
+    )
+    .all<Pick<Job, "id" | "kind" | "payload">>();
+  for (const row of expired.results) {
+    const payload = JSON.parse(row.payload);
+    const result = await ctx.db
+      .prepare(
+        `UPDATE budget_jobs SET status='cancelled',fingerprint=NULL,payload='{}',error='Expired staging file.'
+      WHERE id=? AND status IN ('failed','paused','cancelled')`,
+      )
+      .bind(row.id)
+      .run();
+    if (!result.meta.changes) continue;
+    if (row.kind === "import") await ctx.files.delete(stage(ctx, row.id));
+    if (row.kind === "sync" && payload.stageId)
+      await ctx.files.delete(
+        stage(ctx, row.id + "/" + payload.stageId, "sync"),
+      );
+  }
+  for (const slot of [1, 2]) {
+    const c = await connection(ctx, slot);
+    if (
+      c &&
+      c.first_day &&
+      JSON.parse(c.selected).length &&
+      (c.last_try ?? 0) < now() - 11 * 3600 &&
+      (await ctx.authorize(c.actor)) === "owner"
+    )
+      await syncJob(ctx, c);
+  }
+  await dailyBackup(ctx);
+}

@@ -1,3 +1,4 @@
+import { catalogSchema } from "./payees";
 import { z } from "zod";
 import { type AppEnv } from "./auth";
 import { Ledger } from "./ledger";
@@ -222,7 +223,7 @@ type ExportPayload = {
   rows: number;
 };
 async function exportBounds(ledger: Ledger, filter: unknown) {
-  const { sql, args } = ledger.where(filter);
+  const { sql, args } = await ledger.where(filter);
   const bounds = await ledger.db
     .prepare(
       `SELECT COUNT(*) count,COALESCE(MAX(t.rowid),0) upper FROM transactions t WHERE ${sql}`,
@@ -237,7 +238,7 @@ async function exportBounds(ledger: Ledger, filter: unknown) {
   return bounds;
 }
 async function exportBatch(ledger: Ledger, payload: ExportPayload) {
-  const { sql, args } = ledger.where(payload.filter);
+  const { sql, args } = await ledger.where(payload.filter);
   const rows = (
     await ledger.db
       .prepare(
@@ -420,7 +421,7 @@ export async function backup(ledger: Ledger) {
   const results = await ledger.db.batch([
     ...tables.map((table) =>
       ledger.db.prepare(
-        `SELECT * FROM ${table}${table === "settings" ? " WHERE key LIKE 'tax:%' OR key LIKE 'budget/%' OR key='saved-filters' OR key='preferences'" : ""}`,
+        `SELECT * FROM ${table}${table === "settings" ? " WHERE key LIKE 'tax:%' OR key LIKE 'budget/%' OR key='saved-filters' OR key='preferences' OR key='finance-payees' OR key LIKE 'category-icon/%'" : ""}`,
       ),
     ),
     ledger.db.prepare(
@@ -485,12 +486,21 @@ export async function restore(ledger: Ledger, input: unknown) {
   for (const s of data.tables.settings) {
     assert(
       typeof s.key === "string" &&
-        (s.key.startsWith("tax:") || /^budget\/(?:20\d{2}|2100)\/[A-Z]{3}\/(?:0[1-9]|1[0-2])\/[^/]{1,80}$/.test(s.key) ||
-          ["saved-filters", "preferences"].includes(s.key)),
+        (s.key.startsWith("tax:") ||
+          /^budget\/(?:20\d{2}|2100)\/[A-Z]{3}\/(?:0[1-9]|1[0-2])\/[^/]{1,80}$/.test(
+            s.key,
+          ) ||
+          s.key.startsWith("category-icon/") ||
+          ["finance-payees", "saved-filters", "preferences"].includes(s.key)),
       400,
       "Invalid setting in backup",
     );
-    if (s.key.startsWith("budget/")) z.coerce.number().int().nonnegative().max(1e12).parse(s.value);
+    if (s.key === "finance-payees")
+      catalogSchema.parse(JSON.parse(String(s.value)));
+    if (s.key.startsWith("category-icon/"))
+      categorySchema.shape.icon.parse(s.value);
+    if (s.key.startsWith("budget/"))
+      z.coerce.number().int().nonnegative().max(1e12).parse(s.value);
     if (s.key.startsWith("tax:")) taxSchema.parse(JSON.parse(String(s.value)));
   }
   const restoreGuard = id();

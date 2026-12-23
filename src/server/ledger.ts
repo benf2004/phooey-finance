@@ -1,3 +1,6 @@
+import { readPayees } from "./payees";
+import { defaults,matchKey,merchantName } from "../shared/payees";
+import { contributionQuery } from "./report-entries";
 import { summarizeReport, type ReportEntry } from "../shared/report";
 import {
   accountSchema,
@@ -58,7 +61,9 @@ export class Ledger {
   async categories() {
     return (
       await this.db
-        .prepare("SELECT * FROM categories ORDER BY type,name")
+        .prepare(
+          "SELECT c.*,coalesce(s.value,'') icon FROM categories c LEFT JOIN settings s ON s.key='category-icon/'||c.id ORDER BY c.type,c.name",
+        )
         .all<Category>()
     ).results;
   }
@@ -138,28 +143,70 @@ export class Ledger {
       ],
     };
   }
-  async editCatalogCell(table: "accounts" | "categories" | "rules", key: string, field: string, previous: string | number, input: unknown, requestKey?: string) {
+  async editCatalogCell(
+    table: "accounts" | "categories" | "rules",
+    key: string,
+    field: string,
+    previous: string | number,
+    input: unknown,
+    requestKey?: string,
+  ) {
     // Only these explicitly editable columns can appear in SQL identifiers.
     const allowed = {
-      accounts: { name: accountSchema.shape.name, institution: accountSchema.shape.institution, kind: accountSchema.shape.kind, balance: accountSchema.shape.balance },
-      categories: { name: categorySchema.shape.name, type: categorySchema.shape.type, tax_treatment: categorySchema.shape.tax_treatment, color: categorySchema.shape.color },
-      rules: { name: ruleSchema.shape.name, pattern: ruleSchema.shape.pattern, priority: ruleSchema.shape.priority, enabled: ruleSchema.shape.enabled, category_id: ruleSchema.shape.category_id },
+      accounts: {
+        name: accountSchema.shape.name,
+        institution: accountSchema.shape.institution,
+        kind: accountSchema.shape.kind,
+        balance: accountSchema.shape.balance,
+      },
+      categories: {
+        name: categorySchema.shape.name,
+        type: categorySchema.shape.type,
+        tax_treatment: categorySchema.shape.tax_treatment,
+        color: categorySchema.shape.color,
+      },
+      rules: {
+        name: ruleSchema.shape.name,
+        pattern: ruleSchema.shape.pattern,
+        priority: ruleSchema.shape.priority,
+        enabled: ruleSchema.shape.enabled,
+        category_id: ruleSchema.shape.category_id,
+      },
     } as const;
     const columns = allowed[table];
     assert(Object.hasOwn(columns, field), 400, "This column is read-only.");
     const schema = Object.getOwnPropertyDescriptor(columns, field)!.value;
     const parsed = schema.parse(input) as string | number | boolean;
     const value = typeof parsed === "boolean" ? Number(parsed) : parsed;
-    const request = await this.prepareRequest<{ saved: boolean }>("catalog.cell", { table, key, field, previous, value }, requestKey);
+    const request = await this.prepareRequest<{ saved: boolean }>(
+      "catalog.cell",
+      { table, key, field, previous, value },
+      requestKey,
+    );
     if (request.prior) return request.prior;
     const manual = table === "accounts" && field === "balance";
-    const conditions = (table === "accounts" ? " AND archived=0" : "") + (manual ? " AND source='manual'" : "");
+    const conditions =
+      (table === "accounts" ? " AND archived=0" : "") +
+      (manual ? " AND source='manual'" : "");
     const guard = id();
     const result = { saved: true };
     await this.db.batch([
-      this.db.prepare(`INSERT INTO write_guards VALUES(?, EXISTS(SELECT 1 FROM ${table} WHERE id=? AND ${field} IS ?${conditions}))`).bind(guard, key, previous),
-      this.db.prepare(`UPDATE ${table} SET ${field}=?${manual ? ",balance_at=CURRENT_TIMESTAMP" : ""} WHERE id=?`).bind(value, key),
-      this.auditStatement(table + ".cell", key, { [field]: previous }, { [field]: value }),
+      this.db
+        .prepare(
+          `INSERT INTO write_guards VALUES(?, EXISTS(SELECT 1 FROM ${table} WHERE id=? AND ${field} IS ?${conditions}))`,
+        )
+        .bind(guard, key, previous),
+      this.db
+        .prepare(
+          `UPDATE ${table} SET ${field}=?${manual ? ",balance_at=CURRENT_TIMESTAMP" : ""} WHERE id=?`,
+        )
+        .bind(value, key),
+      this.auditStatement(
+        table + ".cell",
+        key,
+        { [field]: previous },
+        { [field]: value },
+      ),
       ...request.statements(result),
       this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
     ]);
@@ -230,12 +277,21 @@ export class Ledger {
           "INSERT INTO categories(id,name,type,tax_treatment,color) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,tax_treatment=excluded.tax_treatment,color=excluded.color",
         )
         .bind(key, data.name, data.type, data.tax_treatment, data.color),
+      ...(data.icon === undefined
+        ? []
+        : [
+            this.db
+              .prepare(
+                "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=settings.revision+1",
+              )
+              .bind("category-icon/" + key, data.icon),
+          ]),
       this.auditStatement("category.save", key, null, data),
       ...request.statements({ id: key, ...data }),
     ]);
     return { id: key, ...data };
   }
-  where(input: unknown, alias = "t") {
+  async where(input: unknown, alias = "t") {
     const f = filterSchema.parse(input);
     const clauses = [
       `${alias}.deleted=0`,
@@ -246,16 +302,51 @@ export class Ledger {
       clauses.push(sql);
       args.push(value);
     };
-    if (f.q.trim()) {
-      const query = f.q
-        .split(/\s+/)
-        .filter(Boolean)
+    // The canonical label is a view. Never rewrite historical merchants or
+    // descriptions when an alias is saved. Only payee sorting and matching
+    // searches need to consult the directory.
+    const rawPayee = `COALESCE(NULLIF(trim(${alias}.merchant),''),${alias}.description)`;
+    const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (label: string) =>
+      words.every((word) => label.toLowerCase().includes(word));
+    const replacements = new Map<string, string>();
+    if (words.length || f.sort === "payee") {
+      const { rows } = await readPayees(this.db);
+      if (f.sort === "payee" || rows.some((p) => matches(p.name))) {
+        const lookup = new Map<string, string>();
+        for (const row of rows)
+          for (const key of [row.name, ...row.aliases])
+            lookup.set(matchKey(key), row.name);
+        const names = await this.db
+          .prepare(
+            `SELECT DISTINCT ${rawPayee} name FROM transactions ${alias} WHERE ${clauses.join(" AND ")}`,
+          )
+          .all<{ name: string }>();
+        for (const { name } of names.results) {
+          const label = lookup.get(matchKey(name)) ?? merchantName(name);
+          if (label !== name && (f.sort === "payee" || matches(label)))
+            replacements.set(name, label);
+        }
+      }
+    }
+    if (words.length) {
+      const query = words
         .map((w) => '"' + w.replace(/"/g, '""') + '"*')
         .join(" AND ");
-      add(
-        `${alias}.rowid IN (SELECT rowid FROM transaction_search WHERE transaction_search MATCH ?)`,
-        query,
-      );
+      const source = `${alias}.rowid IN (SELECT rowid FROM transaction_search WHERE transaction_search MATCH ?)`;
+      if (replacements.size) {
+        clauses.push(
+          `(${source} OR ${rawPayee} IN (SELECT value FROM json_each(?)))`,
+        );
+        args.push(
+          query,
+          JSON.stringify(
+            [...replacements]
+              .filter(([, label]) => matches(label))
+              .map(([name]) => name),
+          ),
+        );
+      } else add(source, query);
     }
     if (f.currency)
       add(
@@ -270,7 +361,11 @@ export class Ledger {
         `EXISTS(SELECT 1 FROM json_each(${alias}.tags) WHERE value=? COLLATE NOCASE)`,
         f.tag,
       );
-    if (f.category === "uncategorized")
+    const contribution = f.flow ? contributionQuery(f) : undefined;
+    if (contribution) {
+      clauses.push(contribution.sql + " IS NOT NULL");
+      args.push(...contribution.args);
+    } else if (f.category === "uncategorized")
       clauses.push(
         `(${alias}.category_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND category_id IS NULL))`,
       );
@@ -280,7 +375,7 @@ export class Ledger {
       );
       args.push(f.category, f.category);
     }
-    if (f.type) {
+    if (!contribution && f.type) {
       clauses.push(
         `((${alias}.type=? AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id)) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND type=?))`,
       );
@@ -291,23 +386,56 @@ export class Ledger {
     if (f.source) add(`${alias}.source=?`, f.source);
     if (f.min !== undefined) add(`${alias}.amount>=?`, f.min);
     if (f.max !== undefined) add(`${alias}.amount<=?`, f.max);
-    return { f, sql: clauses.join(" AND "), args };
+    return {
+      f,
+      sql: clauses.join(" AND "),
+      args,
+      contribution,
+      rawPayee,
+      replacements,
+    };
   }
   async transactions(input: unknown = {}) {
-    const { f, sql, args } = this.where(input);
+    const { f, sql, args, contribution, rawPayee, replacements } =
+      await this.where(input);
+    const projection = contribution
+      ? ", " + contribution.sql + " contribution"
+      : "";
+    const total = contribution
+      ? ", SUM(" + contribution.sql + ") contributionTotal"
+      : "";
+    const params = [...(contribution?.args ?? []), ...args];
     const count = await this.db
-      .prepare(`SELECT COUNT(*) total FROM transactions t WHERE ${sql}`)
-      .bind(...args)
-      .first<{ total: number }>();
+      .prepare(`SELECT COUNT(*) total${total} FROM transactions t WHERE ${sql}`)
+      .bind(...params)
+      .first<{ total: number; contributionTotal?: number }>();
+    let payee = rawPayee;
+    if (f.sort === "payee" && replacements.size) {
+      payee = `COALESCE((SELECT value FROM json_each(?) WHERE key=${rawPayee}),${rawPayee})`;
+      params.push(JSON.stringify(Object.fromEntries(replacements)));
+    }
+    const sort = {
+      posted: "t.posted",
+      category: "c.name COLLATE NOCASE",
+      amount: "t.amount",
+      account: "a.name COLLATE NOCASE",
+      payee: payee + " COLLATE NOCASE",
+      notes: "COALESCE(NULLIF(t.notes,''),t.description) COLLATE NOCASE",
+      tags: "t.tags COLLATE NOCASE",
+    }[f.sort ?? "posted"];
+    const order = f.direction === "asc" ? "ASC" : "DESC";
     const items = await this.db
       .prepare(
-        `SELECT t.*,a.name account_name,a.currency,c.name category_name,r.name rule_name,(SELECT COUNT(*) FROM splits s WHERE s.transaction_id=t.id) split_count,(SELECT COUNT(*) FROM transaction_attachments f WHERE f.transaction_id=t.id AND f.state='ready') attachment_count FROM transactions t JOIN accounts a ON a.id=t.account_id LEFT JOIN categories c ON c.id=t.category_id LEFT JOIN rules r ON r.id=t.rule_id WHERE ${sql} ORDER BY t.posted DESC,t.id DESC LIMIT ? OFFSET ?`,
+        `SELECT t.*,a.name account_name,a.currency,c.name category_name,r.name rule_name,(SELECT COUNT(*) FROM splits s WHERE s.transaction_id=t.id) split_count,(SELECT COUNT(*) FROM transaction_attachments f WHERE f.transaction_id=t.id AND f.state='ready') attachment_count${projection} FROM transactions t JOIN accounts a ON a.id=t.account_id LEFT JOIN categories c ON c.id=t.category_id LEFT JOIN rules r ON r.id=t.rule_id WHERE ${sql} ORDER BY ${sort} ${order},t.posted DESC,t.id DESC LIMIT ? OFFSET ?`,
       )
-      .bind(...args, f.limit, (f.page - 1) * f.limit)
+      .bind(...params, f.limit, (f.page - 1) * f.limit)
       .all<StoredTransaction>();
     return {
       items: items.results.map(withTags),
       total: count?.total ?? 0,
+      ...(contribution
+        ? { contributionTotal: count?.contributionTotal ?? 0 }
+        : {}),
       page: f.page,
       limit: f.limit,
     };
@@ -393,7 +521,7 @@ export class Ledger {
       }
     }
     const existing = options.id ? await this.transaction(options.id) : null;
-    data.tags ??= existing?.tags ?? ["Business"];
+
     assert(
       !existing || existing.revision === options.revision,
       409,
@@ -415,12 +543,24 @@ export class Ledger {
         "Unlink the transfer before changing its amount, account, type, or splits.",
       );
     let rule: Rule | undefined;
-    if (options.auto && !data.category_id)
+    if (
+      !existing &&
+      !data.category_id &&
+      !data.splits.length &&
+      data.type !== "transfer"
+    )
       rule = (await this.rules()).find((r) => ruleMatches(r, data));
     if (rule) {
       data.category_id = rule.category_id;
       data.type = categories.find((c) => c.id === rule.category_id)!.type;
     }
+    if (!existing && !data.splits.length && data.type !== "transfer") {
+      Object.assign(
+        data,
+        defaults((await readPayees(this.db)).rows, data, categories),
+      );
+    }
+    data.tags ??= existing?.tags ?? ["Business"];
     const key = options.id ?? id(),
       revision = (existing?.revision ?? 0) + 1;
     const statements: D1PreparedStatement[] = [];
@@ -516,16 +656,40 @@ export class Ledger {
     }
     return result;
   }
-  async editTransactionField(key: string, edit: TransactionFieldEdit, revision: number, requestKey?: string) {
-    const tx = await this.db.prepare(
-      `SELECT t.description,t.merchant,t.category_id,t.type,t.revision,t.transfer_id,t.tags,t.notes,t.reviewed,
+  async editTransactionField(
+    key: string,
+    edit: TransactionFieldEdit,
+    revision: number,
+    requestKey?: string,
+  ) {
+    const tx = await this.db
+      .prepare(
+        `SELECT t.description,t.merchant,t.category_id,t.type,t.revision,t.transfer_id,t.tags,t.notes,t.reviewed,t.user_edited,t.rule_id,
         EXISTS(SELECT 1 FROM splits WHERE transaction_id=t.id) AS has_splits
        FROM transactions t JOIN accounts a ON a.id=t.account_id
        WHERE t.id=? AND t.deleted=0 AND a.archived=0`,
-    ).bind(key).first<Pick<Transaction, "description" | "merchant" | "category_id" | "type" | "revision" | "transfer_id" | "tags" | "notes" | "reviewed"> & { has_splits: number }>();
-    const readRequest = () => this.prepareRequest<{ revision: number }>(
-      "transaction.edit-field", { key, edit, revision }, requestKey,
-    );
+      )
+      .bind(key)
+      .first<
+        Pick<
+          Transaction,
+          | "description"
+          | "merchant"
+          | "category_id"
+          | "type"
+          | "revision"
+          | "transfer_id"
+          | "tags"
+          | "notes"
+          | "reviewed"
+        > & { has_splits: number; user_edited: number; rule_id: string | null }
+      >();
+    const readRequest = () =>
+      this.prepareRequest<{ revision: number }>(
+        "transaction.edit-field",
+        { key, edit, revision },
+        requestKey,
+      );
     const request = await readRequest();
     if (request.prior) return request.prior;
     assert(tx, 404, "Transaction not found");
@@ -554,10 +718,17 @@ export class Ledger {
         )
         .bind(edit.value, category?.type ?? tx.type, key);
     } else {
-      const value = edit.field === "tags" ? JSON.stringify(edit.value) : edit.field === "reviewed" ? Number(edit.value) : edit.value;
-      update = this.db.prepare(
-        `UPDATE transactions SET ${edit.field}=?,user_edited=1,revision=revision+1 WHERE id=?`,
-      ).bind(value, key);
+      const value =
+        edit.field === "tags"
+          ? JSON.stringify(edit.value)
+          : edit.field === "reviewed"
+            ? Number(edit.value)
+            : edit.value;
+      update = this.db
+        .prepare(
+          `UPDATE transactions SET ${edit.field}=?,user_edited=1,revision=revision+1 WHERE id=?`,
+        )
+        .bind(value, key);
     }
     const guard = id();
     const result = { revision: revision + 1 };
@@ -573,8 +744,21 @@ export class Ledger {
         this.auditStatement(
           "transaction.update",
           key,
-          { [edit.field]: tx[edit.field] },
-          { [edit.field]: edit.value },
+          edit.field === "category_id"
+            ? {
+                category_id: tx.category_id,
+                type: tx.type,
+                user_edited: tx.user_edited,
+                rule_id: tx.rule_id,
+              }
+            : { [edit.field]: tx[edit.field] },
+          edit.field === "category_id"
+            ? {
+                field: edit.field,
+                category_id: edit.value,
+                revision: revision + 1,
+              }
+            : { [edit.field]: edit.value },
         ),
         ...request.statements(result),
         this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
@@ -614,7 +798,12 @@ export class Ledger {
       this.transaction(a),
       this.transaction(b),
     ]);
-    assert(!expected || (left.revision === expected[0] && right.revision === expected[1]), 409, "A transaction changed. Review the current amounts.");
+    assert(
+      !expected ||
+        (left.revision === expected[0] && right.revision === expected[1]),
+      409,
+      "A transaction changed. Review the current amounts.",
+    );
     assert(
       left.account_id !== right.account_id &&
         left.currency === right.currency &&
@@ -661,7 +850,11 @@ export class Ledger {
     assert(tx.transfer_id, 400, "Transaction is not linked");
     const guard = id();
     await this.db.batch([
-      this.db.prepare("INSERT INTO write_guards VALUES(?,EXISTS(SELECT 1 FROM transactions WHERE id=? AND transfer_id=? AND revision=?))").bind(guard,key,tx.transfer_id,revision ?? tx.revision),
+      this.db
+        .prepare(
+          "INSERT INTO write_guards VALUES(?,EXISTS(SELECT 1 FROM transactions WHERE id=? AND transfer_id=? AND revision=?))",
+        )
+        .bind(guard, key, tx.transfer_id, revision ?? tx.revision),
       this.db
         .prepare(
           "UPDATE transactions SET transfer_id=NULL,revision=revision+1 WHERE transfer_id=?",

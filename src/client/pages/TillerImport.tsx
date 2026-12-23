@@ -1,8 +1,9 @@
+import { AccountPicker, CategoryPicker } from "../FinancePicker";
 import { useState } from "react";
 import { sampleTiller, tillerGroups } from "../../shared/tiller";
 import { post } from "../api";
 import { useWorkspace } from "../context";
-import type { Account, Category } from "../../shared/models";
+import type { Category } from "../../shared/models";
 
 type Group = ReturnType<typeof tillerGroups>[number];
 type Preview = {
@@ -23,20 +24,18 @@ export function PublicTillerPreview() {
         Your file stays in this browser. Choose destination accounts and check
         bank duplicates after signing in.
       </p>
-      <ImportForm accounts={[]} categories={[]} demo />
+      <ImportForm categories={[]} demo />
     </main>
   );
 }
 export default function TillerImport() {
-  const { accounts, categories } = useWorkspace();
-  return <ImportForm accounts={accounts} categories={categories} />;
+  const { categories } = useWorkspace();
+  return <ImportForm categories={categories} />;
 }
 function ImportForm({
-  accounts,
   categories,
   demo = false,
 }: {
-  accounts: Account[];
   categories: Category[];
   demo?: boolean;
 }) {
@@ -86,7 +85,7 @@ function ImportForm({
         <GroupPreview
           key={version + g.account}
           group={g}
-          accounts={accounts}
+
           categories={categories}
           demo={demo}
         />
@@ -96,12 +95,10 @@ function ImportForm({
 }
 function GroupPreview({
   group,
-  accounts,
   categories,
   demo,
 }: {
   group: Group;
-  accounts: Account[];
   categories: Category[];
   demo: boolean;
 }) {
@@ -203,40 +200,28 @@ function GroupPreview({
         <fieldset disabled={busy || done}>
           <label>
             Destination account
-            <select
+            <AccountPicker
+              label="Destination account"
+              currency={group.currency}
               value={account}
-              onChange={(e) => {
-                setAccount(e.target.value);
+              onChange={(value) => {
+                setAccount(value);
                 setPreview(null);
               }}
-            >
-              <option value="">Choose account</option>
-              {accounts
-                .filter((a) => !group.currency || a.currency === group.currency)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-            </select>
+            />
           </label>
           {names.map((n) => (
             <label key={n}>
               {n}
-              <select
+              <CategoryPicker
+                label={n}
+                empty="Leave uncategorized"
                 value={resolve(n)}
-                onChange={(e) => {
-                  setMapped({ ...mapped, [n]: e.target.value });
+                onChange={(value) => {
+                  setMapped({ ...mapped, [n]: value });
                   setPreview(null);
                 }}
-              >
-                <option value="">Leave uncategorized</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
           ))}
         </fieldset>

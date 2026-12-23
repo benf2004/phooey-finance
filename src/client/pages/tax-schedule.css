@@ -1,0 +1,461 @@
+.tax-planner {
+  font-variant-numeric: tabular-nums;
+}
+.tax-planner .page-heading {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tax-planner .heading-actions {
+  flex-wrap: wrap;
+}
+.tax-controls {
+  display: grid;
+  grid-template-columns: 115px 170px minmax(130px, 210px) 1fr;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.tax-controls input,
+.tax-controls select {
+  min-width: 0;
+  font-size: 14px;
+}
+.tax-controls .choice-trigger {
+  font-size: 14px;
+}
+.tax-saved,
+.tax-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tax-saved {
+  padding: 10px 0;
+  text-align: right;
+}
+.tax-note {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.tax-highlight {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: center;
+  gap: 24px;
+  background: linear-gradient(115deg, #3f1f43, #572952);
+  color: #fffaf8;
+  border-radius: var(--suite-radius);
+  text-align: left;
+  padding: clamp(18px, 2.6cqi, 32px);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+[data-theme="dark"] .tax-highlight {
+  background: linear-gradient(115deg, #462949, #5b3659);
+}
+.app .tax-highlight:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -5px;
+}
+.tax-highlight:hover .tax-flex {
+  text-decoration: underline;
+}
+.tax-highlight > span {
+  min-width: 0;
+}
+.tax-highlight strong {
+  display: block;
+  font-size: clamp(32px, 4.3cqi, 48px);
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  margin: 5px 0 8px;
+}
+.tax-flex,
+.tax-section,
+.tax-switch,
+.tax-switch button,
+.tax-dates,
+.quarter-date > span,
+.quarter-status,
+.tax-sums > span,
+.tax-line,
+.tax-disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tax-dates {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #ffceaa;
+}
+.tax-sums {
+  display: grid;
+  gap: 12px;
+}
+.tax-sums > span {
+  justify-content: space-between;
+  color: #f1e0ef;
+}
+.tax-sums b {
+  font-size: 18px;
+  color: white;
+  text-align: right;
+}
+.tax-sums > span:last-child {
+  border-top: 1px solid #ffffff40;
+  padding-top: 11px;
+}
+.tax-sums > span:last-child b {
+  color: #a6f7d8;
+}
+.tax-section {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+.tax-section h2 {
+  overflow-wrap: anywhere;
+}
+.tax-switch {
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.tax-switch button {
+  padding: 5px 11px;
+  min-height: 32px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tax-switch [aria-pressed="true"] {
+  background: var(--green);
+  color: var(--suite-on-brand);
+}
+.tax-switch button:hover:not([aria-pressed="true"]) {
+  background: var(--green-soft);
+}
+.quarter-cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.quarter-row,
+.quarter-head {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(13px, 1.65cqi, 22px);
+  overflow-wrap: anywhere;
+}
+.quarter-cards .quarter-row {
+  grid-template-areas: "period next" "estimate estimate" "status status" "date date";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.quarter-period {
+  grid-area: period;
+  color: var(--muted);
+  font-size: 13px;
+}
+.quarter-period strong {
+  color: var(--green);
+  font-size: 16px;
+  margin-right: 6px;
+}
+.quarter-row > svg {
+  grid-area: next;
+  color: var(--muted);
+}
+.quarter-status {
+  grid-area: status;
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--green);
+  gap: 5px;
+}
+.quarter-status:is([data-status="Paid"], [data-status="Covered"]) {
+  color: var(--flow-income);
+}
+.quarter-status:is([data-status="Partial"], [data-status="Unpaid"]) {
+  color: var(--flow-expenses);
+}
+.quarter-status[data-status="Future"] {
+  color: var(--muted);
+}
+.quarter-date {
+  grid-area: date;
+  font-size: 13px;
+  color: var(--muted);
+}
+.quarter-date > span {
+  gap: 5px;
+  line-height: 1.6;
+}
+.quarter-cards .quarter-date {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.quarter-value {
+  grid-area: estimate;
+}
+.quarter-paid {
+  grid-area: paid;
+}
+.quarter-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.quarter-cards .quarter-value strong {
+  display: block;
+  font-size: clamp(20px, 2.55cqi, 29px);
+  letter-spacing: -0.035em;
+  font-weight: 680;
+}
+.quarter-cards [data-selected] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.quarter-row:hover,
+.quarter-list .quarter-row[data-selected] {
+  background: var(--green-soft);
+}
+.quarter-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.quarter-list :is(.quarter-row, .quarter-head) {
+  border: 0;
+  border-radius: 0;
+  padding: 12px;
+  grid-template-areas: "period date status estimate paid next";
+  grid-template-columns: 1fr 1.3fr 1fr 1fr 0.85fr 16px;
+}
+.quarter-list .quarter-row {
+  border-top: 1px solid var(--line);
+}
+.quarter-list .quarter-head {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 650;
+  background: var(--surface-soft);
+}
+.quarter-list
+  :is(.quarter-value, .quarter-paid, .quarter-head span:nth-child(n + 4)) {
+  text-align: right;
+}
+.quarter-list small:not(.reduction) {
+  display: none;
+}
+.app .quarter-list button:focus-visible {
+  outline-offset: -3px;
+}
+.tax-planner fieldset {
+  display: grid;
+  gap: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.tax-disclosure {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 11px;
+  min-width: 0;
+  padding: 0 16px;
+}
+.tax-disclosure summary {
+  min-height: 48px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--green);
+  list-style: none;
+  padding: 10px 0;
+}
+.tax-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.tax-disclosure summary > svg:last-child {
+  margin-left: auto;
+}
+.tax-disclosure[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.tax-disclosure p {
+  font-size: 13px;
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.tax-disclosure .form-stack {
+  padding: 12px 0 18px;
+  max-width: 740px;
+}
+.tax-disclosure .table-scroll {
+  padding-bottom: 12px;
+}
+.tax-disclosure .table-scroll td {
+  overflow-wrap: anywhere;
+}
+.tax-details .tax-key {
+  background: var(--green-soft);
+  border-radius: 11px;
+  color: var(--green);
+  padding: 13px 15px;
+  margin-bottom: 8px;
+}
+.tax-key strong {
+  display: block;
+  font-size: 27px;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.tax-line {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.tax-line span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.tax-line b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.tax-details h3 {
+  margin: 20px 0 8px;
+  font-size: 15px;
+}
+.tax-details .tax-disclosure {
+  padding-inline: 10px;
+}
+.tax-details .tax-disclosure summary {
+  min-height: 42px;
+  display: list-item;
+  list-style: revert;
+}
+@container (max-width:760px) {
+  .quarter-cards {
+    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tax-controls {
+    grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tax-saved {
+    grid-column: 1/-1;
+    text-align: left;
+    padding: 0;
+  }
+  .quarter-list .quarter-head {
+    display: none;
+  }
+  .quarter-list .quarter-row:first-of-type {
+    border-top: 0;
+  }
+  .quarter-list .quarter-row {
+    grid-template-areas: "period estimate paid next" "date status status next";
+    grid-template-columns: 1.1fr 1fr 0.8fr 14px;
+    gap: 6px;
+  }
+  .quarter-list small:not(.reduction) {
+    display: block;
+  }
+  .quarter-list .quarter-status {
+    justify-self: end;
+  }
+}
+@container (max-width:540px) {
+  .tax-controls {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  .tax-controls > .field:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .tax-highlight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .tax-highlight strong {
+    font-size: 32px;
+  }
+  .tax-sums {
+    gap: 5px;
+  }
+  .tax-sums b {
+    font-size: 16px;
+  }
+  .tax-section .tax-switch button {
+    padding-inline: 8px;
+    min-height: 36px;
+  }
+  .tax-section h2 {
+    font-size: 15px;
+  }
+  .tax-disclosure .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quarter-row {
+    padding: 12px;
+    gap: 6px;
+  }
+  .quarter-period strong {
+    font-size: 14px;
+  }
+  .quarter-period,
+  .quarter-date {
+    font-size: 12px;
+  }
+  .quarter-date > span {
+    flex-wrap: wrap;
+  }
+  .quarter-list .quarter-row {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .quarter-list .quarter-date svg {
+    display: none;
+  }
+  .tax-planner .page-heading .heading-actions {
+    gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .tax-planner .page-heading .button {
+    padding-inline: 9px;
+    font-size: 13px;
+    flex: auto;
+  }
+}
+@container (max-width:340px) {
+  .quarter-cards .quarter-row > svg {
+    display: none;
+  }
+  .quarter-cards .quarter-row {
+    grid-template-columns: 1fr 0;
+  }
+  .quarter-value strong {
+    font-size: 17px;
+  }
+  .quarter-cards .quarter-date svg {
+    display: none;
+  }
+}

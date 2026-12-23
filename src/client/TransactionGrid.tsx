@@ -1,3 +1,5 @@
+import { ReceiptShortcut } from "./FinanceRegister";
+import type { useAttachmentUpload } from "./AttachmentUpload";
 import { useSubmit, api, post } from "./api";
 import { useWorkspace } from "./context";
 import { CreatableLedgerGrid } from "./CreatableLedgerGrid";
@@ -13,10 +15,14 @@ import { amountInput, formatMoney, parseMoney, today } from "../shared/money";
 export function TransactionGrid({
   rows,
   tagsOnly,
+  open,
+  upload,
   onSaved,
 }: {
   rows: Transaction[];
   tagsOnly: boolean;
+  open: (id: string, attachments?: boolean) => void;
+  upload: ReturnType<typeof useAttachmentUpload>;
   onSaved: (
     row: Transaction,
     edit: TransactionFieldEdit,
@@ -106,7 +112,7 @@ export function TransactionGrid({
       title: "Amount",
       type: "number",
       value: (r) => amountInput(r.amount),
-      display: (r) => formatMoney(r.amount, r.currency),
+      display: (r) => formatMoney(r.amount, r.currency) + " " + r.currency,
       locked: (r) => !!r.transfer_id || !!r.split_count,
       save: (r, v) => editDetails(r, { amount: parseMoney(v) }),
     },
@@ -120,7 +126,8 @@ export function TransactionGrid({
         { value: "", label: "Uncategorized" },
         ...categories.map((c) => ({ value: c.id, label: c.name })),
       ],
-      locked: (r) => !!r.split_count || !!r.transfer_id,
+      locked: (r) =>
+        !!r.split_count || !!r.transfer_id || r.type === "transfer",
       save: (r, v) => patch(r, { field: "category_id", value: v || null }),
     },
     {
@@ -134,6 +141,20 @@ export function TransactionGrid({
       title: "Notes",
       value: (r) => r.notes,
       save: (r, v) => patch(r, { field: "notes", value: v }),
+    },
+    {
+      key: "receipts",
+      title: "Receipts",
+      width: 85,
+      value: (r) => String(r.attachment_count),
+      display: (r) => (
+        <div
+          className="sheet-receipt"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <ReceiptShortcut tx={r} open={open} upload={upload} />
+        </div>
+      ),
     },
     {
       key: "reviewed",
@@ -181,15 +202,20 @@ export function TransactionGrid({
               { value: "", label: "Choose account" },
               ...accounts
                 .filter((a) => !a.archived)
-                .map((a) => ({ value: a.id, label: a.name })),
+                .map((a) => ({
+                  value: a.id,
+                  label: a.name + " · " + a.currency,
+                })),
             ],
           },
         },
         reload: (id) => api<Transaction>("/transactions/" + id),
         create: async (values, requestKey) => {
+          const transaction = transactionFromGrid(values, categories);
+          if (values.tags === '["Business"]') delete transaction.tags;
           const result = await post<{ id: string }>(
             "/transactions",
-            transactionFromGrid(values, categories),
+            transaction,
             "POST",
             requestKey,
           );

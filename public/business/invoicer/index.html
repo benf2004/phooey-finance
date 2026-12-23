@@ -1,55 +1,1288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Simple invoicing · phooey! invoicer</title><meta name="description" content="Edit invoices in place, save your branding, manage multiple businesses, and connect your AI assistant. Included with phooey! finance."><link rel="icon" href="/business/assets/icon.svg"><link rel="stylesheet" href="/business/brand.css"><link rel="stylesheet" href="/business/assets/pricing.css"></head>
-<body class="marketing-home">
-    <a class="skip-link" href="#main-content">Skip to content</a><header><a class="invoicer-wordmark" href="/"><img src="/business/assets/phooey.svg" alt="phooey!"> invoicer</a><nav aria-label="Main navigation"><a href="#features">Features</a><a href="#faq">FAQ</a><a href="#pricing">Pricing</a><a href="https://getfinance.phooey.foo/">Finance</a><a href="https://invoicer.phooey.foo/">Open Invoicer</a></nav></header>
-<main id="main-content" tabindex="-1"><section class="hero"><div><h1>Create invoices. Keep track of payments.</h1><p>Add your business details, fill in the invoice, and download a PDF. Included with Finance for $19 a year.</p><div class="actions"><a class="button" href="https://finance.phooey.foo/cloud/signup">Try it free for 14 days</a><a href="https://invoicer.phooey.foo/">Sign in to Invoicer</a></div><p class="trial-terms">No card required</p></div>
-<figure class="invoice-sample" aria-label="Example invoice"><div class="invoice-sample-top"><strong>Northline Studio</strong><span>INVOICE</span></div><div class="invoice-sample-meta"><p>Bill to<br><strong>Cedar &amp; Co.</strong></p><p>Invoice # INV-0024<br>Date · June 20, 2026</p></div><table><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody><tr><td>Brand strategy</td><td>4</td><td>$150</td><td>$600</td></tr><tr><td>Website design</td><td>12</td><td>$150</td><td>$1,800</td></tr></tbody></table><div class="invoice-sample-total"><span>Balance due</span><strong>$2,400.00</strong></div><figcaption>Example invoice · Your logo, your labels, your details.</figcaption></figure></section>
-<section class="band" id="features"><h2>What’s included</h2><div class="feature-grid">
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><h3>Generate invoices on the fly</h3><p>Edit in place. Add tax, discounts, shipping, and payment instructions.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><h3>Save your branding</h3><p>Reuse your logo and styles. Download Letter or A4 PDFs.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M8 11v6M16 11v6"/></svg><h3>Separate businesses</h3><p>One account, separate customers, branding, and records.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-7 4 2 2 3-3"/></svg><h3>Track payments</h3><p>See drafts, paid invoices, and outstanding balances.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v2"/></svg><h3>Save customers</h3><p>Keep customer details ready for the next invoice.</p></article>
-<article><svg class="feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg><h3>Connect your tools</h3><p>Use the REST API or connect an AI assistant with MCP.</p></article>
-</div></section>
-<section class="band" id="pricing" aria-label="Pricing">
-  <div class="pricing-plan">
-    <section class="plan-offer">
-      <h2>Invoicer + Finance</h2>
-      <p class="price">$19 <small>/ year</small></p>
-      <a class="button" href="https://finance.phooey.foo/cloud/signup">
-        Try it free for 14 days
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 12h16m-7-7 7 7-7 7" />
-        </svg>
-      </a>
-      <p class="trial-terms">No card required</p>
-    </section>
-    <div class="plan-details">
-      <section class="included-app">
-        <h2>Invoicer</h2>
-        <p>Send branded invoices, save clients and track payments.</p>
-      </section>
-      <section class="included-app">
-        <h2>Finance</h2>
-        <p>Track income and expenses by hand or import a CSV.</p>
-      </section>
-      <section class="bank-sync">
-        <h2>Optional bank sync <span>+$15/year</span></h2>
-        <p>Billed separately by <a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a>. <strong>$34/year combined.</strong></p>
-        <a class="coverage-link" href="https://beta-bridge.simplefin.org/search-institutions">
-          Check bank coverage
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 19 19 5M6 5h13v13" />
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PDF invoicing and payment tracking · phooey! invoicer</title>
+    <meta
+      name="description"
+      content="Create branded PDF invoices, save customer details and track payments. Try the full invoice editor without an account."
+    />
+    <meta
+      property="og:title"
+      content="PDF invoicing and payment tracking · phooey! invoicer"
+    />
+    <meta
+      property="og:description"
+      content="Create branded PDF invoices, save customer details and track payments. Try the full invoice editor without an account."
+    />
+    <link rel="icon" href="/business/assets/icon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/business/fonts/dm-sans-latin.woff2"
+    />
+    <link rel="stylesheet" href="/business/assets/promotion.css" />
+    <link rel="stylesheet" href="/business/assets/showcase.css" />
+    <link rel="stylesheet" href="/business/invoicer/style.css" />
+    <script
+      type="module"
+      src="/business/assets/invoice-demo/editor.js"
+    ></script>
+  </head>
+  <body data-product="invoicer" class="marketing-home">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="mast">
+      <a class="identity" href="/"
+        ><img
+          src="/business/assets/phooey.svg"
+          alt="phooey!"
+          width="100"
+          height="34"
+        />invoicer</a
+      >
+      <div class="mast-links">
+        <a href="#features">Features</a><a href="#editor">Live editor</a
+        ><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+        <details class="switcher">
+          <summary>
+            Products
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-chevron-down icon"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </summary>
+          <nav class="products" aria-label="Phooey products">
+            <a href="https://getfinance.phooey.foo/"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
+                ></path>
+                <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path></svg
+              >Finance</a
+            >
+            <a href="/" aria-current="page"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M13 16H8"></path>
+                <path d="M14 8H8"></path>
+                <path d="M16 12H8"></path>
+                <path
+                  d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                ></path></svg
+              >Invoicer</a
+            >
+          </nav>
+        </details>
+      </div>
+      <div class="auth">
+        <a href="https://invoicer.phooey.foo/">Sign in</a
+        ><a
+          class="action primary"
+          href="https://finance.phooey.foo/cloud/signup"
+          >Try for free</a
+        >
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1">
+      <section class="intro">
+        <div class="side-sheet activity" aria-hidden="true">
+          <strong>Invoices</strong>
+          <div>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-pencil-line icon"
+                aria-hidden="true"
+              >
+                <path d="M13 21h8"></path>
+                <path d="m15 5 4 4"></path>
+                <path
+                  d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                ></path></svg></span
+            >Juniper Books<b>Draft</b>
+          </div>
+          <div>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-file-check-corner lucide-file-check-2 icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M10.5 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v6"
+                ></path>
+                <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                <path d="m14 20 2 2 4-4"></path></svg></span
+            >Fieldwork Studio<b>Issued</b>
+          </div>
+          <div>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="m16 9-5.5 5.5L8 12"></path></svg></span
+            >Tern Design<b>Paid</b>
+          </div>
+          <div>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 6v6h4"></path></svg></span
+            >Cedar &amp; Co.<b>Overdue</b>
+          </div>
+        </div>
+        <div class="side-sheet limits" aria-hidden="true">
+          <strong>Invoice 0024</strong>
+          <div>Design consultation<b>$1,000</b></div>
+          <div>Print files<b>$250</b></div>
+          <div>Paid<b>−$400</b></div>
+          <div>Balance due<b>$850</b></div>
+        </div>
+        <p class="eyebrow">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="icon"
+            aria-hidden="true"
+          >
+            <path d="M13 16H8"></path>
+            <path d="M14 8H8"></path>
+            <path d="M16 12H8"></path>
+            <path
+              d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+            ></path>
           </svg>
-        </a>
+          PDF invoicing
+        </p>
+        <h1>Create invoices. <span>Track payments.</span></h1>
+        <p class="intro-copy">
+          Add your logo, itemize your work and download a PDF. Save customer
+          details and see which invoices are paid, open or overdue.
+        </p>
+        <div class="launch">
+          <a
+            class="action primary"
+            href="https://finance.phooey.foo/cloud/signup"
+            >Start free trial
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path></svg></a
+          ><a class="action secondary" href="#editor"
+            ><svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-file-pen-line lucide-file-signature icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"
+              ></path>
+              <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
+              <path
+                d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"
+              ></path>
+              <path d="M8 18h1"></path>
+            </svg>
+            Try the editor</a
+          >
+        </div>
+        <small>14 days free. No credit card required.</small>
       </section>
-    </div>
-  </div>
-  <div class="pricing-terms">
-    <p>Paid plans renew yearly. USD before tax.</p>
-    <a href="https://getfinance.phooey.foo/business/pricing/">Pricing and billing details</a>
-  </div>
-</section>
-<section class="band faq" id="faq"><h2>Frequently asked questions</h2><details><summary>How much does it cost?</summary><p>New subscribers get a 14-day free trial of Finance and Invoicer without a card. Add a payment method before the trial ends to continue for $19/year.</p></details><details><summary>Can I use more than one business?</summary><p>Yes. Add a business from the sidebar and switch between them without signing out.</p></details><details><summary>Can clients pay through Invoicer?</summary><p>Invoicer creates invoices and records payments you’ve received. It does not process payments. Add your preferred payment instructions to the invoice.</p></details><details><summary>How do I connect an AI assistant?</summary><p>Open API &amp; MCP in the app, create a key, and copy the MCP server URL into a client that supports Bearer authentication. Each key is limited to one business.</p></details><details><summary>Can I self-host?</summary><p>Yes. Get the source and Cloudflare setup instructions on <a href="https://github.com/benf2004/phooey-finance/tree/main/invoicer">GitHub</a>.</p></details></section>
-</main><footer><a href="https://getfinance.phooey.foo/business/privacy/">Privacy</a><a href="https://getfinance.phooey.foo/business/terms/">Terms</a><a href="https://github.com/benf2004/phooey-finance">GitHub</a><a href="https://invoicer.phooey.foo/">Open Invoicer</a></footer></body></html>
+      <section aria-label="Invoicer previews" id="features">
+        <fieldset>
+          <legend class="sr-only">Choose an Invoicer screen to preview</legend>
+          <div class="gallery">
+            <input
+              type="radio"
+              name="preview"
+              id="view-invoices"
+              value="invoices"
+              checked
+            />
+            <label for="view-invoices"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-files icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"
+                ></path>
+                <path
+                  d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"
+                ></path>
+                <path
+                  d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"
+                ></path></svg
+              >Invoices</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="View Invoices full size in a new tab"
+                href="/business/assets/invoicer-invoices.png"
+                target="_blank"
+                rel="noopener"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/invoicer-invoices-mobile.png"
+                  />
+                  <img
+                    fetchpriority="high"
+                    width="1440"
+                    height="900"
+                    alt="Invoice list with due dates, payment status and $4,210 outstanding"
+                    src="/business/assets/invoicer-invoices.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Search by customer or invoice number, filter by status and
+                  check the outstanding total.</span
+                ><a
+                  class="explore"
+                  href="/business/assets/invoicer-invoices.png"
+                  target="_blank"
+                  rel="noopener"
+                  >View full size<span class="sr-only">
+                    (opens in a new tab)</span
+                  >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-editor"
+              value="editor"
+            />
+            <label for="view-editor"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-file-pen-line lucide-file-signature icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"
+                ></path>
+                <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
+                <path
+                  d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"
+                ></path>
+                <path d="M8 18h1"></path></svg
+              >Editor</label
+            >
+            <figure class="preview">
+              <a class="screen" aria-label="Try the live editor" href="#editor"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/invoice-editor-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Invoice editor with the customer, payment terms and due date"
+                    src="/business/assets/invoice-editor.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Edit line items, rates and payment terms directly on the
+                  invoice.</span
+                ><a class="explore" href="#editor"
+                  >Try the live editor
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-customers"
+              value="customers"
+            />
+            <label for="view-customers"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M18 21a8 8 0 0 0-16 0"></path>
+                <circle cx="10" cy="8" r="5"></circle>
+                <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path></svg
+              >Customers</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="View Customers full size in a new tab"
+                href="/business/assets/invoicer-customers.png"
+                target="_blank"
+                rel="noopener"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/invoicer-customers-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Customer directory with names, email addresses and billing addresses"
+                    src="/business/assets/invoicer-customers.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Choose a saved customer to fill in their billing details on a
+                  new invoice.</span
+                ><a
+                  class="explore"
+                  href="/business/assets/invoicer-customers.png"
+                  target="_blank"
+                  rel="noopener"
+                  >View full size<span class="sr-only">
+                    (opens in a new tab)</span
+                  >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-branding"
+              value="branding"
+            />
+            <label for="view-branding"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-palette icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+                ></path>
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                <circle
+                  cx="8.5"
+                  cy="7.5"
+                  r=".5"
+                  fill="currentColor"
+                ></circle></svg
+              >Branding</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="View Branding full size in a new tab"
+                href="/business/assets/invoicer-branding.png"
+                target="_blank"
+                rel="noopener"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/invoicer-branding-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Branding presets with colors, fonts and Letter or A4 paper sizes"
+                    src="/business/assets/invoicer-branding.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Save a layout, typeface, accent color and paper size as a
+                  reusable preset.</span
+                ><a
+                  class="explore"
+                  href="/business/assets/invoicer-branding.png"
+                  target="_blank"
+                  rel="noopener"
+                  >View full size<span class="sr-only">
+                    (opens in a new tab)</span
+                  >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-arrow-up-right icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+          </div>
+        </fieldset>
+      </section>
+      <section id="editor" aria-labelledby="editor-title" tabindex="-1">
+        <div class="editor-intro">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-file-pen-line lucide-file-signature icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"
+              ></path>
+              <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
+              <path
+                d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"
+              ></path>
+              <path d="M8 18h1"></path>
+            </svg>
+            Live editor
+          </p>
+          <h2 id="editor-title">Make a PDF invoice.</h2>
+          <p>
+            Use your own logo, add line items and adjust tax or discounts.
+            Preview the PDF and download it without signing up.
+          </p>
+          <p>
+            Edits stay in this tab. Every page of the PDF has a “Demo”
+            watermark.
+          </p>
+        </div>
+        <div id="invoice-demo">
+          <p>Loading the editor…</p>
+          <noscript
+            >Enable JavaScript to edit the invoice and create a PDF.</noscript
+          >
+        </div>
+      </section>
+      <section class="planning" aria-labelledby="planning-title">
+        <div class="planning-copy">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-files icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"
+              ></path>
+              <path
+                d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"
+              ></path>
+              <path
+                d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"
+              ></path>
+            </svg>
+            Invoice history
+          </p>
+          <h2 id="planning-title">From draft to payment.</h2>
+          <div
+            class="tool-list"
+            role="radiogroup"
+            aria-label="From draft to payment."
+          >
+            <label
+              ><input type="radio" name="tool" value="draft" checked /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-file-pen-line lucide-file-signature icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"
+                ></path>
+                <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
+                <path
+                  d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"
+                ></path>
+                <path d="M8 18h1"></path></svg
+              ><span
+                ><strong>Save a draft</strong>Choose a customer and add line
+                items. After the first save, Invoicer saves your edits
+                automatically.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg></label
+            ><label
+              ><input type="radio" name="tool" value="issue" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-file-check-corner lucide-file-check-2 icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M10.5 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v6"
+                ></path>
+                <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                <path d="m14 20 2 2 4-4"></path></svg
+              ><span
+                ><strong>Issue an invoice</strong>Preview the PDF and check the
+                due date. Issuing locks the billing details and assigns a number
+                if needed. Download the PDF to share it.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg></label
+            ><label
+              ><input type="radio" name="tool" value="payments" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"
+                ></path>
+                <path
+                  d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"
+                ></path>
+                <path d="m2 16 6 6"></path>
+                <circle cx="16" cy="9" r="2.9"></circle>
+                <circle cx="6" cy="5" r="3"></circle></svg
+              ><span
+                ><strong>Record a payment</strong>Enter the amount you’ve
+                received, including partial payments. Invoicer updates the
+                balance and flags overdue invoices.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg
+            ></label>
+          </div>
+        </div>
+        <div class="samples" aria-live="polite">
+          <div class="sample draft-sample">
+            <div class="sample-head">
+              <span class="symbol blue"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-file-pen-line lucide-file-signature icon"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"
+                  ></path>
+                  <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
+                  <path
+                    d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"
+                  ></path>
+                  <path d="M8 18h1"></path></svg></span
+              >Juniper Books<small>Draft</small>
+            </div>
+            <p class="amount">$750 <span>draft total</span></p>
+            <dl>
+              <div>
+                <dt>Design services</dt>
+                <dd>6 hours</dd>
+              </div>
+              <div>
+                <dt>Hourly rate</dt>
+                <dd>$125</dd>
+              </div>
+              <div>
+                <dt>Invoice number</dt>
+                <dd>Unassigned</dd>
+              </div>
+            </dl>
+            <a class="explore" href="#editor"
+              >Try the editor
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample issue-sample">
+            <div class="sample-head">
+              <span class="symbol purple"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-file-check-corner lucide-file-check-2 icon"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M10.5 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v6"
+                  ></path>
+                  <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                  <path d="m14 20 2 2 4-4"></path></svg></span
+              >Cedar &amp; Co.<small>Issued</small>
+            </div>
+            <p class="amount">$1,250 <span>invoice total</span></p>
+            <dl>
+              <div>
+                <dt>Invoice number</dt>
+                <dd>INV-0024</dd>
+              </div>
+              <div>
+                <dt>Issued</dt>
+                <dd>Nov 12, 2026</dd>
+              </div>
+              <div>
+                <dt>Due</dt>
+                <dd>Dec 12, 2026</dd>
+              </div>
+            </dl>
+            <a
+              class="explore"
+              href="/business/assets/invoicer-invoices.png"
+              target="_blank"
+              rel="noopener"
+              >View invoice history<span class="sr-only">
+                (opens in a new tab)</span
+              >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample payments-sample">
+            <div class="sample-head">
+              <span class="symbol orange"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M12 6v6h4"></path></svg></span
+              >Cedar &amp; Co.<small>Overdue</small>
+            </div>
+            <p class="amount">$850 <span>balance due</span></p>
+            <dl>
+              <div>
+                <dt>Invoice</dt>
+                <dd>INV-0024</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>$1,250</dd>
+              </div>
+              <div>
+                <dt>Amount paid</dt>
+                <dd>−$400</dd>
+              </div>
+            </dl>
+            <a
+              class="explore"
+              href="/business/assets/invoicer-invoices.png"
+              target="_blank"
+              rel="noopener"
+              >View outstanding balances<span class="sr-only">
+                (opens in a new tab)</span
+              >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-arrow-up-right icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+        </div>
+      </section>
+      <section class="more" aria-labelledby="more-title">
+        <p class="eyebrow">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="icon"
+            aria-hidden="true"
+          >
+            <path d="M13 16H8"></path>
+            <path d="M14 8H8"></path>
+            <path d="M16 12H8"></path>
+            <path
+              d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+            ></path>
+          </svg>
+          Invoicing tools
+        </p>
+        <h2 id="more-title">Set up your next invoice.</h2>
+        <div class="directory">
+          <article>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-palette icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+                ></path>
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                <circle
+                  cx="8.5"
+                  cy="7.5"
+                  r=".5"
+                  fill="currentColor"
+                ></circle></svg
+            ></span>
+            <h3>Branding presets</h3>
+            <p>
+              Save your logo, colors and typography with a layout. Choose Letter
+              or A4 for the PDF.
+            </p>
+          </article>
+          <article>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-contact-round lucide-contact-2 icon"
+                aria-hidden="true"
+              >
+                <path d="M16 2v2"></path>
+                <path d="M17.915 21a6 6 0 10-12 0"></path>
+                <path d="M8 2v2"></path>
+                <circle cx="12" cy="11" r="4"></circle>
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect></svg
+            ></span>
+            <h3>Saved customers</h3>
+            <p>
+              Keep billing addresses and email addresses with each customer.
+              Select a name to fill in a new invoice.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-files icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"
+                ></path>
+                <path
+                  d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"
+                ></path>
+                <path
+                  d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"
+                ></path></svg
+            ></span>
+            <h3>Duplicate invoices</h3>
+            <p>
+              Start a new draft from an existing invoice. Reuse the line items
+              and change the quantities or rates.
+            </p>
+          </article>
+          <article>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-percent icon"
+                aria-hidden="true"
+              >
+                <line x1="19" x2="5" y1="5" y2="19"></line>
+                <circle cx="6.5" cy="6.5" r="2.5"></circle>
+                <circle cx="17.5" cy="17.5" r="2.5"></circle></svg
+            ></span>
+            <h3>Taxes and discounts</h3>
+            <p>
+              Apply tax, discounts and shipping charges. Check the total and
+              remaining balance as you edit.
+            </p>
+          </article>
+          <article>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-scan-eye icon"
+                aria-hidden="true"
+              >
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                <circle cx="12" cy="12" r="1"></circle>
+                <path
+                  d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0"
+                ></path></svg
+            ></span>
+            <h3>PDF preview</h3>
+            <p>
+              Check page breaks, payment instructions and totals before you
+              issue or download the PDF.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-plug icon"
+                aria-hidden="true"
+              >
+                <path d="M12 22v-5"></path>
+                <path d="M15 8V2"></path>
+                <path
+                  d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"
+                ></path>
+                <path d="M9 8V2"></path></svg
+            ></span>
+            <h3>API and MCP</h3>
+            <p>
+              Generate PDFs through the REST API or connect an assistant using
+              MCP. Choose permissions for each business key.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="plan-offer" id="pricing" aria-label="Pricing">
+        <div>
+          <h2>Invoicer + Finance</h2>
+          <p class="price">$19 a year</p>
+          <p>
+            One subscription covers your invoices and your books. Start without
+            a card. SimpleFIN bills separately for optional bank sync in
+            Finance.
+          </p>
+        </div>
+        <div class="trial">
+          <a class="button" href="https://finance.phooey.foo/cloud/signup"
+            >Try it free for 14 days
+            <svg
+              class="icon"
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12h16m-7-7 7 7-7 7" /></svg></a
+          ><a href="https://getfinance.phooey.foo/business/pricing/"
+            >Pricing and billing details</a
+          >
+        </div>
+      </section>
+      <section class="faq" id="faq">
+        <h2>Frequently asked questions</h2>
+        <div class="questions">
+          <details>
+            <summary>Can a client pay through Invoicer?</summary>
+            <p>
+              No. Include your preferred payment instructions on the PDF. When
+              you receive the money elsewhere, record it in Invoicer to update
+              the balance.
+            </p>
+          </details>
+          <details>
+            <summary>Does issuing an invoice email the client?</summary>
+            <p>
+              No. Issuing locks the billing details and assigns a number if
+              needed. Download the PDF and share it with your client yourself.
+            </p>
+          </details>
+          <details>
+            <summary>Can I check a PDF before I issue it?</summary>
+            <p>
+              Yes. Preview the current document at any time. You can review line
+              items, tax, discounts and shipping before issuing the invoice.
+            </p>
+          </details>
+          <details>
+            <summary>Can I connect my own tools?</summary>
+            <p>
+              Use the REST API to generate PDFs or connect an AI assistant using
+              MCP. Create a key for each business in API &amp; MCP and choose
+              the access it needs.
+            </p>
+          </details>
+          <details>
+            <summary>What happens after the free trial?</summary>
+            <p>
+              Add a payment method to continue for $19 per year plus applicable
+              tax. If you skip that step, your trial ends after 14 days.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="signature" href="/">phooey! invoicer</a>
+      <nav aria-label="Footer">
+        <a href="https://getfinance.phooey.foo/business/privacy/">Privacy</a
+        ><a href="https://getfinance.phooey.foo/business/terms/">Terms</a
+        ><a href="https://getfinance.phooey.foo/cloud/contact">Support</a>
+      </nav>
+    </footer>
+  </body>
+</html>

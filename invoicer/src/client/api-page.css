@@ -1,0 +1,95 @@
+.api-heading h1 {
+  margin-right: auto;
+}
+.api-tabs {
+  margin-bottom: 12px;
+}
+.api-tabs [aria-selected="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 690;
+}
+.api-panel {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.api-panel > p {
+  max-width: 78ch;
+  margin: 10px 0;
+}
+.api-panel > p:last-child {
+  margin-bottom: 0;
+}
+.api-panel .empty-keys {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  max-width: none;
+}
+.api-panel .mcp-endpoint {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  user-select: all;
+}
+.api-panel .mcp-endpoint button {
+  user-select: none;
+}
+.key-list {
+  padding: 0;
+  margin: 16px 0 0;
+}
+.key-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 25%) auto;
+  border-top: 1px solid var(--border);
+  align-items: center;
+  padding: 12px 0;
+  gap: 12px;
+}
+.key-list li:last-child {
+  padding-bottom: 0;
+}
+.key-list code {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.example-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.api-example pre {
+  max-height: 48dvh;
+  margin-bottom: 0;
+}
+@media (max-width: 580px) {
+  .api-tabs button {
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.25;
+    font-size: 12px;
+  }
+  .api-heading .text-button {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: start;
+  }
+  .api-panel .tabs button {
+    padding-inline: 7px;
+  }
+  .key-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .key-list li > span {
+    font-size: 13px;
+  }
+  .key-list li > button {
+    grid-area: 1/2/3/3;
+  }
+}

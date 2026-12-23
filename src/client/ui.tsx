@@ -1,5 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, LoaderCircle, ArrowUpRight, Inbox } from "lucide-react";
+import {
+  X,
+  LoaderCircle,
+  ArrowUpRight,
+  Inbox,
+  CircleAlert,
+  Files,
+  ArrowLeftRight,
+  Landmark,
+  Shapes,
+  Calculator,
+  Settings2,
+  Users,
+  Tags,
+} from "lucide-react";
 import { parseMoney, amountInput } from "../shared/money";
 export function Button({
   children,
@@ -131,7 +145,10 @@ export function Modal({
     >
       <header>
         <div>
-          <h2>{title}</h2>
+          <h2>
+            {title === "Import transactions" && <Files size={20} />}
+            {title}
+          </h2>
         </div>
         <button
           className="icon-button"
@@ -175,10 +192,20 @@ export function Loading() {
 export function ErrorNotice({ error }: { error: string | null }) {
   return error ? (
     <div className="error-notice" role="alert">
-      {error}
+      <CircleAlert size={17} />
+      <span>{error}</span>
     </div>
   ) : null;
 }
+const pageIcons = new Map([
+  ["Accounts", Landmark],
+  ["Transactions", ArrowLeftRight],
+  ["Categories & rules", Shapes],
+  ["Quarterly taxes", Calculator],
+  ["Settings", Settings2],
+  ["Payees", Users],
+  ["Tags", Tags],
+]);
 export function PageHeading({
   title,
   description,
@@ -188,10 +215,14 @@ export function PageHeading({
   description?: string;
   actions?: ReactNode;
 }) {
+  const Icon = pageIcons.get(title);
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
+        <h1>
+          {Icon && <Icon size={24} />}
+          {title}
+        </h1>
         {description && <p>{description}</p>}
       </div>
       {actions && <div className="heading-actions">{actions}</div>}

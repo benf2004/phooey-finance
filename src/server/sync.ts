@@ -1,43 +1,25 @@
+import { readPayees } from "./payees";
+import { defaults, merchantName } from "../shared/payees";
 import { z } from "zod";
 import { type AppEnv, encrypt, decrypt, rateLimit } from "./auth";
 import { assert, id, now, AppError } from "./util";
 import { Ledger, ruleMatches } from "./ledger";
 import { dateSchema } from "../shared/models";
 import { parseMoney } from "../shared/money";
-const hosts = new Set(["bridge.simplefin.org", "beta-bridge.simplefin.org"]);
+import {
+  bridgeURL,
+  readLimited,
+  requestAccounts,
+} from "../../packages/bank/simplefin";
 export function validateSimplefinURL(value: string) {
-  const url = new URL(value);
-  assert(
-    url.protocol === "https:" &&
-      hosts.has(url.hostname) &&
-      !url.port &&
-      !url.hash,
-    400,
-    "Use a SimpleFIN Bridge token",
-  );
+  const url = bridgeURL(value);
+  assert(url, 400, "Use a SimpleFIN Bridge token");
   return url;
 }
 async function boundedText(response: Response, max = 8_000_000) {
-  const reader = response.body!.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) {
-      await reader.cancel();
-      throw new AppError(502, "Provider response exceeds the supported size");
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(size);
-  let cursor = 0;
-  for (const c of chunks) {
-    out.set(c, cursor);
-    cursor += c.length;
-  }
-  return new TextDecoder().decode(out);
+  const text = await readLimited(response, max);
+  assert(text !== null, 502, "Provider response exceeds the supported size");
+  return text;
 }
 export async function connectSimplefin(env: AppEnv, token: string) {
   const running = await env.DB.prepare(
@@ -235,20 +217,7 @@ export async function fetchSimplefinAccounts(
 ) {
   await rateLimit(env.DB, "simplefin-requests", 20, 86400);
   const url = validateSimplefinURL(await decrypt(env, connection.secret));
-  const auth =
-    "Basic " +
-    btoa(
-      decodeURIComponent(url.username) + ":" + decodeURIComponent(url.password),
-    );
-  url.username = "";
-  url.password = "";
-  url.pathname = url.pathname.replace(/\/$/, "") + "/accounts";
-  url.search = params.toString();
-  const response = await fetch(url, {
-    headers: { Authorization: auth },
-    redirect: "manual",
-    signal: AbortSignal.timeout(30000),
-  });
+  const response = await requestAccounts(url.href, params);
   if (response.status === 402 || response.status === 403) {
     const message =
       response.status === 402
@@ -494,6 +463,7 @@ export async function syncWindow(
   data.accounts = data.accounts.filter((account) => selected.has(account.id));
   const ledger = new Ledger(env.DB, "sync");
   const rules = await ledger.rules();
+  const payees = (await readPayees(env.DB)).rows;
   const categories = await ledger.categories();
   const records = data.accounts.flatMap((account) =>
     (account.transactions ?? []).map((tx) => ({ account, tx })),
@@ -570,16 +540,39 @@ export async function syncWindow(
       account_id: accountId,
       amount,
       description: tx.description,
-      merchant: "",
+      merchant: merchantName(tx.description),
       posted,
     };
     const rule = rules.find((r) => ruleMatches(r, raw));
     const type =
       categories.find((c) => c.id === rule?.category_id)?.type ??
       (amount >= 0 ? "income" : "expense");
+    const guessed = defaults(
+      payees,
+      { ...raw, type, category_id: rule?.category_id },
+      categories,
+    );
+    // A provisional descriptor can be replaced when the bank posts a charge.
+    // Learn from that new descriptor only on an untouched, unclassified hold.
+    const settling = `transactions.pending=1 AND excluded.pending=0
+      AND transactions.description<>excluded.description AND transactions.user_edited=0
+      AND transactions.reviewed=0 AND transactions.category_id IS NULL
+      AND transactions.type!='transfer' AND transactions.transfer_id IS NULL
+      AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=transactions.id)`;
     statements.push(
       env.DB.prepare(
-        "INSERT INTO transactions(id,account_id,provider_id,posted,amount,description,type,category_id,pending,source,raw_json,rule_id) VALUES(?,?,?,?,?,?,?,?,?,'simplefin',?,?) ON CONFLICT(account_id,provider_id) DO UPDATE SET raw_json=excluded.raw_json,pending=excluded.pending,posted=CASE WHEN transactions.user_edited=0 THEN excluded.posted ELSE transactions.posted END,amount=CASE WHEN transactions.user_edited=0 THEN excluded.amount ELSE transactions.amount END,description=CASE WHEN transactions.user_edited=0 THEN excluded.description ELSE transactions.description END,revision=transactions.revision+1",
+        `INSERT INTO transactions(id,account_id,provider_id,posted,amount,description,type,category_id,pending,source,raw_json,rule_id,tags)
+         VALUES(?,?,?,?,?,?,?,?,?,'simplefin',?,?,?)
+         ON CONFLICT(account_id,provider_id) DO UPDATE SET
+           raw_json=excluded.raw_json,pending=excluded.pending,
+           posted=CASE WHEN transactions.user_edited=0 THEN excluded.posted ELSE transactions.posted END,
+           amount=CASE WHEN transactions.user_edited=0 THEN excluded.amount ELSE transactions.amount END,
+           description=CASE WHEN transactions.user_edited=0 THEN excluded.description ELSE transactions.description END,
+           category_id=CASE WHEN ${settling} THEN excluded.category_id ELSE transactions.category_id END,
+           type=CASE WHEN ${settling} THEN excluded.type ELSE transactions.type END,
+           rule_id=CASE WHEN ${settling} THEN excluded.rule_id ELSE transactions.rule_id END,
+           tags=CASE WHEN ${settling} AND transactions.tags='["Business"]' THEN excluded.tags ELSE transactions.tags END,
+           revision=transactions.revision+1`,
       ).bind(
         id(),
         accountId,
@@ -588,10 +581,11 @@ export async function syncWindow(
         amount,
         tx.description,
         type,
-        rule?.category_id ?? null,
+        rule?.category_id ?? guessed.category_id ?? null,
         +(tx.pending ?? false),
         JSON.stringify(tx),
         rule?.id ?? null,
+        JSON.stringify(guessed.tags ?? ["Business"]),
       ),
     );
   }

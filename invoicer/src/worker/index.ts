@@ -25,6 +25,19 @@ app.onError((error, c) => {
   console.error(JSON.stringify({ event: 'request_failed', type: error.name }));
   return c.json({ error: { code: 'internal', message: 'The request could not be completed' } }, 500);
 });
+// Only the hosted per-workspace service binding can address this origin.
+// Normal API keys, share links and browser sessions never authorize closure.
+app.post('/invoicer/:slot', async c => {
+  const slot = c.env.KEY_NAMESPACE;
+  if (!slot || c.req.url !== 'https://closure-internal.invalid/invoicer/' + slot) return c.notFound();
+  const authorization = c.req.header('Authorization');
+  if (!authorization?.startsWith('Bearer ') || !await keyMatches(authorization.slice(7),requireKey(c.env)))
+    return c.notFound();
+  const tables = ['api_keys','sessions','login_attempts','shares','idempotency','invoices',
+    'assets','presets','customers','settings','counters','businesses'];
+  await c.env.DB.batch(tables.map(table=>c.env.DB.prepare('DELETE FROM '+table)));
+  return c.body(null,204);
+});
 app.use('/mcp', authenticate);
 app.all('/mcp', async c => {
   if (!c.req.header('Authorization')?.startsWith('Bearer ')) throw new AppError(401,'unauthorized','Use an API key for MCP');
@@ -200,6 +213,8 @@ app.get('/api/v1/assets/:id', async c => {
   return new Response(new Uint8Array(asset.bytes).buffer, { headers: { 'Content-Type': asset.mime, 'Cache-Control': 'no-store' } });
 });
 app.all('/s/*', () => { throw new AppError(404, 'not_found', 'This invoice link is unavailable'); });
+// Hono's /api/* wildcard also matches the API & MCP workspace itself.
+app.get('/api', c => c.env.ASSETS.fetch(new Request(new URL('/', c.req.url))));
 app.all('/api/*', () => { throw new AppError(404, 'not_found', 'API endpoint not found'); });
 app.all('/auth/*', () => { throw new AppError(404, 'not_found', 'Authentication endpoint not found'); });
 app.get('*', async c => {

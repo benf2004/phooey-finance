@@ -1,0 +1,134 @@
+.ledger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 21px;
+  height: 21px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  color: var(--icon-color);
+  background-color: color-mix(in srgb, var(--icon-color) 13%, var(--paper));
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  font-style: normal;
+  text-decoration: none;
+}
+i.ledger-icon > svg,
+.budget-grid .ledger-icon > svg {
+  color: inherit;
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.25;
+  margin: 0;
+}
+.ledger-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: white;
+}
+[data-theme="dark"] .ledger-icon {
+  color: color-mix(in srgb, var(--icon-color) 45%, white);
+  background-color: color-mix(in srgb, var(--icon-color) 26%, var(--paper));
+}
+[data-theme="dark"] .plan-category .ledger-icon > svg {
+  filter: none;
+}
+.plan-options summary .ledger-icon {
+  margin-inline-end: 5px;
+}
+.dashboard-rail .line {
+  padding-block: 10px;
+  gap: 8px;
+}
+.dashboard-rail .line strong {
+  min-width: 0;
+}
+.directory .line.payee-entry {
+  display: grid;
+  grid-template-columns: minmax(0, min(40%, 300px)) 150px minmax(0, 1fr);
+  padding-block: 9px;
+}
+.payee-entry button.link + small {
+  padding-inline-start: 29px;
+}
+.directory .line .payee-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .directory .line.payee-entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .payee-entry > span:first-of-type {
+    text-align: right;
+  }
+  .payee-entry .payee-category {
+    grid-column: 1 / -1;
+  }
+}
+
+.schedule-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 8px;
+  overflow-wrap: anywhere;
+}
+.schedule-item .ledger-icon {
+  grid-row: 1 / 3;
+}
+.schedule-item small {
+  grid-column: 2;
+}
+.schedule-table tbody td {
+  padding-block: 8px;
+}
+.schedule-table .schedule-amount {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.schedule-table .schedule-inline-due {
+  display: none;
+}
+.schedule-table .schedule-controls {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.schedule-table .schedule-controls button {
+  justify-content: center;
+  min-width: 32px;
+  white-space: nowrap;
+}
+.schedule-table .schedule-controls button:hover {
+  background: var(--tint);
+}
+@media (max-width: 600px) {
+  .schedule-table .schedule-due {
+    display: none;
+  }
+  .schedule-table .schedule-inline-due {
+    display: block;
+    white-space: nowrap;
+    font-weight: 400;
+  }
+  .schedule-table .schedule-item {
+    column-gap: 6px;
+  }
+  .schedule-item .ledger-icon {
+    grid-row: 1;
+  }
+  .schedule-item small {
+    grid-column: 1 / -1;
+  }
+  .schedule-table .schedule-controls {
+    gap: 2px;
+  }
+}

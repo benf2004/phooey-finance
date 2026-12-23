@@ -3,14 +3,7 @@ import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { CatalogGrid } from "../CatalogGrid";
 import { DeleteAccountButton } from "./DeleteAccount";
 import { useState } from "react";
-import {
-  Plus,
-  Landmark,
-  Wallet,
-  ArrowUpRight,
-  Pencil,
-  Link2,
-} from "lucide-react";
+import { Plus, ArrowUpRight, Pencil, Link2 } from "lucide-react";
 import { useWorkspace } from "../context";
 import { api, post, useSubmit } from "../api";
 import {
@@ -27,8 +20,9 @@ import {
 import { formatMoney } from "../../shared/money";
 import type { Account } from "../../shared/models";
 import { formatEnumLabel } from "../labels";
+import { AccountSymbol } from "../FinancePicker";
 export default function Accounts() {
-  const view=useGridView("accounts");
+  const view = useGridView("accounts");
   const { accounts, navigate, refresh, notify } = useWorkspace();
   const [edit, setEdit] = useState<Account | null | undefined>(undefined),
     [history, setHistory] = useState<Account | null>(null);
@@ -38,7 +32,10 @@ export default function Accounts() {
         title="Accounts"
         actions={
           <>
-            <Button variant="secondary" onClick={requestSignIn ?? (() => navigate("/settings"))}>
+            <Button
+              variant="secondary"
+              onClick={requestSignIn ?? (() => navigate("/settings"))}
+            >
               <Link2 size={16} />
               Connect a bank
             </Button>
@@ -49,13 +46,15 @@ export default function Accounts() {
           </>
         }
       />
-      <ViewSwitch {...view} normal="Cards"/>
-      {view.grid ? <CatalogGrid table="accounts"/> : accounts.length ? (
+      <ViewSwitch {...view} normal="Cards" />
+      {view.grid ? (
+        <CatalogGrid table="accounts" />
+      ) : accounts.length ? (
         <div className="account-grid">
           {accounts.map((a) => (
             <section className="panel account-card" key={a.id}>
               <div className="account-icon">
-                <Landmark size={25} strokeWidth={1.4} className="positive" />
+                <AccountSymbol kind={a.kind} />
                 <span
                   className={`badge ${a.source === "manual" ? "neutral" : ""}`}
                 >
@@ -64,7 +63,8 @@ export default function Accounts() {
               </div>
               <h3>{a.name}</h3>
               <small>
-                {a.institution || "Personal account"} · {formatEnumLabel(a.kind)}
+                {a.institution && a.institution + " · "}
+                {formatEnumLabel(a.kind)} · {a.currency}
               </small>
               <div className="stat-value">
                 {formatMoney(a.balance, a.currency)}
@@ -114,10 +114,6 @@ export default function Accounts() {
           />
         </Panel>
       )}
-      <div className="notice" style={{ marginTop: 24 }}>
-        Manual account balances are snapshots you set yourself. Bank balances
-        reflect the provider’s latest update. Each currency is kept separate.
-      </div>
       {edit !== undefined && (
         <AccountEditor
           account={edit}

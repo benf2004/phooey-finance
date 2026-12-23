@@ -80,6 +80,35 @@ describe("PDF renderer", () => {
           );
         }, 20000);
       }
+  it("marks every public demo page and leaves ordinary invoices unmarked", async () => {
+    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const doc = newDocument();
+    doc.items = Array.from({ length: 95 }, () => ({
+      description: "Design",
+      quantity: "8",
+      rate: "125",
+    }));
+    for (const demo of [true, undefined]) {
+      const task = getDocument({
+        data: await renderPdf(doc, { font, demo }),
+        useSystemFonts: true,
+      });
+      try {
+        const pdf = await task.promise;
+        expect(pdf.numPages).toBeGreaterThan(1);
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const content = await (await pdf.getPage(i)).getTextContent();
+          const marks = content.items.filter(
+            (item) => "str" in item && item.str === "Demo",
+          );
+          expect(marks).toHaveLength(demo ? 1 : 0);
+        }
+      } finally {
+        await task.destroy();
+      }
+    }
+  });
+
   it("rejects unsupported glyphs explicitly", async () => {
     const d = newDocument();
     d.notes = "😀";

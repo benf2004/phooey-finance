@@ -121,10 +121,12 @@ try {
       posted: "2026-11-14",
     },
   });
-  const category = await (await page.request.post(url + "/api/categories", {
-    headers: { Origin: url },
-    data: { name: "Office supplies", type: "expense", color: "#28634a" },
-  })).json();
+  const category = await (
+    await page.request.post(url + "/api/categories", {
+      headers: { Origin: url },
+      data: { name: "Office supplies", type: "expense", color: "#28634a" },
+    })
+  ).json();
   const base = url + `/api/transactions/${tx.id}/attachments`;
   const source = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -163,98 +165,77 @@ try {
   ).toBeVisible();
   const receiptRow = page
     .getByRole("row")
-    .filter({ has: page.getByRole("checkbox", { name: /^Select Synthetic attachment transaction/ }) });
+    .filter({
+      has: page.getByRole("checkbox", {
+        name: /^Select Synthetic attachment transaction/,
+      }),
+    });
   const emptyRow = page
     .getByRole("row")
     .filter({ hasText: "Synthetic transaction without receipts" });
-  for (const name of ["Description", "Merchant", "Category"])
+  for (const name of ["Payee", "Note", "Category", "Review status"])
     await expect(
       page.getByRole("columnheader", { name, exact: true }),
     ).toBeVisible();
-  const merchantPencil = receiptRow.getByRole("button", {
-    name: /^Edit merchant for/,
+  const details = page.locator("dialog.transaction-editor");
+  await receiptRow.getByRole("button", { name: /^Open .* details/ }).click();
+  await details.getByRole("button", { name: "Payee", exact: true }).click();
+  const payeeSearch = details.getByRole("combobox", { name: "Search Payee" });
+  await payeeSearch.fill("Discard this edit");
+  await payeeSearch.press("Escape");
+  await expect(
+    details.getByRole("button", { name: "Payee", exact: true }),
+  ).toBeFocused();
+  await details.getByRole("button", { name: "Payee", exact: true }).click();
+  await payeeSearch.fill("Paper Supply Co.");
+  await payeeSearch.press("Enter");
+  await details.getByRole("button", { name: "Save transaction" }).click();
+  await expect(receiptRow).toContainText("Paper Supply Co.");
+  const categoryButton = receiptRow.getByRole("button", {
+    name: /^Change category for/,
   });
-  await merchantPencil.click();
-  const merchant = receiptRow.getByRole("textbox", { name: "Merchant" });
-  await expect(merchant).toBeFocused();
-  await merchant.fill("Discard this edit");
-  await merchant.press("Escape");
-  await expect(merchantPencil).toBeFocused();
-  await merchantPencil.click();
-  await merchant.fill("Paper Supply Co.");
-  let holdSave;
-  const pendingSave = new Promise((resolve) => {
-    holdSave = resolve;
-  });
-  await page.route(url + "/api/transactions/" + tx.id, holdSave, { times: 1 });
-  await merchant.press("Enter");
-  const savingMerchant = await pendingSave;
-  await emptyRow.getByRole("button", { name: /^Edit merchant for/ }).click();
-  const nextMerchant = emptyRow.getByRole("textbox", { name: "Merchant" });
-  await expect(nextMerchant).toBeFocused();
-  await savingMerchant.continue();
-  await expect(
-    receiptRow.getByText("Paper Supply Co.", { exact: true }),
-  ).toBeVisible();
-  await expect(nextMerchant).toBeFocused();
-  await nextMerchant.press("Escape");
-  await receiptRow.getByRole("button", { name: /^Edit description for/ }).click();
-  const newDescription = "Synthetic attachment transaction · office order";
-  await receiptRow
-    .getByRole("textbox", { name: "Description" })
-    .fill(newDescription);
-  await receiptRow.getByRole("button", { name: "Save description" }).click();
-  await expect(
-    receiptRow.getByRole("button", { name: newDescription, exact: true }),
-  ).toBeVisible();
-  await receiptRow.getByRole("button", { name: /^Edit category for/ }).click();
-  await receiptRow
-    .getByRole("combobox", { name: "Category" })
-    .selectOption(category.id);
-  await receiptRow.getByRole("button", { name: "Save category" }).click();
-  await expect(
-    receiptRow.getByText("Office supplies", { exact: true }),
-  ).toBeVisible();
+  await categoryButton.click();
+  await page.getByRole("option", { name: /Office supplies/ }).click();
+  await expect(receiptRow).toContainText("Office supplies");
   await expect(page.locator("dialog.transaction-editor")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /Set Office supplies as default/ })
+    .click();
+  await expect(page.locator(".correction-notice")).toContainText(
+    "Default saved",
+  );
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(receiptRow).toContainText("Uncategorized");
+  await categoryButton.click();
+  await page.getByRole("option", { name: /Office supplies/ }).click();
+  await expect(receiptRow).toContainText("Office supplies");
   await page.reload();
-  await expect(
-    receiptRow.getByText("Paper Supply Co.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    receiptRow.getByText("Office supplies", { exact: true }),
-  ).toBeVisible();
+  await expect(receiptRow).toContainText("Office supplies");
   await page.screenshot({ path: "/tmp/phooey-inline-ledger.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await merchantPencil.click();
-  await expect(merchant).toHaveValue("Paper Supply Co.");
+  await categoryButton.click();
   await page.screenshot({
     path: "/tmp/phooey-inline-mobile.png",
     animations: "disabled",
   });
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
   ).toBe(true);
-  await merchant.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(categoryButton).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await receiptRow.getByRole("button", { name: /^Edit description for/ }).click();
-  await receiptRow
-    .getByRole("textbox", { name: "Description" })
-    .fill("Synthetic attachment transaction");
-  await receiptRow.getByRole("button", { name: "Save description" }).click();
-  await expect(
-    receiptRow.getByRole("button", {
-      name: "Synthetic attachment transaction",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page.getByLabel("Filter by category").selectOption(category.id);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Filter by category" }).click();
+  await page.getByRole("option", { name: /Office supplies/ }).click();
   await receiptRow.getByRole("checkbox").check();
-  await receiptRow.getByRole("button", { name: /^Edit category for/ }).click();
-  await receiptRow.getByRole("combobox", { name: "Category" }).selectOption("");
-  await receiptRow.getByRole("button", { name: "Save category" }).click();
+  await categoryButton.click();
+  await page.getByRole("option", { name: "Uncategorized" }).click();
   await expect(receiptRow).toHaveCount(0);
   await expect(page.getByText("1 selected", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Filter by category").selectOption("");
+  await page.getByRole("button", { name: "Filter by category" }).click();
+  await page.getByRole("option", { name: "All categories" }).click();
   await expect(receiptRow).toBeVisible();
   const uploadButton = emptyRow.getByRole("button", {
     name: /^Upload receipts for/,
@@ -262,6 +243,7 @@ try {
   await expect(uploadButton).toBeVisible();
   const period = page.getByRole("combobox", { name: "Date range" });
   await page.goto(url + "/transactions?reviewed=1&page=2");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await period.selectOption("last-quarter");
   const exportLink = page.getByRole("link", { name: "Export" });
   const exportParams = async () =>
@@ -305,29 +287,28 @@ try {
   await page.reload();
   await expect(receiptRow).toBeVisible();
   expect(attachmentListRequests).toBe(0);
-  for (let count = 1; count <= 2; count++) {
+  {
     const fileChooser = page.waitForEvent("filechooser");
     await uploadButton.click();
     await (
       await fileChooser
-    ).setFiles({
-      name: `row-receipt-${count}.pdf`,
-      mimeType: "application/pdf",
-      buffer: Buffer.from(twoPagePDF()),
-    });
+    ).setFiles(
+      [1, 2].map((count) => ({
+        name: `row-receipt-${count}.pdf`,
+        mimeType: "application/pdf",
+        buffer: Buffer.from(twoPagePDF()),
+      })),
+    );
     await expect(
       emptyRow.getByRole("button", {
-        name: new RegExp(`^View ${count} attachment`),
+        name: /^View 2 attachments/,
       }),
     ).toBeVisible();
     await expect(page.locator("dialog.transaction-editor")).toHaveCount(0);
     await expect(emptyRow.getByRole("checkbox")).not.toBeChecked();
   }
   expect(attachmentListRequests).toBe(0);
-  await page
-    .getByRole("row")
-    .filter({ hasText: "Synthetic attachment transaction" })
-    .click();
+  await receiptRow.getByRole("button", { name: /^Open .* details/ }).click();
   const editor = page.locator("dialog.transaction-editor");
   await expect(editor.getByLabel(/^Amount/)).toHaveValue("-123.45");
   const chooser = editor.getByLabel("Choose receipt or invoice files");
@@ -486,10 +467,7 @@ try {
   await expect(compression).toHaveValue("smaller");
   await page.screenshot({ path: "/tmp/phooey-attachment-settings.png" });
   await page.goto(url + "/transactions");
-  await page
-    .getByRole("row")
-    .filter({ hasText: "Synthetic attachment transaction" })
-    .click();
+  await receiptRow.getByRole("button", { name: /^Open .* details/ }).click();
   await chooser.setInputFiles({
     name: "smaller-receipt.jpg",
     mimeType: "image/jpeg",
@@ -613,7 +591,7 @@ try {
   ).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: "/tmp/phooey-receipts-column.png" });
-  await receiptRow.locator("td.transaction-date").click();
+  await receiptRow.locator("td.posted").click();
   await expect(editor).toBeVisible();
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
@@ -634,8 +612,8 @@ try {
         smallerBytes: smaller.size,
         pdfBytes: pdf.length,
         checks: [
-          "inline description, merchant and category edits",
-          "focus across pending saves and mobile table scrolling",
+          "payee picker, immediate category edits and undo",
+          "focus restoration and mobile table scrolling",
           "calendar presets, custom dates, and export bounds",
           "direct row uploads and receipt counts",
           "real photo compression",

@@ -1,0 +1,47 @@
+.account-kind-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.account-kind-field .ledger-icon {
+  position: absolute;
+  inset-inline-start: 9px;
+  pointer-events: none;
+}
+dialog .account-kind-field select {
+  padding-inline-start: 37px;
+}
+.account-credit .check {
+  align-self: end;
+  align-items: center;
+  min-height: 36px;
+}
+.schedule-repeat {
+  justify-content: space-between;
+  min-height: 32px;
+}
+.schedule-repeat button {
+  gap: 5px;
+  padding-block: 4px;
+}
+.savings-start small {
+  align-self: end;
+}
+@media (min-width: 352px) and (max-width: 610px) {
+  dialog:has(.account-kind-field, .schedule-repeat) .pair:not(.bill-accounts) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  dialog:has(.account-kind-field, .schedule-repeat) .pair select {
+    text-overflow: ellipsis;
+  }
+  dialog .pair:has(.account-kind-field) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+@media (min-width: 352px) and (max-width: 389px) {
+  dialog:has(.account-kind-field, .schedule-repeat) .pair input[type="date"] {
+    padding-inline: 4px;
+  }
+}

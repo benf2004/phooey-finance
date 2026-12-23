@@ -4,56 +4,38 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
+  CheckCircle2,
+  CircleAlert,
   Plus,
   ChevronDown,
+  List,
   LockKeyhole,
   Table2,
   WrapText,
 } from "lucide-react";
+import { CategorySymbol } from "./CategorySymbol";
+import { AccountSymbol } from "./FinancePicker";
+import { useWorkspace } from "./context";
 import { SheetCalendar } from "./SheetCalendar";
 import { normalizeSheetDate } from "./sheet-calendar";
 import TransactionTags from "./TransactionTags";
 import { createCellAutosave } from "./cell-autosave";
 import "./ledger-grid.css";
 
-export type GridColumn<R> = {
-  key: string;
-  title: string;
-  value: (row: R) => string;
-  display?: (row: R) => ReactNode;
-  options?: { value: string; label: string }[];
-  type?: "tags" | "number" | "date";
-  width?: number;
-  save?: (row: R, draft: string) => Promise<void>;
-  locked?: (row: R) => boolean;
-};
-
-type Cell = { row: string; column: string };
-const sameCell = (a: Cell | null, b: Cell) =>
-  a?.row === b.row && a.column === b.column;
-function columnWidth<R>(col: GridColumn<R>) {
-  return (
-    col.width ??
-    (col.type === "number"
-      ? 130
-      : col.type === "date"
-        ? 124
-        : ["description", "notes", "pattern"].includes(col.key)
-          ? 280
-          : 180)
-  );
-}
-function columnLetter(index: number): string {
-  return index < 26
-    ? String.fromCharCode(65 + index)
-    : columnLetter(Math.floor(index / 26) - 1) + columnLetter(index % 26);
-}
+import {
+  sameCell,
+  columnWidth,
+  columnLetter,
+  gridDestination,
+  type Cell,
+  type GridColumn,
+} from "../../packages/shared/grid";
+export type { GridColumn } from "../../packages/shared/grid";
 
 export function useGridView(page: string) {
   const key = "phooey-grid-" + page;
@@ -76,12 +58,25 @@ export function ViewSwitch({
 }) {
   return (
     <div className="view-switch" role="group" aria-label="Page view">
-      <button type="button" aria-pressed={!grid} onClick={() => change(false)}>
-        {normal}
+      <button
+        type="button"
+        aria-label={normal}
+        title={normal}
+        aria-pressed={!grid}
+        onClick={() => change(false)}
+      >
+        {normal === "List" && <List size={14} />}
+        <span>{normal}</span>
       </button>
-      <button type="button" aria-pressed={grid} onClick={() => change(true)}>
+      <button
+        type="button"
+        aria-label="Spreadsheet"
+        title="Spreadsheet"
+        aria-pressed={grid}
+        onClick={() => change(true)}
+      >
         <Table2 size={14} />
-        Spreadsheet
+        <span>Spreadsheet</span>
       </button>
     </div>
   );
@@ -116,6 +111,35 @@ export function LedgerGrid<R extends { id: string }>({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const { accounts, categories } = useWorkspace();
+  function optionSymbol(key: string, value: string) {
+    if (!value) return null;
+    if (key === "reviewed")
+      return value === "1" ? (
+        <CheckCircle2 size={15} className="positive" />
+      ) : (
+        <CircleAlert size={15} className="negative" />
+      );
+    if (key === "category" || key === "category_id") {
+      const c = categories.find((c) => c.id === value);
+      return c ? <CategorySymbol {...c} /> : null;
+    }
+    if (key === "account") {
+      const account = accounts.find((a) => a.id === value);
+      return account ? <AccountSymbol kind={account.kind} /> : null;
+    }
+    return null;
+  }
+  const [optionQuery, setOptionQuery] = useState("");
+  const searchable = ["account", "category", "category_id"].includes(
+    editor?.column.key ?? "",
+  );
+  const shownOptions =
+    editor?.column.options?.filter(
+      (option) =>
+        !searchable ||
+        option.label.toLowerCase().includes(optionQuery.trim().toLowerCase()),
+    ) ?? [];
   const [optionIndex, setOptionIndex] = useState(0);
   const optionSearch = useRef({ text: "", time: 0 });
   const [wrap, setWrap] = useState(
@@ -157,7 +181,11 @@ export function LedgerGrid<R extends { id: string }>({
   const fullValue =
     activeRow && activeCol
       ? activeCol.type === "tags"
-        ? JSON.parse(activeCol.value(activeRow)).join(", ")
+        ? JSON.parse(
+            editor?.column.type === "tags"
+              ? editor.draft
+              : activeCol.value(activeRow),
+          ).join(", ")
         : (activeCol.options?.find(
             (o) => o.value === activeCol.value(activeRow),
           )?.label ?? activeCol.value(activeRow))
@@ -170,12 +198,11 @@ export function LedgerGrid<R extends { id: string }>({
   }
   function focusCell(cell: Cell) {
     setSelected(cell);
-    requestAnimationFrame(() => {
-      if (current.current) return;
-      const element = cellElement(cell);
-      element?.focus({ preventScroll: true });
-      element?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
+    // Focus the existing cell immediately. A delayed focus after a save can
+    // steal the next keystroke from a different cell the user has selected.
+    const element = cellElement(cell);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   function updateEditor(next: Editor | null) {
     current.current = next;
@@ -186,7 +213,8 @@ export function LedgerGrid<R extends { id: string }>({
       updateEditor({ ...current.current, draft: value });
   }
   function focusInput() {
-    if (current.current?.column.options) popup.current?.focus();
+    if (current.current?.column.options)
+      (popup.current?.querySelector("input") ?? popup.current)?.focus();
     else if (current.current?.column.type === "tags")
       popup.current?.querySelector<HTMLElement>("input")?.focus();
     else input.current?.focus();
@@ -199,6 +227,14 @@ export function LedgerGrid<R extends { id: string }>({
     if (autosave.pending) return autosave.pending;
     const edit = current.current;
     if (!edit) return Promise.resolve(true);
+    // A bulk paste may leave overflow tags in the input for correction.
+    if (
+      edit.column.type === "tags" &&
+      popup.current?.querySelector("input:invalid")
+    ) {
+      requestAnimationFrame(focusInput);
+      return Promise.resolve(false);
+    }
     if (edit.draft === edit.original) {
       close();
       return Promise.resolve(true);
@@ -257,6 +293,7 @@ export function LedgerGrid<R extends { id: string }>({
     column = freshColumn;
     const original = column.value(row);
     setSelected(cell);
+    setOptionQuery("");
     setOptionIndex(
       Math.max(0, column.options?.findIndex((o) => o.value === original) ?? 0),
     );
@@ -271,20 +308,8 @@ export function LedgerGrid<R extends { id: string }>({
       selectAll: replacement === undefined,
     });
   }
-  function destination(cell: Cell, dr: number, dc: number, tab = false): Cell {
-    let ri = rows.findIndex((row) => row.id === cell.row) + dr;
-    let ci = columns.findIndex((col) => col.key === cell.column) + dc;
-    if (tab && ci >= columns.length) {
-      ci = 0;
-      ri++;
-    }
-    if (tab && ci < 0) {
-      ci = columns.length - 1;
-      ri--;
-    }
-    if (ri < 0 || ri >= rows.length || ci < 0 || ci >= columns.length)
-      return cell;
-    return { row: rows[ri].id, column: columns[ci].key };
+  function destination(cell: Cell, dr: number, dc: number, tab = false) {
+    return gridDestination(rows, columns, cell, dr, dc, tab);
   }
   async function finishAt(cell: Cell) {
     if (await commit()) focusCell(cell);
@@ -385,9 +410,13 @@ export function LedgerGrid<R extends { id: string }>({
     if (await commit()) focusCell(cell);
   }
   function dropdownKey(e: KeyboardEvent<HTMLDivElement>) {
-    const options = current.current?.column.options ?? [];
+    const options = shownOptions;
     if (busy || e.nativeEvent.isComposing) return;
     if (!options.length) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        return;
+      }
       editorKey(e);
       return;
     }
@@ -406,10 +435,16 @@ export function LedgerGrid<R extends { id: string }>({
             : (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) %
               options.length,
       );
-    } else if (e.key === "Enter" || e.key === " ") {
+    } else if (e.key === "Enter" || (!searchable && e.key === " ")) {
       e.preventDefault();
       void chooseOption(options[optionIndex].value);
-    } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    } else if (
+      !searchable &&
+      e.key.length === 1 &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey
+    ) {
       const now = Date.now();
       const text =
         (now - optionSearch.current.time < 750
@@ -437,7 +472,10 @@ export function LedgerGrid<R extends { id: string }>({
       const width = Math.min(
         isDate
           ? 232
-          : Math.max(rect.width, editor.column.type === "tags" ? 280 : 200),
+          : Math.max(
+              rect.width,
+              editor.column.type === "tags" || searchable ? 280 : 200,
+            ),
         window.innerWidth - 16,
       );
       const height = Math.min(popup.current?.offsetHeight || 180, 320);
@@ -770,8 +808,9 @@ export function LedgerGrid<R extends { id: string }>({
                               void open(row, col);
                             }}
                           >
+                            {optionSymbol(col.key, col.value(row))}
                             <span>{optionLabel || "—"}</span>
-                            <ChevronDown size={12} />
+                            <ChevronDown size={16} />
                           </button>
                         ) : (
                           value || ""
@@ -867,10 +906,10 @@ export function LedgerGrid<R extends { id: string }>({
               ref={popup}
               className="sheet-dropdown-menu"
               style={position}
-              role="listbox"
-              aria-label={editor.column.title}
-              tabIndex={0}
-              aria-activedescendant={`${hintId}-option-${optionIndex}`}
+              tabIndex={searchable ? -1 : 0}
+              aria-activedescendant={
+                !searchable ? `${hintId}-option-${optionIndex}` : undefined
+              }
               aria-busy={busy}
               onKeyDown={dropdownKey}
               onBlur={(e) => {
@@ -878,22 +917,51 @@ export function LedgerGrid<R extends { id: string }>({
                   void commit();
               }}
             >
-              {editor.column.options.map((option, i) => (
-                <div
-                  key={option.value}
-                  id={`${hintId}-option-${i}`}
-                  role="option"
-                  aria-selected={editor.draft === option.value}
-                  data-option-index={i}
-                  className={`sheet-dropdown-option${optionIndex === i ? " is-highlighted" : ""}`}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onPointerMove={() => setOptionIndex(i)}
-                  onClick={() => void chooseOption(option.value)}
-                >
-                  <span className="sheet-option-chip">{option.label}</span>
-                  {editor.draft === option.value && <Check size={14} />}
-                </div>
-              ))}
+              {searchable && (
+                <input
+                  aria-label={"Search " + editor.column.title}
+                  type="text"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls={hintId + "-list"}
+                  aria-activedescendant={
+                    shownOptions.length
+                      ? `${hintId}-option-${optionIndex}`
+                      : undefined
+                  }
+                  placeholder={"Search " + editor.column.title.toLowerCase()}
+                  value={optionQuery}
+                  onChange={(e) => {
+                    setOptionQuery(e.target.value);
+                    setOptionIndex(0);
+                  }}
+                />
+              )}
+              <div
+                id={hintId + "-list"}
+                role="listbox"
+                aria-label={editor.column.title}
+              >
+                {!shownOptions.length && <p role="status">No matches</p>}
+                {shownOptions.map((option, i) => (
+                  <div
+                    key={option.value}
+                    id={`${hintId}-option-${i}`}
+                    role="option"
+                    aria-selected={editor.draft === option.value}
+                    data-option-index={i}
+                    className={`sheet-dropdown-option${optionIndex === i ? " is-highlighted" : ""}`}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onPointerMove={() => setOptionIndex(i)}
+                    onClick={() => void chooseOption(option.value)}
+                  >
+                    {optionSymbol(editor.column.key, option.value)}
+                    <span className="sheet-option-chip">{option.label}</span>
+                    {editor.draft === option.value && <Check size={14} />}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <div
@@ -912,7 +980,6 @@ export function LedgerGrid<R extends { id: string }>({
               <fieldset disabled={busy}>
                 <TransactionTags
                   value={JSON.parse(editor.draft)}
-                  commitOnBlur
                   onChange={(tags) => draft(JSON.stringify(tags))}
                 />
               </fieldset>

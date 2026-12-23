@@ -2,6 +2,8 @@
 
 Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Self-host Finance + Invoicer with one admin key, or use the [hosted edition](https://getfinance.phooey.foo).
 
+[phooey! budget](budget/README.md) runs on its own or alongside Finance and Invoicer at `/budget/`. Its ledger, bank connection and household members are separate. See the [suite upgrade and recovery guide](docs/budget.md) before enabling the third app.
+
 ## 1. Install
 
 Install Node.js 24.11 or newer (`.nvmrc` is included), then clone the repository:
@@ -11,6 +13,7 @@ git clone https://github.com/benf2004/phooey-finance.git
 cd phooey-finance
 npm ci
 npm --prefix invoicer ci
+npm --prefix budget ci
 ```
 
 ## 2. Try the demo
@@ -19,9 +22,9 @@ npm --prefix invoicer ci
 npm run preview:demo
 ```
 
-Open <http://127.0.0.1:5174/preview> to explore both apps with sample data. No login is required. Edit transactions, try the invoice editor, and download a PDF.
+Open <http://127.0.0.1:5174/preview> to explore Budget, Finance, Invoicer and their public pages with sample data. No login is required. Edit transactions, try the savings envelopes and download a watermarked PDF from the public invoice editor.
 
-The demo uses disposable local databases; it does not read your secrets or connect to Cloudflare. Bank connections, uploads, imports, and background exports are unavailable. Stop it with Ctrl+C; restarting resets the sample data.
+The demo uses disposable local databases and runs independently of Cloudflare and your credentials. It uses local sample icons. See [Payees and logos](docs/payees.md) for optional brand search in a live workspace. Bank connections, uploads, imports, and background exports are unavailable. Stop it with Ctrl+C. Restarting resets the sample data.
 
 For another port, use `PHOOEY_PREVIEW_PORT=5175 npm run preview:demo`.
 
@@ -106,4 +109,4 @@ See [architecture](docs/architecture.md) for the project structure and [Invoicer
 
 ## License
 
-[AGPL-3.0-only](LICENSE). Each build serves its source at `/source.tar.gz`, excluding secrets and data.
+[AGPL-3.0-only](LICENSE). Finance serves its source at `/source.tar.gz`, excluding secrets and data. [phooey! budget](budget/README.md) links to the corresponding release on GitHub. See [standalone and bundled deployment](docs/budget.md) and [statement import and recovery](docs/budget-files.md).

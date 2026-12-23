@@ -36,6 +36,14 @@ function fixture(seed = false) {
 }
 const input = {business:{name:'Studio'},billTo:{name:'Client'},items:[{description:'Design',quantity:'1',rate:'120'}]};
 describe('business isolation and integration keys',()=>{
+  it('serves a direct visit to the API & MCP workspace without masking unknown endpoints', async () => {
+    const {request} = fixture();
+    const page = await request('/api');
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toContain('text/html');
+    expect((await request('/api/not-an-endpoint')).status).toBe(404);
+    expect((await request('/api', 'POST', {})).status).toBe(404);
+  });
   it('migrates existing invoices, shares, retries and numbering without losing data', () => {
     const {db}=fixture(true);
     expect(db.prepare("SELECT business_id,number FROM invoices WHERE id='old'").get()).toEqual({business_id:'default',number:'OLD-0001'});

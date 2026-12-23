@@ -1,26 +1,14 @@
 import { z } from "zod";
-export const moneySchema = z.number().int().safe().min(-1e12).max(1e12);
-export const dateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine(
-    (v) =>
-      !Number.isNaN(Date.parse(v)) &&
-      new Date(v).toISOString().slice(0, 10) === v,
-    "Use a valid date",
-  );
-export const typeSchema = z.enum(["income", "expense", "transfer"]);
-export const tagSchema = z.string().trim().min(1).max(50);
-export const tagsSchema = z
-  .array(tagSchema)
-  .max(20)
-  .transform((tags) =>
-    tags.filter(
-      (tag, i) =>
-        tags.findIndex((t) => t.toLowerCase() === tag.toLowerCase()) === i,
-    ),
-  );
+import {
+  moneySchema,
+  dateSchema,
+  typeSchema,
+  tagSchema,
+  tagsSchema,
+} from "../../packages/shared/models";
+export * from "../../packages/shared/models";
 export const categorySchema = z.object({
+  icon:z.string().regex(/^[a-zA-Z0-9_-]{0,64}$/).optional(),
   name: z.string().trim().min(1).max(80),
   type: typeSchema,
   tax_treatment: z
@@ -71,7 +59,10 @@ export const transactionFieldSchema = z.discriminatedUnion("field", [
   z.object({ field: z.literal("reviewed"), value: z.boolean() }),
   z.object({ field: z.literal("notes"), value: z.string().max(4000) }),
   z.object({ field: z.literal("merchant"), value: merchantSchema }),
-  z.object({ field: z.literal("category_id"), value: z.string().min(1).nullable() }),
+  z.object({
+    field: z.literal("category_id"),
+    value: z.string().min(1).nullable(),
+  }),
 ]);
 export type TransactionFieldEdit = z.infer<typeof transactionFieldSchema>;
 
@@ -133,6 +124,11 @@ export const filterSchema = z.object({
   category: z.string().optional(),
   tag: tagSchema.optional(),
   type: typeSchema.optional(),
+  flow: z.enum(["income", "expense", "net"]).optional(),
+  sort:z.enum(["posted","category","amount","account","payee","notes","tags"]).optional(),
+  direction:z.enum(["asc","desc"]).optional(),
+  tax:z.literal("1").optional(),
+  business: z.literal("1").optional(),
   reviewed: z.enum(["0", "1"]).optional(),
   pending: z.enum(["0", "1"]).optional(),
   source: z.enum(["manual", "simplefin", "csv"]).optional(),
@@ -173,6 +169,7 @@ export type Transaction = Omit<
   rule_name: string | null;
   user_edited: number;
   split_count: number;
+  contribution?: number;
   attachment_count: number;
   transfer_id: string | null;
 };

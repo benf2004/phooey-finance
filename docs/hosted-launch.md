@@ -6,7 +6,7 @@ For the existing Phooey Cloudflare account, start with the [three-step productio
 
 Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
 
-Record the commit SHA in each deployment message. Check that `origin/main` still points to that SHA, that each Worker serves the intended version, and that the published `/source.tar.gz` matches the hosted build before announcing a release.
+Record the commit SHA in each deployment message. Check that `origin/main` still points to that SHA, that each Worker serves the intended version, and that Finance’s published `/source.tar.gz` matches its hosted build. For Budget, [configure the promo domain and public GitHub release](budget.md#promo-and-release-source). Test both source links and the demo without a signed-in session before announcing a release.
 
 ## Deployment model
 
@@ -86,4 +86,4 @@ The standalone connector at /business/tiller-connect/ is distributed with the pu
 
 ## Dashboard preview
 
-The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview. Reports is available at /reports, with /foundation kept as an alias. Budget targets persist by year, month, currency and category, and are included in portable backups.
+The hosted dashboard opens on Overview. Visitors can explore sample transactions, accounts, and categories at /dashboard-preview. Choose a total in Overview to inspect the contributing transactions. The public invoice editor runs on the Invoicer marketing origin at /#editor. Both previews use sample data. For optional brand search setup, see [Payees and logos](payees.md).

@@ -1,8 +1,25 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Payee } from "../shared/payees";
+import React, {
+  Suspense,
+  lazy,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
-  BookOpen,
+  FileText,
+  Shapes,
+  Ellipsis,
+  ArrowUpRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Building2,
+  Wallet,
   ArrowLeftRight,
   Landmark,
   Tags,
@@ -15,44 +32,70 @@ import {
   Menu,
   X,
   User,
+  Users,
   ShieldCheck,
   CheckCircle2,
 } from "lucide-react";
 import "./styles.css";
 import "./workspace.css";
+import "../../invoicer/src/suite/shell.css";
+import "./finance.css";
+import { canLeaveTransaction } from "./FinancePanel";
 import { api, post } from "./api";
-import { isPreview, privateLink, signInEvent, signInUrl, workspaceHref, workspaceLocation } from "./preview";
+import {
+  isPreview,
+  privateLink,
+  signInEvent,
+  signInUrl,
+  workspaceHref,
+  workspaceLocation,
+} from "./preview";
 import { Button, Field, Loading, ErrorNotice, Modal } from "./ui";
 import { WorkspaceContext } from "./context";
 import { createAppearanceAutosave } from "./appearance-autosave";
 import { AppearanceSaveStatus } from "./AppearanceSaveStatus";
 import type { Account, Category } from "../shared/models";
-import { defaultTransactionAppearance, type TransactionAppearance } from "../shared/transaction-appearance";
-const Foundation = lazy(()=>import("./pages/Foundation"));
+import {
+  defaultTransactionAppearance,
+  type TransactionAppearance,
+} from "../shared/transaction-appearance";
 const Overview = lazy(() => import("./pages/Overview"));
 const Transactions = lazy(() => import("./pages/Transactions"));
+const Payees = lazy(() => import("./Payees"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Categories = lazy(() => import("./pages/Categories"));
 const Taxes = lazy(() => import("./pages/Taxes"));
 const Settings = lazy(() => import("./pages/Settings"));
 const nav = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
-  { path: "/reports", name: "Reports", icon: BookOpen },
   { path: "/transactions", name: "Transactions", icon: ArrowLeftRight },
   { path: "/accounts", name: "Accounts", icon: Landmark },
-  { path: "/categories", name: "Categories & rules", icon: Tags },
+  { path: "/payees", name: "Payees", icon: Users },
+  { path: "/categories", name: "Categories & rules", icon: Shapes },
   { path: "/tags", name: "Tags", icon: Tags },
   { path: "/taxes", name: "Tax planner", icon: Calculator },
 ];
 function Wordmark() {
-  return <div className="brand-lockup"><picture><source media="(prefers-color-scheme: dark)" srcSet="/business/assets/phooey-dark.svg"/><img src="/business/assets/phooey.svg" alt="phooey!"/></picture> finance</div>;
+  return (
+    <div className="brand-lockup">
+      <picture>
+        <source
+          media="(prefers-color-scheme: dark)"
+          srcSet="/business/assets/phooey-dark.svg"
+        />
+        <img src="/business/assets/phooey.svg" alt="phooey!" />
+      </picture>{" "}
+      finance
+    </div>
+  );
 }
 function Login({ onLogin }: { onLogin: () => void }) {
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"key" | "password" | null>(null);
   useEffect(() => {
     api<{ mode: "key" | "password" }>("/login-method")
-      .then(r => setMode(r.mode)).catch(() => setMode("password"));
+      .then((r) => setMode(r.mode))
+      .catch(() => setMode("password"));
   }, []);
   const [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
@@ -61,7 +104,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
       <div className="login-form">
         <div className="login-box">
           <a className="wordmark" href="/">
-            <Wordmark/>
+            <Wordmark />
           </a>
           <h2>Sign in</h2>
           <form
@@ -84,36 +127,55 @@ function Login({ onLogin }: { onLogin: () => void }) {
               }
             }}
           >
-            {mode === "password" && <Field label="Username">
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                autoFocus
-              />
-            </Field>}
-            {mode && <div className="field">
-              <label htmlFor="login-secret">{mode === "key" ? "Admin key" : "Password"}</label>
-              <input
-                id="login-secret"
-                name="password"
-                type={visible ? "text" : "password"}
-                autoComplete="current-password"
-                autoFocus={mode === "key"}
-                required
-              />
-              <button type="button" className="button ghost" onClick={() => setVisible(!visible)}>
-                {visible ? "Hide" : "Show"} {mode === "key" ? "admin key" : "password"}
-              </button>
-            </div>}
+            {mode === "password" && (
+              <Field label="Username">
+                <input
+                  name="username"
+                  autoComplete="username"
+                  required
+                  autoFocus
+                />
+              </Field>
+            )}
+            {mode && (
+              <div className="field">
+                <label htmlFor="login-secret">
+                  {mode === "key" ? "Admin key" : "Password"}
+                </label>
+                <input
+                  id="login-secret"
+                  name="password"
+                  type={visible ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoFocus={mode === "key"}
+                  required
+                />
+                <button
+                  type="button"
+                  className="button ghost"
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? "Hide" : "Show"}{" "}
+                  {mode === "key" ? "admin key" : "password"}
+                </button>
+              </div>
+            )}
             <ErrorNotice error={error} />
             <Button busy={busy} disabled={!mode} type="submit">
               {busy ? "Signing in…" : "Sign in"}
             </Button>
-            {mode && <details>
-              <summary>{mode === "key" ? "Lost your admin key?" : "Forgot password?"}</summary>
-              <p>Ask the deployment owner to reset the {mode === "key" ? "admin key" : "administrator password"} in the server configuration.</p>
-            </details>}
+            {mode && (
+              <details>
+                <summary>
+                  {mode === "key" ? "Lost your admin key?" : "Forgot password?"}
+                </summary>
+                <p>
+                  Ask the deployment owner to reset the{" "}
+                  {mode === "key" ? "admin key" : "administrator password"} in
+                  the server configuration.
+                </p>
+              </details>
+            )}
           </form>
         </div>
       </div>
@@ -183,16 +245,29 @@ function OAuthConsent() {
 }
 function PreviewDialog({ info, close }: { info: boolean; close: () => void }) {
   return (
-    <Modal title={info ? "Dashboard preview" : "Sign in required"} onClose={close}>
+    <Modal
+      title={info ? "Dashboard preview" : "Sign in required"}
+      onClose={close}
+    >
       <div className="form-stack">
         <p>
-          {info ? "Explore the dashboard with fictional data." : "Sign in to use this feature in your own workspace."}
-          {" "}Changes to the sample data stay in this tab and reset when you reload.
+          {info
+            ? "Explore the dashboard with fictional data."
+            : "Sign in to use this feature in your own workspace."}{" "}
+          Changes to the sample data stay in this tab and reset when you reload.
         </p>
         <div className="actions">
-          <a className="button primary" href={signInUrl}>Sign in</a>
-          <a className="button secondary" href="/cloud/signup">Start free trial</a>
-          {info && <a className="button ghost" href={workspaceHref("/")}>Reset preview</a>}
+          <a className="button primary" href={signInUrl}>
+            Sign in
+          </a>
+          <a className="button secondary" href="/cloud/signup">
+            Start free trial
+          </a>
+          {info && (
+            <a className="button ghost" href={workspaceHref("/")}>
+              Reset preview
+            </a>
+          )}
         </div>
       </div>
     </Modal>
@@ -200,7 +275,9 @@ function PreviewDialog({ info, close }: { info: boolean; close: () => void }) {
 }
 
 function App() {
-  const [previewDialog, setPreviewDialog] = useState<"info" | "signin" | null>(null);
+  const [previewDialog, setPreviewDialog] = useState<"info" | "signin" | null>(
+    null,
+  );
   useEffect(() => {
     if (!isPreview) return;
     const open = () => setPreviewDialog("signin");
@@ -209,21 +286,26 @@ function App() {
   }, []);
   const sidebarRef = useRef<HTMLElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
-  const [compactNavigation, setCompactNavigation] = useState(() => matchMedia("(max-width: 850px)").matches);
+  const [compactNavigation, setCompactNavigation] = useState(
+    () => matchMedia("(max-width: 850px)").matches,
+  );
   const [session, setSession] = useState<{
       hosted?: boolean;
       keyAuth?: boolean;
       invoicerUrl?: string;
+      budgetUrl?: string;
       mcpUrl?: string;
       username: string;
       displayName: string;
       transactionAppearance: TransactionAppearance;
       demo: boolean;
+      brandSearch?: boolean;
       sourceUrl: string;
     } | null>(null),
     [ready, setReady] = useState(false),
     [version, setVersion] = useState(0),
     [accounts, setAccounts] = useState<Account[]>([]),
+    [payees, setPayees] = useState<Payee[]>([]),
     [categories, setCategories] = useState<Category[]>([]),
     [path, setPath] = useState(workspaceLocation),
     [toast, setToast] = useState(""),
@@ -237,8 +319,11 @@ function App() {
     }),
     [theme, setTheme] = useState<"light" | "dark">(() => {
       const saved = localStorage.getItem("phooey-theme");
-      return saved === "light" || saved === "dark" ? saved
-        : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      return saved === "light" || saved === "dark"
+        ? saved
+        : matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
     });
   const refresh = () => setVersion((v) => v + 1);
   useEffect(() => {
@@ -260,9 +345,13 @@ function App() {
       if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") setMobile(false);
       if (event.key !== "Tab") return;
-      const controls = Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
-        .filter((element) => element.getClientRects().length > 0);
-      const first = controls[0], last = controls.at(-1);
+      const controls = Array.from(
+        sidebar?.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled])",
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0);
+      const first = controls[0],
+        last = controls.at(-1);
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last?.focus();
@@ -278,17 +367,36 @@ function App() {
       mobileToggleRef.current?.focus();
     };
   }, [mobile, compactNavigation]);
-  const appearanceAutosave = useMemo(() => createAppearanceAutosave(
-    (appearance) => post("/settings/transaction-appearance", appearance),
-    (appearance) => setSession((current) => current ? { ...current, transactionAppearance: appearance } : current),
-  ), [session?.username]);
-  const appearanceSaveState = useSyncExternalStore(appearanceAutosave.subscribe, appearanceAutosave.getSnapshot);
+  const appearanceAutosave = useMemo(
+    () =>
+      createAppearanceAutosave(
+        (appearance) => post("/settings/transaction-appearance", appearance),
+        (appearance) =>
+          setSession((current) =>
+            current
+              ? { ...current, transactionAppearance: appearance }
+              : current,
+          ),
+      ),
+    [session?.username],
+  );
+  const appearanceSaveState = useSyncExternalStore(
+    appearanceAutosave.subscribe,
+    appearanceAutosave.getSnapshot,
+  );
   useEffect(() => {
     appearanceAutosave.activate();
     return () => appearanceAutosave.dispose();
   }, [appearanceAutosave]);
-  const navigate = (next: string) => {
-    history.pushState({}, "", workspaceHref(next));
+  const lastPage = useRef(location.href);
+  useLayoutEffect(() => {
+    lastPage.current = location.href;
+  }, [path]);
+  const navigate = (next: string, options?: { replace?: boolean }) => {
+    if (!canLeaveTransaction()) return;
+    if (options?.replace)
+      history.replaceState(history.state, "", workspaceHref(next));
+    else history.pushState({}, "", workspaceHref(next));
     setPath(workspaceLocation());
     setMobile(false);
     window.scrollTo({ top: 0 });
@@ -304,7 +412,14 @@ function App() {
       if (event.persisted && !isPreview) location.reload();
     };
     addEventListener("pageshow", restore);
-    const fn = () => setPath(workspaceLocation());
+    const fn = () => {
+      const destination = workspaceLocation();
+      if (!canLeaveTransaction()) {
+        history.pushState({}, "", lastPage.current);
+        return;
+      }
+      setPath(destination);
+    };
     addEventListener("popstate", fn);
     return () => {
       removeEventListener("pageshow", restore);
@@ -317,19 +432,37 @@ function App() {
   }, [theme]);
   useEffect(() => {
     try {
-      localStorage.setItem("phooey-sidebar-collapsed", String(sidebarCollapsed));
+      localStorage.setItem(
+        "phooey-sidebar-collapsed",
+        String(sidebarCollapsed),
+      );
     } catch {
       // Keep the toggle usable when browser storage is unavailable.
     }
   }, [sidebarCollapsed]);
   useEffect(() => {
-    if (session)
-      Promise.all([api<Account[]>("/accounts"), api<Category[]>("/categories")])
-        .then(([a, c]) => {
+    if (!session) return;
+    let alive = true;
+    Promise.all([api<Account[]>("/accounts"), api<Category[]>("/categories")])
+      .then(([a, c]) => {
+        if (alive) {
           setAccounts(a);
           setCategories(c);
-        })
-        .catch((e) => setToast(e.message));
+        }
+      })
+      .catch((e) => {
+        if (alive) setToast(e.message);
+      });
+    api<Payee[]>("/payees")
+      .then((p) => {
+        if (alive && Array.isArray(p)) setPayees(p);
+      })
+      .catch((e) => {
+        if (alive) setToast(e.message);
+      });
+    return () => {
+      alive = false;
+    };
   }, [session, version]);
   useEffect(() => {
     if (toast) {
@@ -352,48 +485,61 @@ function App() {
   if (!session) return <Login onLogin={() => void loadSession()} />;
   const accountName = session.displayName || session.username;
   const requestedPath = path.pathname;
-  const active = ["/overview", "/dashboard"].includes(requestedPath) ? "/" : requestedPath === "/foundation" ? "/reports" : requestedPath;
+  const active =
+    nav.some((item) => item.path === requestedPath) ||
+    ["/settings", "/connections", "/oauth/authorize"].includes(requestedPath)
+      ? requestedPath
+      : "/";
   const menu = nav;
-  const appearanceTabActive = (active === "/settings" || active === "/connections") &&
+  const appearanceTabActive =
+    (active === "/settings" || active === "/connections") &&
     path.searchParams.get("tab") === "appearance";
   const title = menu.find((n) => n.path === active)?.name ?? "Settings";
   const Page =
-    active === "/reports" ? Foundation : (active === "/transactions" || active === "/tags")
-      ? Transactions
-      : active === "/accounts"
-        ? Accounts
-        : active === "/categories"
-          ? Categories
-          : active === "/taxes"
-            ? Taxes
-            : active === "/settings" || active === "/connections"
-              ? Settings
-              : Overview;
-  const workspaceTools = (<div className="topbar-actions">
-              {isPreview ? (
-                <button className="badge amber preview-info" onClick={() => setPreviewDialog("info")} title="About the demo and reset options">
-                  Demo data
-                </button>
-              ) : session.demo && <span className="badge amber">Demo data</span>}
-              <button
-                className="search-trigger"
-                aria-label="Search transactions"
-                onClick={() => navigate("/transactions?focus=search")}
-              >
-                <Search size={16} />
-                <span>Search transactions</span>
-                <kbd>⌘ K</kbd>
-              </button>
-              <button
-                className="icon-button"
-                aria-label={
-                  theme === "light" ? "Use dark theme" : "Use light theme"
-                }
-                onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-              >
-                {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-              </button>
-            </div>);
+    active === "/payees"
+      ? Payees
+      : active === "/transactions" || active === "/tags"
+        ? Transactions
+        : active === "/accounts"
+          ? Accounts
+          : active === "/categories"
+            ? Categories
+            : active === "/taxes"
+              ? Taxes
+              : active === "/settings" || active === "/connections"
+                ? Settings
+                : Overview;
+  const workspaceTools = (
+    <div className="topbar-actions">
+      {isPreview ? (
+        <button
+          className="badge amber preview-info"
+          onClick={() => setPreviewDialog("info")}
+          title="About the demo and reset options"
+        >
+          Demo data
+        </button>
+      ) : (
+        session.demo && <span className="badge amber">Demo data</span>
+      )}
+      <button
+        className="search-trigger"
+        aria-label="Search transactions"
+        onClick={() => navigate("/transactions?focus=search")}
+      >
+        <Search size={16} />
+        <span>Search transactions</span>
+        <kbd>⌘ K</kbd>
+      </button>
+      <button
+        className="icon-button"
+        aria-label={theme === "light" ? "Use dark theme" : "Use light theme"}
+        onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      >
+        {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+      </button>
+    </div>
+  );
   return (
     <WorkspaceContext
       value={{
@@ -402,17 +548,22 @@ function App() {
         mcpUrl: session.mcpUrl,
         accounts,
         categories,
+        payees,
         version,
         refresh,
         navigate,
         notify: setToast,
         demo: session.demo,
+        brandSearch: session.brandSearch,
         sourceUrl: session.sourceUrl,
         username: session.username,
         displayName: session.displayName ?? "",
         updateProfile: (profile) =>
-          setSession((current) => current ? { ...current, ...profile } : current),
-        transactionAppearance: session.transactionAppearance ?? defaultTransactionAppearance,
+          setSession((current) =>
+            current ? { ...current, ...profile } : current,
+          ),
+        transactionAppearance:
+          session.transactionAppearance ?? defaultTransactionAppearance,
         updateTransactionAppearance: appearanceAutosave.change,
         appearanceSaveState,
         retryTransactionAppearance: appearanceAutosave.retry,
@@ -420,131 +571,239 @@ function App() {
         setTheme,
       }}
     >
-      {<div className={`app ${Page === Overview ? "overview-shell" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-        {mobile && compactNavigation && <button className="mobile-nav-backdrop" aria-label="Close navigation" tabIndex={-1} onClick={() => setMobile(false)} />}
-        <aside ref={sidebarRef} id="app-sidebar" role={compactNavigation && mobile ? "dialog" : undefined} aria-modal={compactNavigation && mobile ? true : undefined} aria-label="Workspace navigation" inert={compactNavigation && !mobile} className={`sidebar ${mobile ? "open" : ""}`}>
-          <div className="sidebar-header">
-            <a
-              className="wordmark"
-              href={workspaceHref("/")}
-              aria-label="phooey! finance home"
-              title="phooey! finance home"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate("/");
-              }}
-            >
-              <Wordmark/>
-            </a>
+      {
+        <div
+          className={`app finance-app ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
+        >
+          {mobile && compactNavigation && (
             <button
-              type="button"
-              className="icon-button sidebar-toggle"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-controls="app-sidebar"
-              aria-expanded={!sidebarCollapsed}
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            >
-              <Menu size={20} aria-hidden="true" />
-            </button>
-            <button type="button" className="icon-button mobile-nav-close" aria-label="Close navigation" onClick={() => setMobile(false)}><X size={20} /></button>
-          </div>
-          <nav aria-label="Main navigation">
-            {menu.map((n) => (
+              className="mobile-nav-backdrop"
+              aria-label="Close navigation"
+              tabIndex={-1}
+              onClick={() => setMobile(false)}
+            />
+          )}
+          <aside
+            ref={sidebarRef}
+            id="app-sidebar"
+            role={compactNavigation && mobile ? "dialog" : undefined}
+            aria-modal={compactNavigation && mobile ? true : undefined}
+            aria-label="Workspace navigation"
+            inert={compactNavigation && !mobile}
+            className={`sidebar ${mobile ? "open" : ""}`}
+          >
+            <div className="sidebar-header">
               <a
-                key={n.path}
-                className={active === n.path ? "active" : ""}
-                href={workspaceHref(n.path)}
-                aria-label={n.name}
-                aria-current={active === n.path ? "page" : undefined}
-                title={n.name}
+                className="wordmark"
+                href={workspaceHref("/")}
+                aria-label="phooey! finance home"
+                title="phooey! finance home"
                 onClick={(e) => {
                   e.preventDefault();
-                  navigate(n.path);
+                  navigate("/");
                 }}
               >
-                <n.icon size={18} strokeWidth={1.6} aria-hidden="true" />
-                <span className="nav-label">{n.name}</span>
-              </a>
-            ))}
-            {session.invoicerUrl && <a {...privateLink(session.invoicerUrl)} title="Invoicer"><BookOpen size={18}/><span className="nav-label">Invoicer</span></a>}
-          </nav>
-          <div className="sidebar-bottom">
-            {Page === Overview && <div className="sidebar-tools">{workspaceTools}</div>}
-            <div className="profile">
-              <a
-                className="account-settings"
-                href={workspaceHref("/settings")}
-                aria-label={`${accountName} account settings`}
-                title={`${accountName} account settings`}
-                aria-current={
-                  active === "/settings" || active === "/connections"
-                    ? "page"
-                    : undefined
-                }
-                onClick={(e) => {
-                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-                    return;
-                  e.preventDefault();
-                  navigate("/settings");
-                }}
-              >
-                <span className="avatar small" aria-hidden="true">
-                  <User size={18} strokeWidth={1.6} />
-                </span>
-                <span className="account-name">
-                  {accountName}
-                  <small>Account settings</small>
-                </span>
+                <Wordmark />
               </a>
               <button
-                className="icon-button"
-                aria-label={isPreview ? "Sign in" : "Sign out"}
-                title={isPreview ? "Sign in" : "Sign out"}
-                onClick={async () => {
-                  if (isPreview) return location.assign(signInUrl);
-                  await post("/logout", {});
-                  setSession(null);
-                  if (session.hosted) location.replace("/");
-                  else location.reload();
-                }}
+                type="button"
+                className="icon-button sidebar-toggle"
+                aria-label={
+                  sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                }
+                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-controls="app-sidebar"
+                aria-expanded={!sidebarCollapsed}
+                onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
               >
-                {isPreview ? <LogIn size={16} /> : <LogOut size={16} />}
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen size={19} />
+                ) : (
+                  <PanelLeftClose size={19} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="icon-button mobile-nav-close"
+                aria-label="Close navigation"
+                onClick={() => setMobile(false)}
+              >
+                <X size={20} />
               </button>
             </div>
-          </div>
-        </aside>
-        <div className="main" inert={compactNavigation && mobile}>
-          <header className="topbar">
-            <button
-              ref={mobileToggleRef}
-              className="icon-button mobile-toggle"
-              aria-label="Toggle navigation"
-              aria-controls="app-sidebar"
-              aria-expanded={mobile}
-              onClick={() => setMobile(!mobile)}
-            >
-              <Menu size={21} />
-            </button>
-            <div className="breadcrumb">
-              <strong>{title}</strong>
+            <nav aria-label="Main navigation">
+              {menu.map((n) => (
+                <a
+                  key={n.path}
+                  className={active === n.path ? "active" : ""}
+                  href={workspaceHref(n.path)}
+                  aria-label={n.name}
+                  aria-current={active === n.path ? "page" : undefined}
+                  title={n.name}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (active === n.path) {
+                      setMobile(false);
+                      return;
+                    }
+                    navigate(n.path);
+                  }}
+                >
+                  <n.icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                  <span className="nav-label">{n.name}</span>
+                </a>
+              ))}
+            </nav>
+            {(session.budgetUrl || session.invoicerUrl) && (
+              <nav className="finance-apps" aria-label="Switch apps">
+                <span className="nav-label">Other apps</span>
+                {session.budgetUrl && (
+                  <a
+                    {...privateLink(session.budgetUrl)}
+                    title="Budget"
+                    aria-label="Budget"
+                  >
+                    <Wallet size={18} />
+                    <span className="nav-label">Budget</span>
+                    <ArrowUpRight size={15} />
+                  </a>
+                )}
+                {session.invoicerUrl && (
+                  <a
+                    {...privateLink(session.invoicerUrl)}
+                    title="Invoicer"
+                    aria-label="Invoicer"
+                  >
+                    <FileText size={18} />
+                    <span className="nav-label">Invoicer</span>
+                    <ArrowUpRight size={15} />
+                  </a>
+                )}
+              </nav>
+            )}
+            <div className="sidebar-bottom">
+              <div className="profile">
+                <a
+                  className="account-settings"
+                  href={workspaceHref("/settings")}
+                  aria-label={`${accountName} account settings`}
+                  title={`${accountName} account settings`}
+                  aria-current={
+                    active === "/settings" || active === "/connections"
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={(e) => {
+                    if (
+                      e.button !== 0 ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey
+                    )
+                      return;
+                    e.preventDefault();
+                    navigate("/settings");
+                  }}
+                >
+                  <span className="avatar small" aria-hidden="true">
+                    <User size={18} strokeWidth={1.6} />
+                  </span>
+                  <span className="account-name">
+                    {accountName}
+                    <small>Account settings</small>
+                  </span>
+                </a>
+                <button
+                  className="icon-button"
+                  aria-label={isPreview ? "Sign in" : "Sign out"}
+                  title={isPreview ? "Sign in" : "Sign out"}
+                  onClick={async () => {
+                    if (!canLeaveTransaction()) return;
+                    if (isPreview) return location.assign(signInUrl);
+                    await post("/logout", {});
+                    window.dispatchEvent(new Event("finance-sign-out"));
+                    setPayees([]);
+                    setSession(null);
+                    if (session.hosted) location.replace("/");
+                    else location.reload();
+                  }}
+                >
+                  {isPreview ? <LogIn size={16} /> : <LogOut size={16} />}
+                </button>
+              </div>
             </div>
-            {workspaceTools}
-          </header>
-          <main className="content" id="main-content" tabIndex={-1}>
-            {!appearanceTabActive && appearanceSaveState.status === "error" && <AppearanceSaveStatus />}
-            <Suspense fallback={<Loading />}>
-              {!isPreview && active === "/oauth/authorize" ? (
-                <OAuthConsent />
-              ) : (
-                <Page key={active} />
-              )}
-            </Suspense>
-          </main>
+          </aside>
+          <div className="main" inert={compactNavigation && mobile}>
+            <header className="topbar">
+              <button
+                ref={mobileToggleRef}
+                className="icon-button mobile-toggle"
+                aria-label="Toggle navigation"
+                aria-controls="app-sidebar"
+                aria-expanded={mobile}
+                onClick={() => setMobile(!mobile)}
+              >
+                <Menu size={21} />
+              </button>
+              <div className="breadcrumb">
+                <Building2 size={17} aria-hidden="true" />
+                <strong title={accountName}>{accountName}</strong>
+                <span> / {title}</span>
+              </div>
+              {workspaceTools}
+            </header>
+            <main className="content" id="main-content" tabIndex={-1}>
+              {!appearanceTabActive &&
+                appearanceSaveState.status === "error" && (
+                  <AppearanceSaveStatus />
+                )}
+              <Suspense fallback={<Loading />}>
+                {!isPreview && active === "/oauth/authorize" ? (
+                  <OAuthConsent />
+                ) : (
+                  <Page key={active} />
+                )}
+              </Suspense>
+            </main>
+            {compactNavigation && (
+              <nav className="finance-tabs" aria-label="Quick navigation">
+                {[menu[0], menu[2], menu[1], menu[3]].map((n) => (
+                  <a
+                    key={n.path}
+                    href={workspaceHref(n.path)}
+                    aria-current={active === n.path ? "page" : undefined}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      e.preventDefault();
+                      if (active !== n.path) navigate(n.path);
+                    }}
+                  >
+                    <n.icon size={21} />
+                    <span>{n.name}</span>
+                  </a>
+                ))}
+                <button
+                  type="button"
+                  aria-label="More destinations"
+                  aria-expanded={mobile}
+                  aria-controls="app-sidebar"
+                  onClick={() => setMobile(true)}
+                >
+                  <Ellipsis size={21} />
+                  <span>More</span>
+                </button>
+              </nav>
+            )}
+          </div>
         </div>
-      </div>
       }
-      {previewDialog && <PreviewDialog info={previewDialog === "info"} close={() => setPreviewDialog(null)} />}
+      {previewDialog && (
+        <PreviewDialog
+          info={previewDialog === "info"}
+          close={() => setPreviewDialog(null)}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={18} />

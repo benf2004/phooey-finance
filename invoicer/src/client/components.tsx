@@ -1,40 +1,14 @@
-import { invoicePath } from "./paths";
-import { useEffect, useRef, isValidElement, type ReactNode } from "react";
-import { X, Upload, Trash2, FileText } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { X, FileText } from "lucide-react";
+import { emptyParty, type Party } from "../shared/model";
+import { api, assetPath } from "./api";
 import {
-  emptyParty,
-  labelDefaults,
-  type Branding,
-  type Party,
-} from "../shared/model";
-import { api, prepareLogo, assetPath } from "./api";
+  BrandingControls,
+  LogoInput,
+  Field,
+  type BrandingProps,
+} from "./branding";
 
-export function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: ReactNode;
-  children: ReactNode;
-  hint?: string;
-}) {
-  const directControl =
-    isValidElement(children) &&
-    typeof children.type === "string" &&
-    ["input", "select", "textarea"].includes(children.type);
-  const content = (
-    <>
-      <span>{label}</span>
-      {children}
-      {hint && <small>{hint}</small>}
-    </>
-  );
-  return directControl && typeof label === "string" ? (
-    <label className="field">{content}</label>
-  ) : (
-    <div className="field">{content}</div>
-  );
-}
 export function PartyFields({
   value,
   onChange,
@@ -147,7 +121,15 @@ export function Modal({
     return () => el?.close();
   }, []);
   return (
-    <dialog ref={dialog} className="modal" onCancel={onClose}>
+    <dialog
+      ref={dialog}
+      className="modal"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
       <div className="modal-header">
         <h2>{title}</h2>
         <button
@@ -183,179 +165,34 @@ export function Empty({
     </div>
   );
 }
-type BrandingProps = {
-  value: Branding;
-  onChange: (v: Branding) => void;
-  onError: (message: string) => void;
-};
-export function LogoField({ value, onChange, onError }: BrandingProps) {
-  async function upload(file?: File) {
-    if (!file) return;
-    try {
-      const blob = await prepareLogo(file);
-      const asset = await api<{ id: string }>("/assets", {
-        method: "POST",
-        body: blob,
-        headers: { "Content-Type": blob.type },
-      });
-      onChange({ ...value, logoAssetId: asset.id, logoData: null });
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }
+
+export function LogoField(props: BrandingProps) {
   return (
-    <div className="logo-upload">
-      {value.logoAssetId || value.logoData ? (
-        <>
-          <img
-            alt="Invoice logo"
-            src={
-              value.logoData ||
-              assetPath(value.logoAssetId!)
-            }
-          />
-          <button
-            className="icon-button danger"
-            aria-label="Remove logo"
-            onClick={() =>
-              onChange({ ...value, logoAssetId: null, logoData: null })
-            }
-          >
-            <Trash2 size={16} />
-          </button>
-        </>
-      ) : (
-        <label className="upload-label">
-          <Upload size={20} />
-          <span>Add your logo</span>
-          <small>PNG or JPEG</small>
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            aria-label="Upload logo"
-            onChange={(e) => {
-              void upload(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      )}
-    </div>
+    <LogoInput
+      {...props}
+      image={
+        props.value.logoData ||
+        (props.value.logoAssetId
+          ? assetPath(props.value.logoAssetId)
+          : undefined)
+      }
+      store={async (blob) => {
+        const asset = await api<{ id: string }>("/assets", {
+          method: "POST",
+          body: blob,
+          headers: { "Content-Type": blob.type },
+        });
+        return { logoAssetId: asset.id, logoData: null };
+      }}
+    />
   );
 }
-export function BrandingFields({
-  value,
-  onChange,
-  onError,
-  includeLogo = true,
-}: BrandingProps & { includeLogo?: boolean }) {
-  const update = <K extends keyof Branding>(key: K, v: Branding[K]) =>
-    onChange({ ...value, [key]: v });
+export function BrandingFields(props: BrandingProps) {
   return (
-    <div className="branding-fields">
-      {includeLogo && (
-        <LogoField value={value} onChange={onChange} onError={onError} />
-      )}
-      <Field label="Template">
-        <div className="template-options">
-          {(["classic", "modern"] as const).map((t) => (
-            <button
-              key={t}
-              className={`template-choice ${value.template === t ? "selected" : ""}`}
-              onClick={() => update("template", t)}
-              aria-pressed={value.template === t}
-            >
-              <div className={`mini-paper ${t}`}>
-                <i />
-                <b />
-                <span />
-                <span />
-                <span />
-              </div>
-              {t === "classic" ? "Classic" : "Modern"}
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Field label="Accent color">
-        <div className="color-input">
-          <input
-            type="color"
-            value={value.accentColor}
-            aria-label="Accent color"
-            onChange={(e) => update("accentColor", e.target.value)}
-          />
-          <input
-            value={value.accentColor}
-            aria-label="Accent color hex"
-            pattern="#[a-fA-F0-9]{6}"
-            onChange={(e) => update("accentColor", e.target.value)}
-          />
-        </div>
-      </Field>
-      <div className="form-grid two">
-        <Field label="Font">
-          <select
-            value={value.font}
-            onChange={(e) => update("font", e.target.value as Branding["font"])}
-          >
-            <option value="sans">Noto Sans</option>
-            <option value="serif">Noto Serif</option>
-            <option value="mono">Noto Mono</option>
-          </select>
-        </Field>
-        <Field label="Paper size">
-          <select
-            value={value.paper}
-            onChange={(e) =>
-              update("paper", e.target.value as Branding["paper"])
-            }
-          >
-            <option value="letter">US Letter</option>
-            <option value="a4">A4</option>
-          </select>
-        </Field>
-      </div>
-      <details className="customize-details">
-        <summary>Optional sections</summary>
-        <div className="checks">
-          {(["showShipping", "showNotes", "showTerms"] as const).map((key) => (
-            <label key={key}>
-              <input
-                type="checkbox"
-                checked={value[key]}
-                onChange={(e) => update(key, e.target.checked)}
-              />
-              {
-                {
-                  showShipping: "Shipping address",
-                  showNotes: "Notes",
-                  showTerms: "Terms",
-                }[key]
-              }
-            </label>
-          ))}
-        </div>
-      </details>
-      <details className="customize-details">
-        <summary>Edit invoice labels</summary>
-        <div className="labels-grid">
-          {(
-            Object.keys(labelDefaults) as Array<keyof typeof labelDefaults>
-          ).map((key) => (
-            <Field label={labelDefaults[key]} key={key}>
-              <input
-                maxLength={64}
-                value={value.labels[key] ?? labelDefaults[key]}
-                onChange={(e) =>
-                  update("labels", { ...value.labels, [key]: e.target.value })
-                }
-              />
-            </Field>
-          ))}
-        </div>
-      </details>
-    </div>
+    <>
+      <LogoField {...props} />
+      <BrandingControls {...props} />
+    </>
   );
 }
-export { emptyParty };
+export { emptyParty, Field };

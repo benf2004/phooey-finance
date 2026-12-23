@@ -42,6 +42,15 @@ describe('Finance account service', () => {
     expect(message.html).not.toContain(password)
   })
 
+  it('closes only the linked identity and accepts retries', async () => {
+    expect((await post(create)).ok).toBe(true)
+    const other = crypto.randomUUID()
+    expect((await post({ ...create, authId: other, email: 'other@example.test' })).ok).toBe(true)
+    for (let i = 0; i < 2; i++) expect((await post({ action: 'close', authId })).ok).toBe(true)
+    expect(db.prepare('SELECT authId FROM "user" WHERE authId=?').get(authId)).toBeUndefined()
+    expect(db.prepare('SELECT authId FROM "user" WHERE authId=?').get(other)).toBeDefined()
+  })
+
   it('only serves the private POST URL', async () => {
     for (const url of ['https://finance.phooey.foo/account', '/identity/v1/account', endpoint + '?test']) {
       expect((await post({ action: 'send', email, purpose: 'password' }, url)).status).toBe(404)

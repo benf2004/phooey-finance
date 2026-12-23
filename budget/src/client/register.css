@@ -1,0 +1,358 @@
+.ledger-main.stack {
+  gap: 10px;
+}
+.ledger-main .toolbar {
+  gap: 8px;
+}
+.register-search {
+  position: relative;
+  flex: 1 1 210px;
+  min-width: 130px;
+}
+.register-search svg {
+  width: 16px;
+  height: 16px;
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.register-search:focus-within svg {
+  color: var(--blue);
+}
+.register-search input[type="search"] {
+  padding-left: 36px;
+}
+.ledger-main .toolbar button {
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.ledger-main .sheet-switch button {
+  min-height: 30px;
+}
+.ledger-main .toolbar [aria-expanded="true"] {
+  color: var(--blue);
+  border-color: currentColor;
+  background: var(--tint);
+}
+.ledger-main .toolbar .secondary svg {
+  color: var(--blue);
+}
+.register-count {
+  font-size: 13px;
+  min-height: 22px;
+}
+.register-count button {
+  padding-block: 3px;
+  font-size: 13px;
+}
+.register-scroll {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: max(45vh, calc(100dvh - 213px));
+  scroll-padding-top: 35px;
+}
+.ledger-main.expanded .register-scroll {
+  max-height: none;
+}
+.transaction-list {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+  min-width: 970px;
+  --row-height: 36px;
+}
+[data-density="compact"] .transaction-list {
+  --row-height: 31px;
+}
+.transaction-list :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 0 9px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transaction-list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--canvas);
+  padding: 0;
+}
+.transaction-list td {
+  height: var(--row-height);
+  cursor: pointer;
+}
+.transaction-list :is(td, th):last-child {
+  border-right: none;
+}
+.transaction-list tr:last-child td {
+  border-bottom: none;
+}
+.transaction-list button:focus-visible {
+  outline-offset: -2px;
+}
+.transaction-list th button {
+  width: 100%;
+  padding: 0 9px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 4px;
+  border-radius: 0;
+}
+.transaction-list th button svg {
+  width: 13px;
+  height: 13px;
+}
+.transaction-list .small-category {
+  display: none;
+}
+.transaction-list th[aria-sort] button {
+  color: var(--blue);
+}
+.transaction-list :is(.amount, .baseAmount) {
+  width: 99px;
+  text-align: right;
+}
+.transaction-list :is(.amount, .baseAmount) button {
+  justify-content: flex-end;
+}
+.transaction-list .baseAmount {
+  width: 118px;
+}
+.transaction-list .date {
+  width: 102px;
+}
+.transaction-list .categoryId {
+  width: 14%;
+}
+.transaction-list .accountId {
+  width: 16%;
+}
+.transaction-list .payee {
+  width: 15%;
+}
+.transaction-list .tags {
+  width: 7%;
+}
+.transaction-list th.tags button {
+  text-transform: uppercase;
+}
+.transaction-list .pick,
+.transaction-list .open-row {
+  width: 34px;
+  text-align: center;
+  padding: 0;
+}
+.transaction-list .pick label {
+  height: calc(var(--row-height) - 1px);
+  place-items: center;
+  cursor: pointer;
+}
+.transaction-list input[type="checkbox"] {
+  margin: 0;
+  vertical-align: middle;
+  width: 15px;
+  height: 15px;
+}
+.transaction-list .open-row button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--row-height) - 1px);
+  width: 100%;
+  border-radius: 0;
+  color: var(--muted);
+}
+.transaction-list .open-row svg {
+  width: 15px;
+  height: 15px;
+}
+.transaction-list .cell-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.transaction-list .cell-content > span:not(.row-status) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transaction-list .transfer-arrow {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--muted);
+}
+.transaction-list button.cell-content {
+  padding: 0;
+  height: calc(var(--row-height) - 1px);
+  font-weight: 450;
+  font-size: inherit;
+  text-align: left;
+  background: transparent;
+}
+.transaction-list .row-status {
+  color: var(--muted);
+  display: flex;
+  flex: none;
+}
+.transaction-list .row-status svg {
+  width: 14px;
+  height: 14px;
+}
+.transaction-list .attention {
+  color: #bb6008;
+}
+.transaction-list td:is(.note, .date, .amount, .baseAmount) {
+  color: var(--muted);
+}
+.transaction-list td:is(.amount, .baseAmount) {
+  font-weight: 650;
+}
+.transaction-list td.negative {
+  color: #c53824;
+}
+.transaction-list td.positive {
+  color: #117644;
+}
+[data-theme="dark"] .transaction-list td.negative {
+  color: #ff999f;
+}
+[data-theme="dark"] .transaction-list td.positive {
+  color: #71d7a9;
+}
+[data-theme="dark"] .transaction-list .attention {
+  color: #ffca82;
+}
+.transaction-list tbody tr:is(:hover, :focus-within, [data-checked]) td {
+  background-color: var(--tint);
+}
+.transaction-list tbody tr:is(:hover, :focus-within) button {
+  color: var(--blue);
+}
+.transaction-list tbody tr[data-checked] td {
+  background-color: color-mix(in srgb, var(--blue) 12%, var(--paper));
+}
+
+@media (max-width: 700px) {
+  .ledger-main .toolbar {
+    gap: 6px;
+  }
+  .register-search {
+    flex-basis: 100%;
+  }
+  .ledger-main .toolbar button {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .ledger-main .toolbar .sheet-switch button {
+    min-height: 34px;
+  }
+  .ledger-main .toolbar button[title="Import"] {
+    margin-left: auto;
+  }
+  .transaction-list {
+    min-width: 0;
+    --row-height: 42px;
+  }
+  .transaction-list :is(.accountId, .baseAmount, .note, .tags) {
+    display: none;
+  }
+  .transaction-list :is(th, td),
+  .transaction-list th button {
+    padding-inline: 5px;
+  }
+  .transaction-list th {
+    padding-inline: 0;
+  }
+  .transaction-list .date {
+    width: 59px;
+  }
+  .transaction-list .open-row,
+  .transaction-list .pick {
+    width: 29px;
+  }
+  .transaction-list .categoryId {
+    width: 33px;
+    text-align: center;
+  }
+  .transaction-list td.categoryId span:not(.muted) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .transaction-list th.categoryId button {
+    font-size: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .transaction-list th.categoryId .small-category {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  .transaction-list .amount {
+    width: 82px;
+  }
+  .transaction-list .payee {
+    width: auto;
+  }
+  .transaction-list .cell-content {
+    gap: 4px;
+  }
+  .register-scroll {
+    max-height: max(50vh, calc(100dvh - 320px));
+  }
+}
+@media (max-width: 400px) {
+  .ledger-main .toolbar button[title="Import"] span {
+    display: none;
+  }
+  .transaction-list .open-row {
+    display: none;
+  }
+}
+
+.ledger-main .toolbar .sheet-switch button {
+  gap: 6px;
+}
+@media (max-width: 1100px) {
+  .ledger-main .toolbar .view-label {
+    display: none;
+  }
+}
+
+.register-scope {
+  font-size: 13px;
+  padding: 4px 12px;
+  background: var(--canvas);
+  border-block: 1px solid var(--line);
+  gap: 8px 16px;
+}
+.register-scope strong {
+  overflow-wrap: anywhere;
+}
+.register-scope span {
+  color: var(--muted);
+}
+.register-scope button.quiet {
+  gap: 6px;
+}
+.register-scope svg {
+  width: 16px;
+  height: 16px;
+}

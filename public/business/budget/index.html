@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Personal and household budgeting · phooey! budget</title>
+    <meta
+      name="description"
+      content="Track transactions, set spending limits, schedule bills and manage savings envelopes. Explore Phooey Budget with a full demo, no signup required."
+    />
+    <meta
+      property="og:title"
+      content="Personal and household budgeting · phooey! budget"
+    />
+    <meta
+      property="og:description"
+      content="Track transactions, set spending limits, schedule bills and manage savings envelopes. Explore Phooey Budget with a full demo, no signup required."
+    />
+    <link rel="icon" href="/business/assets/icon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/business/fonts/dm-sans-latin.woff2"
+    />
+    <link rel="stylesheet" href="/business/assets/promotion.css" />
+    <link rel="stylesheet" href="/business/assets/showcase.css" />
+    <link rel="stylesheet" href="/business/budget/style.css" />
+  </head>
+  <body data-product="budget" class="marketing-home">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="mast">
+      <a class="identity" href="/"
+        ><img
+          src="/business/assets/phooey.svg"
+          alt="phooey!"
+          width="100"
+          height="34"
+        />budget</a
+      >
+      <div class="mast-links">
+        <a href="#features">Features</a
+        ><a href="{{budget}}/#demo/budget">Live demo</a>
+        <a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+        <details class="switcher">
+          <summary>
+            Products
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </summary>
+          <nav class="products" aria-label="Phooey products">
+            <a href="/"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                ></path>
+                <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+              </svg>
+              Budget</a
+            ><a href="{{marketing}}/"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 21v-6"></path>
+                <path d="M12 21V3"></path>
+                <path d="M19 21V9"></path>
+              </svg>
+              Finance</a
+            ><a href="{{invoicer}}/"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M13 16H8"></path>
+                <path d="M14 8H8"></path>
+                <path d="M16 12H8"></path>
+                <path
+                  d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                ></path>
+              </svg>
+              Invoicer</a
+            >
+          </nav>
+        </details>
+      </div>
+      <div class="auth">
+        <a href="{{budget}}/auth/login">Sign in</a>
+        <a class="action primary" href="{{portal}}/cloud/signup"
+          >Try for free</a
+        >
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1">
+      <section class="intro">
+        <div class="side-sheet activity" aria-hidden="true">
+          <strong>Recent activity</strong>
+          <div>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+                <path
+                  d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+                ></path>
+                <path
+                  d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"
+                ></path></svg></span
+            >Market House<b>−$42.50</b>
+          </div>
+          <div>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M10 2v2"></path>
+                <path d="M14 2v2"></path>
+                <path
+                  d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"
+                ></path>
+                <path d="M6 2v2"></path></svg></span
+            >Corner Kitchen<b>−$26.10</b>
+          </div>
+          <div>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"></path>
+                <path d="m9 15-1-1"></path>
+                <path d="m15 15 1-1"></path>
+                <path
+                  d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"
+                ></path>
+                <path d="m8 19-2 3"></path>
+                <path d="m16 19 2 3"></path></svg></span
+            >City Rail<b>−$15.00</b>
+          </div>
+          <div>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M12 5v16"></path>
+                <path
+                  d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"
+                ></path></svg></span
+            >North Books<b>−$24.00</b>
+          </div>
+        </div>
+        <div class="side-sheet limits" aria-hidden="true">
+          <strong>Spending budgets</strong>
+          <div>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"
+                ></path>
+                <path
+                  d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"
+                ></path>
+                <circle cx="18" cy="20" r="2"></circle>
+                <circle cx="8" cy="20" r="2"></circle></svg></span
+            ><span
+              >Groceries<progress value="408.85" max="678"></progress
+            ></span>
+          </div>
+          <div>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"
+                ></path>
+                <circle cx="7" cy="17" r="2"></circle>
+                <path d="M9 17h6"></path>
+                <circle cx="17" cy="17" r="2"></circle></svg></span
+            ><span
+              >Transport<progress value="144.39" max="290"></progress
+            ></span>
+          </div>
+          <div>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
+                ></path></svg></span
+            ><span
+              >Utilities<progress value="215.40" max="280"></progress
+            ></span>
+          </div>
+        </div>
+        <p class="eyebrow">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="icon"
+            aria-hidden="true"
+          >
+            <path
+              d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+            ></path>
+            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+          </svg>
+          Personal &amp; household budgeting
+        </p>
+        <h1>Track your spending. <span>See what’s left.</span></h1>
+        <p class="intro-copy">
+          Set spending limits, schedule bills and put money aside in savings
+          envelopes. Manage your own budget or share it with your household.
+        </p>
+        <div class="launch">
+          <a class="action primary" href="{{portal}}/cloud/signup"
+            >Start free trial
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path></svg></a
+          ><a class="action secondary" href="{{budget}}/#demo/budget"
+            ><svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"
+              ></path>
+              <circle cx="12" cy="12" r="10"></circle>
+            </svg>
+            Open live demo</a
+          >
+        </div>
+        <small>14 days free. No credit card required.</small>
+      </section>
+      <section aria-label="Budget previews" id="features">
+        <fieldset>
+          <legend class="sr-only">Choose a Budget screen to preview</legend>
+          <div class="gallery">
+            <input
+              type="radio"
+              name="preview"
+              id="view-budget"
+              value="budget"
+              checked
+            />
+            <label for="view-budget"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                <rect width="7" height="5" x="3" y="16" rx="1"></rect></svg
+              >Dashboard</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Dashboard in the live demo"
+                href="{{budget}}/#demo/budget"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/household-mobile.png"
+                  />
+                  <img
+                    fetchpriority="high"
+                    width="1440"
+                    height="900"
+                    alt="Dashboard with the monthly balance, upcoming payments and recent activity"
+                    src="/business/assets/household.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Check your remaining budget, upcoming bills and recent
+                  purchases.</span
+                ><a class="explore" href="{{budget}}/#demo/budget"
+                  >Open in live demo<svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input type="radio" name="preview" id="view-plan" value="plan" />
+            <label for="view-plan"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M13 5h8"></path>
+                <path d="M13 12h8"></path>
+                <path d="M13 19h8"></path>
+                <path d="m3 17 2 2 4-4"></path>
+                <path d="m3 7 2 2 4-4"></path></svg
+              >Budgets</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Budgets in the live demo"
+                href="{{budget}}/#demo/plan"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/budget-plan-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Spending budgets with limits, rollover and remaining amounts"
+                    src="/business/assets/budget-plan.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Compare spending, limits and rollover amounts for each
+                  budget.</span
+                ><a class="explore" href="{{budget}}/#demo/plan"
+                  >Open in live demo<svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-transactions"
+              value="transactions"
+            />
+            <label for="view-transactions"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M8 3 4 7l4 4"></path>
+                <path d="M4 7h16"></path>
+                <path d="m16 21 4-4-4-4"></path>
+                <path d="M20 17H4"></path></svg
+              >Transactions</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Transactions in the live demo"
+                href="{{budget}}/#demo/transactions"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/budget-transactions-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Transactions with dates, category icons, amounts and payees"
+                    src="/business/assets/budget-transactions.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Search by payee, change a category or switch to spreadsheet
+                  editing.</span
+                ><a class="explore" href="{{budget}}/#demo/transactions"
+                  >Open in live demo<svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-reports"
+              value="reports"
+            />
+            <label for="view-reports"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"
+                ></path>
+                <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path></svg
+              >Reports</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Reports in the live demo"
+                href="{{budget}}/#demo/reports"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/budget-reports-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Spending report with income, expenses, net cash flow and savings rate"
+                    src="/business/assets/budget-reports.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Follow income into spending and savings, then open the
+                  transactions behind a total.</span
+                ><a class="explore" href="{{budget}}/#demo/reports"
+                  >Open in live demo<svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+            <input
+              type="radio"
+              name="preview"
+              id="view-wealth"
+              value="wealth"
+            />
+            <label for="view-wealth"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M12 16v5"></path>
+                <path d="M16 14.639V21"></path>
+                <path d="M20 10.656V21"></path>
+                <path
+                  d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"
+                ></path>
+                <path d="M4 18.463V21"></path>
+                <path d="M8 14.656V21"></path></svg
+              >Net worth</label
+            >
+            <figure class="preview">
+              <a
+                class="screen"
+                aria-label="Open Net worth in the live demo"
+                href="{{budget}}/#demo/wealth"
+                ><picture>
+                  <source
+                    media="(max-width: 610px)"
+                    width="390"
+                    height="796"
+                    srcset="/business/assets/budget-wealth-mobile.png"
+                  />
+                  <img
+                    loading="lazy"
+                    width="1440"
+                    height="900"
+                    alt="Assets and debt overview showing net worth and changes over time"
+                    src="/business/assets/budget-wealth.png"
+                  /> </picture
+              ></a>
+              <figcaption>
+                <span
+                  >Track account balances, investments, property and debt over
+                  time.</span
+                ><a class="explore" href="{{budget}}/#demo/wealth"
+                  >Open in live demo<svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 7h10v10"></path>
+                    <path d="M7 17 17 7"></path></svg
+                ></a>
+              </figcaption>
+            </figure>
+          </div>
+        </fieldset>
+      </section>
+      <section class="planning" aria-labelledby="planning-title">
+        <div class="planning-copy">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 11h3.75a2 2 0 0 1 1.6.8l.45.6a4 4 0 0 0 6.4 0l.45-.6a2 2 0 0 1 1.6-.8H21"
+              ></path>
+              <path d="M3 7h18"></path>
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            </svg>
+            Budgeting tools
+          </p>
+          <h2 id="planning-title">Plan for bills and savings.</h2>
+          <div class="tool-list" role="radiogroup" aria-label="Budgeting tools">
+            <label
+              ><input type="radio" name="tool" value="limits" checked /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M13 5h8"></path>
+                <path d="M13 12h8"></path>
+                <path d="M13 19h8"></path>
+                <path d="m3 17 2 2 4-4"></path>
+                <path d="m3 7 2 2 4-4"></path></svg
+              ><span
+                ><strong>Spending limits</strong>Set a limit for one category or
+                a group. Choose whether unused money rolls over to the next
+                period.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg
+            ></label>
+            <label
+              ><input type="radio" name="tool" value="savings" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"
+                ></path>
+                <path d="M16 10h.01"></path>
+                <path d="M2 8v1a2 2 0 0 0 2 2h1"></path></svg
+              ><span
+                ><strong>Savings envelopes</strong>Choose a savings target and a
+                schedule. Budget reserves money for upcoming bills before
+                funding your envelopes.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg
+            ></label>
+            <label
+              ><input type="radio" name="tool" value="scheduled" /><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M8 2v3"></path>
+                <path d="M16 2v3"></path>
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <path d="M3 9h18"></path>
+                <path d="M8 13h.01"></path>
+                <path d="M12 13h.01"></path>
+                <path d="M16 13h.01"></path>
+                <path d="M8 17h.01"></path>
+                <path d="M12 17h.01"></path>
+                <path d="M16 17h.01"></path></svg
+              ><span
+                ><strong>Scheduled payments</strong>Track recurring bills and
+                paychecks by due date. Match a posted transaction to its
+                scheduled payment.</span
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6"></path></svg
+            ></label>
+          </div>
+        </div>
+        <div class="samples" aria-live="polite">
+          <div class="sample budget-limits">
+            <div class="sample-head">
+              <span class="symbol green"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"
+                  ></path>
+                  <path
+                    d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"
+                  ></path>
+                  <circle cx="18" cy="20" r="2"></circle>
+                  <circle cx="8" cy="20" r="2"></circle></svg></span
+              >Groceries<small>Monthly</small>
+            </div>
+            <p class="amount">$269.15 <span>left</span></p>
+            <progress
+              max="678"
+              value="408.85"
+              aria-label="Groceries spending"
+            ></progress>
+            <dl>
+              <div>
+                <dt>Spending limit</dt>
+                <dd>$600.00</dd>
+              </div>
+              <div>
+                <dt>Rollover</dt>
+                <dd>+ $78.00</dd>
+              </div>
+              <div>
+                <dt>Spent</dt>
+                <dd>− $408.85</dd>
+              </div>
+            </dl>
+            <a class="explore" href="{{budget}}/#demo/plan"
+              >Explore spending budgets<svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample budget-savings">
+            <div class="sample-head">
+              <span class="symbol blue"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"
+                  ></path></svg></span
+              >Summer trip<small>Envelope</small>
+            </div>
+            <p class="amount">$500 <span>saved</span></p>
+            <progress
+              max="1500"
+              value="500"
+              aria-label="Savings progress"
+            ></progress>
+            <dl>
+              <div>
+                <dt>Savings target</dt>
+                <dd>$1,500</dd>
+              </div>
+              <div>
+                <dt>Still to save</dt>
+                <dd>$1,000</dd>
+              </div>
+              <div>
+                <dt>Monthly contribution</dt>
+                <dd>$175</dd>
+              </div>
+            </dl>
+            <a class="explore" href="{{budget}}/#demo/plan"
+              >Explore savings envelopes<svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+          <div class="sample budget-scheduled">
+            <div class="sample-head">
+              <span class="symbol purple"
+                ><svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M16 14v2.2l1.6 1"></path>
+                  <path d="M16 2v3"></path>
+                  <path
+                    d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"
+                  ></path>
+                  <path d="M3 9h5.859"></path>
+                  <path d="M8 2v3"></path>
+                  <circle cx="16" cy="16" r="6"></circle></svg></span
+              >Upcoming<small>December</small>
+            </div>
+            <dl>
+              <div>
+                <dt>Dec 24 <strong>Internet</strong></dt>
+                <dd>−$65.00</dd>
+              </div>
+              <div>
+                <dt>Dec 27 <strong>Paycheck</strong></dt>
+                <dd>+$1,825.00</dd>
+              </div>
+              <div>
+                <dt>Dec 29 <strong>Car insurance</strong></dt>
+                <dd>−$118.50</dd>
+              </div>
+              <div>
+                <dt>Dec 31 <strong>Music</strong></dt>
+                <dd>−$12.99</dd>
+              </div>
+            </dl>
+            <a class="explore" href="{{budget}}/#demo/scheduled"
+              >Explore scheduled payments<svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path></svg
+            ></a>
+          </div>
+        </div>
+      </section>
+      <section class="automation" aria-labelledby="auto-title">
+        <div class="automation-copy">
+          <p class="eyebrow">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="m10.586 5.414-5.172 5.172"></path>
+              <path d="m18.586 13.414-5.172 5.172"></path>
+              <path d="M6 12h12"></path>
+              <circle cx="12" cy="20" r="2"></circle>
+              <circle cx="12" cy="4" r="2"></circle>
+              <circle cx="20" cy="12" r="2"></circle>
+              <circle cx="4" cy="12" r="2"></circle>
+            </svg>
+            Transactions
+          </p>
+          <h2 id="auto-title">Sort purchases automatically.</h2>
+          <p>
+            Import CSV, Excel, OFX or QFX statements. Budget flags possible
+            duplicates so you can review them before saving.
+          </p>
+          <p>
+            Give each payee a default category and save the names it uses on
+            your statements. Add rules to tag matching purchases automatically.
+          </p>
+          <a class="explore" href="{{budget}}/#demo/organize/rules"
+            >Explore payees and rules<svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M7 7h10v10"></path>
+              <path d="M7 17 17 7"></path></svg
+          ></a>
+        </div>
+        <fieldset class="rule-preview">
+          <legend class="sr-only">
+            Compare bank descriptions with categorized transactions
+          </legend>
+          <div class="compare">
+            <input type="radio" id="original" name="sorting" value="original" />
+            <label for="original"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                ></path>
+                <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                <path d="M8 13h2"></path>
+                <path d="M14 13h2"></path>
+                <path d="M8 17h2"></path>
+                <path d="M14 17h2"></path>
+              </svg>
+              Imported</label
+            >
+            <input
+              type="radio"
+              id="organized"
+              name="sorting"
+              value="organized"
+              checked
+            />
+            <label for="organized"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              Categorized</label
+            >
+          </div>
+          <div class="entries" aria-live="polite">
+            <div class="purchase">
+              <span class="before"
+                ><span class="symbol slate"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M13 16H8"></path>
+                    <path d="M14 8H8"></path>
+                    <path d="M16 12H8"></path>
+                    <path
+                      d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                    ></path></svg></span
+                >Market House Downtown</span
+              >
+              <span class="after"
+                ><span class="symbol green"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+                    <path
+                      d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+                    ></path>
+                    <path
+                      d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"
+                    ></path></svg></span
+                ><span>Market House<small>Groceries</small></span></span
+              >
+              <b>−$42.50</b>
+            </div>
+            <div class="purchase">
+              <span class="before"
+                ><span class="symbol slate"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M13 16H8"></path>
+                    <path d="M14 8H8"></path>
+                    <path d="M16 12H8"></path>
+                    <path
+                      d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                    ></path></svg></span
+                >Juniper Coffee</span
+              >
+              <span class="after"
+                ><span class="symbol orange"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M10 2v2"></path>
+                    <path d="M14 2v2"></path>
+                    <path
+                      d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"
+                    ></path>
+                    <path d="M6 2v2"></path></svg></span
+                ><span>Juniper Café<small>Dining out</small></span></span
+              >
+              <b>−$168.40</b>
+            </div>
+            <div class="purchase">
+              <span class="before"
+                ><span class="symbol slate"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M13 16H8"></path>
+                    <path d="M14 8H8"></path>
+                    <path d="M16 12H8"></path>
+                    <path
+                      d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"
+                    ></path></svg></span
+                >City Rail</span
+              >
+              <span class="after"
+                ><span class="symbol purple"
+                  ><svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="icon"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"></path>
+                    <path d="m9 15-1-1"></path>
+                    <path d="m15 15 1-1"></path>
+                    <path
+                      d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"
+                    ></path>
+                    <path d="m8 19-2 3"></path>
+                    <path d="m16 19 2 3"></path></svg></span
+                ><span>City Rail<small>Transport</small></span></span
+              >
+              <b>−$15.00</b>
+            </div>
+          </div>
+        </fieldset>
+      </section>
+      <section class="more" aria-labelledby="more-title">
+        <p class="eyebrow">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="icon"
+            aria-hidden="true"
+          >
+            <path d="M18 21a8 8 0 0 0-16 0"></path>
+            <circle cx="10" cy="8" r="5"></circle>
+            <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path>
+          </svg>
+          Household finances
+        </p>
+        <h2 id="more-title">Manage a shared budget.</h2>
+        <div class="directory">
+          <article>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M18 21a8 8 0 0 0-16 0"></path>
+                <circle cx="10" cy="8" r="5"></circle>
+                <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path></svg
+            ></span>
+            <h3>Household sharing</h3>
+            <p>
+              Invite people to view the budget or give them permission to edit
+              it.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M16 3h5v5"></path>
+                <path d="M8 3H3v5"></path>
+                <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"></path>
+                <path d="m15 9 6-6"></path></svg
+            ></span>
+            <h3>Splits and refunds</h3>
+            <p>
+              Divide a purchase across categories or link a refund to the
+              original expense.
+            </p>
+          </article>
+          <article>
+            <span class="symbol orange"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"
+                ></path>
+                <path
+                  d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"
+                ></path>
+                <circle
+                  cx="10.5"
+                  cy="6.5"
+                  r=".5"
+                  fill="currentColor"
+                ></circle></svg
+            ></span>
+            <h3>Categories and tags</h3>
+            <p>
+              Group subcategories under a parent and use tags to track spending
+              across groups.
+            </p>
+          </article>
+          <article>
+            <span class="symbol green"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M16 7h6v6"></path>
+                <path d="m22 7-8.5 8.5-5-5L2 17"></path></svg
+            ></span>
+            <h3>Cash flow forecasts</h3>
+            <p>
+              See how scheduled income and bills affect your projected account
+              balances.
+            </p>
+          </article>
+          <article>
+            <span class="symbol purple"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M10 18v-7"></path>
+                <path
+                  d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"
+                ></path>
+                <path d="M14 18v-7"></path>
+                <path d="M18 18v-7"></path>
+                <path d="M3 22h18"></path>
+                <path d="M6 18v-7"></path></svg
+            ></span>
+            <h3>Assets and debt</h3>
+            <p>
+              Record investments, property and loans. View net worth for a past
+              date or project future growth.
+            </p>
+          </article>
+          <article>
+            <span class="symbol blue"
+              ><svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.85"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                ></path>
+                <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+                <path d="M12 18v-6"></path>
+                <path d="m9 15 3 3 3-3"></path></svg
+            ></span>
+            <h3>Exports and backups</h3>
+            <p>
+              Export transactions to CSV or Excel. Household owners can download
+              household data as JSON.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="plan-offer" id="pricing" aria-label="Pricing">
+        <div>
+          <h2>Budget + Finance + Invoicer</h2>
+          <p class="price">$19 a year</p>
+          <p>
+            Household spending stays separate from your business records. Try
+            all three apps without a card. Optional bank sync costs extra.
+          </p>
+        </div>
+        <div class="trial">
+          <a class="button" href="{{portal}}/cloud/signup"
+            >Try it free for 14 days
+            <svg
+              class="icon"
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12h16m-7-7 7 7-7 7" /></svg></a
+          ><a href="{{marketing}}/business/pricing/"
+            >Pricing and billing details</a
+          >
+        </div>
+      </section>
+      <section class="faq" id="faq">
+        <h2>Frequently asked questions</h2>
+        <div class="questions">
+          <details>
+            <summary>Can I look around without signing up?</summary>
+            <p>
+              Yes. <a href="{{budget}}/#demo/budget">Open the live demo</a> to
+              use a sample household without signing up. You can edit
+              transactions and budgets. Reload the demo to reset your changes.
+            </p>
+          </details>
+          <details>
+            <summary>Can I import transactions from another app?</summary>
+            <p>
+              Yes. Budget reads YNAB Register.csv files and Wallet by
+              BudgetBakers exports. For other apps, download the CSV or Excel
+              template from Settings and copy your transactions into it.
+            </p>
+          </details>
+          <details>
+            <summary>Do I need a bank connection?</summary>
+            <p>
+              No. The household owner can connect SimpleFIN or Lunch Flow and
+              choose which accounts to share. Each provider bills separately.
+            </p>
+          </details>
+          <details>
+            <summary>Can I back up the whole household?</summary>
+            <p>
+              The household owner can download a JSON backup from Settings. Keep
+              copies of attachments and access keys separately.
+            </p>
+          </details>
+          <details>
+            <summary>What happens after the free trial?</summary>
+            <p>
+              Add a payment method before the 14 days end to continue at $19 a
+              year plus applicable tax. Without a payment method, the trial ends
+              automatically.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="signature" href="/">phooey! budget</a>
+      <nav aria-label="Footer">
+        <a href="{{marketing}}/business/privacy/">Privacy</a
+        ><a href="{{marketing}}/business/terms/">Terms</a
+        ><a href="{{marketing}}/cloud/contact">Support</a
+        ><a href="{{source}}"
+          >GitHub
+          <svg
+            class="icon"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m5 19 14-14M7 5h12v12" /></svg
+        ></a>
+      </nav>
+    </footer>
+  </body>
+</html>

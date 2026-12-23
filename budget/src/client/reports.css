@@ -1,0 +1,569 @@
+.reports {
+  min-width: 0;
+  margin-top: 22px;
+}
+.reports :is(button, select, input, summary, .rp-scroll):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.reports :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--ink);
+  border-radius: 5px;
+}
+.reports .heading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reports section + section {
+  margin-top: 30px;
+}
+.rp-toolbar,
+.rp-tabs,
+.rp-actions,
+.rp-ledger,
+.rp-filtered,
+.rp-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rp-toolbar,
+.rp-ledger {
+  justify-content: space-between;
+}
+.rp-tabs {
+  font-size: 14px;
+  gap: 2px;
+}
+.rp-tabs button {
+  justify-content: center;
+  color: var(--muted);
+  padding-inline: 13px;
+}
+.rp-tabs button[aria-pressed="true"],
+.rp-actions button[aria-expanded="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 650;
+}
+.rp-actions button {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  padding-inline: 12px;
+}
+.rp-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  background: none;
+}
+.rp-filters {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 14px;
+}
+.rp-filters label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  min-width: 0;
+}
+.rp-filters :is(select, input) {
+  width: 100%;
+  margin-top: 5px;
+  display: block;
+  font-size: 14px;
+}
+.rp-filtered,
+.rp-ledger,
+.rp-note,
+.rp-method {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 14px;
+  line-height: 1.55;
+}
+.rp-ledger {
+  border-top: 1px solid var(--line);
+  margin-top: 25px;
+  padding-block: 12px;
+}
+.rp-note[role="alert"] {
+  color: var(--red);
+}
+.rp-link {
+  padding: 4px 0;
+  color: var(--blue);
+  word-break: break-word;
+  text-align: inherit;
+}
+.rp-total {
+  display: block;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rp-total:hover,
+.rp-link:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rp-metrics {
+  margin-block: 18px 28px;
+}
+.rp-metrics > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rp-metrics:has(> :last-child:nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rp-spending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+  gap: 30px;
+}
+.rp-spending section {
+  min-width: 0;
+}
+.reports .rp-spending section + section {
+  margin: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 30px;
+}
+.rp-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(68px, 1.6fr) minmax(0, 1fr);
+  gap: 5px;
+}
+.rp-flow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rp-nodes {
+  position: relative;
+  min-width: 0;
+}
+.rp-node {
+  position: absolute;
+  transform: translateY(-50%);
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.rp-nodes:last-child .rp-node {
+  align-items: flex-start;
+}
+.rp-node span,
+.rp-node b {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.rp-node span {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rp-node b {
+  font-weight: 650;
+}
+.rp-income,
+.rp-surplus,
+.rp-refund {
+  color: var(--positive, #137559);
+}
+.rp-expense {
+  color: var(--blue);
+}
+.rp-shortfall {
+  color: var(--red, #b42318);
+}
+.rp-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.rp-details summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--blue);
+  font-weight: 550;
+}
+.rp-scroll {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+.rp-details .rp-scroll {
+  max-height: 390px;
+}
+.rp-details .rp-scroll thead {
+  position: sticky;
+  top: 0;
+}
+.reports table :is(td, th) {
+  display: table-cell;
+  white-space: nowrap;
+}
+.reports table th:first-child {
+  min-width: 94px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rp-spending table :is(td, th) {
+  padding-inline: 7px;
+}
+.reports table tbody th {
+  background: none;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 500;
+}
+.reports table :is(th, td):has(button) {
+  padding-block: 3px;
+}
+.reports table button {
+  min-height: 36px;
+  word-break: normal;
+}
+.reports table button:focus-visible {
+  outline-offset: 0;
+}
+.reports table tfoot :is(th, td) {
+  background: none;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 650;
+}
+.rp-chart {
+  height: 268px;
+  min-width: 0;
+  position: relative;
+  margin: 18px 0 20px;
+}
+.rp-legend {
+  font-size: 13px;
+  gap: 16px;
+}
+.rp-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-legend span i {
+  height: 9px;
+  width: 9px;
+  border-radius: 2px;
+}
+.rp-legend button i {
+  display: block;
+  width: 18px;
+  border-top: 2px solid;
+}
+.rp-legend button .rp-line-historical {
+  border-top-style: dotted;
+}
+.rp-legend button .rp-line-budget {
+  border-top-style: dashed;
+}
+.rp-legend button[aria-pressed="false"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.rp-legend button:disabled {
+  opacity: 1;
+  cursor: default;
+  background: none;
+}
+.rp-method {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 18px;
+  max-width: 780px;
+}
+.rp-method dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rp-method dd {
+  margin: 0;
+}
+@media (max-width: 1210px) {
+  .rp-spending {
+    display: block;
+  }
+  .reports .rp-spending section + section {
+    margin-top: 24px;
+    padding: 0;
+    border: 0;
+  }
+  .rp-flow {
+    max-width: 680px;
+    margin: auto;
+  }
+}
+@media (max-width: 850px) {
+  .reports table button,
+  .reports :is(button, select, input, summary) {
+    min-height: 44px;
+  }
+  .rp-toolbar {
+    gap: 10px;
+  }
+  .reports .rp-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 0;
+  }
+  .reports .rp-metrics > div:nth-child(3) {
+    border: 0;
+    padding: 0;
+  }
+  .rp-ledger {
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .rp-chart {
+    height: 220px;
+  }
+}
+@media (max-width: 540px) {
+  .rp-toolbar,
+  .rp-tabs {
+    width: 100%;
+  }
+  .rp-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    font-size: 13px;
+    gap: 0;
+  }
+  .rp-tabs button {
+    padding-inline: 2px;
+  }
+  .rp-legend {
+    gap: 4px;
+  }
+  .rp-legend button {
+    font-size: 12px;
+    padding-inline: 3px;
+    gap: 5px;
+  }
+  .rp-actions {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+  .rp-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rp-filters :is(input, select) {
+    font-size: 16px;
+    padding-inline: 6px;
+  }
+  .rp-node {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .rp-flow {
+    grid-template-columns: minmax(0, 1fr) minmax(68px, 1.15fr) minmax(0, 1fr);
+  }
+  .rp-method {
+    gap: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .rp-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .rp-filters {
+    grid-template-columns: 1fr;
+  }
+}
+.reports .heading select {
+  width: auto;
+}
+.reports table th:first-child {
+  text-align: left;
+}
+.rp-compact {
+  display: none;
+}
+.rp-comparison .rp-link {
+  color: var(--ink);
+}
+.rp-comparison th .rp-link {
+  color: var(--blue);
+}
+.rp-metrics strong {
+  font-size: clamp(23px, 2.1vw, 29px);
+}
+@media (max-width: 850px) {
+  .reports .rp-metrics:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reports .rp-metrics > div:last-child:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .reports .rp-metrics strong {
+    font-size: 23px;
+  }
+  .reports .rp-metrics > div:nth-child(2n) {
+    padding-left: 10%;
+  }
+}
+@media (max-width: 610px) {
+  .reports table :is(td, th) {
+    padding-inline: 4px;
+  }
+  .reports table th:first-child {
+    min-width: 76px;
+  }
+  .reports .rp-plan tr > :is(:nth-child(2), :nth-child(3)),
+  .reports .rp-comparison tr > :last-child {
+    display: none;
+  }
+  .reports .rp-compact {
+    display: block;
+    margin-top: 2px;
+  }
+  .reports .rp-comparison th:first-child {
+    min-width: 78px;
+  }
+  .reports .rp-comparison th:not(:first-child) {
+    white-space: normal;
+  }
+  .reports .rp-comparison {
+    font-size: 13px;
+  }
+  .reports .rp-metrics {
+    padding-block: 18px;
+    margin: 18px 0 22px;
+  }
+  .reports .rp-metrics strong {
+    font-size: clamp(20px, 5.75vw, 23px);
+    line-height: 1.2;
+  }
+  .rp-total {
+    margin-block: -6px;
+  }
+}
+.rp-explain {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 0 12px;
+}
+.chart-choice.tools-tabs {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  gap: 2px;
+}
+.chart-choice button {
+  padding: 8px;
+}
+.rp-tabs button svg {
+  color: var(--blue);
+}
+.rp-tabs button:nth-child(2) svg {
+  color: #138b78;
+}
+.rp-tabs button:nth-child(3) svg {
+  color: #b66813;
+}
+.rp-tabs button:nth-child(4) svg {
+  color: #8a5cca;
+}
+.donut-chart {
+  width: min(100%, 340px);
+  margin: 20px auto;
+  position: relative;
+  container-type: inline-size;
+}
+.donut-chart svg {
+  display: block;
+  width: 100%;
+}
+.donut-chart circle {
+  cursor: pointer;
+  transition:
+    opacity 80ms,
+    stroke-width 90ms;
+}
+.donut-chart circle.highlight {
+  stroke-width: 40px;
+}
+.donut-chart circle.dim {
+  opacity: 0.52;
+}
+.donut-total {
+  position: absolute;
+  inset: 24%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.donut-total span {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.donut-total strong {
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.donut-refunds {
+  text-align: center;
+}
+.rp-spending .spending-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.spending-label small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.rp-spending .active-slice > :is(td, th) {
+  background-color: var(--tint);
+}
+@media (max-width: 850px) {
+  .chart-choice button {
+    min-width: 36px;
+    justify-content: center;
+  }
+}
+@media (max-width: 540px) {
+  .rp-tabs button {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .donut-chart {
+    width: min(75%, 260px);
+    margin: 8px auto;
+  }
+}

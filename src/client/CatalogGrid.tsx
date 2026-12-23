@@ -1,3 +1,4 @@
+import { CategorySymbol } from "./CategorySymbol";
 import type { Account, Category, Rule } from "../shared/models";
 import { amountInput, formatMoney, parseMoney } from "../shared/money";
 import { useWorkspace } from "./context";
@@ -121,7 +122,14 @@ export function CatalogGrid({
   }
   if (table === "categories") {
     const cols: GridColumn<Category>[] = [
-      field("name", "Category"),
+      field("name", "Category", {
+        display: (c) => (
+          <span className="category-inline">
+            <CategorySymbol {...c} />
+            {c.name}
+          </span>
+        ),
+      }),
       field("type", "Type", {
         options: options(["expense", "income", "transfer"]),
       }),
