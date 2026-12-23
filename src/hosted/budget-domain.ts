@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { budgetPage } from "../../budget/src/routes";
 import { checkOrigin, rateLimit } from "../server/auth";
 import {
   assert,
@@ -20,17 +21,23 @@ import {
   type HostedEnv,
 } from "./control";
 
+function singleParam(params: URLSearchParams, key: string) {
+  const values = params.getAll(key);
+  return values.length === 1 ? values[0] : "";
+}
+
 // Only the portal can mint a Budget session. An invitation grants no business
 // permissions, and accepting it never reserves a new workspace or starts a trial.
 export async function budgetHandoff(req: Request, env: HostedEnv) {
-  const nonce =
-    new URL(req.url).searchParams.get("nonce") ||
-    readCookie(req, "budget_nonce");
+  const params = new URL(req.url).searchParams;
+  const nonce = params.get("nonce") || readCookie(req, "budget_nonce");
   assert(/^[A-Za-z0-9_-]{43}$/.test(nonce), 400, "Start sign-in from Budget.");
   const account = await customer(env, req);
   if (!account)
     return redirect(
-      "/cloud/start?next=/cloud/budget",
+      singleParam(params, "signup") === "1"
+        ? "/cloud/signup?next=/cloud/budget"
+        : "/cloud/start?next=/cloud/budget",
       cookie("budget_nonce", nonce, 600),
     );
   const ticket = await challenge(
@@ -155,9 +162,17 @@ export async function budgetDomain(req: Request, env: HostedEnv) {
       400,
       "Open a valid invitation.",
     );
+    // Keep the page on the Budget host. The portal needs only the nonce
+    // and whether to start at the sign-up screen.
+    const next = singleParam(url.searchParams, "next");
+    const signup = singleParam(url.searchParams, "signup") === "1";
+    const entry = budgetPage(next) ? nonce + "." + next : nonce;
     const res = redirect(
-      portal(env) + "/cloud/budget?nonce=" + nonce,
-      cookie("budget_enter", nonce, 600),
+      portal(env) +
+        "/cloud/budget?nonce=" +
+        nonce +
+        (signup ? "&signup=1" : ""),
+      cookie("budget_enter", entry, 600),
     );
     res.headers.append(
       "Set-Cookie",
@@ -191,11 +206,13 @@ export async function budgetDomain(req: Request, env: HostedEnv) {
         cookie("budget_enter", "", 0),
       );
     }
+    const nonce = entry.split(".", 1)[0];
     assert(
-      grant.nonce && grant.nonce === entry,
+      grant.nonce && grant.nonce === nonce,
       403,
       "Start sign-in again from Budget.",
     );
+    const next = entry.slice(nonce.length + 1);
     const invite = readCookie(req, "budget_join");
     const { value } = await budgetSession(env, url.origin, grant);
     const res = redirect(
@@ -205,7 +222,7 @@ export async function budgetDomain(req: Request, env: HostedEnv) {
               req.headers.get("cookie") ?? "",
             )
           ? "/#connections"
-          : "/#budget",
+          : "/#" + (budgetPage(next) ? next : "budget"),
       value,
     );
     for (const key of ["budget_join", "budget_enter"])

@@ -80,13 +80,17 @@ it("serves only public Budget assets on the promo domain without cookies or app 
       "scheduled",
       "organize/rules",
     ].map((route) => budget + "/#demo/" + route),
-    budget + "/auth/login",
+    `href="${budget}/auth/login"`,
     env.INVOICER_MARKETING_ORIGIN + "/",
-    app + "/cloud/signup",
     source,
     "$19 a year",
   ])
     expect(html).toContain(link);
+  const links = Array.from(html.matchAll(/href="([^"]+)"/g), (m) => m[1]);
+  expect(
+    links.filter((href) => href === budget + "/auth/login?signup=1"),
+  ).toHaveLength(3);
+  expect(html).not.toContain(app + "/cloud/signup");
   expect(html).not.toContain("{{");
   expect(html).not.toContain("source.tar.gz");
   expect(html).not.toMatch(/<script|<iframe|<form|\son\w+=/i);

@@ -274,6 +274,144 @@ describe("Budget product boundaries", () => {
     expect(html).toContain('name="displayName"');
     expect(html).not.toContain('name="businessName"');
   });
+  async function startBudgetLogin(
+    request: ReturnType<typeof hosting>["request"],
+    query: string,
+    page = "",
+  ) {
+    const start = await request(origin + "/auth/login" + query);
+    expect(start.status).toBe(303);
+    const route = new URL(start.headers.get("location")!);
+    const nonce = route.searchParams.get("nonce");
+    expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const entry = start.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("__Host-phooey_budget_enter="))!;
+    const browser = entry.split(";")[0];
+    expect(browser).toBe(
+      "__Host-phooey_budget_enter=" + nonce + (page ? "." + page : ""),
+    );
+    expect(entry).toContain("; HttpOnly; Secure;");
+    expect(entry).not.toMatch(/;\s*Domain=/i);
+    return { route, nonce, browser };
+  }
+
+  it.each([
+    ["", "/cloud/start", ""],
+    ["?signup=1", "/cloud/signup", ""],
+    ["?signup=1&signup=1", "/cloud/start", ""],
+    ["?next=transactions", "/cloud/start", "transactions"],
+  ])(
+    "resumes the Budget page after /auth/login%s via %s",
+    async (query, path, page) => {
+      const { request, cookie, call } = hosting();
+      const { route, nonce, browser } = await startBudgetLogin(
+        request,
+        query,
+        page,
+      );
+      expect(route.href).toBe(
+        app +
+          "/cloud/budget?nonce=" +
+          nonce +
+          (path === "/cloud/signup" ? "&signup=1" : ""),
+      );
+      const prompt = await request(route.href);
+      const login = new URL(prompt.headers.get("location")!, app);
+      expect(login.origin).toBe(app);
+      expect(login.pathname).toBe(path);
+      expect([...login.searchParams]).toEqual([["next", "/cloud/budget"]]);
+      const portalNonce = prompt.headers.getSetCookie()[0].split(";")[0];
+      expect(portalNonce).toBe("__Host-phooey_budget_nonce=" + nonce);
+      expect(await (await request(login.href)).text()).toContain(
+        "/cloud/social/google?next=%2Fcloud%2Fbudget",
+      );
+
+      // Simulate a completed sign-in without calling an external provider.
+      const headers = {
+        Cookie: portalNonce + "; " + (await cookie("owner", app)),
+      };
+      const resume = await request(login.href, { headers });
+      expect(resume.headers.get("location")).toBe("/cloud/budget");
+      const handoff = await request(app + "/cloud/budget", { headers });
+      const accepted = await request(handoff.headers.get("location")!, {
+        headers: { Cookie: browser },
+      });
+      expect(accepted.headers.get("location")).toBe("/#" + (page || "budget"));
+      const token = accepted.headers.getSetCookie()[0].split(";")[0];
+      expect((await call(token, "/session")).status).toBe(200);
+    },
+  );
+
+  it("keeps allowlisted page names on Budget and sends only the nonce to a signed-in portal", async () => {
+    const { request, cookie } = hosting();
+    const headers = { Cookie: await cookie("owner", app) };
+    const pages = [
+      "transactions",
+      "organize/rules",
+      "connections",
+      "data",
+      "notifications",
+      "periods",
+    ];
+    const invalid = [
+      "next=https://other.example.test",
+      "next=//other.example.test",
+      "next=%",
+      "next=constructor",
+      "next=demo%2Ftransactions",
+      "next=%23invite%3Dprivate",
+      "next=transactions%3Faccount%3Dprivate",
+      "next=organize%2F..%2Frules",
+      "next=transactions&next=transactions",
+      "next=transactions&next=reports",
+      "next=transactions%0D%0Aprivate",
+    ];
+    const cases = [
+      ...pages.map((page) => ["next=" + encodeURIComponent(page), page]),
+      ...invalid.map((query) => [query, ""]),
+    ];
+    for (const [query, page] of cases) {
+      const { route, nonce, browser } = await startBudgetLogin(
+        request,
+        "?" + query,
+        page,
+      );
+      expect(route.href).toBe(app + "/cloud/budget?nonce=" + nonce);
+      const handoff = await request(route.href, { headers });
+      const accepted = await request(handoff.headers.get("location")!, {
+        headers: { Cookie: browser },
+      });
+      expect(accepted.headers.get("location"), query).toBe(
+        "/#" + (page || "budget"),
+      );
+    }
+  });
+
+  it("checks the nonce and page again at acceptance and retains the consent fallback", async () => {
+    const { request, cookie } = hosting();
+    const headers = { Cookie: await cookie("owner", app) };
+    const { route, browser } = await startBudgetLogin(request, "?signup=1");
+    const accept = async (Cookie: string) => {
+      const handoff = await request(route.href, { headers });
+      return request(handoff.headers.get("location")!, { headers: { Cookie } });
+    };
+    for (const suffix of [
+      "//other.example.test",
+      "transactions.extra",
+      "unknown",
+    ]) {
+      const res = await accept(browser + "." + suffix);
+      expect(res.headers.get("location")).toBe("/#budget");
+    }
+    const other = await startBudgetLogin(request, "?next=reports", "reports");
+    expect((await accept(other.browser)).status).toBe(403);
+    const consent = await accept(
+      browser + ".transactions; budget_consent=" + "a".repeat(64),
+    );
+    expect(consent.headers.get("location")).toBe("/#connections");
+  });
+
   it("rejects a pending handoff if the original portal session was revoked", async () => {
     const { request, cookie, db } = hosting();
     const start = await request(origin + "/auth/login");
@@ -371,7 +509,7 @@ describe("Budget product boundaries", () => {
     const { cookie, request, call } = hosting();
     const portalCookie = await cookie("guest", app);
     expect((await call(portalCookie, "/session")).status).toBe(401);
-    const start = await request(origin + "/auth/login", {
+    const start = await request(origin + "/auth/login?next=transactions", {
       method: "POST",
       headers: { Origin: origin },
       body: new URLSearchParams({ invite: "a".repeat(64) }),
@@ -385,8 +523,10 @@ describe("Budget product boundaries", () => {
       .getSetCookie()
       .map((v) => v.split(";")[0])
       .join("; ");
-    const accepted = await request(target, { headers: { Cookie: browser } });
-    expect(accepted.headers.get("location")).toContain("#invite=");
+    const accepted = await request(target, {
+      headers: { Cookie: browser + "; budget_consent=" + "b".repeat(64) },
+    });
+    expect(accepted.headers.get("location")).toBe("/#invite=" + "a".repeat(64));
     const token = accepted.headers.getSetCookie()[0].split(";")[0];
     expect((await call(token, "/session")).status).toBe(200);
     expect(

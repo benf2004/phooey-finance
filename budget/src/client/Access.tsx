@@ -142,6 +142,7 @@ export function Landing({
 type AccessProps = {
   config: PublicSettings;
   invite: string;
+  next?: string;
   session: Session | null;
   signOut: () => Promise<void>;
   signedIn: (user: Session) => void;
@@ -150,6 +151,7 @@ type AccessProps = {
 export function Access({
   config,
   invite,
+  next,
   session,
   signOut,
   signedIn,
@@ -214,6 +216,7 @@ export function Access({
           action={config.loginUrl}
           method={invite ? "post" : "get"}
         >
+          {!invite && next && <input type="hidden" name="next" value={next} />}
           {invite && (
             <>
               <input type="hidden" name="invite" value={invite} />

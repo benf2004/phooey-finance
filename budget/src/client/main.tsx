@@ -690,6 +690,7 @@ function App() {
         key={invite}
         config={config}
         invite={invite}
+        next={route.next}
         session={session}
         signOut={signOut}
         signedIn={(user) => {
