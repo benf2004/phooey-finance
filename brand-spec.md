@@ -1,16 +1,16 @@
 # phooey! portfolio
 
-This is Ben Finch’s personal homepage. The greeting introduces Ben, the gallery links directly to his eight projects, and About me connects the work to his background, profiles and Ko-fi page.
+This is Ben Finch’s personal homepage. The greeting introduces Ben, the gallery links directly to his nine projects, and About me connects the work to his background, profiles and Ko-fi page.
 
 ## Design
 
-The overhaul replaces the salmon background, pixel lettering and two fixed-width panels. The site still serves static HTML at the root of [www.phooey.foo](https://www.phooey.foo/). Keep the CNAME, title anchor and email address intact. The gallery follows the order Ben supplied. Native radio buttons switch between the illustrated grid and a compact list. Browsers without CSS `:has()` show the grid.
+The overhaul replaces the salmon background, pixel lettering and two fixed-width panels. The site still serves static HTML at the root of [www.phooey.foo](https://www.phooey.foo/). Keep the CNAME, title anchor and email address intact. Finance, Invoicer and Budget appear together at the start of the gallery. Native radio buttons switch between the illustrated grid and a compact list. Browsers without CSS `:has()` show the grid.
 
 | Design choice | Level | Application |
 | --- | --- | --- |
-| Layout variety | 6/10 | A typographic introduction with blue punctuation, eight previews, then a short profile |
+| Layout variety | 6/10 | A typographic introduction with blue punctuation, nine previews, then a short profile |
 | Motion | 6/10 | The introductory wordmark responds to dragging and throwing. Reduced motion keeps direct dragging and skips the wobble and bounce. |
-| Density | 5/10 | A title and a short description per project. On wide screens the final row pairs two landscape previews beneath two rows of three. |
+| Density | 5/10 | A title and a short description per project. The desktop grid has three rows of three. On tablets, Ben’s Notes spans the final row. Phones show one project per row. |
 | Imagery | 8/10 | Original product screens and Ben’s avatar |
 | Brand fidelity | 9/10 | Pair the softened phooey! wordmark with Nunito and keep the original product artwork |
 
@@ -49,7 +49,9 @@ All paths below start at `assets/`. The page needs no build step or remote fonts
 | `phooey-brand/jelly.glb`, `phooey-brand/jelly.webp`, `phooey-brand/jelly-letters.webp` | Seven meshes based on the phooey! logo, a static render while loading or without JavaScript, and individually rendered letters for dragging without WebGL |
 | `phooey-brand/dm-sans-latin.woff2`, `phooey-brand/DM-Sans-OFL.txt` | Finance’s `public/business/fonts` directory, including the SIL Open Font License |
 | `phooey-brand/nunito-black.woff2`, `phooey-brand/Nunito-OFL.txt` | [Nunito Black](https://github.com/googlefonts/nunito) at weight 900, compressed to WOFF2 with its SIL Open Font License |
-| `phooey-brand/finance.webp`, `phooey-brand/invoicer.webp` | Captures of the cash-flow example and invoice from the marketing pages, using their sample data |
+| `phooey-brand/finance.webp` | Year-to-date earnings chart from [Finance](https://getfinance.phooey.foo/) |
+| `phooey-brand/invoice.webp`, `phooey-brand/invoicer.webp` | Sample invoice and payment statuses from [Invoicer](https://getinvoicer.phooey.foo/) |
+| `phooey-brand/budget.webp` | Spending limits by category from [Budget](https://getbudget.phooey.foo/) |
 | `jparty-brand/board.webp`, `jparty-brand/favicon.svg` | [JParty!](https://jparty.phooey.foo/) spectator screen running the app’s bundled sample game and the original web icon |
 | `adsonbread-brand/wordmark.webp`, `adsonbread-brand/favicon.svg`, `adsonbread-brand/banner.webp` | [AdsOnBread](https://adsonbread.com/) public brand artwork and [example banner](https://adsonbread.com/advertisers) |
 | `ai-prompt-genius-brand/icon.png`, `ai-prompt-genius-brand/popup.webp` | [AI Prompt Genius](https://www.aipromptgenius.app/) icon and popup crop from the project’s `screenshots/screenshot2.png`. This published example uses the older folder names. |

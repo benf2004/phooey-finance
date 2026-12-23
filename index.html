@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ben Finch — phooey!</title>
-    <meta name="description" content="Explore Ben Finch’s apps, browser extensions, games, and BYU notes, including phooey! finance, JParty!, AI Prompt Genius, and Squirmy Wormy.">
+    <meta name="description" content="Explore Ben Finch’s projects, including phooey! finance, invoicer, and budget, plus browser extensions, games, and BYU class notes.">
     <link rel="canonical" href="https://www.phooey.foo/">
     <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
     <link rel="preload" href="assets/phooey-brand/nunito-black.woff2" as="font" type="font/woff2" crossorigin>
@@ -48,7 +48,7 @@
       })();
     </script>
     <!-- Refresh each version with the first 8 SHA-256 digits when that file changes. -->
-    <link rel="stylesheet" href="style.css?v=854c779b">
+    <link rel="stylesheet" href="style.css?v=a0032a68">
     <script defer src="jelly.js?v=f94bb38a"></script>
   </head>
   <body id="top">
@@ -126,29 +126,47 @@
           <li>
             <a class="project" href="https://getfinance.phooey.foo/">
               <div class="preview finance">
-                <img src="assets/phooey-brand/finance.webp" alt="" width="784" height="740">
+                <img src="assets/phooey-brand/finance.webp?v=29da7c49" alt="" width="852" height="732">
               </div>
-              <img class="app-icon" src="assets/phooey-brand/icon.svg" alt="" width="44" height="44">
+              <svg class="app-icon finance" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M13 2.5a9.5 9.5 0 0 1 8.5 8.5H13zM9 4a9 9 0 1 0 11 11H9z"/>
+              </svg>
               <h3>phooey! finance</h3>
-              <p>Track income, sort expenses, and see what your business earns.</p>
+              <p>Track business profit, save receipts, and estimate quarterly taxes.</p>
               <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
             </a>
           </li>
           <li>
             <a class="project" href="https://getinvoicer.phooey.foo/">
               <div class="preview invoicer">
-                <img src="assets/phooey-brand/invoicer.webp" alt="" width="784" height="934">
+                <img src="assets/phooey-brand/invoice.webp?v=aa382ffe" alt="" width="852" height="693">
+                <img src="assets/phooey-brand/invoicer.webp?v=afa37419" alt="" width="852" height="795">
               </div>
-              <img class="app-icon" src="assets/phooey-brand/icon.svg" alt="" width="44" height="44">
+              <svg class="app-icon invoicer" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6m-6 4h6"/>
+              </svg>
               <h3>phooey! invoicer</h3>
-              <p>Create branded PDF invoices and keep track of who’s paid.</p>
+              <p>Create branded PDF invoices and see which payments are overdue.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getbudget.phooey.foo/">
+              <div class="preview budget">
+                <img src="assets/phooey-brand/budget.webp?v=4d9085b7" alt="" width="852" height="672">
+              </div>
+              <svg class="app-icon budget" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M18 7V4H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6M21 12h-4a2 2 0 0 0 0 4h4"/>
+              </svg>
+              <h3>phooey! budget</h3>
+              <p>Set spending limits, schedule bills, and share a household budget.</p>
               <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
             </a>
           </li>
           <li>
             <a class="project" href="https://jparty.phooey.foo/">
               <div class="preview jparty">
-                <img src="assets/jparty-brand/board.webp" alt="" width="950" height="567">
+                <img src="assets/jparty-brand/board.webp" alt="" width="950" height="567" loading="lazy">
               </div>
               <img class="app-icon" src="assets/jparty-brand/favicon.svg" alt="" width="44" height="44">
               <h3>JParty!</h3>
@@ -191,7 +209,7 @@
               <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
             </a>
           </li>
-          <li class="wide">
+          <li>
             <a class="project" href="https://wormy.phooey.foo/">
               <div class="preview wormy">
                 <img src="assets/wormy-brand/levels.webp" alt="" width="1040" height="621" loading="lazy">
@@ -202,7 +220,7 @@
               <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
             </a>
           </li>
-          <li class="wide">
+          <li>
             <a class="project" href="https://notes.phooey.foo/">
               <div class="preview notes">
                 <img src="assets/notes-brand/merge-sort.webp" alt="" width="940" height="673" loading="lazy">

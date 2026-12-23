@@ -452,6 +452,16 @@ h2 {
   border-radius: 22%;
 }
 
+svg.app-icon {
+  padding: 9px;
+  background: var(--product-color);
+  fill: none;
+  stroke: white;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 .preview {
   grid-column: 1 / -1;
   position: relative;
@@ -477,21 +487,44 @@ h2 {
 
 /* Mist uses muted backdrops. Midnight keeps the deeper product colors. */
 .finance {
-  --mist-tint: #b4ced0;
-  --midnight-tint: #24655a;
+  --product-color: #753d70;
+  --mist-tint: #cdbed7;
+  --midnight-tint: #623963;
 }
 
 .invoicer {
-  --mist-tint: #cbd1dd;
+  --product-color: #aa422a;
+  --mist-tint: #e4c6b7;
   --midnight-tint: #924f4c;
 }
 
+.budget {
+  --product-color: #2054d3;
+  --mist-tint: #b2cae4;
+  --midnight-tint: #304e8f;
+}
+
+.finance img, .budget img {
+  width: auto;
+  height: 83%;
+  left: 50%;
+  top: 8.5%;
+  transform: translateX(-50%);
+  border-radius: 5%;
+}
+
 .invoicer img {
-  width: 69%;
-  left: 16%;
+  width: 53%;
+  left: 5%;
   top: 12%;
+  rotate: -7deg;
+  border-radius: 5%;
+}
+
+.invoicer img:last-child {
+  left: 42%;
+  top: 15%;
   rotate: 6deg;
-  border-radius: 3px;
 }
 
 .jparty {
@@ -641,32 +674,25 @@ footer {
   border-top: 1px solid var(--line);
 }
 
-/* Three standard previews or two landscape previews per row. */
 @media (min-width: 961px) {
   .projects {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Give the last project the full row in the two-column layout. */
+@media (min-width: 621px) and (max-width: 960px) {
+  .projects > li:last-child {
+    grid-column: 1 / -1;
   }
 
-  .projects > li {
-    grid-column: span 2;
-  }
-
-  .projects > .wide {
-    grid-column: span 3;
-  }
-
-  .wide .preview {
-    aspect-ratio: 2.4;
-  }
-
-  .wormy img {
-    width: 58%;
-    left: 21%;
+  .notes {
+    aspect-ratio: 3.2;
   }
 
   .notes img {
-    width: 70%;
-    left: 15%;
+    width: 50%;
+    left: 25%;
   }
 }
 
