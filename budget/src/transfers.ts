@@ -9,7 +9,7 @@ type Pair = {
   canUnlink: boolean;
 };
 
-function eligibleRows(data: Data) {
+function eligibleRows(data: Data, manual = false) {
   const accounts = new Map(
     data.accounts.filter((a) => !a.archived).map((a) => [a.id, a.currency]),
   );
@@ -19,12 +19,15 @@ function eligibleRows(data: Data) {
   for (const asset of data.assets ?? [])
     for (const event of asset.activity ?? [])
       if (event.transactionId) reserved.add(event.transactionId);
-  // A stand-alone transfer may be an opening balance adjustment. Never turn
-  // it, either leg of a funded payment or an asset repayment into a purchase.
+  // Only an explicit selection may join entries already marked Transfer.
+  // Reconciliation writes a single synthetic entry, which must stay separate.
+  const adjustment = (t: Transaction) =>
+    (!t.source || t.source === "manual") &&
+    (t.payee === "Balance adjustment" || t.rawPayee === "Balance adjustment");
   const rows = data.transactions.filter(
     (t) =>
       accounts.has(t.accountId) &&
-      t.type !== "transfer" &&
+      (t.type !== "transfer" || (manual && !adjustment(t))) &&
       !t.transferId &&
       !t.paymentId &&
       !t.pending &&
@@ -100,8 +103,12 @@ function transferIndex(data: Data) {
   return { rows, options, automatic };
 }
 
+export function canLinkTransfer(data: Data, id: string) {
+  return eligibleRows(data, true).rows.some((t) => t.id === id);
+}
+
 export function transferCandidates(data: Data, id = "") {
-  const { rows, accounts } = eligibleRows(data);
+  const { rows, accounts } = eligibleRows(data, true);
   if (!id) return rows.sort(newest).map((t) => t.id);
   const row = rows.find((t) => t.id === id);
   if (!row) return [];
@@ -123,8 +130,7 @@ export function transferCandidates(data: Data, id = "") {
 function pairEntries(a: Transaction, b: Transaction, automatic: boolean) {
   const transferId = crypto.randomUUID();
   return [a, b].map((row): Transaction => {
-    if (row.type === "transfer")
-      throw Error("This transaction is already linked.");
+    if (row.transferId) throw Error("This transaction is already linked.");
     const { categoryId, type, ...rest } = row;
     return {
       ...rest,
@@ -210,7 +216,7 @@ export function autoMatchTransfers(
 
 // Prior Budget versions remembered manually linked pairs as spreadsheet
 // edits. Recover their origins only from the exact surviving link.
-function origin(data: Data, t: Transaction) {
+export function originalTransferEntry(data: Data, t: Transaction) {
   if (t.transferOrigin) return t.transferOrigin;
   const history = data.edits?.find(
     (e) =>
@@ -219,7 +225,7 @@ function origin(data: Data, t: Transaction) {
       e.after.some((v) => v.id === t.id && v.transferId === t.transferId),
   );
   const prior = history?.before.find((v) => v.id === t.id);
-  if (!prior || prior.type === "transfer") return;
+  if (!prior || prior.transferId) return;
   return {
     type: prior.type,
     categoryId: prior.categoryId,
@@ -236,7 +242,7 @@ export function unlinkPair(data: Data, left: Transaction, right: Transaction) {
   )
     throw Error("This pair changed. Review the current transfer.");
   const rows = [left, right].map((t): Transaction => {
-    const original = origin(data, t);
+    const original = originalTransferEntry(data, t);
     if (!original)
       throw Error("This transfer has no original transactions to restore.");
     const { transferId, transferOrigin, ...rest } = t;
@@ -315,7 +321,15 @@ export function transferMatches(
         continue;
       const kind = a.transferOrigin?.automatic ? "automatic" : "manual";
       if (filter !== "all" && kind !== filter) continue;
-      if (append(a, b, kind, !!origin(data, a) && !!origin(data, b))) break;
+      if (
+        append(
+          a,
+          b,
+          kind,
+          !!originalTransferEntry(data, a) && !!originalTransferEntry(data, b),
+        )
+      )
+        break;
     }
   }
   return page();

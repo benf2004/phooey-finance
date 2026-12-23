@@ -64,6 +64,12 @@ Existing spending targets keep their dates, carry and exceptions. Review any ove
 
 See the [upgrade and recovery guide](docs/planning-upgrade.md) before updating a running installation.
 
+## Link a transfer
+
+Open either posted entry in **Transactions** and choose **Link matching transaction** below the transaction type. You can use it even if you already marked that entry as a transfer. Search by account, amount, date or description. Check both sides and choose **Link transfer**.
+
+The two entries stay in their accounts. Budget excludes the pair from income and spending. Open either side of a matched pair to **Change match** or **Unlink transfer**. Unlinking restores the saved types and categories.
+
 ## Data and recovery
 
 In Settings → Data, import statements, review possible duplicates, undo completed imports or export transactions by date and account. The Owner can download a versioned JSON backup, preview changes and merge or replace a household. See the [file reference](../docs/budget-files.md) for formats and limits.

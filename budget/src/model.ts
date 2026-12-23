@@ -86,7 +86,7 @@ export type Transaction = {
   categoryId?: string;
   transferId?: string;
   transferOrigin?: {
-    type: "expense" | "income";
+    type: "expense" | "income" | "transfer";
     categoryId?: string;
     automatic: boolean;
     edited?: boolean;

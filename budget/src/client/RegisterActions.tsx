@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Data, Transaction } from "../model";
+import { transferCandidates } from "../transfers";
 import { Dialog } from "./shared";
 import { TagField, tone } from "./LedgerFields";
 import { money, calendarDate, describeError } from "./format";
@@ -221,7 +222,10 @@ export function Templates() {
   );
 }
 
-export function candidates(data: Data) {
+export function candidates(
+  data: Data,
+  eligible = new Set(transferCandidates(data)),
+) {
   const accounts = new Map(data.accounts.map((a) => [a.id, a]));
   const purchases = new Set(
     data.transactions.map((t) => t.refundOf).filter(Boolean),
@@ -249,10 +253,8 @@ export function candidates(data: Data) {
       if (transfer) {
         if (
           row.accountId === other.accountId ||
-          row.splits?.length ||
-          other.splits?.length ||
-          row.pending ||
-          other.pending ||
+          !eligible.has(row.id) ||
+          !eligible.has(other.id) ||
           accounts.get(row.accountId)?.currency !==
             accounts.get(other.accountId)?.currency
         )
@@ -281,10 +283,17 @@ export function candidates(data: Data) {
 }
 export function MatchReview() {
   const { data, save, notice, open, close } = useBudget();
-  const pairs = useMemo(() => candidates(data), [data]);
+  const eligible = useMemo(() => new Set(transferCandidates(data)), [data]);
+  const pairs = useMemo(() => candidates(data, eligible), [data, eligible]);
   const pending = data.transactions.filter((t) => t.pending);
-  const [first, setA] = useState(""),
-    [second, setB] = useState("");
+  const [outgoing, setA] = useState(""),
+    [incoming, setB] = useState("");
+  const first = eligible.has(outgoing) ? outgoing : "";
+  const partners = useMemo(
+    () => (first ? new Set(transferCandidates(data, first)) : eligible),
+    [data, first, eligible],
+  );
+  const second = partners.has(incoming) ? incoming : "";
   const error = (e: unknown) => notice(describeError(e));
   function confirm(a: Transaction, b: Transaction, transfer: boolean) {
     open(
@@ -327,11 +336,7 @@ export function MatchReview() {
               {data.transactions
                 .filter(
                   (t) =>
-                    !t.pending &&
-                    !t.transferId &&
-                    !t.paymentId &&
-                    !t.splits?.length &&
-                    !t.refundOf &&
+                    (sign < 0 ? eligible : partners).has(t.id) &&
                     Math.sign(t.amount) === sign,
                 )
                 .map((t) => {
@@ -349,11 +354,7 @@ export function MatchReview() {
       </div>
       <button
         className="secondary"
-        disabled={
-          ![first, second].every((id) =>
-            data.transactions.some((t) => t.id === id && !t.transferId),
-          )
-        }
+        disabled={!first || !second}
         onClick={() =>
           confirm(
             data.transactions.find((t) => t.id === first)!,

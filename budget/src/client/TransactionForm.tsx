@@ -51,6 +51,8 @@ import {
   transactionAction,
 } from "./edits";
 import { Dialog } from "./shared";
+import { canLinkTransfer, originalTransferEntry } from "../transfers";
+import { TransferPicker } from "./TransferPicker";
 
 import { annotate, parseTags } from "../server/categorization";
 import { plannedAmount } from "../planned-postings";
@@ -173,6 +175,18 @@ export function TransactionForm({
         : undefined,
     };
   });
+  const [matching, setMatching] = useState(false);
+  const [original] = useState(() => ({
+    draft,
+    info,
+    foreign,
+    tags,
+    revision: data.revision,
+  }));
+  const canLink = useMemo(
+    () => !!t && !t.transferId && edit && canLinkTransfer(data, t.id),
+    [data, t, edit],
+  );
   const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
   const source = data.accounts.find((a) => a.id === draft.accountId);
   const currency = source?.currency ?? data.settings.currency;
@@ -437,7 +451,41 @@ export function TransactionForm({
         (row) => row.id !== t.id && row.transferId === t.transferId,
       )
     : undefined;
-  if (edit && t?.transferOrigin && partner?.transferOrigin && unlinking)
+  const origin =
+    t &&
+    partner &&
+    originalTransferEntry(data, partner) &&
+    originalTransferEntry(data, t);
+  const stale = original.revision !== data.revision;
+  // Selecting Transfer in the editor is a shortcut to pairing. Keep the
+  // original category for Unlink and never discard unrelated draft edits.
+  const expected =
+    transfer && original.draft.type !== "transfer"
+      ? {
+          ...original.draft,
+          type: "transfer",
+          parts: [],
+          categoryId: "",
+          occurrence: undefined,
+        }
+      : original.draft;
+  const changed =
+    canLink &&
+    (JSON.stringify(draft) !== JSON.stringify(expected) ||
+      JSON.stringify(info) !== JSON.stringify(original.info) ||
+      tags !== original.tags ||
+      foreign !== original.foreign ||
+      !!template ||
+      !!additions.length);
+  if (t && matching)
+    return (
+      <TransferPicker
+        entry={t}
+        partner={partner}
+        back={() => setMatching(false)}
+      />
+    );
+  if (edit && t && partner && origin && unlinking)
     return (
       <Dialog
         title="Unlink this transfer?"
@@ -514,27 +562,43 @@ export function TransactionForm({
         {partner && (
           <p>
             {partner.payee} ·{" "}
+            {data.accounts.find((a) => a.id === partner.accountId)?.name} ·{" "}
+            {calendarDate(partner.date, true)} ·{" "}
             {money(
               partner.amount,
               data.accounts.find((a) => a.id === partner.accountId)!.currency,
             )}
           </p>
         )}
-        {t.transferOrigin && partner?.transferOrigin && (
+        {origin && (
           <>
             <p>
-              {t.transferOrigin.automatic
-                ? "Linked automatically"
-                : "Linked manually"}
+              {origin.automatic ? "Linked automatically" : "Linked manually"}
             </p>
             {edit && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setUnlinking(true)}
-              >
-                Unlink transfer
-              </button>
+              <div className="row">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={stale}
+                  onClick={() => setMatching(true)}
+                >
+                  Change match
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={stale}
+                  onClick={() => setUnlinking(true)}
+                >
+                  Unlink transfer
+                </button>
+              </div>
+            )}
+            {stale && (
+              <p role="alert">
+                Reopen the transaction to see its latest match.
+              </p>
             )}
           </>
         )}
@@ -619,6 +683,29 @@ export function TransactionForm({
       <div className={transfer && !t ? "entry-transfer" : "entry-form"}>
         <fieldset className="stack entry-primary" disabled={!!creating}>
           {typeSelector}
+          {canLink && (
+            <>
+              <button
+                type="button"
+                className="secondary"
+                disabled={stale || changed}
+                onClick={() => setMatching(true)}
+              >
+                <ArrowLeftRight /> Link matching transaction
+              </button>
+              {stale ? (
+                <small>
+                  Reopen this transaction to see its latest matches.
+                </small>
+              ) : (
+                changed && (
+                  <small>
+                    Save your changes before linking this transaction.
+                  </small>
+                )
+              )}
+            </>
+          )}
           <div className="pair transaction-start">
             <label>
               Amount ({currency})
@@ -782,8 +869,9 @@ export function TransactionForm({
               )}
               {transfer ? (
                 <small>
-                  This marks one entry as a transfer. To move money between two
-                  accounts, add a new transfer.
+                  Saving marks only this entry as a transfer.
+                  {canLink &&
+                    " Link a matching transaction to pair both sides."}
                 </small>
               ) : draft.parts.length ? (
                 <fieldset className="stack tight">

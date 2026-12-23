@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { initial } from "../src/initial";
 import { applyActions } from "../src/actions";
 import { calculate } from "../src/engine";
+import { backupEnvelope, planRestore } from "../src/backup";
 import {
   autoMatchTransfers,
   transferCandidates,
@@ -232,6 +233,56 @@ describe("Budget transfer matching", () => {
       refundOf: "out",
     });
     expect(transferCandidates(refund, "in")).toEqual([]);
+  });
+
+  it("allows explicit pairing of marked transfers and restores their type from a backup", () => {
+    const marked: Transaction = {
+      ...debit,
+      type: "transfer",
+      categoryId: undefined,
+    };
+    const d = household(marked, credit);
+    expect(autoMatchTransfers(d)).toBe(0);
+    expect(transferCandidates(d, "in")).toEqual(["out"]);
+    applyActions(d, { kind: "linkTransfer", left: "in", right: "out" });
+    const archived = backupEnvelope(d);
+    const restored = planRestore(initial(day), archived, "replace").next;
+    expect(
+      restored.transactions.find((t) => t.id === "out")?.transferOrigin?.type,
+    ).toBe("transfer");
+    applyActions(restored, {
+      kind: "unlinkTransfer",
+      left: "out",
+      right: "in",
+    });
+    expect(restored.transactions.find((t) => t.id === "out")).toMatchObject({
+      type: "transfer",
+      amount: -50000,
+    });
+    expect(restored.transactions.every((t) => !t.transferId)).toBe(true);
+    expect(restored.transactions.find((t) => t.id === "in")?.type).toBe(
+      "income",
+    );
+  });
+
+  it("keeps a synthetic reconciliation adjustment out of manual matching", () => {
+    const d = household(credit);
+    applyActions(d, {
+      kind: "reconcile",
+      accountId: "checking",
+      balance: 20000,
+      date: day,
+    });
+    const adjustment = d.transactions.find((t) => t.id !== "in")!;
+    expect(adjustment.amount).toBe(-credit.amount);
+    expect(transferCandidates(d, "in")).toEqual([]);
+    expect(() =>
+      applyActions(d, {
+        kind: "linkTransfer",
+        left: adjustment.id,
+        right: "in",
+      }),
+    ).toThrow();
   });
 
   it("paginates suggestions and can independently surface direct transfers", () => {

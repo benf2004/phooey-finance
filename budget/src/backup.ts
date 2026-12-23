@@ -53,7 +53,7 @@ const entry = entrySchema.extend({
   dismissed: z.array(key).optional(),
   transferOrigin: z
     .object({
-      type: z.enum(["expense", "income"]),
+      type: z.enum(["expense", "income", "transfer"]),
       categoryId: key.optional(),
       edited: z.boolean().optional(),
       automatic: z.boolean(),
