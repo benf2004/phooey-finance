@@ -20,6 +20,20 @@ describe("optional shared account host", () => {
       expect(await metadata.json()).toMatchObject({ issuer: app, authorization_endpoint: app + "/oauth/authorize" });
       expect((await request(account + "/.well-known/oauth-authorization-server")).status).not.toBe(200);
       expect((await request(account + "/api/session", { headers: { Cookie: session } })).status).not.toBe(200);
+      expect((await request(app + "/api/session", { headers: { Cookie: session } })).status).toBe(401);
+      expect((await request(account + "/admin", { headers: { Cookie: session } })).status).toBe(403);
+      db.raw.prepare("INSERT INTO account_admins(customer) VALUES(?)").run("owner");
+      expect((await request(account + "/admin", { headers: { Cookie: session } })).status).toBe(200);
+      const changed = await request(account + "/cloud/account/name", {
+        method: "POST", headers: { Cookie: session, Origin: account, "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: "Fictional owner" }),
+      });
+      expect(changed.status).toBe(200);
+      expect(db.raw.prepare("SELECT id,subject,display_name FROM customers WHERE id='owner'").get()).toMatchObject({id:"owner",subject:"melody:" + app + "|owner-id",display_name:"Fictional owner"});
+      expect((await request(account + "/cloud/account/name", {
+        method: "POST", headers: { Cookie: session, Origin: app, "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: "Forged" }),
+      })).status).toBe(403);
     } finally { db.raw.close(); }
   });
   it("binds Finance handoff to browser, account session and exact resource origin", async () => {
@@ -66,6 +80,23 @@ describe("optional shared account host", () => {
         const row = db.raw.prepare("SELECT audience,customer FROM sessions WHERE digest=?").get(await hash(cookie(accept).split("=")[1]));
         expect(row).toMatchObject({ audience: product, customer: "owner" });
       }
+    } finally { db.raw.close(); }
+  });
+  it("uses account host for native Finance browser cookie and preserves native callback state", async () => {
+    const { db, env, request } = gatewayFixture();
+    try {
+      env.ACCOUNT_ORIGIN = account;
+      const session = (await issueSession(env, "owner", account)).split(";")[0];
+      const state = "s".repeat(43), proof = "p".repeat(43);
+      const start = await request(app + "/cloud/mobile/start?challenge=" + proof + "&state=" + state);
+      expect(location(start)).toBe(account + "/cloud/mobile/start?challenge=" + proof + "&state=" + state);
+      const browser = await request(location(start));
+      expect(browser.headers.get("location")).toBe("/cloud/account");
+      const finish = await request(account + "/cloud/mobile/authorize", {method:"POST",headers: {Cookie: session + "; " + cookie(browser), Origin: account}});
+      const callback = new URL(finish.headers.get("location")!);
+      expect(callback.protocol).toBe("phooeyfinance:");
+      expect(callback.searchParams.get("state")).toBe(state);
+      expect(callback.searchParams.get("code")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     } finally { db.raw.close(); }
   });
   it("preserves OAuth authorization request through account sign-in", async () => {
