@@ -34,7 +34,9 @@ Nunito Black sets the greeting, section headings and project titles. The greetin
 
 The header keeps the original tight spacing, connected o’s and curled y. The h has a softer shoulder and a gently curved top. The other straight strokes have lightly rounded corners. The seven meshes in the introduction use the original outlines. The base colors from left to right are `#fa416a`, `#ff822b`, `#ffcf24`, `#3bd7a3`, `#3595ff`, `#9859fb` and `#ff5474`.
 
-`jelly.js` renders translucent meshes in WebGL 2. The centers let the page show through, while curved edges and glossy highlights are more opaque. Drag a letter to move it or flick to throw. The low-gravity simulation runs at 1.5× speed. Light hits make letters wobble in place. A strong throw can start a chain reaction, losing energy with each letter it knocks loose. Loose letters bounce off held letters and can land on projects, the circular portrait, and each line of the About me heading and paragraph. Letters that miss those surfaces can fall to the bottom of the page.
+`jelly.js` renders translucent meshes in WebGL 2. The centers let the page show through, while curved edges and glossy highlights are more opaque. Drag a letter to move it or flick to throw. The low-gravity simulation runs at 1.5× speed. Light hits make letters wobble in place. A strong throw can start a chain reaction, losing energy with each letter it knocks loose.
+
+Loose letters bounce off one another, held letters, the logo, controls, links, project previews, the portrait and each visible line of text. Hits from either side and from below also count. Letters squeeze through the gaps between project columns and spring back to their full width as they exit. Letters that miss the other targets can fall to the bottom of the page.
 
 Drag a letter near its original position to snap it back into place. Tap or press Enter to launch a letter or return it to the word. Arrow keys throw in a chosen direction. Refresh the page or press Escape to restore the word.
 

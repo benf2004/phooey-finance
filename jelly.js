@@ -168,7 +168,7 @@ const textMetrics = document.createElement('canvas').getContext('2d');
 const sprites = new Image();
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-let render, unit, pixels, pageWidth, floor, platforms, portrait;
+let render, unit, pixels, pageWidth, floor, lanes;
 let drag, frame, lastTime;
 
 const letters = Array.from('phooey!', (char, i) => {
@@ -187,36 +187,97 @@ const letters = Array.from('phooey!', (char, i) => {
   };
 });
 
+// Keep the gaps between cards and the blank ends of wrapped lines open.
+// All measurements are in document coordinates, including during edge scrolling.
+function measureTargets() {
+  const targets = [];
+  const cards = new Map();
+  const grid = document.querySelector('.projects').getBoundingClientRect();
+  lanes = [];
+  let previous;
+  for (const el of document.querySelectorAll('.project')) {
+    const rect = el.getBoundingClientRect();
+    cards.set(el, rect);
+    if (previous && previous.right < rect.left) {
+      const lane = lanes.find(l => l.left === previous.right && l.right === rect.left);
+      const bottom = Math.max(rect.bottom, previous.bottom) + scrollY;
+      if (lane) lane.bottom = bottom;
+      else lanes.push({left: previous.right, right: rect.left, top: rect.top + scrollY, bottom});
+    }
+    previous = rect;
+  }
+
+  function add(element, rect, above = 0, below = 0) {
+    if (!rect.width || !rect.height) return;
+    const card = cards.get(element.closest('.project'));
+    targets.push({
+      left: rect.left, right: rect.right,
+      top: rect.top + above + scrollY, bottom: rect.bottom - below + scrollY,
+      // The center of even the widest letter can slip through a gutter.
+      minX: card && card.left > grid.left + 1 ? card.left : -Infinity,
+      maxX: card && card.right < grid.right - 1 ? card.right : Infinity,
+      round: element.matches('.portrait, .theme-toggle')
+    });
+  }
+
+  const shapes = [
+    '.brand img', '.email', '.theme-toggle', '.view-switch', '.skip-link:focus',
+    '.preview', '.app-icon', '.project > .icon', '.portrait'
+  ];
+  for (const el of document.querySelectorAll(shapes.join(','))) {
+    add(el, el.getBoundingClientRect());
+  }
+
+  const range = document.createRange();
+  // Treat each social icon and its label as a single surface.
+  for (const el of document.querySelectorAll('.socials a')) {
+    range.selectNodeContents(el);
+    add(el, range.getBoundingClientRect());
+  }
+  const text = 'h1, h2, h3, p, nav a:not(.email), footer a';
+  for (const el of document.querySelectorAll(text)) {
+    // Visiting text nodes avoids counting the layout boxes of nested spans
+    // and preserves real line breaks, including the JParty availability note.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.data.trim()) continue;
+      const style = getComputedStyle(node.parentElement);
+      textMetrics.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      const m = textMetrics.measureText('Hg');
+      const above = (m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent) - m.actualBoundingBoxAscent;
+      const below = (m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent) - m.actualBoundingBoxDescent;
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) add(el, rect, above, below);
+    }
+  }
+  return targets;
+}
+
+// Expand each target by the letter's resting outline once per layout change.
+// Inside the grid, trim that expansion at the column edges. Keep a narrow
+// route down the page margins on phones, too.
+function boundsFor(b, target) {
+  const left = Math.max(target.left - b.radius, target.minX);
+  const right = Math.min(target.right + b.radius, target.maxX);
+  const top = target.top - b.foot;
+  const bottom = target.bottom + b.head;
+  if (target.round) {
+    return {round: true, x: (left + right) / 2, y: (top + bottom) / 2,
+      rx: (right - left) / 2, ry: (bottom - top) / 2};
+  }
+  return {
+    left: Math.max(left, b.radius + 8),
+    right: Math.min(right, pageWidth - b.radius - 8),
+    top, bottom
+  };
+}
+
 function measure() {
-  // All positions live in document coordinates, including during edge scrolling.
   const box = slot.getBoundingClientRect();
   pageWidth = document.body.clientWidth;
   floor = document.body.offsetHeight - 2;
-  platforms = Array.from(document.querySelectorAll('.project'), project => {
-    const preview = project.querySelector('.preview').getBoundingClientRect();
-    const rect = preview.width ? preview : project.getBoundingClientRect();
-    return {left: rect.left, right: rect.right, top: rect.top + scrollY};
-  });
-  // The layout switch has a ledge of its own so landed letters leave it usable.
-  const toggle = document.querySelector('.view-switch').getBoundingClientRect();
-  if (toggle.width) {
-    platforms.push({left: toggle.left - 24, right: toggle.right, top: toggle.top + scrollY});
-  }
-  const photo = document.querySelector('#about .portrait').getBoundingClientRect();
-  portrait = {x: photo.left + photo.width / 2, top: photo.top + scrollY, radius: photo.width / 2};
-
-  // Each line ends at its last character, leaving the rest of the row open.
-  const range = document.createRange();
-  for (const text of document.querySelectorAll('#about h2, #about p')) {
-    range.selectNodeContents(text);
-    const style = getComputedStyle(text);
-    textMetrics.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
-    const metrics = textMetrics.measureText('A');
-    const inset = (metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent) - metrics.actualBoundingBoxAscent;
-    for (const line of range.getClientRects()) {
-      platforms.push({left: line.left, right: line.right, top: line.top + scrollY + inset});
-    }
-  }
+  const targets = measureTargets();
   unit = box.width / 225;
   const size = TILE * unit;
   const resolution = Math.ceil(size * clamp(devicePixelRatio, 1.5, 2));
@@ -233,6 +294,7 @@ function measure() {
     b.radius = [17, 16, 16, 16, 15.5, 15, 11][i] * unit;
     b.head = [18, 27, 18, 18, 18, 18, 31][i] * unit;
     b.foot = [26, 17, 17.6, 17.4, 17.2, 26, 19.8][i] * unit;
+    b.bounds = targets.map(target => boundsFor(b, target));
     button.style.width = Math.max(32, b.radius * 2) + 'px';
     const height = Math.max(44, b.head + b.foot);
     button.style.height = height + 'px';
@@ -246,9 +308,27 @@ function measure() {
     if (b.docked) {
       b.x = b.homeX;
       b.y = b.homeY;
+    } else {
+      b.x = clamp(b.x, b.radius, pageWidth - b.radius);
+      b.y = clamp(b.y, b.head, floor - b.foot);
+      b.still = false;
     }
   }
   wake();
+}
+
+// The 24px gutters are narrower than the meshes. Draw a gentle squeeze
+// on entry and release without changing the letter-to-letter physics.
+function squeeze(b) {
+  if (b.docked || reduced.matches) return 0;
+  for (const lane of lanes) {
+    const depth = Math.min(b.y + b.foot - lane.top, lane.bottom - b.y + b.head);
+    const distance = Math.max(lane.left - b.x, b.x - lane.right, 0);
+    if (depth <= 0 || distance >= b.radius) continue;
+    const width = (lane.right - lane.left) / (2 * b.radius);
+    return clamp(1 - width, 0, .5) * Math.min(1, depth / (2 * b.radius)) * (1 - distance / b.radius);
+  }
+  return 0;
 }
 
 function paint() {
@@ -260,12 +340,13 @@ function paint() {
     const wasStill = b.still;
     b.still = !(angle || squash || vx || vy || flexX || flexY);
     if (b.still && wasStill) return null;
+    const pinch = squeeze(b);
     return {
       x: (i - 3) * TILE, y: 0,
       roll: .065 + tilt[i] + angle, bend: angle, flexX, flexY,
       yaw: yaw[i] + angle * .7 + (reduced.matches ? 0 : clamp(vx / 2800, -.58, .58)),
       pitch: pitch[i] + squash * .8 - (reduced.matches ? 0 : clamp(vy / 3200, -.46, .46)),
-      sx: 1 + .7 * squash, sy: 1 - squash
+      sx: (1 + .7 * squash) * (1 - pinch), sy: 1 - squash + .24 * pinch
     };
   });
   if (render && poses.some(Boolean)) render(poses);
@@ -314,26 +395,66 @@ function toss(b, vx, vy) {
   wake();
 }
 
-function support(b, bottom, previousX) {
-  let top = floor;
-  for (const p of platforms) {
-    // Leave a lane at the rounded corners, even on narrow phone screens.
-    if (b.x >= p.left + 8 && b.x <= p.right - 8 && bottom <= p.top + .5) {
-      top = Math.min(top, p.top);
+// Sweep the whole step, keeping only the first face crossed. An object a
+// letter was dragged inside can be exited freely, without a jump on release.
+function advance(b, dx, dy) {
+  const {x, y} = b;
+  let time = 1, nx = 0, ny = 0;
+  const sx = Math.sign(dx), sy = Math.sign(dy);
+
+  function contact(t, normalX, normalY) {
+    time = Math.max(0, t);
+    nx = normalX;
+    ny = normalY;
+  }
+
+  if (dx && (x + dx < b.radius || x + dx > pageWidth - b.radius)) {
+    contact(((sx < 0 ? b.radius : pageWidth - b.radius) - x) / dx, -sx, 0);
+  }
+  if (dy) {
+    const t = ((sy < 0 ? b.head : floor - b.foot) - y) / dy;
+    if (t <= time) contact(t, 0, -sy);
+  }
+
+  for (const p of b.bounds) {
+    if (p.round) {
+      // Scale the inflated portrait or theme button to a unit circle and
+      // intersect the path with its rim. The gradient gives the outward normal.
+      const u = (x - p.x) / p.rx, v = (y - p.y) / p.ry;
+      const du = dx / p.rx, dv = dy / p.ry;
+      const dot = u * du + v * dv;
+      if (dot >= -1e-10) continue;
+      const length2 = du * du + dv * dv;
+      const disc = dot * dot - length2 * (u * u + v * v - 1);
+      if (disc < 0) continue;
+      const t = (-dot - Math.sqrt(disc)) / length2;
+      if (t < -1e-6 || t > time) continue;
+      const ax = (u + t * du) / p.rx, ay = (v + t * dv) / p.ry;
+      const length = Math.hypot(ax, ay);
+      contact(t, ax / length, ay / length);
+      continue;
+    }
+
+    if (dx) {
+      const t = ((sx > 0 ? p.left : p.right) - x) / dx;
+      if (t >= -1e-6 && t <= time) {
+        const at = y + dy * t;
+        if (at > p.top && at < p.bottom) contact(t, -sx, 0);
+      }
+    }
+    if (dy) {
+      const t = ((sy > 0 ? p.top : p.bottom) - y) / dy;
+      if (t >= -1e-6 && t <= time) {
+        const at = x + dx * t;
+        // A slow side impact can leave the center exactly on a column edge.
+        // Slide down that edge instead of snagging on every line beneath it.
+        if (at > p.left + .01 && at < p.right - .01) contact(t, 0, -sy);
+      }
     }
   }
-  // A rounded letter rolls off the portrait. Check the previous contact point
-  // as well so a fast throw up the slope doesn't pass through the curve.
-  const dx = b.x - portrait.x;
-  if (Math.abs(dx) < portrait.radius && portrait.top < top) {
-    const radius = portrait.radius + .8 * b.radius;
-    const arc = offset => portrait.top + radius - Math.sqrt(Math.max(0, radius ** 2 - offset ** 2));
-    const y = arc(dx);
-    if (y < top && bottom <= arc(previousX - portrait.x) + .5) {
-      return {top: y, normalX: dx / radius};
-    }
-  }
-  return {top, normalX: 0};
+  b.x = x + dx * time;
+  b.y = y + dy * time;
+  return {time, nx, ny};
 }
 
 const GRAVITY = 350; // CSS pixels per second squared, one sixth of the original pull.
@@ -350,52 +471,63 @@ function hit(b, nx, ny, speed) {
 }
 
 function fly(b, dt) {
-  const bottom = b.y + b.foot;
-  const previousX = b.x;
-  b.x += b.vx * dt;
-  b.vx *= Math.exp(-(b.grounded ? 6 : .14) * dt);
-  if (b.x < b.radius || b.x > pageWidth - b.radius) {
-    hit(b, b.x < b.radius ? 1 : -1, 0, Math.abs(b.vx));
-    b.x = clamp(b.x, b.radius, pageWidth - b.radius);
-    b.vx *= -.78;
-    b.spin += b.vx / 200;
+  if (reduced.matches) {
+    advance(b, 0, floor);
+    b.vx = b.vy = 0;
+    b.grounded = true;
+    return;
   }
-  // One-way platforms catch a descending letter only if it crosses their top.
-  const {top: surface, normalX} = support(b, bottom, previousX);
-  b.maxY = surface - b.foot;
   if (b.compression > 0) {
     b.compression = Math.max(0, b.compression - dt);
-    if (Math.abs(surface - bottom) < .01 && !reduced.matches) return;
-    b.compression = 0;
+    return;
   }
+  const {x, y} = b;
+  const damping = b.grounded ? 6 : .14;
   b.vy += GRAVITY * dt;
-  b.y += b.vy * dt;
   b.grounded = false;
-  if (b.y < b.head) {
-    hit(b, 0, 1, Math.abs(b.vy));
-    b.y = b.head;
-    b.vy = Math.abs(b.vy) * .68;
-  }
-  // Resolve the impact perpendicular to the surface. On a flat ledge the
-  // normal points straight up, while the portrait also kicks letters sideways.
-  const normalY = -Math.sqrt(1 - normalX ** 2);
-  const impact = -(b.vx * normalX + b.vy * normalY);
-  if (reduced.matches || b.y + b.foot > floor || (b.y + b.foot >= surface && impact >= 0)) {
-    b.y = surface - b.foot;
-    if (reduced.matches || impact < 48) {
-      b.vy = 0;
-      b.grounded = true;
-      if (reduced.matches || Math.abs(b.vx) < 3) b.vx = 0;
-    } else {
+
+  // Spend the remaining time on the reflected path so a glancing hit can
+  // slide along an edge or strike a second face in the same step.
+  let remaining = dt;
+  for (let i = 0; i < 3 && remaining > 0; i++) {
+    const {time, nx, ny} = advance(b, b.vx * remaining, b.vy * remaining);
+    if (!nx && !ny) {
+      remaining = 0;
+      break;
+    }
+    remaining *= 1 - time;
+    const impact = -(b.vx * nx + b.vy * ny);
+    if (impact < 48) {
+      b.vx += impact * nx;
+      b.vy += impact * ny;
+      if (ny < -.999) {
+        b.grounded = true;
+        b.vy = 0;
+        if (Math.abs(b.vx) < 3) b.vx = 0;
+      }
+      continue;
+    }
+
+    hit(b, nx, ny, impact);
+    b.spin += (ny * b.vx - nx * b.vy) / 230;
+    const friction = ny === 0 ? .96 : .74;
+    // A squeezed letter loses more sideways speed against a card edge.
+    const bounce = ny !== 0 ? RESTITUTION : squeeze(b) > 0 ? .5 : .78;
+    const impulse = (friction + bounce) * impact;
+    b.vx = b.vx * friction + impulse * nx;
+    b.vy = b.vy * friction + impulse * ny;
+    if (ny === -1) {
       b.compression = .045;
-      hit(b, normalX, normalY, impact);
-      b.spin -= b.vx / 230;
-      const friction = .74;
-      const impulse = (friction + RESTITUTION) * impact;
-      b.vx = b.vx * friction + impulse * normalX;
-      b.vy = b.vy * friction + impulse * normalY;
+      break;
     }
   }
+  // The portrait can cradle a letter against the margin or a line of text.
+  // If the contact iterations made no progress, let it sleep in that corner.
+  if (remaining > 0 && !b.compression && Math.abs(b.x - x) + Math.abs(b.y - y) < .0001 && b.vy >= 0) {
+    b.vx = b.vy = 0;
+    b.grounded = true;
+  }
+  b.vx *= Math.exp(-damping * dt);
 }
 
 // Bending, squash and rotation recover at different rates.
@@ -429,12 +561,12 @@ function loose(b) {
 }
 
 function push(b, nx, ny, distance, impulse) {
-  b.x = clamp(b.x + nx * distance, b.radius, pageWidth - b.radius);
-  b.y = clamp(b.y + ny * distance, b.head, b.maxY);
+  // Letter-to-letter separation must respect the same page edges as flight.
+  const {time} = advance(b, nx * distance, ny * distance);
   b.vx += nx * impulse;
   b.vy += ny * impulse;
   if (ny < 0 && impulse > 0) b.compression = 0;
-  if (b.vy < -1 || distance > .1) b.grounded = false;
+  if (b.vy < -1 || distance * time > .1) b.grounded = false;
 }
 
 // Each letter is a vertical capsule. Its rounded ends catch diagonal and
@@ -454,13 +586,11 @@ function collide(a, b) {
   const ny = distance ? dy / distance : 0;
   const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
   const bounce = closing > 48 && !reduced.matches;
-  // Release the struck letter before sharing the impulse. It skipped fly()
-  // this step, so it needs a fresh landing limit before push() can move it.
+  // Release the struck letter before sharing the impulse.
   const target = a.docked ? a : b.docked ? b : null;
   const dislodge = bounce && target && target !== drag?.letter && closing > RELEASE_SPEED;
   if (dislodge) {
     target.docked = false;
-    target.maxY = support(target, target.y + target.foot, target.x).top - target.foot;
     freeA = freeB = true;
   }
   // Don't drive a resting letter through a ledge when another lands on it.
@@ -677,6 +807,9 @@ function listen() {
   observer.observe(document.querySelector('.projects'));
   observer.observe(document.querySelector('#about'));
   document.fonts.ready.then(measure);
+  const skip = document.querySelector('.skip-link');
+  skip.addEventListener('focus', measure);
+  skip.addEventListener('blur', measure);
   window.addEventListener('resize', measure);
   reduced.addEventListener('change', resetWord);
 }
