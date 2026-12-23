@@ -1,0 +1,9 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+project.xcworkspace/
+DerivedData/
+build/
+*.xcresult
+*.xcarchive
+*.ipa
