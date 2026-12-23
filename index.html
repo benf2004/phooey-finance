@@ -7,9 +7,48 @@
     <meta name="description" content="Explore Ben Finch’s apps, browser extensions, games, and BYU notes, including phooey! finance, JParty!, AI Prompt Genius, and Squirmy Wormy.">
     <link rel="canonical" href="https://www.phooey.foo/">
     <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/phooey-brand/nunito-black.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/phooey-brand/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      // Set the palette before first paint. Follow the system until a visitor chooses.
+      (() => {
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        const root = document.documentElement;
+        const key = 'phooey-theme';
+        let choice;
+        try {
+          choice = localStorage.getItem(key);
+        } catch {
+          // Storage may be unavailable in private browsing.
+        }
+        const preferred = () => system.matches ? 'dark' : 'light';
+        root.dataset.theme = choice || preferred();
+
+        document.addEventListener('DOMContentLoaded', () => {
+          const button = document.querySelector('.theme-toggle');
+          function update() {
+            root.dataset.theme = choice || preferred();
+            const dark = root.dataset.theme === 'dark';
+            button.title = dark ? 'Switch to light mode' : 'Switch to dark mode (Midnight)';
+            button.setAttribute('aria-label', button.title);
+          }
+          button.addEventListener('click', () => {
+            choice = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            update();
+            try {
+              localStorage.setItem(key, choice);
+            } catch {
+              // The choice still applies to this page.
+            }
+          });
+          system.addEventListener('change', update);
+          update();
+          button.hidden = false;
+        });
+      })();
+    </script>
     <!-- Refresh each version with the first 8 SHA-256 digits when that file changes. -->
-    <link rel="stylesheet" href="style.css?v=c395e80c">
+    <link rel="stylesheet" href="style.css?v=854c779b">
     <script defer src="jelly.js?v=f94bb38a"></script>
   </head>
   <body id="top">
@@ -22,10 +61,8 @@
 
     <header class="page-header wrap">
       <a id="title" class="brand" href="#top" aria-label="phooey! home">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/phooey-brand/phooey-dark.svg">
-          <img src="assets/phooey-brand/phooey.svg" alt="phooey!" width="122" height="42">
-        </picture>
+        <img class="light-only" src="assets/phooey-brand/phooey.svg?v=74639da6" alt="phooey!" width="122" height="42">
+        <img class="dark-only" src="assets/phooey-brand/phooey-dark.svg?v=ac4698f8" alt="phooey!" width="122" height="42">
       </a>
       <nav aria-label="Main">
         <a href="#projects">Projects</a>
@@ -35,8 +72,17 @@
             <rect x="2.5" y="4.5" width="19" height="15" rx="3"/>
             <path d="m3.5 6.5 7.4 5.6q1.1.85 2.2 0l7.4-5.6"/>
           </svg>
-          Email me
+          <span>Email me</span>
         </a>
+        <button type="button" class="theme-toggle" hidden>
+          <svg class="icon light-only" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M20.7 13.4A9 9 0 0 1 10.6 3.3 9 9 0 1 0 20.7 13.4Z"/>
+          </svg>
+          <svg class="icon dark-only" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+          </svg>
+        </button>
       </nav>
     </header>
 
