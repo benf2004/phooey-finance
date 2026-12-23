@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phooey! | Sign-in choice preview</title>
+<style>
+@font-face{font-family:DM Sans;src:url(dm-sans-latin.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+:root{font:16px/1.48 DM Sans,Arial,sans-serif;color:#382c36;background:#f8f5f6;--ink:#382c36;--plum:#4b2948;--muted:#70636d;--line:#ded5dc;--paper:#fffdfb;--blue:#2056d9}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh}
+header{max-width:1160px;margin:auto;padding:25px 38px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:20px}
+header img{width:133px;display:block}
+.preview{color:var(--muted);font-size:12px;font-weight:600;border:1px solid var(--line);padding:5px 10px;border-radius:100px;white-space:nowrap}
+main{max-width:512px;margin:clamp(32px,7vh,76px) auto 0;padding:0 20px 44px}
+.eyebrow{font-size:12px;letter-spacing:.075em;color:var(--plum);font-weight:700;text-transform:uppercase;margin:0 0 9px}
+h1{margin:0 0 9px;font-size:clamp(30px,5vw,40px);font-weight:700;line-height:1.15;letter-spacing:-.045em;outline:none}
+h1:focus-visible{outline:none}
+.intro{color:var(--muted);margin:0 0 24px;font-size:15px}
+fieldset{padding:0;border:0;margin:0 0 22px}
+legend.sr{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+.choice{position:relative;display:flex;align-items:flex-start;gap:13px;border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:18px;margin-bottom:11px;cursor:pointer;transition:border-color .12s,background .12s}
+.choice:has(input:checked){border-color:var(--plum);box-shadow:0 0 0 1px var(--plum);background:#fff}
+.choice:has(input:focus-visible){outline:3px solid #a989a8;outline-offset:3px}
+input[type=radio]{appearance:none;width:19px;height:19px;flex-shrink:0;border-radius:50%;border:1.5px solid #a89aa6;margin:4px 0 0;background:#fff;display:grid;place-items:center}
+input[type=radio]:checked{border-color:var(--plum)}
+input[type=radio]:checked:after{content:"";width:9px;height:9px;background:var(--plum);border-radius:50%}
+.card-body{flex:1;min-width:0}
+.title{display:flex;align-items:center;flex-wrap:wrap;gap:9px;font-weight:700;font-size:17px}
+.recommended{font-size:11px;font-weight:650;color:var(--plum);background:#f0e6ed;border-radius:6px;padding:2px 7px;letter-spacing:0}
+.desc{display:block;font-size:13.5px;color:var(--muted);line-height:1.45;margin:5px 0 12px}
+.apps{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:650;padding:4px 8px;border-radius:6px;background:#f2eaf0;color:var(--plum);white-space:nowrap}
+.budget{color:var(--blue);background:#eef4ff}
+.divider{height:19px;width:1px;background:var(--line);margin:0 2px}
+.summary{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin:0 0 18px}
+.summary svg{color:var(--plum);width:19px;height:19px;flex-shrink:0}
+button{font:inherit;line-height:1.1;min-height:46px;border-radius:9px;cursor:pointer;padding:12px 18px;font-weight:650}
+button:focus-visible,a:focus-visible{outline:3px solid #a989a8;outline-offset:2px}
+.primary{background:var(--plum);color:#fff;border:1px solid var(--plum);width:100%}
+.secondary{background:transparent;color:var(--plum);border:0;padding:12px 0}
+.backrow{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px}
+.small{font-size:12px;color:var(--muted);margin:12px 0 0}
+.panel{border:1px solid var(--line);border-radius:13px;background:#fff;padding:17px;margin:0 0 12px}
+.panel .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel h2{font-size:15px;margin:0 0 4px;font-weight:700}
+.panel p{font-size:14px;margin:0;color:var(--muted);overflow-wrap:anywhere}
+.verified{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;white-space:nowrap;color:#246742}
+.verified svg{width:15px;height:15px}
+.notice{padding:12px 14px;border-left:3px solid var(--plum);font-size:13px;background:#f2eaf0;color:#594151;border-radius:0 8px 8px 0;margin:18px 0}
+@media(max-width:480px){header{padding:17px 20px}header img{width:110px}main{margin-top:35px}.choice{padding:15px}.title{font-size:16px}.preview{font-size:11px} .desc{margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><img src="phooey.svg" alt="phooey!"><span class="preview">Design preview</span></header>
+<main id="screen"></main>
+<script>
+  // Demonstrator only. Never accepts credentials, sends e-mail, creates a plan,
+  // fetches production data, or simulates a real provider response.
+  const node=document.getElementById("screen");
+  const apps='<span class="badge">Finance</span><span class="badge">Invoicer</span><span class="badge budget">Budget</span>';
+  const lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>';
+  const check='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6.5 10 2.2 2.5 4.8-5"/></svg>';
+  const exampleWork="work@example.test",exampleBudget="personal@example.test";
+  let mode="shared", step="choice";
+  function focusHeading(){const h=node.querySelector("h1");h.tabIndex=-1;h.focus({preventScroll:true});}
+  function render(next,{focus=true}={}){
+    step=next;
+    if(step==="choice"){
+      node.innerHTML='<p class="eyebrow">Create your account</p><h1>Choose your sign-ins</h1><p class="intro">One subscription. Choose how you access your Phooey apps.</p>'+
+      '<form id="choice"><fieldset><legend class="sr">Sign-in preference</legend><label class="choice"><input type="radio" name="mode" value="shared" '+(mode==="shared"?"checked":"")+'><span class="card-body"><span class="title">One sign-in <span class="recommended">Recommended</span></span><span class="desc">Use the same email and sign-in for all three apps.</span><span class="apps">'+apps+'</span></span></label>'+
+      '<label class="choice"><input type="radio" name="mode" value="separate" '+(mode==="separate"?"checked":"")+'><span class="card-body"><span class="title">Separate sign-ins</span><span class="desc">Keep business and personal finances under different verified logins.</span><span class="apps"><span class="badge">Finance</span><span class="badge">Invoicer</span><span class="divider" aria-hidden="true"></span><span class="badge budget">Budget</span></span></span></label></fieldset>'+
+      '<p class="summary">'+lock+'<span>Shared billing, private account data.</span></p><button class="primary" type="submit">Continue</button></form>'+
+      '<p class="small">This preview uses fictional accounts. No email will be sent.</p>';
+      node.querySelector("form").addEventListener("change",e=>{mode=e.target.value;});
+      node.querySelector("form").addEventListener("submit",e=>{e.preventDefault();render(mode==="shared"?"shared":"work");});
+    } else if(step==="work"||step==="shared"){
+      const shared=step==="shared";
+      node.innerHTML='<p class="eyebrow">'+(shared?'One sign-in':'Separate sign-ins · 1 of 2')+'</p><h1>'+ (shared?'Create your sign-in':'Set up your work sign-in')+'</h1><p class="intro">'+(shared?'This verified login opens all three apps.':'Use the email you want for Finance and Invoicer.')+'</p>'+
+      '<div class="panel"><div class="apps">'+(shared?apps:'<span class="badge">Finance</span><span class="badge">Invoicer</span>')+'</div><p style="margin-top:14px">Example email</p><h2 style="margin:3px 0 0">'+exampleWork+'</h2></div>'+
+      '<p class="small">In the app, this opens Phooey’s normal email or provider verification. This design preview uses a mock confirmation.</p><div class="notice">Your annual subscription is managed from this sign-in.</div><button class="primary" data-next="'+(shared?'done':'budget')+'">Preview verified sign-in</button><div class="backrow"><button class="secondary" data-next="choice">Back</button></div>';
+    } else if(step==="budget"){
+      node.innerHTML='<p class="eyebrow">Separate sign-ins · 2 of 2</p><h1>Set up your Budget sign-in</h1><p class="intro">Use a different email for your personal budget. Your work login cannot open this budget.</p>'+
+      '<div class="panel"><div class="row"><div><h2>Finance + Invoicer</h2><p>'+exampleWork+'</p></div><span class="verified">'+check+' Verified</span></div></div>'+
+      '<div class="panel"><span class="badge budget">Budget</span><p style="margin-top:14px">Example email</p><h2>'+exampleBudget+'</h2></div>'+
+      '<p class="small">This login is verified independently. It gets Budget access only; no second subscription or access to business records.</p><div class="notice">Both sign-ins must be verified before the separation is saved.</div><button class="primary" data-next="review">Preview verified sign-in</button><div class="backrow"><button class="secondary" data-next="work">Back</button><button class="secondary" data-next="choice">Cancel setup</button></div>';
+    } else if(step==="review"){
+      node.innerHTML='<p class="eyebrow">Review sign-ins</p><h1>Keep work and home separate</h1><p class="intro">Confirm which verified login opens each product.</p>'+
+      '<div class="panel"><div class="row"><div><h2>Finance + Invoicer</h2><p>'+exampleWork+'</p></div><span class="verified">'+check+' Verified</span></div><p class="small" style="margin-top:8px">Manages your subscription</p></div>'+
+      '<div class="panel"><div class="row"><div><h2>Budget</h2><p>'+exampleBudget+'</p></div><span class="verified">'+check+' Verified</span></div><p class="small" style="margin-top:8px">Personal budget only</p></div>'+
+      '<div class="notice">One shared subscription. Each login opens only its assigned products.</div><button class="primary" data-next="done">Confirm separate sign-ins (preview)</button><div class="backrow"><button class="secondary" data-next="budget">Back</button><button class="secondary" data-next="choice">Cancel setup</button></div>';
+    } else {
+      node.innerHTML='<p class="eyebrow">Design preview complete</p><h1>'+ (mode==="shared"?'One sign-in':'Two sign-ins, one plan')+'</h1><p class="intro">This is an example flow. No accounts, plans, sessions or preferences were changed.</p><button class="primary" data-next="choice">Review options again</button>';
+    }
+    node.querySelectorAll("[data-next]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.next)));
+    if(focus)focusHeading();
+  }
+  render("choice",{focus:false});
+</script>
+</body>
+</html>
