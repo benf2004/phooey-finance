@@ -8,11 +8,13 @@ import {
   portal,
   readCookie,
   signupProfile,
+  signInDestination,
   type HostedEnv,
 } from "./control";
+import { providerOf, socialAccounts } from "./identities";
 import { escape, page } from "./html";
 
-// Check both code requests and account creation before forwarding to Melody.
+// Check code requests, verification and account creation before forwarding to Melody.
 // Only the callback consumes the state. Keep credentials and profile data out
 // of the login challenge and the setup preference out of Melody.
 export async function signupBody(req: Request, env: HostedEnv) {
@@ -47,13 +49,27 @@ export async function signupBody(req: Request, env: HostedEnv) {
   const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
   assert(email.safeParse(body.email).success, 400, "isEmail");
   const { setupMfa, ...payload } = body;
+  // The service uses this flag only after it verifies the code or ticket.
+  // A social-only customer must add a password from authenticated settings.
+  delete payload.financeExisting;
+  if (payload.action !== "send") {
+    const address = email.parse(body.email);
+    const existing = await env.CONTROL.prepare(
+      `SELECT 1 FROM customers WHERE pending_free=0 AND email=? COLLATE NOCASE
+       UNION ALL SELECT 1 FROM login_identity_emails WHERE email=? COLLATE NOCASE LIMIT 1`,
+    )
+      .bind(address, address)
+      .first();
+    if (existing) payload.financeExisting = true;
+  }
   return {
     body: JSON.stringify(payload),
     digest,
     setupMfa:
       setupMfa === true &&
       payload.action === undefined &&
-      typeof payload.challenge === "string",
+      typeof payload.ticket === "string" &&
+      !payload.financeExisting,
   };
 }
 
@@ -112,24 +128,29 @@ export async function finishSignup(req: Request, env: HostedEnv) {
         ? "Enter your name on one line, up to 80 characters."
         : "Use one line for your business name, up to 160 characters, or leave it blank.";
   }
-  const { email } = JSON.parse(pending.payload);
+  const { subject, email, destination } = JSON.parse(pending.payload);
+  const provider = providerOf(subject);
+  const next = encodeURIComponent(signInDestination(destination));
   const invalid = (name: string) =>
     invalidField === name
       ? ' aria-invalid="true" aria-describedby="profile-error"'
       : "";
   return page(
     "Finish creating your account",
-    `<p class="security-account"><span>Verified email</span> <strong>${escape(email)}</strong></p>
+    `<p class="security-account"><span>${provider ? socialAccounts[provider].name : "Verified email"}</span> <strong>${escape(email)}</strong></p>
     <form method="post" action="/cloud/signup/profile" class="signup-profile">
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}
       <label>Your name<input name="displayName" autocomplete="name" maxlength="80" required value="${escape(displayName)}"${invalid("displayName")}></label>
-      <label>Business name (optional)<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>
+      <details${businessName || invalidField === "businessName" ? " open" : ""}>
+        <summary>Business name (optional)</summary>
+        <label>Business name<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>
+      </details>
       <label class="signup-mfa"><input type="checkbox" name="setupMfa"${setupMfa ? " checked" : ""}><span>Set up two-factor authentication next</span></label>
       <button type="submit">Create account</button>
     </form>
-    <p class="page-footnote">By signing up, you agree to our <a href="/business/terms/">Terms of Service</a> and <a href="/business/privacy/">Privacy Policy</a>.</p>
-    <a href="/cloud/signup">Use a different email</a>`,
+    <p class="page-footnote">By signing up, you agree to our <a target="_blank" rel="noreferrer" href="/business/terms/">Terms of Service</a> and <a target="_blank" rel="noreferrer" href="/business/privacy/">Privacy Policy</a>.</p>
+    <a href="/cloud/signup?next=${next}">Use another account</a>`,
     error ? 400 : 200,
   );
 }

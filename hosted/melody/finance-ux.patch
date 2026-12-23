@@ -1,0 +1,987 @@
+diff --git a/server/src/__tests__/normal/identity-other/reset-password.test.ts b/server/src/__tests__/normal/identity-other/reset-password.test.ts
+index 0674110..7ff2c7d 100644
+--- a/server/src/__tests__/normal/identity-other/reset-password.test.ts
++++ b/server/src/__tests__/normal/identity-other/reset-password.test.ts
+@@ -208,6 +208,9 @@ describe('post /verify-reset-password-code', () => {
+     const replay = await sendCorrectResetPasswordReq({ code })
+     expect(replay.res.ok).toBe(false)
+     expect(replay.res.headers.has(header)).toBe(false)
++    const client = await getApp(db)
++    expect((await postSignInRequest(db, client, { password: 'Password1!' })).ok).toBe(false)
++    expect((await postSignInRequest(db, client, { password: 'Password2!' })).ok).toBe(true)
+   })
+ 
+   test('shares attempt limits with final submission', async () => {
+diff --git a/server/src/handlers/identity/main.ts b/server/src/handlers/identity/main.ts
+index 445a925..2f95310 100644
+--- a/server/src/handlers/identity/main.ts
++++ b/server/src/handlers/identity/main.ts
+@@ -24,7 +24,7 @@ import {
+   signUpHook, signInHook,
+ } from 'hooks'
+ import { oauthHandler } from 'handlers'
+-import { confirmSignup, sendSignupCode } from 'FinanceSignup'
++import { confirmSignup, sendSignupCode, verifySignupCode } from 'FinanceSignup'
+ 
+ export const postAuthorizePassword = async (c: Context<typeConfig.Context>) => {
+   await signInHook.preSignIn()
+@@ -139,7 +139,7 @@ export const postAuthorizeAccount = async (c: Context<typeConfig.Context>) => {
+   c.header('Cache-Control', 'no-store')
+   const reqBody = await c.req.json()
+   if (typeof reqBody?.email !== 'string') throw new errorConfig.Forbidden('isEmail')
+-  if (reqBody.action !== undefined && reqBody.action !== 'send') {
++  if (reqBody.action !== undefined && !['send', 'verify'].includes(reqBody.action)) {
+     throw new errorConfig.Forbidden(messageConfig.RequestError.WrongCode)
+   }
+   const parsedBody = {
+@@ -151,7 +151,7 @@ export const postAuthorizeAccount = async (c: Context<typeConfig.Context>) => {
+     locale: requestUtil.getLocaleFromQuery(c, reqBody.locale),
+   }
+ 
+-  const bodyDto = reqBody.action === 'send'
++  const bodyDto = reqBody.action !== undefined
+     ? new identityDto.PostAuthorizeWithPasswordlessDto(parsedBody)
+     : new identityDto.PostAuthorizeWithNamesDto(parsedBody)
+   await validateUtil.dto(bodyDto)
+@@ -164,11 +164,14 @@ export const postAuthorizeAccount = async (c: Context<typeConfig.Context>) => {
+ 
+   const request = await identityService.getAppAuthorizedRequest(c, app.id, bodyDto)
+   if (!(bodyDto instanceof identityDto.PostAuthorizeWithNamesDto)) {
+-    return sendSignupCode(c, bodyDto.email, request)
++    return reqBody.action === 'verify'
++      ? verifySignupCode(c, bodyDto.email, request, reqBody)
++      : sendSignupCode(c, bodyDto.email, request)
+   }
+ 
+   await signUpHook.preSignUp()
+   const attributeValues = await confirmSignup(c, bodyDto.email, request, reqBody)
++  if (!attributeValues) return c.json({ signIn: true })
+   const user = await userService.createAccountWithPassword(
+     c,
+     bodyDto,
+diff --git a/server/src/pages/Main.test.tsx b/server/src/pages/Main.test.tsx
+index 2a2a781..e9e3748 100644
+--- a/server/src/pages/Main.test.tsx
++++ b/server/src/pages/Main.test.tsx
+@@ -264,7 +264,7 @@ describe(
+         expect(container.querySelector('form, input, .finance-passkey, .finance-divider, button')).toBeNull()
+         const cancel = container.querySelector('.finance-link-cancel')
+         expect(cancel?.textContent).toBe('Cancel')
+-        expect(cancel?.getAttribute('href')).toBe('/cloud/account#social-accounts')
++        expect(cancel?.getAttribute('href')).toBe('/cloud/security/cancel-link')
+       })
+ 
+       it('keeps the full state on the Google request and allows retry after a failed handoff', async () => {
+@@ -365,7 +365,10 @@ describe(
+           container,
+         )
+ 
+-        expect(container.innerHTML).toContain(signUp.confirmPassword.en)
++        expect(container.textContent).toContain(signUp.title.en)
++        expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Step 1 of 2')
++        expect(container.querySelector('input[type="email"]')).not.toBeNull()
++        expect(container.querySelector('input[type="password"]')).toBeNull()
+       },
+     )
+ 
+diff --git a/server/src/pages/Main.tsx b/server/src/pages/Main.tsx
+index ed79487..fd3628f 100644
+--- a/server/src/pages/Main.tsx
++++ b/server/src/pages/Main.tsx
+@@ -1,4 +1,4 @@
+-import { useMemo } from 'hono/jsx/dom'
++import { useMemo, useEffect } from 'hono/jsx/dom'
+ import {
+   useLocale, useInitialProps, useCurrentView,
+   View,
+@@ -47,6 +47,14 @@ const Main = () => {
+     view, handleSwitchView,
+   } = useCurrentView()
+ 
++  useEffect(() => {
++    const heading = document.querySelector<HTMLElement>('.finance-content h1')
++    if (heading && !document.querySelector('.finance-content :focus')) {
++      heading.tabIndex = -1
++      heading.focus()
++    }
++  }, [view])
++
+   const CurrentView = useMemo(
+     () => {
+       switch (view) {
+diff --git a/server/src/pages/blocks/EmailMfa.test.tsx b/server/src/pages/blocks/EmailMfa.test.tsx
+index 4cac74b..46c2014 100644
+--- a/server/src/pages/blocks/EmailMfa.test.tsx
++++ b/server/src/pages/blocks/EmailMfa.test.tsx
+@@ -1,5 +1,5 @@
+ import {
+-  getByText, getByLabelText, fireEvent, createEvent, queryByLabelText,
++  getByText, getByLabelText, fireEvent, queryByLabelText,
+ } from '@testing-library/dom'
+ import {
+   expect, describe, it, beforeEach, vi, beforeAll,
+@@ -50,6 +50,7 @@ describe(
+     }
+ 
+     beforeEach(() => {
++      document.body.replaceChildren();
+       (defaultProps.onSubmit as Mock).mockReset();
+       (defaultProps.onChange as Mock).mockReset();
+       (defaultProps.sendEmailMfa as Mock).mockReset()
+@@ -126,10 +127,9 @@ describe(
+       'calls handleChange when CodeInput value changes',
+       () => {
+         const container = setup()
+-        // Get the first input rendered by CodeInput using its aria-label
+         const codeInput = getByLabelText(
+           container,
+-          'Code input 1',
++          new RegExp(emailMfa.code.en),
+         ) as HTMLInputElement
+         fireEvent.input(
+           codeInput,
+@@ -195,224 +195,12 @@ describe(
+       },
+     )
+ 
+-    // Added test: Trigger paste event on CodeInput and verify code update
+-    it(
+-      'updates code when paste event is triggered',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          // Provide initial value as six empty strings for the CodeInput
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        // Get the first input element rendered by CodeInput using its aria-label
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-        const pasteValue = '321'
+-        fireEvent.paste(
+-          firstInput,
+-          { clipboardData: { getData: () => pasteValue } },
+-        )
+-        expect(defaultProps.onChange).toHaveBeenCalledWith(
+-          'mfaCode',
+-          ['3', '2', '1', '', '', ''],
+-        )
+-      },
+-    )
+-
+-    // Added test: Trigger keyDown event on CodeInput to cover onKeyDown functionality for Backspace
+-    it(
+-      'calls focus on previous input when Backspace is pressed on an empty input',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        const secondInput = getByLabelText(
+-          container,
+-          'Code input 2',
+-        ) as HTMLInputElement
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-
+-        const focusSpy = vi.spyOn(
+-          firstInput,
+-          'focus',
+-        )
+-        fireEvent.keyDown(
+-          secondInput,
+-          { key: 'Backspace' },
+-        )
+-        expect(focusSpy).toHaveBeenCalled()
+-        focusSpy.mockRestore()
+-      },
+-    )
+-
+-    // Added test: Cover onKeyDown for ArrowLeft to shift focus to previous input
+-    it(
+-      'calls focus on previous input when ArrowLeft is pressed on an input',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        const secondInput = getByLabelText(
+-          container,
+-          'Code input 2',
+-        ) as HTMLInputElement
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-
+-        const focusSpy = vi.spyOn(
+-          firstInput,
+-          'focus',
+-        )
+-        fireEvent.keyDown(
+-          secondInput,
+-          { key: 'ArrowLeft' },
+-        )
+-        expect(focusSpy).toHaveBeenCalled()
+-        focusSpy.mockRestore()
+-      },
+-    )
+-
+-    // Added test: Cover onKeyDown for ArrowRight to shift focus to next input
+-    it(
+-      'calls focus on next input when ArrowRight is pressed on an input',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-        const secondInput = getByLabelText(
+-          container,
+-          'Code input 2',
+-        ) as HTMLInputElement
+-
+-        const focusSpy = vi.spyOn(
+-          secondInput,
+-          'focus',
+-        )
+-        fireEvent.keyDown(
+-          firstInput,
+-          { key: 'ArrowRight' },
+-        )
+-        expect(focusSpy).toHaveBeenCalled()
+-        focusSpy.mockRestore()
+-      },
+-    )
+-
+-    // Added test: Cover onChange event when input value becomes empty (no value)
+-    it(
+-      'calls handleChange with empty value when input is cleared',
+-      () => {
+-        const initialCode = ['1', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-        fireEvent.input(
+-          firstInput,
+-          { target: { value: '' } },
+-        )
+-        expect(defaultProps.onChange).toHaveBeenCalledWith(
+-          'mfaCode',
+-          ['', '', '', '', '', ''],
+-        )
+-      },
+-    )
+-
+-    // Added test: Cover onChange event when input value contains multiple digits
+-    it(
+-      'calls handleChange with multiple digits when input value contains multiple digits',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        // Get the first input element rendered by CodeInput using its aria-label
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-        fireEvent.input(
+-          firstInput,
+-          { target: { value: '78' } },
+-        )
+-        expect(defaultProps.onChange).toHaveBeenCalledWith(
+-          'mfaCode',
+-          ['7', '8', '', '', '', ''],
+-        )
+-      },
+-    )
+-
+-    // Added test: Cover onKeyDown for not allowed keys
+-    it(
+-      'prevents default behavior when disallowed key is pressed',
+-      () => {
+-        const initialCode = ['', '', '', '', '', '']
+-        const props: EmailMfaProps = {
+-          ...defaultProps,
+-          values: {
+-            mfaCode: initialCode, rememberDevice: false,
+-          },
+-        }
+-        const container = setup(props)
+-        const firstInput = getByLabelText(
+-          container,
+-          'Code input 1',
+-        ) as HTMLInputElement
+-        const event = createEvent.keyDown(
+-          firstInput,
+-          { key: 'a' },
+-        )
+-        const preventDefaultSpy = vi.spyOn(
+-          event,
+-          'preventDefault',
+-        )
+-        fireEvent(
+-          firstInput,
+-          event,
+-        )
+-        expect(preventDefaultSpy).toHaveBeenCalled()
+-      },
+-    )
++    it('accepts a complete code in one autofill field', () => {
++      const container = setup()
++      const field = container.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')!
++      fireEvent.input(field, { target: { value: '012345' } })
++      expect(defaultProps.onChange).toHaveBeenCalledWith('mfaCode', Array.from('012345'))
++    })
+ 
+     it(
+       'renders rememberDevice checkbox when enableMfaRememberDevice is true',
+diff --git a/server/src/pages/blocks/EmailMfa.tsx b/server/src/pages/blocks/EmailMfa.tsx
+index cb7f7ca..32f610b 100644
+--- a/server/src/pages/blocks/EmailMfa.tsx
++++ b/server/src/pages/blocks/EmailMfa.tsx
+@@ -1,7 +1,8 @@
+ import {
+-  CodeInput, SecondaryButton, ViewTitle, SubmitError, PrimaryButton,
++  SecondaryButton, ViewTitle, SubmitError, PrimaryButton,
+   CheckboxInput,
+ } from 'pages/components'
++import CodeInput from './FinanceCodeInput'
+ import { emailMfa } from 'pages/tools/locale'
+ import { typeConfig } from 'configs'
+ import { InitialProps } from 'pages/hooks/useInitialProps'
+@@ -69,7 +70,7 @@ const EmailMfa = ({
+           <PrimaryButton
+             title={emailMfa.verify[locale]}
+             type='submit'
+-            isLoading={isSubmitting}
++            isLoading={isSubmitting} disabled={isSending}
+           />
+           {resent && <p role="status" className="finance-hint">{emailMfa.resent[locale]}</p>}
+           <SecondaryButton
+diff --git a/server/src/pages/blocks/ResetPassword.test.tsx b/server/src/pages/blocks/ResetPassword.test.tsx
+index ba8e645..f9d4e1b 100644
+--- a/server/src/pages/blocks/ResetPassword.test.tsx
++++ b/server/src/pages/blocks/ResetPassword.test.tsx
+@@ -62,6 +62,7 @@ describe(
+     }
+ 
+     beforeEach(() => {
++      document.body.replaceChildren()
+       defaultProps.onSubmit.mockReset()
+       defaultProps.onChange.mockReset()
+       defaultProps.onResend.mockReset()
+@@ -151,8 +152,8 @@ describe(
+         }
+         const container = setup(props)
+         expect(container.querySelector('input[name="email"], input[type="password"]')).toBeNull()
+-        expect(container.querySelectorAll('input.code-input')).toHaveLength(6)
+-        expect(container.querySelector('button[type="submit"]')?.textContent).toBe('Next')
++        expect(container.querySelectorAll('input.code-input')).toHaveLength(1)
++        expect(container.querySelector('button[type="submit"]')?.textContent).toBe('Verify code')
+         fireEvent.click(getByText(container, resetPassword.editEmail.en))
+         expect(defaultProps.onBack).toHaveBeenCalledTimes(1)
+         // The secondary button for resend code should render with the appropriate label
+@@ -171,7 +172,8 @@ describe(
+         values: { ...defaultProps.values, mfaCode: Array(6).fill('1') },
+         verified: true,
+       })
+-      expect(container.querySelector('input[name="email"], input.code-input')).toBeNull()
++      expect(container.querySelector('input[autocomplete="username"][readonly]')).not.toBeNull()
++      expect(container.querySelector('input.code-input')).toBeNull()
+       expect(container.querySelectorAll('input[autocomplete="new-password"]')).toHaveLength(2)
+       expect(container.querySelector('button[type="submit"]')?.textContent).toBe(resetPassword.reset.en)
+     })
+@@ -283,7 +285,7 @@ describe(
+         const container = setup(props)
+         const codeInput = getByLabelText(
+           container,
+-          'Code input 1',
++          /Reset code/,
+         ) as HTMLInputElement
+         fireEvent.input(
+           codeInput,
+diff --git a/server/src/pages/blocks/ResetPassword.tsx b/server/src/pages/blocks/ResetPassword.tsx
+index dfb7570..40cd323 100644
+--- a/server/src/pages/blocks/ResetPassword.tsx
++++ b/server/src/pages/blocks/ResetPassword.tsx
+@@ -1,7 +1,8 @@
+ import { useEffect, useRef } from 'hono/jsx'
+ import {
+-  Field, PrimaryButton, ViewTitle, SubmitError, SecondaryButton, CodeInput, PasswordField,
++  Field, PrimaryButton, ViewTitle, SubmitError, SecondaryButton, PasswordField,
+ } from 'pages/components'
++import CodeInput from './FinanceCodeInput'
+ import { View } from 'pages/hooks'
+ import { resetPassword } from 'pages/tools/locale'
+ import { typeConfig } from 'configs'
+@@ -52,20 +53,22 @@ const ResetPassword = ({
+   const step = values.mfaCode === null ? 1 : verified ? 3 : 2
+   const busy = isSending || isSubmitting
+   const form = useRef<HTMLFormElement>(null)
++  const completed = useRef<HTMLElement>(null)
+   const title = step === 1 ? resetPassword.title : step === 2 ? resetPassword.codeTitle : resetPassword.passwordTitle
+   const intro = step === 1 ? resetPassword.desc : step === 2 ? resetPassword.codeDesc : resetPassword.passwordHint
+ 
+   useEffect(() => {
+-    form.current?.querySelector('input')?.focus()
+-  }, [step])
++    form.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus()
++    if (success) completed.current?.querySelector('button')?.focus()
++  }, [step, success])
+ 
+   useEffect(() => {
+-    if (step === 2 && (resent || submitError)) form.current?.querySelector('input')?.focus()
++    if (step === 2 && (resent || submitError)) form.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus()
+   }, [step, resent, submitError])
+ 
+   if (success) {
+     return (
+-      <section className='finance-reset' role='status'>
++      <section ref={completed} className='finance-reset' role='status'>
+         <ViewTitle title={resetPassword.success[locale]} />
+         <PrimaryButton
+           type='button'
+@@ -79,7 +82,7 @@ const ResetPassword = ({
+   return (
+     <form ref={form} className='finance-reset' autoComplete='on' onSubmit={onSubmit}>
+       <div aria-live='polite' aria-atomic='true'>
+-        <p className='reset-progress'>
++        <p className='reset-progress' aria-current='step'>
+           {resetPassword.step[locale].replace('{{step}}', String(step))}
+           {[1, 2, 3].map((n) => <span key={n} data-filled={n <= step ? 'true' : 'false'} aria-hidden='true' />)}
+         </p>
+@@ -112,6 +115,9 @@ const ResetPassword = ({
+         )}
+         {step === 3 && (
+           <>
++            <label>{resetPassword.email[locale]}
++              <input name='email' autoComplete='username' type='email' readOnly value={values.email} />
++            </label>
+             <PasswordField
+               label={resetPassword.password[locale]}
+               required
+@@ -136,7 +142,7 @@ const ResetPassword = ({
+         <SubmitError error={submitError} />
+         <PrimaryButton
+           type='submit'
+-          title={step === 3 ? resetPassword.reset[locale] : resetPassword.send[locale]}
++          title={step === 3 ? resetPassword.reset[locale] : step === 2 ? resetPassword.verify[locale] : resetPassword.send[locale]}
+           isLoading={isSubmitting || (step === 1 && isSending)}
+           disabled={busy}
+         />
+@@ -149,13 +155,13 @@ const ResetPassword = ({
+             isLoading={isSending}
+             disabled={busy}
+           />
+-          <SecondaryButton title={resetPassword.editEmail[locale]} onClick={onBack} disabled={busy} />
++          <SecondaryButton title={resetPassword.editEmail[locale]} onClick={onBack} />
+         </div>
+       )}
+       <SecondaryButton
+         title={step === 3 ? resetPassword.backCode[locale] : resetPassword.backSignIn[locale]}
+         onClick={step === 3 ? onBack : () => onSwitchView(View.SignIn)}
+-        disabled={busy}
++        disabled={step === 3 && busy}
+       />
+     </form>
+   )
+diff --git a/server/src/pages/blocks/SignIn.test.tsx b/server/src/pages/blocks/SignIn.test.tsx
+index 96109da..a4d58ac 100644
+--- a/server/src/pages/blocks/SignIn.test.tsx
++++ b/server/src/pages/blocks/SignIn.test.tsx
+@@ -116,7 +116,7 @@ describe(
+         const container = setup()
+         const title = getByText(
+           container,
+-          signIn.title.en,
++          signIn.title.en, { selector: 'h1' },
+         )
+         expect(title).toBeDefined()
+       },
+@@ -162,7 +162,7 @@ describe(
+         const container = setup()
+         const submitButton = getByText(
+           container,
+-          signIn.submit.en,
++          signIn.submit.en, { selector: 'button' },
+         )
+         expect(submitButton).toBeDefined()
+         fireEvent.click(submitButton)
+diff --git a/server/src/pages/blocks/SignIn.tsx b/server/src/pages/blocks/SignIn.tsx
+index 37349fc..e7832cb 100644
+--- a/server/src/pages/blocks/SignIn.tsx
++++ b/server/src/pages/blocks/SignIn.tsx
+@@ -77,7 +77,9 @@ const SignIn = ({
+           text={banner.locales.find((bannerLocale) => bannerLocale.locale === locale)?.value || banner.text}
+         />
+       ))}
+-      <FinanceMethods {...{ initialProps, locale, params, onSubmitError, onSwitchView }} />
++      <div inert={isSubmitting}>
++        <FinanceMethods {...{ initialProps, locale, params, onSubmitError, onSwitchView }} />
++      </div>
+       <form
+         autoComplete='on'
+         onSubmit={onSubmit}
+@@ -89,9 +91,10 @@ const SignIn = ({
+                 label={signIn.email[locale]}
+                 type='email'
+                 required
++                disabled={isSubmitting}
+                 value={values.email}
+                 name='email'
+-                autoComplete='email'
++                autoComplete='username'
+                 error={errors.email}
+                 onChange={(value) => onChange(
+                   'email',
+@@ -105,6 +108,7 @@ const SignIn = ({
+               label={signIn.password[locale]}
+               required
+               name='password'
++              disabled={isSubmitting}
+               value={values.password}
+               error={errors.password}
+               autoComplete='current-password'
+diff --git a/server/src/pages/components/vanilla/Spinner.tsx b/server/src/pages/components/vanilla/Spinner.tsx
+index c731558..6220172 100644
+--- a/server/src/pages/components/vanilla/Spinner.tsx
++++ b/server/src/pages/components/vanilla/Spinner.tsx
+@@ -1,6 +1,6 @@
+ const Spinner = () => {
+   return (
+-    <div role='Spinner'>
++    <span role='status'>
+       <svg
+         aria-hidden='true'
+         class='inline w-5 h-5 text-gray-200 animate-spin dark:text-gray-600 fill-gray-600 dark:fill-gray-300'
+@@ -15,7 +15,7 @@ const Spinner = () => {
+           fill='currentFill'/>
+       </svg>
+       <span class='sr-only'>Loading...</span>
+-    </div>
++    </span>
+   )
+ }
+ 
+diff --git a/server/src/pages/hooks/useResetPasswordForm.test.tsx b/server/src/pages/hooks/useResetPasswordForm.test.tsx
+index a1f545f..9b05382 100644
+--- a/server/src/pages/hooks/useResetPasswordForm.test.tsx
++++ b/server/src/pages/hooks/useResetPasswordForm.test.tsx
+@@ -16,6 +16,8 @@ vi.mock(
+     useCallback: React.useCallback,
+     useMemo: React.useMemo,
+     useState: React.useState,
++    useRef: React.useRef,
++    useEffect: React.useEffect,
+   }),
+ )
+ 
+diff --git a/server/src/pages/hooks/useResetPasswordForm.tsx b/server/src/pages/hooks/useResetPasswordForm.tsx
+index 53d2027..e7d3ae2 100644
+--- a/server/src/pages/hooks/useResetPasswordForm.tsx
++++ b/server/src/pages/hooks/useResetPasswordForm.tsx
+@@ -1,5 +1,5 @@
+ import {
+-  useMemo, useState,
++  useMemo, useState, useEffect, useRef,
+ } from 'hono/jsx'
+ import {
+   object, array, string,
+@@ -18,9 +18,9 @@ export interface UseResetPasswordFormProps {
+   onSubmitError: (error: unknown) => void;
+ }
+ 
+-const post = async (route: routeConfig.IdentityRoute, body: object) => {
++const post = async (route: routeConfig.IdentityRoute, body: object, signal: AbortSignal) => {
+   const response = await fetch(route, {
+-    method: 'POST',
++    method: 'POST', signal,
+     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+     body: JSON.stringify(body),
+   })
+@@ -31,6 +31,8 @@ const useResetPasswordForm = ({
+   locale,
+   onSubmitError,
+ }: UseResetPasswordFormProps) => {
++  const request = useRef<AbortController | null>(null)
++  useEffect(() => () => request.current?.abort(), [])
+   const [isSubmitting, setIsSubmitting] = useState(false)
+   const [isSending, setIsSending] = useState(false)
+ 
+@@ -106,42 +108,54 @@ const useResetPasswordForm = ({
+   }
+ 
+   const sendCode = async (resend: boolean) => {
+-    if (isSending || isSubmitting) return
++    if (request.current) return
++    const controller = new AbortController()
++    request.current = controller
+     setIsSending(true)
+     onSubmitError(null)
+     setResent(false)
+     try {
+-      await post(routeConfig.IdentityRoute.ResetPasswordCode, { locale, email })
++      await post(routeConfig.IdentityRoute.ResetPasswordCode, { locale, email }, controller.signal)
++      if (controller.signal.aborted) return
+       resetStep(new Array(6).fill(''))
+       setResent(resend)
+     } catch (error) {
++      if (controller.signal.aborted) return
+       onSubmitError(error)
+     } finally {
+-      setIsSending(false)
++      if (request.current === controller) {
++        request.current = null
++        setIsSending(false)
++      }
+     }
+   }
+ 
+   const handleSubmit = async (e: Event) => {
+     e.preventDefault()
+-    if (isSending || isSubmitting) return
++    if (request.current) return
+     setTouched(true)
+     if (Object.values(errors).some(Boolean)) return
+     if (!mfaCode) return sendCode(false)
+ 
++    const controller = new AbortController()
++    request.current = controller
+     setIsSubmitting(true)
+     onSubmitError(null)
+     const code = mfaCode.join('')
+     try {
+       if (!verified) {
+-        await post(routeConfig.IdentityRoute.VerifyResetPasswordCode, { email, code })
++        await post(routeConfig.IdentityRoute.VerifyResetPasswordCode, { email, code }, controller.signal)
++        if (controller.signal.aborted) return
+         setTouched(false)
+         setVerified(true)
+       } else {
+-        await post(routeConfig.IdentityRoute.ResetPassword, { email, code, password })
++        await post(routeConfig.IdentityRoute.ResetPassword, { email, code, password }, controller.signal)
++        if (controller.signal.aborted) return
+         resetStep(null)
+         setSuccess(true)
+       }
+     } catch (error) {
++      if (controller.signal.aborted) return
+       const reason = String(error)
+       if (reason.includes(messageConfig.RequestError.WrongCode) ||
+           reason.includes(messageConfig.RequestError.PasswordResetCodeLocked)) {
+@@ -149,7 +163,10 @@ const useResetPasswordForm = ({
+       }
+       onSubmitError(error)
+     } finally {
+-      setIsSubmitting(false)
++      if (request.current === controller) {
++        request.current = null
++        setIsSubmitting(false)
++      }
+     }
+   }
+ 
+@@ -164,7 +181,13 @@ const useResetPasswordForm = ({
+     handleChange,
+     handleSubmit,
+     handleResend: () => sendCode(true),
+-    handleBack: () => resetStep(verified ? new Array(6).fill('') : null),
++    handleBack: () => {
++      request.current?.abort()
++      request.current = null
++      setIsSubmitting(false)
++      setIsSending(false)
++      resetStep(verified ? new Array(6).fill('') : null)
++    },
+     verified,
+     resent,
+     success,
+diff --git a/server/src/pages/hooks/useSignInForm.test.tsx b/server/src/pages/hooks/useSignInForm.test.tsx
+index 507665b..3464f95 100644
+--- a/server/src/pages/hooks/useSignInForm.test.tsx
++++ b/server/src/pages/hooks/useSignInForm.test.tsx
+@@ -18,6 +18,8 @@ vi.mock(
+     useCallback: React.useCallback,
+     useMemo: React.useMemo,
+     useState: React.useState,
++    useRef: React.useRef,
++    useEffect: React.useEffect,
+   }),
+ )
+ 
+diff --git a/server/src/pages/hooks/useSignInForm.tsx b/server/src/pages/hooks/useSignInForm.tsx
+index 8764422..4ce7f70 100644
+--- a/server/src/pages/hooks/useSignInForm.tsx
++++ b/server/src/pages/hooks/useSignInForm.tsx
+@@ -1,12 +1,12 @@
+ import {
+-  useCallback, useMemo, useState,
++  useCallback, useMemo, useState, useRef, useEffect,
+ } from 'hono/jsx'
+ import { object } from 'yup'
+ import {
+   routeConfig, typeConfig,
+ } from 'configs'
+ import {
+-  validate, emailField, passwordField,
++  validate, emailField, requiredField,
+ } from 'pages/tools/form'
+ import { View } from 'pages/hooks'
+ import {
+@@ -30,6 +30,8 @@ const useSignInForm = ({
+   onSwitchView,
+   usePasswordlessAsMagicLink = false,
+ }: UseSignInFormProps) => {
++  const attempt = useRef<AbortController | null>(null)
++  useEffect(() => () => attempt.current?.abort(), [])
+   const [email, setEmail] = useState('')
+   const [password, setPassword] = useState('')
+ 
+@@ -52,7 +54,7 @@ const useSignInForm = ({
+ 
+   const signInSchema = object({
+     email: emailField(locale),
+-    password: passwordField(locale),
++    password: requiredField(locale),
+   })
+ 
+   const errors = validate(
+@@ -66,6 +68,7 @@ const useSignInForm = ({
+     onSubmitError(null)
+     switch (name) {
+     case 'email':
++      if (email && value !== email) setPassword('')
+       setEmail(value)
+       break
+     case 'password':
+@@ -77,6 +80,7 @@ const useSignInForm = ({
+   const handleSubmit = useCallback(
+     (e: Event) => {
+       e.preventDefault()
++      if (attempt.current) return
+       setTouched({
+         email: true,
+         password: true,
+@@ -86,12 +90,15 @@ const useSignInForm = ({
+         return
+       }
+ 
++      const controller = new AbortController()
++      attempt.current = controller
+       setIsSubmitting(true)
+ 
+       fetch(
+         routeConfig.IdentityRoute.AuthorizePassword,
+         {
+           method: 'POST',
++          signal: controller.signal,
+           headers: {
+             Accept: 'application/json',
+             'Content-Type': 'application/json',
+@@ -108,6 +115,7 @@ const useSignInForm = ({
+       )
+         .then(parseResponse)
+         .then((response) => {
++          if (controller.signal.aborted) return
+           handleAuthorizeStep(
+             response,
+             locale,
+@@ -115,10 +123,11 @@ const useSignInForm = ({
+           )
+         })
+         .catch((error) => {
+-          onSubmitError(error)
++          if (!controller.signal.aborted) onSubmitError(error)
+         })
+         .finally(() => {
+-          setIsSubmitting(false)
++          attempt.current = null
++          if (!controller.signal.aborted) setIsSubmitting(false)
+         })
+     },
+     [params, locale, onSubmitError, onSwitchView, email, password, errors],
+diff --git a/server/src/pages/hooks/useSocialSignIn.test.tsx b/server/src/pages/hooks/useSocialSignIn.test.tsx
+index acf1564..ed30242 100644
+--- a/server/src/pages/hooks/useSocialSignIn.test.tsx
++++ b/server/src/pages/hooks/useSocialSignIn.test.tsx
+@@ -21,6 +21,7 @@ vi.mock(
+     useCallback: React.useCallback,
+     useMemo: React.useMemo,
+     useState: React.useState,
++    useRef: React.useRef,
+     useEffect: React.useEffect,
+   }),
+ )
+diff --git a/server/src/pages/hooks/useSocialSignIn.tsx b/server/src/pages/hooks/useSocialSignIn.tsx
+index 9abe624..cb267a2 100644
+--- a/server/src/pages/hooks/useSocialSignIn.tsx
++++ b/server/src/pages/hooks/useSocialSignIn.tsx
+@@ -1,6 +1,6 @@
+ import {
+   useCallback, useEffect, useMemo,
+-  useState,
++  useState, useRef,
+ } from 'hono/jsx'
+ import { View } from './useCurrentView'
+ import {
+@@ -33,14 +33,19 @@ const useSocialSignIn = ({
+   const [oidcConfigs, setOidcConfigs] = useState<OidcProviderConfig[]>([])
+   const [oidcCodeVerifier, setOidcCodeVerifier] = useState<string>('')
+ 
++  const google = useRef<AbortController | null>(null)
++  useEffect(() => () => google.current?.abort(), [])
+   const handleGoogleSignIn = useCallback(
+     (response: any) => {
+-      if (!response.credential) return false
++      if (!response.credential || google.current) return false
++      const controller = new AbortController()
++      google.current = controller
+ 
+       fetch(
+         routeConfig.IdentityRoute.AuthorizeGoogle,
+         {
+           method: 'POST',
++          signal: controller.signal,
+           headers: {
+             Accept: 'application/json',
+             'Content-Type': 'application/json',
+@@ -56,6 +61,7 @@ const useSocialSignIn = ({
+       )
+         .then(parseResponse)
+         .then((response) => {
++          if (controller.signal.aborted) return
+           handleAuthorizeStep(
+             response,
+             locale,
+@@ -63,8 +69,9 @@ const useSocialSignIn = ({
+           )
+         })
+         .catch((error) => {
+-          onSubmitError(error)
++          if (!controller.signal.aborted) onSubmitError(error)
+         })
++        .finally(() => { google.current = null })
+     },
+     [params, locale, onSubmitError, onSwitchView],
+   )
+diff --git a/server/src/pages/hooks/useSubmitError.tsx b/server/src/pages/hooks/useSubmitError.tsx
+index 20ce85b..bfcf8f0 100644
+--- a/server/src/pages/hooks/useSubmitError.tsx
++++ b/server/src/pages/hooks/useSubmitError.tsx
+@@ -29,7 +29,13 @@ const useSubmitError = ({
+ 
+       let msg = requestError.authFailed[locale]
+ 
+-      if (errorString.indexOf('isEmail') !== -1 || errorString === validateError.isNotEmail[locale]) {
++      if (errorString === 'invalid-credentials') {
++        msg = {
++          en: 'Couldn’t sign in. Check your email and password and try again.',
++          fr: 'Connexion impossible. Vérifiez votre adresse et votre mot de passe et réessayez.',
++          zh: '登录失败。请检查邮箱和密码后重试。',
++        }[locale]
++      } else if (errorString.indexOf('isEmail') !== -1 || errorString === validateError.isNotEmail[locale]) {
+         msg = validateError.isNotEmail[locale]
+       } else if (errorString.indexOf('isStrongPassword') !== -1) {
+         msg = validateError.isWeakPassword[locale]
+diff --git a/server/src/pages/tools/locale.ts b/server/src/pages/tools/locale.ts
+index 444be4f..8070444 100644
+--- a/server/src/pages/tools/locale.ts
++++ b/server/src/pages/tools/locale.ts
+@@ -447,7 +447,7 @@ export const resetPassword = Object.freeze({
+     zh: '查看您的邮箱',
+   },
+   codeDesc: {
+-    en: 'Enter the six-digit code sent to {{email}}.',
++    en: 'If a password can be reset for {{email}}, check your inbox for a six-digit code.',
+     fr: 'Saisissez le code à six chiffres envoyé à {{email}}.',
+     zh: '请输入发送到 {{email}} 的六位验证码。',
+   },
+@@ -517,9 +517,14 @@ export const resetPassword = Object.freeze({
+     zh: '确认密码',
+   },
+   send: {
+-    en: 'Next',
+-    fr: 'Suivant',
+-    zh: '下一步',
++    en: 'Send reset code',
++    fr: 'Envoyer le code',
++    zh: '发送重置码',
++  },
++  verify: {
++    en: 'Verify code',
++    fr: 'Vérifier le code',
++    zh: '验证重置码',
+   },
+   reset: {
+     en: 'Reset password',
+@@ -555,7 +560,7 @@ export const signIn = Object.freeze({
+     zh: '密码',
+   },
+   submit: {
+-    en: 'Sign in with email',
++    en: 'Sign in',
+     fr: 'Se connecter par e-mail',
+     zh: '登录',
+   },
+@@ -570,9 +575,9 @@ export const signIn = Object.freeze({
+     zh: '登录困难？',
+   },
+   passwordReset: {
+-    en: 'Reset password',
+-    fr: 'Réinitialiser le mot de passe',
+-    zh: '重置密码',
++    en: 'Forgot password?',
++    fr: 'Mot de passe oublié ?',
++    zh: '忘记密码？',
+   },
+   githubSignIn: {
+     en: 'Log in with GitHub',
+diff --git a/server/src/pages/views/SignIn.tsx b/server/src/pages/views/SignIn.tsx
+index c795d89..51a5214 100644
+--- a/server/src/pages/views/SignIn.tsx
++++ b/server/src/pages/views/SignIn.tsx
+@@ -32,7 +32,7 @@ const SignIn = ({
+   } = useSignInForm({
+     locale,
+     params,
+-    onSubmitError: handleSubmitError,
++    onSubmitError: error => handleSubmitError(error === null ? null : 'invalid-credentials'),
+     onSwitchView,
+     usePasswordlessAsMagicLink: initialProps.usePasswordlessAsMagicLink,
+   })

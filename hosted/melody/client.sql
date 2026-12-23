@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS finance_signup (
   challenge TEXT NOT NULL UNIQUE,
   proof TEXT,
   attempts INTEGER NOT NULL DEFAULT 0,
+  -- 0 awaits a code, 1 awaits a verified ticket, 2 is complete.
   consumed INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS finance_signup_sent ON finance_signup(sent);

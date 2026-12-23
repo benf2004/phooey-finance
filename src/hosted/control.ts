@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   AccountLinkRequired,
-  linkIdentity,
   providerOf,
   recordLoginEmail,
   socialAccounts,
@@ -67,11 +66,31 @@ export type Slot = { id: string; origin: string; owner: string | null };
 export const marketing = (env: HostedEnv) => new URL(env.PORTAL_ORIGIN).origin;
 export const portal = (env: HostedEnv) =>
   new URL(env.APP_ORIGIN || env.PORTAL_ORIGIN).origin;
+export const reviewPath = "/cloud/security/review";
+export type LinkCandidate = {
+  subject: string;
+  email: string;
+  destination?: string;
+  customer?: string;
+  session?: string;
+};
+
+export async function reviewCookie(env: HostedEnv, candidate: LinkCandidate) {
+  const ticket = await challenge(env, "link-review", candidate, 600);
+  return cookie("review", ticket, 600);
+}
+
+const workspacePages = new Set([
+  "/accounts", "/transactions", "/tags", "/categories", "/taxes", "/settings",
+  "/connections", "/reports", "/settings?tab=appearance",
+]);
 export const setupReturnDestination = (value?: string) =>
   (value?.startsWith("/oauth/authorize?") &&
     value.length <= 10000 &&
     !/[\r\n\\]/.test(value)) ||
   value === "/admin" ||
+  value === reviewPath ||
+  (value && workspacePages.has(value)) ||
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/invoicer" ||
@@ -275,7 +294,13 @@ export async function startIdentity(
   }).toString();
   if (env.MELODY && new URL(request.url).pathname === "/cloud/signup")
     url.searchParams.set("step", "sign_up");
-  return redirect(url.href, cookie("login", state, 600));
+  const response = redirect(url.href, cookie("login", state, 600));
+  // A fresh sign-in abandons outstanding checks for a previous identity.
+  for (const name of ["pending", "ceremony"])
+    response.headers.append("Set-Cookie", cookie(name, "", 0));
+  if (destination !== reviewPath)
+    response.headers.append("Set-Cookie", cookie("review", "", 0));
+  return response;
 }
 export async function finishIdentity(env: HostedEnv, req: Request) {
   const query = new URL(req.url).searchParams,
@@ -361,15 +386,16 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
         403,
         "Use the provider you chose in Account settings.",
       );
-      await linkIdentity(env, owner, linkSession, subject, p.email, provider);
-      return provider
-        ? socialChangeResult(env, owner, provider, "linked")
-        : finishSession(
-            env,
-            owner.id,
-            owner.security_version + 1,
-            "/cloud/security",
-          );
+      const conflict = await env.CONTROL.prepare(
+        `SELECT 1 FROM login_identities WHERE subject=? OR (customer=? AND subject GLOB ?)
+         UNION ALL SELECT 1 FROM customers WHERE subject=? LIMIT 1`,
+      ).bind(subject, owner.id, provider ? socialAccounts[provider].issuer + "|*" : null, subject).first();
+      assert(!conflict, 409, "This sign-in is already linked. Choose another account.");
+      const response = redirect(reviewPath, await reviewCookie(env, {
+        customer: owner.id, session: linkSession, subject, email: p.email,
+      }));
+      response.headers.append("Set-Cookie", cookie("login", "", 0));
+      return response;
     }
     const profile = signupProfile.safeParse(p.attributes);
     return completeSignIn(
@@ -377,7 +403,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
       subject,
       p.email,
       destination,
-      profile.data ?? null,
+      provider ? null : profile.data ?? null,
       !provider && setupMfa === true,
     );
   }
@@ -412,6 +438,14 @@ export async function socialChangeResult(
     owner.security_version + 1,
     "/cloud/account",
   );
+  // Notification failure must not imply that the committed change failed.
+  if (env.MELODY) {
+    const sent = await env.MELODY.fetch(new Request("https://finance-internal.invalid/account", {
+      method: "POST", redirect: "error",
+      body: JSON.stringify({ action: "notify", email: owner.email, provider, change }),
+    })).catch(() => null);
+    if (!sent?.ok) console.warn("Sign-in method notification failed");
+  }
   response.headers.set(
     "Location",
     "/cloud/account?" + change + "=" + provider + "#social-accounts",
@@ -517,7 +551,7 @@ export async function completeSignIn(
     }
   }
   if (!row && provider)
-    throw new AccountLinkRequired(provider, signInDestination(destination));
+    throw new AccountLinkRequired(provider, signInDestination(destination), subject, email);
   assert(row, 500, "Could not finish signing in.");
   await env.CONTROL.prepare(
     "INSERT INTO milestones(customer,event,day) SELECT ?,'signup',date('now') WHERE NOT EXISTS(SELECT 1 FROM milestones WHERE customer=? AND event='signup')",

@@ -48,6 +48,7 @@ function Wordmark() {
   return <div className="brand-lockup"><picture><source media="(prefers-color-scheme: dark)" srcSet="/business/assets/phooey-dark.svg"/><img src="/business/assets/phooey.svg" alt="phooey!"/></picture> finance</div>;
 }
 function Login({ onLogin }: { onLogin: () => void }) {
+  const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"key" | "password" | null>(null);
   useEffect(() => {
     api<{ mode: "key" | "password" }>("/login-method")
@@ -66,6 +67,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (busy || !mode) return;
               setBusy(true);
               setError(null);
               const form = new FormData(e.currentTarget);
@@ -90,18 +92,28 @@ function Login({ onLogin }: { onLogin: () => void }) {
                 autoFocus
               />
             </Field>}
-            <Field label={mode === "key" ? "Admin key" : "Password"}>
+            {mode && <div className="field">
+              <label htmlFor="login-secret">{mode === "key" ? "Admin key" : "Password"}</label>
               <input
+                id="login-secret"
                 name="password"
-                type="password"
+                type={visible ? "text" : "password"}
                 autoComplete="current-password"
+                autoFocus={mode === "key"}
                 required
               />
-            </Field>
+              <button type="button" className="button ghost" onClick={() => setVisible(!visible)}>
+                {visible ? "Hide" : "Show"} {mode === "key" ? "admin key" : "password"}
+              </button>
+            </div>}
             <ErrorNotice error={error} />
             <Button busy={busy} disabled={!mode} type="submit">
-              Sign in
+              {busy ? "Signing in…" : "Sign in"}
             </Button>
+            {mode && <details>
+              <summary>{mode === "key" ? "Lost your admin key?" : "Forgot password?"}</summary>
+              <p>Ask the deployment owner to reset the {mode === "key" ? "admin key" : "administrator password"} in the server configuration.</p>
+            </details>}
           </form>
         </div>
       </div>
@@ -288,9 +300,16 @@ function App() {
       .finally(() => setReady(true));
   useEffect(() => {
     void loadSession();
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && !isPreview) location.reload();
+    };
+    addEventListener("pageshow", restore);
     const fn = () => setPath(workspaceLocation());
     addEventListener("popstate", fn);
-    return () => removeEventListener("popstate", fn);
+    return () => {
+      removeEventListener("pageshow", restore);
+      removeEventListener("popstate", fn);
+    };
   }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -485,8 +504,9 @@ function App() {
                 onClick={async () => {
                   if (isPreview) return location.assign(signInUrl);
                   await post("/logout", {});
-                  if (session.hosted) location.assign("/");
                   setSession(null);
+                  if (session.hosted) location.replace("/");
+                  else location.reload();
                 }}
               >
                 {isPreview ? <LogIn size={16} /> : <LogOut size={16} />}

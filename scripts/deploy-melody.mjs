@@ -31,7 +31,7 @@ function install() {
   const patches = [
     "verified-profile.patch", "finance-auth.patch", "finance-signup.patch",
     "finance-email.patch", "finance-reset.patch", "finance-account.patch",
-    "finance-link.patch",
+    "finance-link.patch", "finance-ux.patch",
   ];
   // This is a generated upstream checkout. Restore only overlay targets before
   // applying in order so edits to an earlier patch remain repeatable.
@@ -44,6 +44,7 @@ function install() {
     git(["apply", patch]);
   }
   copyFileSync(join(overlay, "FinanceMethods.tsx"), join(server, "src/pages/blocks/FinanceMethods.tsx"));
+  copyFileSync(join(overlay, "FinanceCodeInput.tsx"), join(server, "src/pages/blocks/FinanceCodeInput.tsx"));
   copyFileSync(join(overlay, "FinanceSignupView.tsx"), join(server, "src/pages/views/SignUp.tsx"));
   copyFileSync(join(overlay, "FinanceSignupView.test.tsx"), join(server, "src/pages/views/SignUp.test.tsx"));
   copyFileSync(join(overlay, "FinanceSignup.ts"), join(server, "src/FinanceSignup.ts"));

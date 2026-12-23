@@ -5,50 +5,50 @@ import { messageConfig, routeConfig, typeConfig } from 'configs'
 import FinanceMethods from 'pages/blocks/FinanceMethods'
 import { Field, PasswordField, PrimaryButton, SecondaryButton, SubmitError, ViewTitle } from 'pages/components'
 import { useInitialProps, useSubmitError, View } from 'pages/hooks'
-import { confirmPasswordField, emailField, passwordField, validate } from 'pages/tools/form'
+import { emailField, passwordField, validate } from 'pages/tools/form'
 import { resetPassword, signUp, validateError } from 'pages/tools/locale'
 import { getAuthorizeParams } from 'pages/tools/param'
 import { handleAuthorizeStep, parseAuthorizeBaseValues, parseResponse } from 'pages/tools/request'
 
 const labels = {
   en: {
-    contact: 'Contact information', displayName: 'Your name', businessName: 'Business name (optional)',
-    password: 'Create your password',
+    first: 'Step 1 of 2 · Verify email', second: 'Step 2 of 2 · Create password',
+    businessName: 'Business name (optional)', displayName: 'Your name', verified: 'Verified email', password: 'Create your password',
     setupMfa: 'Set up two-factor authentication next',
-    intro: 'If you sign up with email, we’ll send you a six-digit code to confirm your address.',
-    send: 'Send verification code', title: 'Confirm your email', sent: 'Enter the six-digit code we sent to',
-    expiry: 'The code expires in 5 minutes.', code: 'Verification code', create: 'Confirm email and create account',
-    edit: 'Edit details', resent: 'We sent a new code. Use the latest email.',
+    send: 'Send code', verify: 'Verify email', title: 'Check your email', sent: 'Enter the six-digit code we sent to',
+    expiry: 'The code expires in 5 minutes.', code: 'Verification code',
+    resent: 'We sent a new code. Use the latest email.',
     invalid: 'Enter the latest six-digit code or request a new one.',
     unavailable: 'We couldn’t send the code. Please try again.',
     expired: 'This signup session has expired.', restart: 'Start again',
-    nameLimit: (max: number) => `Use one line with up to ${max} characters.`,
+    existing: 'Sign in to your account to manage your password in Account settings.',
+    nameLimit: 'Use one line with up to 80 characters.',
   },
   fr: {
-    contact: 'Coordonnées', displayName: 'Votre nom', businessName: 'Nom de l’entreprise (facultatif)',
-    password: 'Créez votre mot de passe',
+    first: 'Étape 1 sur 2 · Vérifier l’adresse', second: 'Étape 2 sur 2 · Créer le mot de passe',
+    businessName: 'Nom de l’entreprise (facultatif)', displayName: 'Votre nom', verified: 'Adresse vérifiée', password: 'Créez votre mot de passe',
     setupMfa: 'Configurer ensuite l’authentification à deux facteurs',
-    intro: 'Si vous vous inscrivez par e-mail, nous vous enverrons un code à six chiffres pour confirmer votre adresse.',
-    send: 'Envoyer le code de vérification', title: 'Confirmez votre e-mail', sent: 'Saisissez le code à six chiffres envoyé à',
-    expiry: 'Le code expire dans 5 minutes.', code: 'Code de vérification', create: 'Confirmer l’adresse et créer mon compte',
-    edit: 'Modifier mes informations', resent: 'Nouveau code envoyé. Utilisez le dernier e-mail.',
+    send: 'Envoyer le code', verify: 'Vérifier l’adresse', title: 'Consultez vos e-mails', sent: 'Saisissez le code à six chiffres envoyé à',
+    expiry: 'Le code expire dans 5 minutes.', code: 'Code de vérification',
+    resent: 'Nouveau code envoyé. Utilisez le dernier e-mail.',
     invalid: 'Saisissez le dernier code à six chiffres ou demandez-en un nouveau.',
     unavailable: 'Impossible d’envoyer le code. Veuillez réessayer.',
     expired: 'Cette session d’inscription a expiré.', restart: 'Recommencer',
-    nameLimit: (max: number) => `Utilisez une seule ligne de ${max} caractères maximum.`,
+    existing: 'Connectez-vous pour gérer votre mot de passe dans les paramètres du compte.',
+    nameLimit: 'Utilisez une seule ligne de 80 caractères maximum.',
   },
   zh: {
-    contact: '联系信息', displayName: '您的姓名', businessName: '企业名称（选填）',
-    password: '创建密码',
+    first: '第 1 步，共 2 步 · 验证邮箱', second: '第 2 步，共 2 步 · 创建密码',
+    businessName: '企业名称（选填）', displayName: '您的姓名', verified: '已验证邮箱', password: '创建密码',
     setupMfa: '下一步设置双重身份验证',
-    intro: '如果您使用邮箱注册，我们将发送六位验证码以确认您的邮箱。',
-    send: '发送验证码', title: '确认您的邮箱', sent: '请输入发送至以下邮箱的六位验证码',
-    expiry: '验证码将在 5 分钟后失效。', code: '验证码', create: '确认邮箱并创建账户',
-    edit: '修改信息', resent: '已发送新验证码，请查看最新邮件。',
+    send: '发送验证码', verify: '验证邮箱', title: '查看您的邮箱', sent: '请输入发送到以下邮箱的六位验证码',
+    expiry: '验证码将在 5 分钟后失效。', code: '验证码',
+    resent: '已发送新验证码，请查看最新邮件。',
     invalid: '请输入最新的六位验证码或重新获取。',
     unavailable: '无法发送验证码，请重试。',
     expired: '本次注册已过期。', restart: '重新开始',
-    nameLimit: (max: number) => `请使用单行文字，最多 ${max} 个字符。`,
+    existing: '请登录后在账户设置中管理密码。',
+    nameLimit: '请使用单行文字，最多 80 个字符。',
   },
 }
 
@@ -57,7 +57,8 @@ export interface SignUpProps {
   onSwitchView: (view: View) => void
 }
 
-const emptyForm = { displayName: '', businessName: '', email: '', password: '', confirmPassword: '' }
+type Step = 'email' | 'code' | 'password' | 'existing' | 'expired'
+type Action = 'send' | 'verify' | 'create'
 
 export default function SignUp({ locale, onSwitchView }: SignUpProps) {
   const { initialProps } = useInitialProps()
@@ -65,34 +66,30 @@ export default function SignUp({ locale, onSwitchView }: SignUpProps) {
   const params = useMemo(getAuthorizeParams, [])
   const copy = labels[locale]
   const { submitError, handleSubmitError } = useSubmitError({ locale, onSwitchView })
-  const [values, setValues] = useState(emptyForm)
+  const [step, setStep] = useState<Step>('email')
+  const [email, setEmail] = useState('')
+  const [displayName, setName] = useState('')
+  const [businessName, setBusinessName] = useState('')
+  const [password, setPassword] = useState('')
   const [setupMfa, setSetupMfa] = useState(false)
-  const [touched, setTouched] = useState(false)
   const [challenge, setChallenge] = useState('')
+  const [ticket, setTicket] = useState('')
   const [code, setCode] = useState('')
   const [resent, setResent] = useState(false)
-  const [expired, setExpired] = useState(false)
+  const [touched, setTouched] = useState(false)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState<'send' | 'create' | null>(null)
-  const busy = useRef(false)
-  const input = useRef<HTMLInputElement | null>(null)
+  const [pending, setPending] = useState<Action | null>(null)
+  const request = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement | null>(null)
 
-  useEffect(() => {
-    if (challenge) input.current?.focus()
-  }, [challenge])
-
-  const nameField = (max: number) => string().trim()
-    .matches(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, copy.nameLimit(max))
-    .max(max, copy.nameLimit(max))
   const errors = validate(object({
-    displayName: nameField(80).required(validateError.fieldIsRequired[locale]),
-    businessName: nameField(160),
     email: emailField(locale).max(254, validateError.wrongEmailFormat[locale]),
+    displayName: string().trim().matches(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, copy.nameLimit)
+      .max(80, copy.nameLimit).required(validateError.fieldIsRequired[locale]),
+    businessName: string().trim().max(160, copy.nameLimit.replace('80', '160')),
     password: passwordField(locale).test('length', resetPassword.tooLong[locale],
       value => new TextEncoder().encode(value).length <= 72),
-    confirmPassword: confirmPasswordField(locale).required(validateError.passwordNotMatch[locale]),
-  }), values)
+  }), { email, displayName, businessName, password })
 
   function clearMessages() {
     handleSubmitError(null)
@@ -100,161 +97,180 @@ export default function SignUp({ locale, onSwitchView }: SignUpProps) {
     setResent(false)
   }
 
-  function field(name: keyof typeof values) {
-    return {
-      name, required: name !== 'businessName', value: values[name], error: touched ? errors[name] : undefined,
-      onChange: (value: string) => {
-        clearMessages()
-        setValues(current => ({ ...current, [name]: name === 'email' ? value.trim() : value }))
-      },
-    }
+  function changeEmail() {
+    request.current?.abort()
+    request.current = null
+    setPending(null)
+    clearMessages()
+    setChallenge('')
+    setTicket('')
+    setPassword('')
+    setCode('')
+    setTouched(false)
+    setSetupMfa(false)
+    setStep('email')
   }
 
-  async function submit(action: 'send' | 'create') {
-    if (busy.current) return
-    clearMessages()
-    if (Object.values(errors).some(Boolean)) {
-      setTouched(true)
-      const first = Object.keys(values).find(name => errors[name as keyof typeof values])
-      form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus()
-      return
+  useEffect(() => {
+    window.addEventListener('popstate', changeEmail)
+    return () => {
+      request.current?.abort()
+      window.removeEventListener('popstate', changeEmail)
     }
-    if (action === 'create' && !/^\d{6}$/.test(code)) {
-      setError(copy.invalid)
-      input.current?.focus()
-      return
-    }
+  }, [])
 
-    busy.current = true
+  useEffect(() => {
+    if (step === 'email' && (initialProps.googleClientId || initialProps.appleClientId) && !email) return
+    form.current?.querySelector<HTMLElement>('input:not([readonly]), a, button')?.focus()
+  }, [step, challenge])
+
+  async function submit(action: Action) {
+    if (request.current) return
+    clearMessages()
+    const invalid = action === 'send' ? (errors.email && 'email')
+      : action === 'verify' ? (!/^\d{6}$/.test(code) && 'mfaCode')
+        : (errors.displayName && 'displayName') || (errors.businessName && 'businessName') || (errors.password && 'password')
+    if (invalid) {
+      setTouched(true)
+      if (invalid === 'mfaCode') setError(copy.invalid)
+      if (invalid === 'businessName') form.current?.querySelector('details')?.setAttribute('open', '')
+      form.current?.querySelector<HTMLInputElement>(`[name="${invalid}"]`)?.focus()
+      return
+    }
+    const controller = new AbortController()
+    request.current = controller
     setPending(action)
     try {
-      // Keep the password in this view until the user provides the emailed code.
-      const base = { ...parseAuthorizeBaseValues(params, locale), email: values.email }
-      const body = action === 'send' ? { ...base, action } : {
-        ...base, challenge, mfaCode: code, password: values.password,
-        displayName: values.displayName.trim(), businessName: values.businessName.trim() || undefined,
-        setupMfa: setupMfa || undefined,
-      }
+      const fields = action === 'send' ? { action }
+        : action === 'verify' ? { action, challenge, mfaCode: code }
+          : { ticket, password, displayName: displayName.trim(), businessName: businessName.trim() || undefined, setupMfa: setupMfa || undefined }
       const response = await fetch(routeConfig.IdentityRoute.AuthorizeAccount, {
-        method: 'POST',
+        method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...parseAuthorizeBaseValues(params, locale), email, ...fields }),
       })
+      if (controller.signal.aborted) return
       if (response.status === 410) {
-        setValues(emptyForm)
-        setCode('')
-        setExpired(true)
+        changeEmail()
+        setStep('expired')
         return
       }
-      if (action === 'send' && response.status >= 500) {
-        setError(copy.unavailable)
-        return
-      }
-      const data = await parseResponse(response)
-      if (action === 'send') {
-        if (!data || typeof data !== 'object' || !('challenge' in data) || typeof data.challenge !== 'string' || !data.challenge) {
-          setError(copy.unavailable)
-          return
-        }
-        setResent(Boolean(challenge))
-        setCode('')
+      const data = await parseResponse(response) as Record<string, unknown>
+      if (controller.signal.aborted) return
+      setTouched(false)
+      setCode('')
+      if (action === 'send' && typeof data?.challenge === 'string' && data.challenge) {
+        if (step === 'email') window.history.pushState({}, '', window.location.href)
+        setResent(step === 'code')
         setChallenge(data.challenge)
-      } else {
+        setStep('code')
+      } else if (data?.signIn === true) {
+        changeEmail()
+        setStep('existing')
+      } else if (action === 'verify' && typeof data?.ticket === 'string' && data.ticket) {
+        setChallenge('')
+        setTicket(data.ticket)
+        setStep('password')
+      } else if (action === 'create' && (data?.nextPage || data?.code)) {
         handleAuthorizeStep(data, locale, onSwitchView)
+      } else {
+        throw new TypeError()
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       if (String(err).includes(messageConfig.RequestError.WrongCode)) {
-        setError(copy.invalid)
         setCode('')
-        input.current?.focus()
-      } else if (action === 'send' && err instanceof TypeError) {
+        setTicket('')
+        setPassword('')
+        setStep('code')
+        setError(copy.invalid)
+        form.current?.querySelector<HTMLInputElement>('[name="mfaCode"]')?.focus()
+      } else if (action === 'send' && (err instanceof TypeError || String(err).includes('unavailable'))) {
         setError(copy.unavailable)
       } else {
         handleSubmitError(err)
       }
     } finally {
-      busy.current = false
-      setPending(null)
+      if (request.current === controller) {
+        request.current = null
+        setPending(null)
+      }
     }
   }
 
-  if (expired) return (
-    <>
-      <ViewTitle title={signUp.title[locale]} />
-      <p role='alert'>{copy.expired}</p>
-      <a className='finance-link-cancel' href='/cloud/signup'>{copy.restart}</a>
-    </>
-  )
-
-  const legal = (termsLink || privacyPolicyLink) && (
-    <p className='signup-legal'>
-      {signUp.bySignUp[locale]}{' '}
-      {termsLink && <a target='_blank' href={termsLink} rel='noreferrer'>{signUp.terms[locale]}</a>}
-      {termsLink && privacyPolicyLink && ` ${signUp.linkConnect[locale]} `}
-      {privacyPolicyLink && <a target='_blank' href={privacyPolicyLink} rel='noreferrer'>{signUp.privacyPolicy[locale]}</a>}
-    </p>
-  )
-
-  if (challenge) return (
-    <section className='finance-confirm'>
-      <ViewTitle title={copy.title} />
-      <p className='finance-intro'>{copy.sent} <strong dir='ltr'>{values.email}</strong>. {copy.expiry}</p>
-      <form onSubmit={e => { e.preventDefault(); void submit('create') }} noValidate>
-        <label for='signup-code'>{copy.code}</label>
-        <input id='signup-code' ref={input} name='mfaCode' type='text' inputMode='numeric' required
-          autoComplete='one-time-code' maxLength={6} pattern='[0-9]{6}' value={code}
-          readOnly={Boolean(pending)} aria-invalid={error === copy.invalid ? 'true' : 'false'}
-          onInput={e => { clearMessages(); setCode((e.currentTarget as HTMLInputElement).value.replace(/\D/g, '')) }} />
-        {resent && <p role='status'>{copy.resent}</p>}
-        <SubmitError error={error || submitError} />
-        <PrimaryButton title={copy.create} type='submit' isLoading={pending === 'create'} disabled={Boolean(pending)} />
-        {legal}
-        <div className='signup-actions'>
-          <SecondaryButton title={copy.edit} disabled={Boolean(pending)}
-            onClick={() => { clearMessages(); setChallenge(''); setCode('') }} />
-          <SecondaryButton title={resetPassword.resend[locale]} isLoading={pending === 'send'} disabled={Boolean(pending)}
-            onClick={() => void submit('send')} />
-        </div>
-      </form>
-    </section>
-  )
-
+  const signIn = () => { changeEmail(); onSwitchView(View.SignIn) }
+  const action = step === 'email' ? 'send' : step === 'code' ? 'verify' : 'create'
+  const title = step === 'email' ? copy.send : step === 'code' ? copy.verify : signUp.signUp[locale]
+  const busy = pending !== null
   return (
     <div className='finance-signup'>
-      <header>
-        <ViewTitle title={signUp.title[locale]} />
-        <p className='finance-intro'>{copy.intro}</p>
-        <SecondaryButton title={signUp.signIn[locale]} onClick={() => onSwitchView(View.SignIn)} disabled={Boolean(pending)} />
-      </header>
-      <div className='signup-main'>
+      <ViewTitle title={step === 'code' ? copy.title : step === 'password' ? copy.password : signUp.title[locale]} />
+      {step === 'email' && <div inert={busy}>
         <FinanceMethods signUp {...{ initialProps, locale, params, onSubmitError: handleSubmitError, onSwitchView }} />
-        <form ref={form} autoComplete='on' noValidate onSubmit={e => { e.preventDefault(); void submit('send') }}>
-          <fieldset disabled={Boolean(pending)}>
-            <legend>{copy.contact}</legend>
-            <div className='signup-pair'>
-              <Field label={copy.displayName} type='text' autoComplete='name' {...field('displayName')} />
-              <Field label={copy.businessName} type='text' autoComplete='organization' {...field('businessName')} />
-            </div>
-            <Field label={signUp.email[locale]} type='email' autoComplete='email' {...field('email')} />
-          </fieldset>
-          <fieldset disabled={Boolean(pending)} aria-describedby='signup-password-hint'>
-            <legend>{copy.password}</legend>
-            <div className='signup-pair'>
-              <PasswordField label={signUp.password[locale]} autoComplete='new-password' {...field('password')} />
-              <PasswordField label={signUp.confirmPassword[locale]} autoComplete='new-password' {...field('confirmPassword')} />
-            </div>
-            <p id='signup-password-hint' className='finance-hint'>{resetPassword.passwordHint[locale]}</p>
-          </fieldset>
-          <label className='signup-mfa'>
-            <input type='checkbox' name='setupMfa' checked={setupMfa} disabled={Boolean(pending)}
-              onChange={e => setSetupMfa((e.currentTarget as HTMLInputElement).checked)} />
-            <span>{copy.setupMfa}</span>
-          </label>
+      </div>}
+      <form ref={form} key={step} autoComplete='on' noValidate
+        onSubmit={e => { e.preventDefault(); void submit(action) }}>
+        {step === 'expired' ? <>
+          <p role='alert'>{copy.expired}</p>
+          <a className='finance-link-cancel' href='/cloud/signup'>{copy.restart}</a>
+        </> : step === 'existing' ? <>
+          <p role='status'>{copy.existing}</p>
+          <PrimaryButton title={resetPassword.signIn[locale]} type='button' onClick={signIn} />
+        </> : <>
+          <p className='finance-intro' aria-current='step' role='status'>{step === 'password' ? copy.second : copy.first}</p>
+          {step === 'email' && <Field label={signUp.email[locale]} type='email' name='email' required
+            autoComplete='email' value={email} disabled={busy} error={touched ? errors.email : undefined}
+            onChange={value => {
+              clearMessages()
+              if (value.trim() !== email) { setName(''); setBusinessName('') }
+              setEmail(value.trim())
+            }} />}
+          {step === 'code' && <>
+            <p className='finance-intro'>{copy.sent} <strong dir='ltr'>{email}</strong>. {copy.expiry}</p>
+            <label for='signup-code'>{copy.code}</label>
+            <input id='signup-code' name='mfaCode' type='text' inputMode='numeric' required
+              autoComplete='one-time-code' maxLength={6} pattern='[0-9]{6}' value={code}
+              readOnly={busy} aria-invalid={error === copy.invalid ? 'true' : 'false'}
+              onInput={e => { clearMessages(); setCode((e.currentTarget as HTMLInputElement).value.replace(/\D/g, '')) }} />
+            {resent && <p role='status'>{copy.resent}</p>}
+          </>}
+          {step === 'password' && <>
+            <label>{copy.verified}<input type='email' name='email' autoComplete='username' value={email} readOnly /></label>
+            <Field label={copy.displayName} type='text' name='displayName' required autoComplete='name'
+              value={displayName} disabled={busy} error={touched ? errors.displayName : undefined}
+              onChange={value => { clearMessages(); setName(value) }} />
+            <details>
+              <summary>{copy.businessName}</summary>
+              <Field label={copy.businessName} type='text' name='businessName' required={false} autoComplete='organization'
+                value={businessName} disabled={busy} error={touched ? errors.businessName : undefined}
+                onChange={value => { clearMessages(); setBusinessName(value) }} />
+            </details>
+            <PasswordField label={signUp.password[locale]} name='password' required autoComplete='new-password'
+              value={password} disabled={busy} error={touched ? errors.password : undefined}
+              onChange={value => { clearMessages(); setPassword(value) }} />
+            <p className='finance-hint'>{resetPassword.passwordHint[locale]}</p>
+            <label className='signup-mfa'>
+              <input type='checkbox' name='setupMfa' checked={setupMfa} disabled={busy}
+                onChange={e => setSetupMfa((e.currentTarget as HTMLInputElement).checked)} />
+              <span>{copy.setupMfa}</span>
+            </label>
+            {(termsLink || privacyPolicyLink) && <p className='signup-legal'>
+              {signUp.bySignUp[locale]}{' '}
+              {termsLink && <a target='_blank' href={termsLink} rel='noreferrer'>{signUp.terms[locale]}</a>}
+              {termsLink && privacyPolicyLink && ` ${signUp.linkConnect[locale]} `}
+              {privacyPolicyLink && <a target='_blank' href={privacyPolicyLink} rel='noreferrer'>{signUp.privacyPolicy[locale]}</a>}
+            </p>}
+          </>}
           <SubmitError error={error || submitError} />
-          <PrimaryButton title={copy.send} type='submit' isLoading={pending === 'send'} />
-          {legal}
-        </form>
-      </div>
+          <PrimaryButton title={title} type='submit' isLoading={pending === action} disabled={busy || (step === 'code' && !challenge)} />
+        </>}
+        {step !== 'expired' && <div className='signup-actions'>
+          {step === 'email' ? <SecondaryButton title={signUp.signIn[locale]} onClick={signIn} />
+            : <SecondaryButton title={resetPassword.editEmail[locale]} disabled={pending === 'create'} onClick={changeEmail} />}
+          {step === 'code' && <SecondaryButton title={resetPassword.resend[locale]} isLoading={pending === 'send'}
+            disabled={busy} onClick={() => void submit('send')} />}
+        </div>}
+      </form>
     </div>
   )
 }

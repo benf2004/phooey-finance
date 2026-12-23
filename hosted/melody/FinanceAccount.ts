@@ -58,6 +58,18 @@ export async function financeAccount(c: Context<typeConfig.Context>) {
     const { action, authId, purpose, password } = body
     const email = address(body.email)
     const { DB, KV } = c.env
+    if (action === 'notify') {
+      if (!email || (body.provider !== 'google' && body.provider !== 'apple') ||
+          (body.change !== 'linked' && body.change !== 'unlinked')) return stale()
+      const provider = body.provider === 'google' ? 'Google' : 'Apple'
+      const title = `${provider} sign-in was ${body.change}`
+      const content = Layout({
+        branding: { emailLogoUrl: '' }, locale: 'en',
+        children: html`<h1>${title}</h1><p>Your other sessions were signed out. If you didn’t make this change, review your sign-in methods in Finance Account settings and contact support.</p>`,
+      })
+      const sent = await emailService.sendEmail(c, email, `${title} · phooey! finance`, content.toString())
+      return sent ? c.json({ sent }) : c.json({ error: 'unavailable' }, 503)
+    }
     if (action === 'send') {
       if (!email || (purpose !== 'current' && purpose !== 'new' && purpose !== 'password')) return stale()
       return await sendCode(c, email, purpose)

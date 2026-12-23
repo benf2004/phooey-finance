@@ -81,10 +81,14 @@ async function signupProxy(path = "/cloud/signup", link = false) {
 }
 
 const send = { action: "send" };
-const confirm = {
-  ...names,
+const verify = {
+  action: "verify",
   challenge: "challenge",
   mfaCode: "012345",
+};
+const confirm = {
+  ...names,
+  ticket: "verified",
   password: "Password1!",
 };
 
@@ -174,17 +178,17 @@ it.each([false, true])(
 );
 
 it.each(["/cloud/signup", "/cloud/start"])(
-  "forwards both signup steps from %s without consuming the browser login",
+  "forwards all signup requests from %s without consuming the browser login",
   async (path) => {
     const f = await signupProxy(path);
-    for (const fields of [send, confirm]) {
+    for (const fields of [send, verify, confirm]) {
       expect((await f.post(fields)).status).toBe(200);
       const req = f.sent.at(-1)!;
       expect(req.headers.has("Cookie")).toBe(false);
       expect(req.headers.has("Authorization")).toBe(false);
       expect(await req.json()).toMatchObject({ email, ...fields });
     }
-    expect(f.sent).toHaveLength(2);
+    expect(f.sent).toHaveLength(3);
     const pending = f.sql
       .prepare("SELECT payload FROM challenges WHERE audience='melody'")
       .all();
@@ -194,7 +198,7 @@ it.each(["/cloud/signup", "/cloud/start"])(
   },
 );
 
-it.each([send, confirm])(
+it.each([send, verify, confirm])(
   "blocks signup outside the live browser flow (%#)",
   async (fields) => {
     const f = await signupProxy();
@@ -476,4 +480,17 @@ it("rechecks whether a provider email is taken after the form was opened", async
     business_name: null,
   });
   expect(f.sql.prepare("SELECT * FROM sessions").all()).toHaveLength(0);
+});
+
+it("keeps a social-first email private until verification and rejects a forged availability flag", async () => {
+  const f = await signupProxy();
+  const email = "owner@example.test";
+  await f.post({ ...send, email });
+  expect(await f.sent[0].json()).not.toHaveProperty("financeExisting");
+  for (const action of [verify, confirm]) {
+    await f.post({ ...action, email, financeExisting: false });
+    expect(await f.sent.at(-1)!.json()).toMatchObject({
+      financeExisting: true,
+    });
+  }
 });

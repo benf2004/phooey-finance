@@ -39,6 +39,8 @@ function portal(initialSubject = passwordSubject) {
   env.MELODY_CLIENT = "phooey-finance";
   env.MELODY = {
     async fetch(req: Request) {
+      if (req.url === "https://finance-internal.invalid/account")
+        return Response.json({ sent: true });
       if (req.url === app + "/oauth2/v1/token")
         return Response.json({ access_token: "verified-token" });
       if (
@@ -95,6 +97,37 @@ function portal(initialSubject = passwordSubject) {
       },
     );
   };
+  const review = async (candidate: Response, session: string) => {
+    const path = app + "/cloud/security/review";
+    const headers = {
+      Cookie: cookie(candidate, "review") + "; " + session,
+      Origin: app,
+    };
+    const page = await request(path, { headers });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    const flow = /name="flow" value="([^"]+)"/.exec(html)![1];
+    expect(html).toContain("Not now");
+    const decide = (decision: string, browser = headers.Cookie) =>
+      request(path, {
+        method: "POST",
+        headers: { ...headers, Cookie: browser },
+        body: new URLSearchParams({ flow, decision }),
+      });
+    return { html, decide };
+  };
+  const confirm = async (
+    start: Response,
+    user: ReturnType<typeof profile>,
+    session: string,
+  ) => {
+    const pending = await callback(start, user, session, "text/html");
+    expect(pending.headers.get("Location")).toBe("/cloud/security/review");
+    expect(cookie(pending)).toBe("");
+    const { html, decide } = await review(pending, session);
+    expect(html).toContain(user.email);
+    return decide("link");
+  };
   const signIn = async (user: ReturnType<typeof profile>, accept?: string) =>
     callback(await request(app + "/cloud/start"), user, "", accept);
   const signUp = async (user: ReturnType<typeof profile>) => {
@@ -123,6 +156,8 @@ function portal(initialSubject = passwordSubject) {
     linked,
     settings,
     callback,
+    confirm,
+    review,
     signIn,
     signUp,
   };
@@ -242,9 +277,7 @@ it.each(["google", "apple"] as const)(
       provider,
       provider === "apple" ? "private@privaterelay.appleid.com" : email,
     );
-    const linked = accountRedirect(
-      await f.callback(start, user, original, "text/html"),
-    );
+    const linked = accountRedirect(await f.confirm(start, user, original));
     expect(await f.signedIn(linked)).toBe("owner");
     expect(await f.signedIn(original)).toBeUndefined();
     expect(f.linked(subject(provider))).toBe("owner");
@@ -286,7 +319,7 @@ it("uses a linked provider's distinct address to prevent duplicate accounts unti
   const address = "private@privaterelay.appleid.com";
   const start = await f.settings("link", "apple", original);
   const linked = accountRedirect(
-    await f.callback(start, profile("apple", address), original),
+    await f.confirm(start, profile("apple", address), original),
   );
   const newLogin = profile("google", address.toUpperCase());
   expect((await f.signIn(newLogin)).status).toBe(409);
@@ -426,7 +459,7 @@ it("keeps the other provider usable when a social account unlinks its original s
   const original = await f.session();
   const start = await f.settings("link", "apple", original);
   const linked = accountRedirect(
-    await f.callback(start, profile("apple"), original),
+    await f.confirm(start, profile("apple"), original),
   );
   expect(f.linked(subject("google"))).toBe("owner");
   expect(f.linked(subject("apple"))).toBe("owner");
@@ -514,7 +547,7 @@ it("keeps a working login when two browsers try to unlink the final pair togethe
   const first = await f.session();
   const start = await f.settings("link", "apple", first);
   const linked = accountRedirect(
-    await f.callback(start, profile("apple"), first),
+    await f.confirm(start, profile("apple"), first),
   );
   const second = await f.session();
   const responses = await Promise.all([
@@ -537,7 +570,7 @@ it("keeps two-factor verification on the linked social sign-in and invalidates p
   const session = await f.session();
   const start = await f.settings("link", "google", session);
   const linked = accountRedirect(
-    await f.callback(start, profile("google"), session),
+    await f.confirm(start, profile("google"), session),
   );
   const pending = await f.signIn(profile("google"));
   expect(pending.headers.get("location")).toBe("/cloud/security/verify");
@@ -550,4 +583,39 @@ it("keeps two-factor verification on the linked social sign-in and invalidates p
   expect(count()).toBe(1);
   accountRedirect(await f.settings("unlink", "google", linked));
   expect(count()).toBe(0);
+});
+
+it("requires explicit confirmation after a conflict and a fresh existing-account sign-in", async () => {
+  const f = portal();
+  const conflict = await f.signIn(profile("google"), "text/html");
+  expect(await conflict.text()).toContain("Sign in to review");
+  const existing = await f.request(
+    app + "/cloud/start?next=/cloud/security/review",
+  );
+  const login = await f.callback(existing, {
+    ...profile(null),
+    authId: "owner",
+  });
+  expect(login.headers.get("Location")).toBe(app + "/cloud/security/review");
+  const { decide } = await f.review(conflict, cookie(login));
+  expect(f.linked(subject("google"))).toBeUndefined();
+  const done = await decide("link");
+  expect(done.headers.get("Location")).toBe("/cloud/open");
+  expect(await f.signedIn(cookie(done))).toBe("owner");
+  expect(f.linked(subject("google"))).toBe("owner");
+  expect((await decide("link")).status).toBe(403);
+});
+
+it("declining or changing sessions during review leaves the sign-in methods unchanged", async () => {
+  const f = portal();
+  const session = await f.session();
+  const start = await f.settings("link", "apple", session);
+  const pending = await f.callback(start, profile("apple"), session);
+  const { decide } = await f.review(pending, session);
+  const other = cookie(pending, "review") + "; " + (await f.session());
+  expect((await decide("link", other)).status).toBe(403);
+  expect((await decide("cancel")).status).toBe(303);
+  expect((await decide("link")).status).toBe(403);
+  expect(await f.signedIn(session)).toBe("owner");
+  expect(f.linked(subject("apple"))).toBeUndefined();
 });

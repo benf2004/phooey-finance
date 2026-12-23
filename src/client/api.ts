@@ -13,6 +13,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
+  if (response.status === 401 && response.headers.get("X-Finance-Sign-In") === "required") {
+    // Resume only navigation. Never replay a write or include ledger filters.
+    const path = location.pathname === "/settings" && location.search === "?tab=appearance"
+      ? "/settings?tab=appearance" : location.pathname;
+    location.replace("/cloud/start?next=" + encodeURIComponent(path));
+    throw new Error("Session expired. Sign in again.");
+  }
   const data = (await response.json()) as T & { error?: string };
   if (!response.ok) throw new Error(data.error ?? "Request failed");
   return data;

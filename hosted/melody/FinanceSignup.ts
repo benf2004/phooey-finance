@@ -37,10 +37,6 @@ async function signupKeys(c: SignupContext, email: string, request: Authorizatio
 
 export async function sendSignupCode(c: SignupContext, email: string, request: Authorization) {
   const { DB } = c.env
-  if (await userModel.getNormalUserByEmail(DB, email)) {
-    throw new errorConfig.Forbidden(RequestError.EmailTaken)
-  }
-
   const { binding, digest } = await signupKeys(c, email, request)
   const challenge = crypto.randomUUID()
   const token = await digest('signup:challenge', challenge)
@@ -68,6 +64,35 @@ export async function sendSignupCode(c: SignupContext, email: string, request: A
   return c.json({ challenge })
 }
 
+export async function verifySignupCode(
+  c: SignupContext, email: string, request: Authorization, body: Record<string, unknown>,
+) {
+  const { challenge, mfaCode } = body
+  if (typeof challenge !== 'string' || !isUUID(challenge, '4') ||
+      typeof mfaCode !== 'string' || !/^\d{6}$/.test(mfaCode)) {
+    throw new errorConfig.Forbidden(RequestError.WrongCode)
+  }
+  const ticket = crypto.randomUUID()
+  // Only the latest delivered code for this signup can win. A single conditional
+  // write checks expiry and the attempt cap, counts failures and consumes success.
+  const { binding, digest } = await signupKeys(c, email, request)
+  const proof = await digest('signup:proof', challenge, mfaCode)
+  const result = await c.env.DB.prepare(`
+    UPDATE finance_signup SET attempts=attempts+1, consumed=(proof=?),
+      proof=CASE WHEN proof=? THEN ? ELSE proof END
+    WHERE challenge=? AND consumed=0 AND attempts < ? AND sent > unixepoch() - ?
+      AND id=(SELECT max(id) FROM finance_signup WHERE binding=? AND proof IS NOT NULL)
+    RETURNING consumed
+  `).bind(proof, proof, await digest('signup:verified', ticket), await digest('signup:challenge', challenge),
+    maxAttempts, lifetime, binding).first<{ consumed: number }>()
+  if (result?.consumed !== 1) throw new errorConfig.Forbidden(RequestError.WrongCode)
+  // Only disclose the need to sign in after proof of inbox ownership.
+  if (body.financeExisting === true || await userModel.getNormalUserByEmail(c.env.DB, email)) {
+    return c.json({ signIn: true })
+  }
+  return c.json({ ticket })
+}
+
 function signupName(value: unknown, label: string, max: number) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) {
     throw new errorConfig.Forbidden(RequestError.AttributeValidationFailed.replace('{{attributeName}}', label))
@@ -78,13 +103,12 @@ function signupName(value: unknown, label: string, max: number) {
 export async function confirmSignup(
   c: SignupContext, email: string, request: Authorization, body: Record<string, unknown>,
 ) {
-  const { challenge, mfaCode, password } = body
+  const { ticket, password } = body
   // Match the reset form and avoid bcrypt silently truncating long passwords.
   if (typeof password !== 'string' || !isByteLength(password, 1, 72)) {
     throw new errorConfig.Forbidden('isStrongPassword')
   }
-  if (typeof challenge !== 'string' || !isUUID(challenge, '4') ||
-      typeof mfaCode !== 'string' || !/^\d{6}$/.test(mfaCode)) {
+  if (typeof ticket !== 'string' || !isUUID(ticket, '4')) {
     throw new errorConfig.Forbidden(RequestError.WrongCode)
   }
   const name = signupName(body.displayName, 'Your name', 80)
@@ -100,16 +124,16 @@ export async function confirmSignup(
   const values: Record<number, string> = { [nameAttribute.id]: name }
   if (business && businessAttribute) values[businessAttribute.id] = business
 
-  // Only the latest delivered code for this signup can win. A single conditional
-  // write checks expiry and the attempt cap, counts failures and consumes success.
+  // A successful verification replaces the code with a high-entropy ticket.
+  // A newer delivery for this authorization invalidates that ticket too.
   const { binding, digest } = await signupKeys(c, email, request)
-  const result = await c.env.DB.prepare(`
-    UPDATE finance_signup SET attempts=attempts+1, consumed=(proof=?)
-    WHERE challenge=? AND consumed=0 AND attempts < ? AND sent > unixepoch() - ?
+  const consumed = await c.env.DB.prepare(`
+    UPDATE finance_signup SET consumed=2
+    WHERE consumed=1 AND proof=? AND sent > unixepoch() - ?
       AND id=(SELECT max(id) FROM finance_signup WHERE binding=? AND proof IS NOT NULL)
-    RETURNING consumed
-  `).bind(await digest('signup:proof', challenge, mfaCode), await digest('signup:challenge', challenge),
-    maxAttempts, lifetime, binding).first<{ consumed: number }>()
-  if (result?.consumed !== 1) throw new errorConfig.Forbidden(RequestError.WrongCode)
+    RETURNING id
+  `).bind(await digest('signup:verified', ticket), 600, binding).first()
+  if (!consumed) throw new errorConfig.Forbidden(RequestError.WrongCode)
+  if (body.financeExisting === true) return null
   return values
 }

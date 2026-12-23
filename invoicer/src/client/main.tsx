@@ -265,10 +265,12 @@ function App() {
 }
 function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
   const [key, setKey] = useState("");
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function login(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -292,18 +294,22 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
           <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" />{" "}
           invoicer
         </div>
-        <h1>A little less paperwork.</h1>
+        <h1>Sign in to Invoicer</h1>
         <p>Sign in to create invoices, follow up on payments, and keep your business moving.</p>
         <label className="field">
           <span>Admin key</span>
           <input
-            type="password"
+            name="key"
+            type={visible ? "text" : "password"}
             required
             autoComplete="current-password"
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
         </label>
+        <button type="button" className="button" onClick={() => setVisible(!visible)}>
+          {visible ? "Hide admin key" : "Show admin key"}
+        </button>
         {error && (
           <div className="inline-error" role="alert">
             {error}

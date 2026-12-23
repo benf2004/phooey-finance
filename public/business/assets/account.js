@@ -1,4 +1,7 @@
 (() => {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload();
+  });
   const dialog = document.querySelector("#editor");
   const form = dialog.querySelector("form");
   const title = form.querySelector("h2");
@@ -152,7 +155,7 @@
       "Enter the six-digit code we sent to " +
         data.email +
         ". It expires in 10 minutes.",
-      replacement && account.password === "Change" ? "Change email" : "Next",
+      replacement && account.password === "Change" ? "Change email" : "Verify code",
       "verify",
     );
     const code = enter("Verification code", {
@@ -179,6 +182,7 @@
       "save",
     );
     const username = enter("Email", {
+      name: "username",
       autocomplete: "username",
       value: email,
       readOnly: true,
@@ -214,6 +218,7 @@
       return;
     }
     delete values.confirm;
+    delete values.username;
     const profile = command === "profile" || command === "remove";
     const body = profile
       ? command === "remove"

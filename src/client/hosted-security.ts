@@ -1,6 +1,7 @@
 import {
   startAuthentication,
   startRegistration,
+  WebAuthnAbortService,
 } from "@simplewebauthn/browser";
 import { renderSVG } from "uqr";
 
@@ -21,7 +22,9 @@ const input = (name: string) =>
     .querySelector<HTMLInputElement>(`input[name="${name}"]`)
     ?.value.trim();
 // Completing enrollment and skipping it should resume the same signup.
-const next = document.getElementById("setup-next")?.getAttribute("href") ?? "/cloud/security";
+const next =
+  document.getElementById("setup-next")?.getAttribute("href") ??
+  "/cloud/security";
 
 type Enrollment = { secret: string; uri: string };
 function showSetup(enrollment?: Enrollment) {
@@ -45,6 +48,24 @@ function showSetup(enrollment?: Enrollment) {
 }
 
 let busy = false;
+let cancelLogin: (() => void) | undefined;
+window.addEventListener("pagehide", () => {
+  cancelLogin?.();
+  WebAuthnAbortService.cancelCeremony();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+// The password and provider forms live in Melody's client on this same page.
+document.addEventListener("submit", () => cancelLogin?.(), true);
+document.addEventListener(
+  "click",
+  (event) => {
+    if ((event.target as Element).closest("button:not([data-action=login]), a"))
+      cancelLogin?.();
+  },
+  true,
+);
 async function performAction(target: HTMLButtonElement, action: string) {
   const status = document.getElementById(
     action === "confirm-code" ? "setup-status" : "auth-status",
@@ -58,6 +79,13 @@ async function performAction(target: HTMLButtonElement, action: string) {
     status.textContent = "";
     return;
   }
+  let abandoned = false;
+  if (action === "login")
+    cancelLogin = () => {
+      abandoned = true;
+      WebAuthnAbortService.cancelCeremony();
+      status.textContent = "";
+    };
   busy = true;
   target.disabled = true;
   status.textContent = "Working…";
@@ -76,19 +104,33 @@ async function performAction(target: HTMLButtonElement, action: string) {
       const optionsJSON = await post<
         Parameters<typeof startAuthentication>[0]["optionsJSON"]
       >(action + "/options");
+      if (abandoned || !target.isConnected) return;
+      const credential = await startAuthentication({ optionsJSON });
+      if (abandoned || !target.isConnected) return;
       const destination = target.dataset.value;
       result = await post(
         action +
           "/finish" +
           (destination ? "?next=" + encodeURIComponent(destination) : ""),
-        await startAuthentication({ optionsJSON }),
+        credential,
       );
     } else if (action === "setup-code") {
       showSetup(await post<Enrollment>(action));
     } else {
+      const key = target.closest("li")?.querySelector("strong")?.textContent;
+      const label =
+        action === "rename-key"
+          ? prompt("New passkey name (up to 60 characters)", key || "")?.trim()
+          : undefined;
+      if (action === "rename-key" && !label) {
+        status.textContent = "";
+        return;
+      }
       if (
         action.startsWith("remove-") &&
-        !confirm("Remove this method? Your other sessions will be signed out.")
+        !confirm(
+          `Remove ${key ? "passkey “" + key + "”" : "the authenticator app"}? Your other sessions will be signed out.`,
+        )
       ) {
         status.textContent = "";
         return;
@@ -96,14 +138,23 @@ async function performAction(target: HTMLButtonElement, action: string) {
       result = await post(action, {
         code: input("code"),
         id: target.dataset.value,
+        label,
         next,
       });
     }
+    if (abandoned || !target.isConnected) return;
     if (result?.next) {
       status.textContent = "Success. Continuing…";
       location.assign(result.next);
     } else status.textContent = "";
   } catch (error) {
+    if (abandoned || !target.isConnected) return;
+    target.disabled = false;
+    if (action === "verify-code" || action === "confirm-code") {
+      const field = document.querySelector<HTMLInputElement>('[name="code"]');
+      field?.focus();
+      field?.select();
+    } else target.focus();
     status.textContent =
       error instanceof Error && error.name === "NotAllowedError"
         ? "Passkey request cancelled or unavailable. Try again or choose another method."
@@ -111,6 +162,7 @@ async function performAction(target: HTMLButtonElement, action: string) {
           ? error.message
           : "Authentication did not finish.";
   } finally {
+    cancelLogin = undefined;
     busy = false;
     target.disabled = false;
   }

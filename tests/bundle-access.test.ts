@@ -48,7 +48,7 @@ describe("subscriber workspace", () => {
   it("requires an app session and rejects another owner's session in the workspace", async () => {
     const { env, db, request, gateway, service } = gatewayFixture();
     expect((await request(app + "/invoicer/api/v1/invoices")).status).toBe(401);
-    expect((await request(app + "/settings")).headers.get("location")).toBe("/cloud/start");
+    expect((await request(app + "/settings")).headers.get("location")).toBe("/cloud/start?next=%2Fsettings");
     const wrongAudience = (await issueSession(env, "owner", slot, "dashboard")).split(";")[0];
     expect((await request(app + "/invoicer/api/v1/invoices", { headers: { Cookie: wrongAudience } })).status).toBe(401);
     db.raw.exec("INSERT INTO customers(id,email,subject,paid_until) VALUES('other','other@test.example','other',9999999999)");
@@ -56,6 +56,25 @@ describe("subscriber workspace", () => {
     const response = await gateway(new Request(app + "/invoicer/api/v1/invoices", { headers: { Cookie } }));
     expect(response.status).toBe(401);
     expect(service).not.toHaveBeenCalled();
+  });
+  it("resumes safe workspace pages and rejects old sessions after logout or expiry", async () => {
+    const { request, gateway, env, db } = gatewayFixture();
+    const Cookie = (await issueSession(env, "owner", app)).split(";")[0];
+    const headers = { Cookie, Origin: app };
+    expect((await request(app + "/api/logout", { method: "POST", headers })).ok).toBe(true);
+    expect((await request(app + "/reports", { headers })).headers.get("location")).toBe("/cloud/start?next=%2Freports");
+    for (const path of ["/transactions?search=private", "/transactions"]) {
+      const res = await request(app + path, { headers });
+      expect(res.headers.get("location")).toBe("/cloud/start?next=%2Ftransactions");
+    }
+    const fresh = (await issueSession(env, "owner", app)).split(";")[0];
+    db.raw.exec("UPDATE sessions SET expires=0");
+    const expired = await request(app + "/api/transactions", {
+      method: "POST", headers: { ...headers, Cookie: fresh }, body: "{}",
+    });
+    expect(expired.status).toBe(401);
+    expect(expired.headers.get("X-Finance-Sign-In")).toBe("required");
+    expect(gateway).not.toHaveBeenCalled();
   });
   it("checks subscription and request origin before forwarding invoice changes", async () => {
     const { env, db, request, service } = gatewayFixture();
@@ -994,6 +1013,12 @@ describe("subscriber workspace", () => {
       expect(await registered.json()).toEqual({
         next: app + (role === "second" ? "/cloud/account" : "/cloud/security"),
       });
+      const keyId = db.raw.prepare("SELECT id FROM login_keys WHERE customer='owner'").get()!.id;
+      const rename = await post("rename-key", cookieOf(registered, "session"), {
+        id: keyId, label: "Travel key",
+      });
+      expect(rename.ok).toBe(true);
+      expect(db.raw.prepare("SELECT label FROM login_keys WHERE id=?").get(keyId)?.label).toBe("Travel key");
       const onboarding = await request(app + "/cloud/security/setup", {
         headers: { Cookie: cookieOf(registered, "session") },
       });
@@ -1090,6 +1115,52 @@ describe("subscriber workspace", () => {
       }
     },
   );
+  it("can replace a missing passkey and denies the revoked key on the next sign-in", async () => {
+    const { env, request } = fixture("https://accounts.google.com|owner");
+    env.MELODY = {} as Fetcher;
+    const cookie = (response: Response, name: string) =>
+      response.headers.getSetCookie().find(value =>
+        value.startsWith("__Host-phooey_" + name + "="))!.split(";")[0];
+    const post = (path: string, Cookie: string, body: object = {}) =>
+      request(app + "/cloud/security/" + path, {
+        method: "POST", headers: { Cookie, Origin: app }, body: JSON.stringify(body),
+      });
+    const enroll = async (session: string, label: string) => {
+      const key = authenticator(app);
+      const start = await post("register/options", session, { role: "primary", label });
+      const options = await start.json() as { challenge: string };
+      const result = await post("register/finish",
+        session + "; " + cookie(start, "ceremony"), key.register(options.challenge));
+      expect(result.status).toBe(200);
+      return { key, session: cookie(result, "session") };
+    };
+    const first = await enroll((await issueSession(env, "owner", app)).split(";")[0], "Old key");
+    const otherMethod = await completeSignIn(env, "https://accounts.google.com|owner", "owner@example.test");
+    const replacement = await enroll(cookie(otherMethod, "session"), "Replacement");
+    const removed = await post("remove-key", replacement.session, { id: first.key.id });
+    expect(removed.status).toBe(200);
+    for (const { key } of [first, replacement]) {
+      const start = await post("login/options", "");
+      const options = await start.json() as { challenge: string };
+      const finish = await post("login/finish", cookie(start, "ceremony"),
+        key.authenticate(options.challenge, "owner"));
+      expect(finish.status).toBe(key === first.key ? 403 : 200);
+      expect(finish.headers.getSetCookie().some(v => v.startsWith("__Host-phooey_session=")))
+        .toBe(key === replacement.key);
+    }
+  });
+  it("offers a fresh sign-in after a pending second factor expires", async () => {
+    const { env, request, db } = fixture();
+    env.MELODY = {} as Fetcher;
+    db.raw.exec("INSERT INTO login_totp VALUES('owner','fixture',-1)");
+    const start = await afterPrimary(env, "owner");
+    const Cookie = start.headers.getSetCookie()[0].split(";")[0];
+    db.raw.exec("UPDATE challenges SET expires=0");
+    const response = await request(app + "/cloud/security/verify", { headers: { Cookie } });
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain('href="/cloud/start"');
+    expect(db.raw.prepare("SELECT * FROM sessions").get()).toBeUndefined();
+  });
   it("enrolls and removes app-code protection only from a freshly signed-in account", async () => {
     const { env, db, request } = fixture();
     env.MELODY = {} as Fetcher;

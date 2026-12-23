@@ -26,6 +26,7 @@ import {
   signInDestination,
   type HostedEnv,
 } from "./control";
+import { reviewLink } from "./link-review";
 import { escape, page } from "./html";
 import { freshSession, socialLogins } from "./identities";
 import { passwordLogin } from "./account-credentials";
@@ -55,7 +56,7 @@ const button = (action: string, label: string, value = "") =>
 const codeInput =
   '<label for="auth-code">Authenticator code<input id="auth-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label>';
 const codeForm = (action: string, label: string) =>
-  `<form data-security-action="${action}">${codeInput}<button type="submit">${label}</button></form>`;
+  `<form method="post" data-security-action="${action}">${codeInput}<button type="submit">${label}</button></form>`;
 
 const setupButton =
   '<button type="button" data-action="setup-code" aria-expanded="false" aria-controls="setup">Show QR code</button>';
@@ -70,14 +71,13 @@ const authenticatorSetup = `
     </div>
   </div>`;
 
-async function pendingLogin(env: HostedEnv, req: Request): Promise<Pending> {
+async function pendingLogin(env: HostedEnv, req: Request): Promise<Pending | null> {
   const row = await env.CONTROL.prepare(
     "SELECT payload FROM challenges WHERE digest=? AND audience='second' AND expires>?",
   )
     .bind(await hash(readCookie(req, "pending")), now())
     .first<{ payload: string }>();
-  assert(row, 403, "Sign-in expired. Start again.");
-  return JSON.parse(row.payload);
+  return row ? JSON.parse(row.payload) : null;
 }
 function browserResult(res: Response) {
   const response = json({ next: res.headers.get("location") });
@@ -114,6 +114,9 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   const isPost = req.method === "POST";
   assert(isPost || req.method === "GET", 405, "Use GET or POST.");
   if (isPost) checkOrigin(req);
+  if (path === "/review") return reviewLink(req, env);
+  if (path === "/cancel-link" && !isPost)
+    return redirect("/cloud/account#social-accounts", cookie("login", "", 0));
   if (path === "/passkey" && !isPost) {
     return page(
       "Sign in with a passkey",
@@ -124,19 +127,29 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   }
   if (path === "/verify" && !isPost) {
     const pending = await pendingLogin(env, req);
+    if (!pending) return page(
+      "Sign-in expired",
+      '<p>Start again to get a new verification request.</p><a class="button" href="/cloud/start">Sign in again</a>',
+      403,
+    );
     const otp = await env.CONTROL.prepare(
       "SELECT 1 FROM login_totp WHERE customer=?",
     )
       .bind(pending.customer)
       .first();
     const keys = await getKeys(env, pending.customer);
+    const keyAllowed = keys.some((k) => k.role === "second") && !pending.primaryKey;
+    const instruction = otp
+      ? "Enter the six-digit code from your authenticator app" + (keyAllowed ? " or use an enrolled key." : ".")
+      : "Use your passkey or security key to finish signing in.";
     return page(
       "Verify your sign-in",
-      '<p class="page-lead">One more step to keep your account safe.</p>' +
+      `<p class="page-lead">${instruction}</p>` +
         (otp ? codeForm("verify-code", "Verify and continue") : "") +
-        (keys.some((k) => k.role === "second") && !pending.primaryKey
+        (keyAllowed
           ? button("second", "Use a passkey or security key")
           : "") +
+        '<p class="page-footnote">Lost a device? Try another enrolled device or <a href="/cloud/contact">contact support</a>.</p>' +
         `<p class="page-footnote"><a href="/cloud/start?next=${encodeURIComponent(signInDestination(pending.destination))}">Start sign-in again</a></p>` +
         script,
     );
@@ -159,6 +172,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     );
     const primary = path.startsWith("/login/");
     const pending = primary ? null : await pendingLogin(env, req);
+    assert(primary || pending, 403, "Sign-in expired. Start again.");
     let owner = pending?.customer;
     if (owner) await rateLimit(env.CONTROL, "factor-verify:" + owner, 30, 300);
     if (path === "/verify-code") {
@@ -200,7 +214,11 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         return optionsResponse(
           env,
           role,
-          { challenge: options.challenge, pending: readCookie(req, "pending") },
+          {
+            challenge: options.challenge,
+            pending: readCookie(req, "pending"),
+            login: await hash(readCookie(req, "login")),
+          },
           options,
         );
       }
@@ -214,7 +232,8 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         readCookie(req, "ceremony"),
       );
       assert(
-        primary || attempt.pending === readCookie(req, "pending"),
+        primary ? attempt.login === await hash(readCookie(req, "login"))
+          : attempt.pending === readCookie(req, "pending"),
         403,
         "Restart verification.",
       );
@@ -324,12 +343,12 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     const passkey = keys.some((key) => key.role === "primary")
       ? ""
       : `<section class="security-method">
-           <div><h2>Passkey</h2><p>Use your face, fingerprint, PIN, or security key.</p></div>
+           <div><h2>Passkey</h2><p>Use a passkey on your device or a security key as the second step.</p></div>
            ${button("register", "Add passkey", "second")}
          </section>`;
     return page(
       "Two-factor authentication",
-      `<p class="setup-intro">Choose an extra step to verify your sign-in.</p>
+      `<p class="setup-intro">Choose an extra step to verify your sign-in for <strong>${escape(c.email)}</strong>.</p>
       ${
         fresh
           ? `<div class="security-panel">
@@ -361,7 +380,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     const items = keys
       .map(
         (key) =>
-          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor passkey or security key"}</span></div>${keepKey ? '<a href="/cloud/account#social-accounts">Add another sign-in to remove this passkey</a>' : button("remove-key", "Remove", key.id)}</li>`,
+          `<li><div><strong>${escape(key.label)}</strong><span>${key.role === "primary" ? "Passkey sign-in" : "Two-factor passkey or security key"}</span></div><div class="security-buttons">${button("rename-key", "Rename", key.id)}${keepKey ? '<a href="/cloud/account#social-accounts">Add another sign-in to remove this passkey</a>' : button("remove-key", "Remove", key.id)}</div></li>`,
       )
       .join("");
     return page(
@@ -375,7 +394,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       }
       <div class="security-settings">
         <section class="security-setting" aria-labelledby="passkeys-title">
-          <div class="security-setting-info"><h2 id="passkeys-title">Passkeys &amp; security keys</h2><p>Sign in with your device’s fingerprint, face recognition, or a physical key.</p><span class="access-badge${keys.length ? " access-active" : ""}">${keys.length ? keys.length + (keys.length === 1 ? " key added" : " keys added") : "Not set up"}</span></div>
+          <div class="security-setting-info"><h2 id="passkeys-title">Passkeys &amp; security keys</h2><p>Use a passkey on your device or a physical security key.</p><span class="access-badge${keys.length ? " access-active" : ""}">${keys.length ? keys.length + (keys.length === 1 ? " key added" : " keys added") : "Not set up"}</span></div>
           <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage passkeys and security keys</legend>
             ${items ? `<ul class="security-key-list">${items}</ul>` : ""}
             <label for="key-label">Device name<input id="key-label" name="key-label" maxlength="60" placeholder="e.g. My MacBook" autocomplete="off"></label>
@@ -581,6 +600,15 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       403,
       "Sign in again.",
     );
+  } else if (path === "/rename-key") {
+    const id = z.string().parse(values.id);
+    const label = z.string().trim().min(1).max(60).parse(values.label);
+    const renamed = await env.CONTROL.prepare(
+      "UPDATE login_keys SET label=? WHERE id=? AND customer=? AND " +
+        activeSession + " RETURNING id",
+    ).bind(label, id, c.id, ...bindings).first();
+    assert(renamed, 404, "Refresh your security settings and try again.");
+    return json({ next: "/cloud/security" });
   } else if (path === "/remove-key") {
     const keyId = z.string().parse(values.id);
     assert(!(await isLastSignIn(keyId)), 409, lastMethod);

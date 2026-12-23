@@ -22,6 +22,8 @@ import {
   portal,
   readCookie,
   redirect,
+  reviewCookie,
+  reviewPath,
   startIdentity,
   signInDestination,
   workspace,
@@ -186,6 +188,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
           '<p>No sign-in method was changed.</p><div class="actions"><a class="button" href="/cloud/start">Sign in</a><a href="/cloud/account#social-accounts">Return to account settings</a></div>',
           res.status,
         );
+      if (p === "/identity/v1/authorize-password" && res.status >= 400 && res.status < 500)
+        return new Response("Invalid credentials", { status: 403, headers: { "Cache-Control": "no-store" } });
       const response = new Response(res.body, res);
       const resetId = response.headers.get(resetIdentity);
       response.headers.delete(resetIdentity);
@@ -242,7 +246,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     const res = (p.startsWith("/api/") || p === "/invoicer/auth/logout")
       ? json({ ok: true })
       : redirect(marketing(env) + "/");
-    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login"])
+    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple"])
       res.headers.append("Set-Cookie", cookie(name, "", 0));
     return res;
   }
@@ -262,7 +266,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       p === "/cloud/open" || (!p.startsWith("/cloud/") && !p.startsWith("/assets/")));
     if (workspaceRequest) {
       if (!c && (p.startsWith("/api/") || p.startsWith("/invoicer/api/") || p.startsWith("/invoicer/auth/")))
-        return jsonError("Please sign in", 401);
+        return sessionExpired();
       if (c) {
         if (p === "/cloud/open" && !active(c)) return redirect("/cloud/account");
         const assigned = await workspace(env, c.id);
@@ -277,8 +281,11 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         }
         if (env.CANONICAL_APP === "true") return redirect("/cloud/account");
       }
-      if (!c && env.CANONICAL_APP === "true" && p !== "/" && p !== "/cloud/open")
-        return redirect(p.startsWith("/invoicer") ? "/cloud/start?next=/invoicer/" : "/cloud/start");
+      if (!c && env.CANONICAL_APP === "true" && p !== "/" && p !== "/cloud/open") {
+        if (p.startsWith("/invoicer")) return redirect("/cloud/start?next=/invoicer/");
+        const next = signInDestination(p === "/settings" && url.search === "?tab=appearance" ? p + url.search : p);
+        return redirect(next === "/cloud/open" ? "/cloud/start" : "/cloud/start?next=" + encodeURIComponent(next));
+      }
     }
     if ((p === "/invoicer" || p === "/invoicer/") && read) {
       if (!c) return redirect("/cloud/start?next=/invoicer/");
@@ -414,7 +421,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   }
   if (p === "/cloud/account") return redirect(portal(env) + "/cloud/account");
   if (!c || c.id !== slot.owner) {
-    if (p.startsWith("/api/") || p.startsWith("/invoicer/api/") || p.startsWith("/invoicer/auth/")) return jsonError("Please sign in", 401);
+    if (p.startsWith("/api/") || p.startsWith("/invoicer/api/") || p.startsWith("/invoicer/auth/")) return sessionExpired();
     return redirect(marketing(env) + "/");
   }
   if (!active(c)) {
@@ -472,6 +479,11 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     ctx,
   );
 }
+function sessionExpired() {
+  const response = jsonError("Please sign in", 401);
+  response.headers.set("X-Finance-Sign-In", "required");
+  return response;
+}
 function jsonError(error: string, status: number) {
   return Response.json(
     { error },
@@ -484,15 +496,20 @@ export default {
       return await route(req, env, ctx);
     } catch (e) {
       if (e instanceof AccountLinkRequired) {
-        const next = e.destination === "/cloud/open" ? "/cloud/account" : e.destination;
+        const next = e.destination === "/cloud/open" || e.destination === reviewPath ? "/cloud/account" : e.destination;
+        const offer = env.MELODY && req.headers.get("Accept")?.includes("text/html");
         const res = req.headers.get("Accept")?.includes("text/html")
           ? page(
               "Sign in to your existing account",
-              `<p role="alert">${escape(e.message)}</p><a class="button" href="/cloud/start?next=${encodeURIComponent(next)}">Sign in</a>`,
+              `<p role="alert">${escape(e.message)}</p>${offer ? `<a class="button" href="/cloud/start?next=${encodeURIComponent(reviewPath)}">Sign in to review</a>` : ""}
+               <a href="/cloud/start?next=${encodeURIComponent(next)}">Sign in without linking</a>`,
               e.status,
             )
           : Response.json({ error: e.message, code: "account_link_required" },
               { status: e.status, headers: { "Cache-Control": "no-store" } });
+        if (offer) res.headers.append("Set-Cookie", await reviewCookie(env, {
+          subject: e.subject, email: e.email, destination: e.destination === reviewPath ? next : e.destination,
+        }));
         res.headers.append("Set-Cookie", cookie("login", "", 0));
         return res;
       }

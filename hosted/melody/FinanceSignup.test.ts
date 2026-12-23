@@ -87,6 +87,17 @@ async function begin() {
   return { message, form: { ...profile, password, challenge: data.challenge, mfaCode } }
 }
 
+const verify = ({ challenge, mfaCode, ...rest }: Awaited<ReturnType<typeof begin>>['form']) =>
+  signup({ action: 'verify', challenge, mfaCode, ...rest })
+async function verifiedForm(form: Awaited<ReturnType<typeof begin>>['form']) {
+  const result = await signup({ action: 'verify', challenge: form.challenge, mfaCode: form.mfaCode })
+  expect(result.status).toBe(200)
+  const { ticket } = await result.json() as { ticket: string }
+  expect(ticket).toBeTruthy()
+  expect(user()).toBeUndefined()
+  return { ...profile, password, ticket }
+}
+
 describe('Finance email signup', () => {
   it('requires provider-confirmed addresses before creating new Google and Apple identities', async () => {
     const c = { env: mock(db) } as unknown as Parameters<typeof userService.processAppleAccount>[0]
@@ -127,14 +138,14 @@ describe('Finance email signup', () => {
     expect((await exchange(form.challenge)).ok).toBe(false)
     expect((await post(IdentityRoute.AuthorizePassword, { ...base, email, password })).ok).toBe(false)
     expect((await signup({ ...profile, password, emailVerified: true })).ok).toBe(false)
-    expect(await (await signup({ ...form, mfaCode: wrongCode(form.mfaCode) })).text()).toBe(RequestError.WrongCode)
+    expect(await (await verify({ ...form, mfaCode: wrongCode(form.mfaCode) })).text()).toBe(RequestError.WrongCode)
     expect(user()).toBeUndefined()
   })
 
   it('creates one verified account after confirmation, returns both names and allows normal sign-in', async () => {
     const { form } = await begin()
     const valid = {
-      ...form, displayName: ' Aïcha Lane ', businessName: ' Lemon & Lime ',
+      ...await verifiedForm(form), displayName: ' Aïcha Lane ', businessName: ' Lemon & Lime ',
       attributes: { '1': 'spoofed name', '2': 'spoofed business' },
     }
     const results = await Promise.all([signup(valid), signup(valid)])
@@ -154,8 +165,9 @@ describe('Finance email signup', () => {
     const again = await post(IdentityRoute.AuthorizePassword, { ...base, email, password })
     expect(again.status).toBe(200)
     expect((await again.json() as { nextPage?: string }).nextPage).toBeUndefined()
-    expect(await (await send()).text()).toBe(RequestError.EmailTaken)
-    expect(fetch).toHaveBeenCalledOnce()
+    const existing = await begin()
+    expect(await (await verify(existing.form)).json()).toEqual({ signIn: true })
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it.each([undefined, null, '', '   '])('registers with only a personal name when business name is %j', async businessName => {
@@ -163,13 +175,13 @@ describe('Finance email signup', () => {
     db.exec(schema)
     expect(db.prepare('SELECT name FROM user_attribute WHERE requiredInSignUpForm=1').all()).toEqual([{ name: 'displayName' }])
     const { form } = await begin()
-    expect((await signup({ ...form, businessName })).status).toBe(200)
+    expect((await signup({ ...await verifiedForm(form), businessName })).status).toBe(200)
     expect(user()).toEqual({ emailVerified: 1 })
     expect(db.prepare('SELECT value FROM user_attribute_value').all()).toEqual([{ value: profile.displayName }])
   })
 
   it('rejects invalid names and weak passwords without consuming the code', async () => {
-    const { form } = await begin()
+    const form = await verifiedForm((await begin()).form)
     for (const invalid of [
       { displayName: undefined }, { displayName: '   ' }, { displayName: 'a'.repeat(81) },
       { businessName: 'a'.repeat(161) }, { businessName: 'two\nlines' },
@@ -189,22 +201,37 @@ describe('Finance email signup', () => {
       { email: 'another@example.test' }, { state: 'another' }, { codeChallenge: 'another' },
       { challenge: crypto.randomUUID() }, { mfaCode: '1' }, { action: 'create' },
     ]) {
-      expect(await (await signup({ ...form, ...changed })).text()).toBe(RequestError.WrongCode)
+      expect(await (await signup({ ...form, action: 'verify', ...changed })).text()).toBe(RequestError.WrongCode)
     }
     db.exec('UPDATE finance_signup SET sent=unixepoch()-300')
-    expect(await (await signup(form)).text()).toBe(RequestError.WrongCode)
+    expect(await (await verify(form)).text()).toBe(RequestError.WrongCode)
+    expect(user()).toBeUndefined()
+  })
+
+  it('requires an unexpired ticket for this exact signup and rejects replay, substitution and resend', async () => {
+    const { form } = await begin()
+    expect((await signup(form)).ok).toBe(false)
+    const valid = await verifiedForm(form)
+    expect((await verify(form)).ok).toBe(false)
+    for (const change of [{ email: 'other@example.test' }, { state: 'other' }, { codeChallenge: 'other' }, { ticket: form.challenge }]) {
+      expect((await signup({ ...valid, ...change })).ok).toBe(false)
+    }
+    const newer = await verifiedForm((await begin()).form)
+    expect((await signup(valid)).ok).toBe(false)
+    db.exec('UPDATE finance_signup SET sent=unixepoch()-601')
+    expect((await signup(newer)).ok).toBe(false)
     expect(user()).toBeUndefined()
   })
 
   it('invalidates a superseded challenge and caps guesses across concurrent requests', async () => {
     const first = await begin()
     const second = await begin()
-    expect(await (await signup(first.form)).text()).toBe(RequestError.WrongCode)
+    expect(await (await verify(first.form)).text()).toBe(RequestError.WrongCode)
     const invalid = { ...second.form, mfaCode: wrongCode(second.form.mfaCode) }
-    const failed = await Promise.all(Array.from({ length: 8 }, () => signup(invalid)))
+    const failed = await Promise.all(Array.from({ length: 8 }, () => verify(invalid)))
     expect(failed.every(r => !r.ok)).toBe(true)
     expect(db.prepare('SELECT max(attempts) AS attempts FROM finance_signup').get()).toEqual({ attempts: 5 })
-    expect(await (await signup(second.form)).text()).toBe(RequestError.WrongCode)
+    expect(await (await verify(second.form)).text()).toBe(RequestError.WrongCode)
     expect(user()).toBeUndefined()
   })
 
@@ -218,7 +245,7 @@ describe('Finance email signup', () => {
     expect(failed.status).toBe(503)
     expect(await failed.json()).toEqual({ error: 'unavailable' })
     expect(user()).toBeUndefined()
-    expect((await signup(form)).ok).toBe(true)
+    expect((await signup(await verifiedForm(form))).ok).toBe(true)
   })
 
   it('limits sends independently by address and by IP and prunes expired records', async () => {

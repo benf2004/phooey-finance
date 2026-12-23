@@ -43,7 +43,7 @@ export function FinanceLink({ initialProps, provider, locale, params, onSwitchVi
       intro: `You’ll be able to sign in to phooey! finance with this ${provider} account.`,
       unavailable: `${provider} is unavailable. Refresh the page or try again later.`,
       error: `We couldn’t link your ${provider} account. Please try again.`,
-      pending: 'Linking your account…',
+      pending: 'Verifying your account…',
       cancel: 'Cancel',
     },
     fr: {
@@ -90,7 +90,7 @@ export function FinanceLink({ initialProps, provider, locale, params, onSwitchVi
       {(!available || status === 'error') && <p role='alert' className='finance-link-error'>
         {available ? copy.error : copy.unavailable}
       </p>}
-      <a className='finance-link-cancel' href='/cloud/account#social-accounts'>{copy.cancel}</a>
+      <a className='finance-link-cancel' href='/cloud/security/cancel-link'>{copy.cancel}</a>
     </>
   )
 }

@@ -34,6 +34,14 @@ afterEach(async () => {
 })
 
 describe('Finance account service', () => {
+  it('notifies the owner after a social method changes without emailing credentials', async () => {
+    expect((await post({ action: 'notify', email, provider: 'google', change: 'linked' })).ok).toBe(true)
+    const message = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))
+    expect(message.to).toEqual([email])
+    expect(message.subject).toContain('Google sign-in was linked')
+    expect(message.html).not.toContain(password)
+  })
+
   it('only serves the private POST URL', async () => {
     for (const url of ['https://finance.phooey.foo/account', '/identity/v1/account', endpoint + '?test']) {
       expect((await post({ action: 'send', email, purpose: 'password' }, url)).status).toBe(404)

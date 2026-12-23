@@ -14,12 +14,14 @@ export class AccountLinkRequired extends AppError {
   constructor(
     provider: Provider,
     readonly destination: string,
+    readonly subject: string,
+    readonly email: string,
   ) {
     super(
       409,
-      "A Phooey account already uses this email. Sign in with your existing method, then open Account settings and link " +
+      "A Phooey account already uses this email. Sign in with your existing method to review whether to link " +
         socialAccounts[provider].name +
-        " under Social accounts.",
+        ".",
     );
   }
 }
