@@ -262,7 +262,8 @@ export async function acceptBudgetInvite(
    WHERE i.digest=? AND i.email=? COLLATE NOCASE AND i.expires>? AND i.sponsor_version=c.security_version)
    AND NOT EXISTS(SELECT 1 FROM customers WHERE subject=? OR email=? COLLATE NOCASE)
    AND NOT EXISTS(SELECT 1 FROM login_identities WHERE subject=?)
-   AND NOT EXISTS(SELECT 1 FROM login_identity_emails WHERE email=? COLLATE NOCASE) RETURNING id`,
+   AND NOT EXISTS(SELECT 1 FROM login_identity_emails WHERE email=? COLLATE NOCASE)
+   AND NOT EXISTS(SELECT 1 FROM retired_budget_login_subjects WHERE subject=?) RETURNING id`,
     ).bind(
       personal,
       subject,
@@ -275,6 +276,7 @@ export async function acceptBudgetInvite(
       email,
       subject,
       email,
+      subject,
     ),
     env.CONTROL.prepare(
       "DELETE FROM suite_budget_invites WHERE digest=? AND EXISTS(SELECT 1 FROM customers WHERE id=?) RETURNING sponsor",

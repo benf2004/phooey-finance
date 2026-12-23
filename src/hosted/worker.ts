@@ -54,6 +54,7 @@ import {closurePage,closureStatus,eraseWorkspace,retryClosures} from "./closure"
 import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
 import { budgetLoginFor, dedicatedBudgetEnabled } from "./suite-identities";
+import { budgetEmailPath, budgetEmailRoute } from "./budget-email-change";
 import { budgetInvitesEnabled, invitePath, inviteRoute } from "./budget-invites";
 import { manageSeparate, separateComplete, separateSignup, signupChoices } from "./separate-signins";
 const json = (body: unknown) =>
@@ -298,6 +299,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return forwardInvoice(env,req,false,true);
   }
   const c = await customer(env, req, isPortal || appWorkspace ? "session" : "dashboard");
+  if (isApp && (p === budgetEmailPath || p.startsWith(budgetEmailPath+"/"))) return budgetEmailRoute(req,env,c);
   if (isApp && (p === invitePath || p === invitePath+"/manage")) return inviteRoute(req,env,c);
   if (isApp && p === "/cloud/signup/separate/complete") {
     if (!c || !(await budgetLoginFor(env,c.id,"sponsor"))) return new Response("Not found",{status:404});

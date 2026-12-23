@@ -175,7 +175,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     if (primary) {
       const dedicatedSetup = await env.CONTROL.prepare(
         `SELECT 1 FROM challenges WHERE digest=? AND audience='melody'
-         AND expires>? AND (json_extract(payload,'$.budgetSetup') IS NOT NULL OR json_extract(payload,'$.budgetLoginExpected') IS NOT NULL OR json_extract(payload,'$.budgetInvite') IS NOT NULL)`,
+         AND expires>? AND (json_extract(payload,'$.budgetSetup') IS NOT NULL OR json_extract(payload,'$.budgetLoginExpected') IS NOT NULL OR json_extract(payload,'$.budgetInvite') IS NOT NULL OR json_extract(payload,'$.budgetEmail') IS NOT NULL)`,
       ).bind(await hash(readCookie(req,"login")), now()).first();
       assert(!dedicatedSetup,403,"Use email or a supported provider to verify the separate Budget sign-in.");
     }

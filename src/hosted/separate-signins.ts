@@ -12,6 +12,8 @@ import {
   type HostedEnv,
 } from "./control";
 import { escape, page } from "./html";
+import { budgetInvitesEnabled } from "./budget-invites";
+import { budgetEmailPath } from "./budget-email-change";
 import { recordLoginEmail } from "./identities";
 import {
   budgetLoginFor,
@@ -266,7 +268,7 @@ export async function manageSeparate(
       "Manage Budget sign-in",
       `
       <p>Budget access is ${link.state === "active" ? "active" : "suspended"}.</p>
-      <p>Changing an accepted login must be approved by its current Budget owner. That transfer is not available in this preview.</p>
+      ${budgetInvitesEnabled(env)&&link.state==="active"?`<p><a href="${budgetEmailPath}">Change email</a></p>`:""}
       <form method="post" action="${managePath}">${
         link.state === "active"
           ? '<p>Suspending signs the personal identity out of Budget. It does not delete the budget or give the work sign-in access.</p><label><input name="confirm" type="checkbox" value="1" required> Suspend Budget access and revoke its sessions</label><button name="action" value="suspend">Suspend Budget sign-in</button>'

@@ -8,6 +8,7 @@ import {
   type Provider,
 } from "./identities";
 import { acceptBudgetInvite, budgetInvitesEnabled, pendingBudgetInvite } from "./budget-invites";
+import { budgetEmailPath, finishBudgetEmailProof, type BudgetEmailProof } from "./budget-email-change";
 import { budgetLoginFor, canSplitNewSuite, dedicatedBudgetEnabled } from "./suite-identities";
 import { rateLimit, type AppEnv } from "../server/auth";
 import { assert, hash, id, now, randomToken } from "../server/util";
@@ -102,6 +103,7 @@ export const setupReturnDestination = (value?: string) =>
   value === "/cloud/signup/separate" ||
   value === "/cloud/signup/separate/manage" ||
   value === "/cloud/signup/budget-invite/manage" ||
+  value === budgetEmailPath ||
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/budget" ||
@@ -267,6 +269,7 @@ export async function startIdentity(
   budgetSetup?: { owner: string; version: number; session: string; reconnect?: { personal: string; version: number } },
   budgetLoginExpected?: { personal: string; sponsor: string; session: string },
   budgetInvite?: { digest: string },
+  budgetEmail?: BudgetEmailProof,
 ) {
   assert(
     env.MELODY ? env.MELODY_CLIENT : env.IDENTITY_CLIENT && env.IDENTITY_SECRET,
@@ -298,6 +301,7 @@ export async function startIdentity(
       budgetSetup,
       budgetLoginExpected,
       budgetInvite,
+      budgetEmail,
       showSignupProfile: budgetInvitesEnabled(env) && new URL(request.url).pathname === "/cloud/signup",
     },
     600,
@@ -315,7 +319,7 @@ export async function startIdentity(
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: "S256",
   }).toString();
-  if (env.MELODY && (new URL(request.url).pathname === "/cloud/signup" || (budgetSetup && !budgetSetup.reconnect) || budgetInvite))
+  if (env.MELODY && (new URL(request.url).pathname === "/cloud/signup" || (budgetSetup && !budgetSetup.reconnect) || budgetInvite || budgetEmail?.mode==="replacement"))
     url.searchParams.set("step", "sign_up");
   const response = redirect(url.href, cookie("login", state, 600));
   // A fresh sign-in abandons outstanding checks for a previous identity.
@@ -334,7 +338,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     "Restart sign-in in this browser.",
   );
   const {
-    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa, budgetSetup, budgetLoginExpected, budgetInvite, showSignupProfile,
+    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa, budgetSetup, budgetLoginExpected, budgetInvite, budgetEmail, showSignupProfile,
   } = await consume(env, env.MELODY ? "melody" : "identity", state);
   assert(query.get("code"), 400, "Sign-in was cancelled.");
   const identityFetch = (legacy: string, melody: string, init: RequestInit) =>
@@ -395,6 +399,11 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     const subject = provider
       ? socialAccounts[provider].issuer + "|" + p.socialAccountId
       : "melody:" + portal(env) + "|" + p.authId;
+    if (budgetEmail) {
+      assert(!linkCustomer&&!budgetSetup&&!budgetLoginExpected&&!budgetInvite,400,"Invalid Budget change.");
+      assert(!setupMfa||budgetEmail.mode==="owner",409,"Set up additional security after changing your sign-in.");
+      return finishBudgetEmailProof(env,req,budgetEmail,subject,p.email);
+    }
     if (budgetInvite) {
       assert(!linkCustomer && !budgetSetup && !budgetLoginExpected,400,"Invalid Budget invitation.");
       return acceptBudgetInvite(env,req,budgetInvite.digest,subject,p.email,signupProfile.safeParse(p.attributes).data?.displayName,setupMfa===true);
@@ -574,6 +583,7 @@ export async function completeSignIn(
   profile?: z.infer<typeof signupProfile> | null,
   setupMfa = false,
 ) {
+  assert(!await env.CONTROL.prepare("SELECT 1 FROM retired_budget_login_subjects WHERE subject=?").bind(subject).first(),403,"This Budget sign-in was replaced. Use the new login.");
   // Resolve by subject. Only an unclaimed social login must also have an
   // unused verified address. Check inside the same transaction as creation
   // and invite redemption so simultaneous callbacks cannot bypass the check.
@@ -739,7 +749,9 @@ export async function finishSession(
   assert(inserted, 403, "Security settings changed. Sign in again.");
   const res = redirect(
     separate
-      ? (signInDestination(destination) === "/cloud/budget"
+      ? (signInDestination(destination) === budgetEmailPath
+        ? portal(env)+budgetEmailPath
+        : signInDestination(destination) === "/cloud/budget"
         ? portal(env) + "/cloud/budget"
         : env.BUDGET_ORIGIN + "/auth/login")
       : portal(env) + signInDestination(destination),
