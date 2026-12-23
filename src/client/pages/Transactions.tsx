@@ -6,6 +6,11 @@ import {
 import { dateRangeLabel, flowNames, type Flow } from "../report-selection";
 import { privateLink, requestSignIn, workspaceLocation } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
+import {
+  changeTransfer,
+  TransactionTransfer,
+  TransferMatchesView,
+} from "../TransferReview";
 import { TransactionGrid } from "../TransactionGrid";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -83,59 +88,95 @@ export function TransactionEditor({
   focusAttachments?: boolean;
   back?: string;
 }) {
-  const { accounts, categories, payees = [], refresh, notify } = useWorkspace();
-  const [data, setData] = useState<TransactionInput>(
-      fresh(accounts[0]?.id ?? ""),
-    ),
-    [revision, setRevision] = useState(0),
-    [source, setSource] = useState("manual"),
-    [linked, setLinked] = useState(false),
-    [history, setHistory] = useState<
-      { action: string; actor: string; created_at: string }[]
-    >([]),
+  const {
+    accounts,
+    categories,
+    payees = [],
+    refresh,
+    version,
+    notify,
+  } = useWorkspace();
+  const [blank] = useState(() => fresh(accounts[0]?.id ?? "")),
+    [draft, setDraft] = useState<Partial<TransactionInput>>({}),
+    [transferBusy, setTransferBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [attachmentBusy, setAttachmentBusy] = useState(false),
-    [attachmentPreviewOpen, setAttachmentPreviewOpen] = useState(false),
-    [loading, setLoading] = useState(!!transactionId);
+    [attachmentPreviewOpen, setAttachmentPreviewOpen] = useState(false);
   const [tagsChanged, setTagsChanged] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [attempt, retry] = useState(0);
-  const currency =
-    accounts.find((a) => a.id === data.account_id)?.currency ?? "USD";
-  useTransactionGuard(dirty, attachmentBusy || attachmentPreviewOpen || busy);
-  function dismiss() {
-    if (canLeaveTransaction()) onClose();
+  const details = useAsync(async () => {
+    if (!transactionId) return null;
+    const tx = await api<
+      Transaction & {
+        splits: TransactionInput["splits"];
+        history: { action: string; actor: string; created_at: string }[];
+      }
+    >("/transactions/" + transactionId);
+    return { ...tx, reviewed: !!tx.reviewed, pending: !!tx.pending };
+  }, [transactionId, version, attempt]);
+  const saved = details.data;
+  const revision = saved?.revision ?? 0;
+  const linked = !!saved?.transfer_id;
+  const history = saved?.history ?? [];
+  // Only overlay edited fields. Linking or undoing can replace both the type
+  // and category, while unsaved notes and tags should survive that refresh.
+  const base = saved ?? blank;
+  const data = { ...base, ...draft };
+  const beforeEdit = useRef<Partial<TransactionInput>>({});
+  const fields = Object.keys(draft) as (keyof TransactionInput)[];
+  const transferChanged = fields.some(
+    (key) =>
+      ["amount", "account_id", "pending", "category_id", "splits"].includes(
+        key,
+      ) ||
+      (key === "type" && draft.type !== "transfer"),
+  );
+  const conflict =
+    (linked && transferChanged) ||
+    fields.some(
+      (key) =>
+        JSON.stringify(beforeEdit.current[key]) !== JSON.stringify(base[key]) &&
+        JSON.stringify(draft[key]) !== JSON.stringify(base[key]),
+    );
+  const locked =
+    transferBusy ||
+    !!(transactionId && (details.loading || details.error || conflict));
+  function update(changes: Partial<TransactionInput>) {
+    for (const key of Object.keys(changes) as (keyof TransactionInput)[]) {
+      if (!(key in draft))
+        Object.assign(beforeEdit.current, { [key]: base[key] });
+    }
+    setDraft((current) => {
+      const next = { ...current, ...changes };
+      for (const key of Object.keys(changes) as (keyof TransactionInput)[]) {
+        if (JSON.stringify(next[key]) === JSON.stringify(base[key]))
+          delete next[key];
+      }
+      return next;
+    });
   }
-  useEffect(() => {
-    if (transactionId)
-      api<
-        Transaction & {
-          splits: TransactionInput["splits"];
-          history: typeof history;
-        }
-      >("/transactions/" + transactionId)
-        .then((t) => {
-          setData({ ...t, reviewed: !!t.reviewed, pending: !!t.pending });
-          setRevision(t.revision);
-          setSource(t.source);
-          setLinked(!!t.transfer_id);
-          setHistory(t.history);
-        })
-        .catch((e) => setError(e.message))
-        .finally(() => setLoading(false));
-  }, [transactionId, attempt]);
   const set = <K extends keyof TransactionInput>(
     key: K,
     value: TransactionInput[K],
   ) => {
     if (data[key] !== value) setDirty(true);
-    setData((d) => ({ ...d, [key]: value }));
+    update({ [key]: value });
   };
+  const currency =
+    accounts.find((a) => a.id === data.account_id)?.currency ?? "USD";
+  useTransactionGuard(
+    dirty,
+    attachmentBusy || attachmentPreviewOpen || busy || transferBusy,
+  );
+  function dismiss() {
+    if (canLeaveTransaction()) onClose();
+  }
   const submission = useRef<{ json: string; key: string } | null>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || attachmentBusy) return;
+    if (busy || attachmentBusy || locked) return;
     setBusy(true);
     setError(null);
     const json = JSON.stringify({ data, revision });
@@ -166,20 +207,12 @@ export function TransactionEditor({
       onClose={dismiss}
       className="transaction-editor"
     >
-      {loading ? (
+      {transactionId && !saved && details.loading ? (
         <Loading />
-      ) : transactionId && !revision && error ? (
+      ) : transactionId && !saved && details.error ? (
         <>
-          <ErrorNotice error={error} />
-          <Button
-            onClick={() => {
-              setLoading(true);
-              setError(null);
-              retry((n) => n + 1);
-            }}
-          >
-            Retry
-          </Button>
+          <ErrorNotice error={details.error} />
+          <Button onClick={() => retry((n) => n + 1)}>Retry</Button>
         </>
       ) : (
         <form onSubmit={save} className="form-stack">
@@ -193,9 +226,31 @@ export function TransactionEditor({
               </small>
             </div>
           )}
+          {saved &&
+            !requestSignIn &&
+            (transferChanged || (!linked && draft.posted !== undefined) ? (
+              <p className="muted">
+                Save your changes before matching this transaction.
+              </p>
+            ) : linked ||
+              (!saved.pending && !saved.splits.length && saved.amount !== 0) ? (
+              <TransactionTransfer
+                transaction={{ id: saved.id, revision, linked }}
+                disabled={busy || attachmentBusy || locked}
+                onBusyChange={setTransferBusy}
+                onLinkChange={() => {
+                  setDraft(({ type, ...edits }) => edits);
+                  if (fields.every((key) => key === "type")) setDirty(false);
+                }}
+              />
+            ) : saved.pending ? (
+              <p className="muted">
+                Transfer matching starts when this transaction posts.
+              </p>
+            ) : null)}
           <fieldset
             className="transaction-fields"
-            disabled={busy}
+            disabled={busy || transferBusy}
             onInput={() => setDirty(true)}
           >
             <div className="field-row">
@@ -216,6 +271,7 @@ export function TransactionEditor({
             <div className="field-row">
               <Field label="Account">
                 <AccountPicker
+                  disabled={linked || saved?.source === "simplefin"}
                   label="Account"
                   empty=""
                   value={data.account_id}
@@ -234,6 +290,7 @@ export function TransactionEditor({
             <div className="field-row transaction-classification">
               <Field label="Amount" hint="Use a minus sign for money out.">
                 <MoneyInput
+                  disabled={linked}
                   value={data.amount}
                   onChange={(v) => set("amount", v)}
                   required
@@ -241,6 +298,7 @@ export function TransactionEditor({
               </Field>
               <Field label="Type">
                 <select
+                  disabled={linked}
                   value={data.type}
                   onChange={(e) =>
                     set("type", e.target.value as TransactionInput["type"])
@@ -255,15 +313,16 @@ export function TransactionEditor({
                 <Field label="Category">
                   <CategoryPicker
                     value={data.category_id ?? ""}
+                    disabled={linked}
+                    empty={linked ? "Linked transfer" : "Uncategorized"}
                     label="Category"
                     onChange={(value) => {
                       const cat = categories.find((c) => c.id === value);
                       setDirty(true);
-                      setData((d) => ({
-                        ...d,
+                      update({
                         category_id: cat?.id ?? null,
-                        type: cat?.type ?? d.type,
-                      }));
+                        type: cat?.type ?? data.type,
+                      });
                     }}
                   />
                 </Field>
@@ -281,6 +340,7 @@ export function TransactionEditor({
               <label className="checkbox-label">
                 <input
                   type="checkbox"
+                  disabled={linked}
                   checked={data.pending}
                   onChange={(e) => set("pending", e.target.checked)}
                 />
@@ -289,6 +349,7 @@ export function TransactionEditor({
               <Button
                 type="button"
                 variant="ghost"
+                disabled={linked}
                 onClick={() =>
                   set("splits", [
                     ...data.splits,
@@ -410,50 +471,31 @@ export function TransactionEditor({
           </fieldset>
           <TransactionAttachments
             transactionId={transactionId}
-            disabled={busy}
+            disabled={busy || transferBusy}
             onBusyChange={setAttachmentBusy}
             onPreviewChange={setAttachmentPreviewOpen}
             autoFocus={focusAttachments}
           />
-          {source === "simplefin" && (
+          {saved?.source === "simplefin" && (
             <p className="notice">
               Your changes are preserved during bank sync. Original provider
               details remain in the audit data.
             </p>
           )}
-          {linked && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy || attachmentBusy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await post("/transfers/" + transactionId, {}, "DELETE");
-                  setLinked(false);
-                  const tx = await api<Transaction>(
-                    "/transactions/" + transactionId,
-                  );
-                  setRevision(tx.revision);
-                  refresh();
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Link2 size={15} />
-              Unlink transfer
-            </Button>
-          )}
-          <ErrorNotice error={error} />
+          <ErrorNotice
+            error={
+              details.error ??
+              (conflict
+                ? "Another edit changed this transaction. Reopen it to review the latest values before saving."
+                : error)
+            }
+          />
           <div className="form-footer">
             {transactionId && (
               <Button
                 type="button"
                 variant="danger"
-                disabled={busy || attachmentBusy}
+                disabled={busy || attachmentBusy || linked || locked}
                 onClick={async () => {
                   if (
                     !confirm(
@@ -485,12 +527,16 @@ export function TransactionEditor({
             <Button
               type="button"
               variant="secondary"
-              disabled={busy || attachmentBusy}
+              disabled={busy || attachmentBusy || transferBusy}
               onClick={dismiss}
             >
               Cancel
             </Button>
-            <Button busy={busy} disabled={attachmentBusy} type="submit">
+            <Button
+              busy={busy}
+              disabled={attachmentBusy || locked}
+              type="submit"
+            >
               Save transaction
             </Button>
           </div>
@@ -514,6 +560,39 @@ export function TransactionEditor({
 }
 export default function Transactions() {
   const route = workspaceLocation();
+  if (
+    !requestSignIn &&
+    route.pathname === "/transactions" &&
+    route.searchParams.has("transfers")
+  )
+    return <TransferWorkspace key={route.search} />;
+  return <TransactionLedger />;
+}
+
+function TransferWorkspace() {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="finance-layout">
+      <div className="ledger-workspace">
+        <TransferMatchesView
+          onOpen={(id) => {
+            if (id !== open && canLeaveTransaction()) setOpen(id);
+          }}
+        />
+      </div>
+      {open && (
+        <TransactionEditor
+          key={open}
+          transactionId={open}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function TransactionLedger() {
+  const route = workspaceLocation();
   const tagsOnly = route.pathname === "/tags";
   const view = useGridView("transactions");
   const { accounts, categories, version, refresh, navigate, notify } =
@@ -534,6 +613,7 @@ export default function Transactions() {
     ),
     [focusAttachments, setFocusAttachments] = useState(false),
     [importing, setImporting] = useState(false),
+    [linking, setLinking] = useState(false),
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [bulk, setBulk] = useState(""),
     [error, setError] = useState<string | null>(null),
@@ -683,6 +763,8 @@ export default function Transactions() {
   }
   const items = data.data?.items ?? [];
   const selectedItems = items.filter((item) => selected.has(item.id));
+  const bulkDisabled =
+    linking || selectedItems.some((item) => !!item.transfer_id);
   const sort = params.get("sort") ?? "posted";
   const descending = params.get("direction") !== "asc";
   const changeSort = (key: string) =>
@@ -742,6 +824,21 @@ export default function Transactions() {
           title={tagsOnly ? "Tags" : "Transactions"}
           actions={
             <>
+              {!tagsOnly && !requestSignIn && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const next = new URLSearchParams(route.search);
+                    next.delete("edit");
+                    next.delete("new");
+                    next.delete("focus");
+                    next.set("transfers", "all");
+                    navigate("/transactions?" + next, { replace: !!report });
+                  }}
+                >
+                  <Link2 size={15} /> Transfer matches
+                </Button>
+              )}
               <Button
                 onClick={() => openEditor("new")}
                 disabled={!accounts.length}
@@ -1017,6 +1114,7 @@ export default function Transactions() {
           <div className="review-banner">
             <span>{selectedItems.length} selected</span>
             <CategoryPicker
+              disabled={bulkDisabled}
               label="Bulk category"
               value={bulk}
               onChange={setBulk}
@@ -1024,7 +1122,7 @@ export default function Transactions() {
             />
             <Button
               variant="secondary"
-              disabled={!bulk}
+              disabled={!bulk || bulkDisabled}
               onClick={async () => {
                 try {
                   if (requestSignIn) return requestSignIn();
@@ -1045,21 +1143,29 @@ export default function Transactions() {
             >
               Apply
             </Button>
-            {selectedItems.length === 2 && (
+            {!requestSignIn && selectedItems.length === 2 && (
               <Button
                 variant="secondary"
+                busy={linking}
+                disabled={selectedItems.some(
+                  (t) => !!(t.transfer_id || t.pending || t.split_count),
+                )}
                 onClick={async () => {
                   try {
-                    if (requestSignIn) return requestSignIn();
-                    const [first, second] = selectedItems.map(
-                      (item) => item.id,
+                    setError(null);
+                    setLinking(true);
+                    await changeTransfer(
+                      "link",
+                      selectedItems[0],
+                      selectedItems[1],
                     );
-                    await post("/transfers", { first, second });
                     setSelected(new Set());
-                    refresh();
                     notify("Transfer linked");
                   } catch (e) {
                     setError((e as Error).message);
+                  } finally {
+                    setLinking(false);
+                    refresh();
                   }
                 }}
               >

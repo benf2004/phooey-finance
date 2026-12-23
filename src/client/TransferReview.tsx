@@ -1,0 +1,491 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Search,
+  Unlink2,
+} from "lucide-react";
+import { useState } from "react";
+import type {
+  TransferCandidates,
+  TransferEntry,
+  TransferMatches,
+  TransferPair,
+} from "../shared/transfers";
+import { api, post } from "./api";
+import { useWorkspace } from "./context";
+import { requestSignIn, workspaceLocation } from "./preview";
+import { TransactionAmount } from "./TransactionAmount";
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  Loading,
+  PageHeading,
+  useAsync,
+} from "./ui";
+import "./transfers.css";
+
+type Side = Pick<TransferEntry, "id" | "revision">;
+type Change =
+  | [action: "link" | "dismiss", first: Side, second: Side]
+  | [action: "unlink", first: Side, second?: Side];
+const success = {
+  link: "Transfer linked",
+  dismiss: "Match dismissed",
+  unlink: "Transfer unlinked",
+};
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+export function changeTransfer(...[action, first, second]: Change) {
+  if (action === "unlink") {
+    return post(
+      "/transfers/" + encodeURIComponent(first.id),
+      {
+        revision: first.revision,
+        otherRevision: second?.revision,
+      },
+      "DELETE",
+    );
+  }
+  return post(action === "link" ? "/transfers" : "/transfers/dismiss", {
+    first: first.id,
+    second: second.id,
+    revisions: [first.revision, second.revision],
+  });
+}
+
+function Entry({
+  entry,
+  open,
+}: {
+  entry: TransferEntry;
+  open?: (id: string) => void;
+}) {
+  const source =
+    entry.source === "csv"
+      ? "CSV"
+      : entry.source === "simplefin"
+        ? "Bank sync"
+        : "Manual entry";
+  const content = (
+    <>
+      <span className="transfer-account">{entry.account_name}</span>
+      <span className="transfer-value">
+        <TransactionAmount
+          amount={entry.amount}
+          currency={entry.currency}
+          showPositiveSign
+        />
+        <small>{entry.currency}</small>
+      </span>
+      <span className="transfer-description">{entry.description}</span>
+      <span className="muted">
+        <time dateTime={entry.posted}>
+          {dateFormat.format(new Date(entry.posted + "T12:00:00"))}
+        </time>{" "}
+        · {source}
+      </span>
+    </>
+  );
+  return open ? (
+    <button
+      className="transfer-entry"
+      type="button"
+      onClick={() => open(entry.id)}
+      aria-haspopup="dialog"
+    >
+      {content}
+    </button>
+  ) : (
+    <div className="transfer-entry">{content}</div>
+  );
+}
+
+function MorePages({
+  page,
+  more,
+  onPage,
+}: {
+  page: number;
+  more: boolean;
+  onPage: (page: number) => void;
+}) {
+  if (page === 1 && !more) return null;
+  return (
+    <div className="pagination">
+      <span>Page {page}</span>
+      <div className="actions">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Previous matches"
+          disabled={page === 1}
+          onClick={() => onPage(page - 1)}
+        >
+          <ChevronLeft size={16} />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Next matches"
+          disabled={!more}
+          onClick={() => onPage(page + 1)}
+        >
+          <ChevronRight size={16} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type TransferContext = {
+  transaction: Side & { linked: boolean };
+  disabled: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onLinkChange: () => void;
+};
+type View = "all" | "suggestions" | "linked";
+
+// Both views share the same server-side pairs. The editor shows only the other side.
+function Review({
+  context,
+  open,
+  view = "all",
+}: {
+  context?: TransferContext;
+  open?: (id: string) => void;
+  view?: View;
+}) {
+  const { refresh, version, notify } = useWorkspace();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const current = context?.transaction;
+  const manual = !!current && !current.linked && search !== null;
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: current ? "4" : "20",
+  });
+  if (current) params.set("transaction_id", current.id);
+  if (manual) params.set("q", search);
+  else params.set("view", view);
+  const path = (manual ? "/transfers/candidates?" : "/transfers?") + params;
+  const result = useAsync(async () => {
+    if (manual) {
+      const { items, more } = await api<TransferCandidates>(path);
+      return { candidates: items, pairs: [], more };
+    }
+    const { items, more } = await api<TransferMatches>(path);
+    return { candidates: [], pairs: items, more };
+  }, [path, version]);
+  const disabled = busy || context?.disabled || result.loading;
+  function find(value: string | null) {
+    setSearch(value);
+    if (value === null) setQuery("");
+    setPage(1);
+    setError(null);
+    setStatus("");
+  }
+
+  async function apply(...args: Change) {
+    const [action] = args;
+    if (disabled) return;
+    if (requestSignIn) return requestSignIn();
+    setError(null);
+    setStatus("");
+    setBusy(true);
+    context?.onBusyChange(true);
+    try {
+      await changeTransfer(...args);
+      if (context && action !== "dismiss") {
+        context.onLinkChange();
+        find(null);
+      }
+      if (context) setStatus(success[action]);
+      else notify(success[action]);
+      if (
+        (!current || action === "dismiss") &&
+        page > 1 &&
+        result.data?.pairs.length === 1 &&
+        !result.data.more
+      )
+        setPage(page - 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      refresh();
+      setBusy(false);
+      context?.onBusyChange(false);
+    }
+  }
+
+  function pairRow(pair: TransferPair) {
+    const { outgoing, incoming, kind } = pair;
+    const first = current ?? outgoing;
+    const other = first.id === outgoing.id ? incoming : outgoing;
+    const linked = kind !== "suggestion";
+    return (
+      <li className="transfer-pair" key={outgoing.id + ":" + incoming.id}>
+        {current ? (
+          <Entry entry={other} />
+        ) : (
+          <>
+            <Entry entry={outgoing} open={open} />
+            <ArrowRight
+              className="transfer-direction"
+              size={18}
+              aria-hidden="true"
+            />
+            <Entry entry={incoming} open={open} />
+          </>
+        )}
+        <div className="transfer-actions">
+          {linked ? (
+            <>
+              <span className="badge neutral">
+                {kind === "automatic" ? "Auto-linked" : "Linked manually"}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => apply("unlink", first, other)}
+              >
+                <Unlink2 size={15} />
+                {current ? "Unlink transfer" : "Unlink"}
+              </Button>
+            </>
+          ) : (
+            <>
+              {pair.tax_payment && (
+                <span className="badge amber">Tax payment</span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={disabled}
+                onClick={() => apply("dismiss", first, other)}
+              >
+                Dismiss
+              </Button>
+              <Button
+                type="button"
+                disabled={disabled}
+                onClick={() => apply("link", first, other)}
+              >
+                <Link2 size={15} /> Link
+              </Button>
+            </>
+          )}
+        </div>
+      </li>
+    );
+  }
+
+  const { candidates = [], pairs = [], more = false } = result.data ?? {};
+  const empty = !candidates.length && !pairs.length;
+  return (
+    <section
+      className={current ? "transfer-detail" : "panel transfer-list"}
+      aria-label={current ? "Transfer" : "Transfer results"}
+    >
+      {current && (
+        <div className="transfer-heading">
+          <h3>
+            {current.linked
+              ? "Other side of transfer"
+              : manual
+                ? "Find a transfer"
+                : pairs.length
+                  ? "Possible transfers"
+                  : "Transfer"}
+          </h3>
+          {!current.linked && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy || context?.disabled}
+              onClick={() => find(manual ? null : "")}
+            >
+              {manual ? (
+                "Back to suggestions"
+              ) : (
+                <>
+                  <Search size={15} /> Find a match
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      )}
+      {manual && (
+        <div className="transfer-search">
+          <input
+            type="search"
+            value={query}
+            maxLength={200}
+            aria-label="Search for the other transaction"
+            placeholder="Search by account or description"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                find(query.trim());
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => find(query.trim())}
+          >
+            Search
+          </Button>
+        </div>
+      )}
+      {manual && (
+        <p className="muted">
+          Equal and opposite amounts across all dates, including dismissed
+          matches.
+        </p>
+      )}
+      <ErrorNotice error={error ?? result.error} />
+      {current && (
+        <p role={status ? "status" : undefined} className="muted">
+          {status ? status + ". " : ""}Transfer changes save immediately.
+        </p>
+      )}
+      {result.loading ? (
+        current ? (
+          <p role="status" className="muted">
+            Checking matches…
+          </p>
+        ) : (
+          <Loading />
+        )
+      ) : (
+        !result.error && (
+          <>
+            {empty ? (
+              current?.linked ? (
+                <div className="transfer-heading">
+                  <p className="muted">The other transaction is unavailable.</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={disabled}
+                    onClick={() => apply("unlink", current)}
+                  >
+                    <Unlink2 size={15} /> Unlink transfer
+                  </Button>
+                </div>
+              ) : current ? (
+                <p className="muted">
+                  {manual
+                    ? "No matching transactions."
+                    : "No suggestions within three days. Search all dates to link another transaction."}
+                </p>
+              ) : (
+                <Empty
+                  title={
+                    view === "linked"
+                      ? "No linked transfers"
+                      : view === "suggestions"
+                        ? "No suggestions to review"
+                        : "No transfer matches"
+                  }
+                  detail="Open a transaction to search for the other side across all dates."
+                />
+              )
+            ) : (
+              <ul className="transfer-pairs">
+                {pairs.map(pairRow)}
+                {current &&
+                  candidates.map((candidate) => (
+                    <li className="transfer-pair" key={candidate.id}>
+                      <Entry entry={candidate} />
+                      <Button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => apply("link", current, candidate)}
+                      >
+                        <Link2 size={15} /> Link
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+            <MorePages page={page} more={more} onPage={setPage} />
+          </>
+        )
+      )}
+    </section>
+  );
+}
+
+export function TransactionTransfer(context: TransferContext) {
+  return <Review context={context} />;
+}
+
+export function TransferMatchesView({
+  onOpen,
+}: {
+  onOpen: (id: string) => void;
+}) {
+  const { navigate } = useWorkspace();
+  const params = workspaceLocation().searchParams;
+  const mode = params.get("transfers");
+  const view: View = mode === "suggestions" || mode === "linked" ? mode : "all";
+  function change(next?: View) {
+    if (next === view) return;
+    if (next) params.set("transfers", next);
+    else params.delete("transfers");
+    navigate("/transactions" + (params.size ? "?" + params : ""), {
+      replace: !!history.state?.returnToReport,
+    });
+  }
+  return (
+    <>
+      <PageHeading
+        title="Transfer matches"
+        actions={
+          <Button type="button" variant="secondary" onClick={() => change()}>
+            <ArrowLeft size={16} /> Back to transactions
+          </Button>
+        }
+      />
+      <div className="view-switch" role="group" aria-label="Transfer matches">
+        {(["all", "suggestions", "linked"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={view === key}
+            onClick={() => change(key)}
+          >
+            {key === "all"
+              ? "All"
+              : key === "suggestions"
+                ? "Suggestions"
+                : "Linked"}
+          </button>
+        ))}
+      </div>
+      <p className="transfer-caption muted">
+        Across all accounts and dates. Linked transfers stay out of income and
+        expenses.
+      </p>
+      <Review key={view} view={view} open={onOpen} />
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { categoryFixtures } from "./fixtures";
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFile, readdir } from "node:fs/promises";
 import { hash as passwordHash } from "bcryptjs";
@@ -201,6 +201,40 @@ describe("real Worker and D1 integration", () => {
     expect(report.groups.USD.expenses).toBe(15000);
     expect(report.groups.USD.income).toBe(0);
     expect((await json("/api/transactions?category=groceries")).total).toBe(1);
+  });
+  it("automatically links manual entries, exposes either side and honors undo on later scans", async () => {
+    const create = (account_id: string, amount: number, posted: string) =>
+      json("/api/transactions", "POST", {
+        account_id, posted, amount, reviewed: true,
+        type: amount < 0 ? "expense" : "income",
+        description: amount < 0 ? "Card payment" : "Payment received",
+        category_id: amount < 0 ? "office" : null,
+      });
+    const incoming = await create(other, 41931, "2027-01-03");
+    const outgoing = await create(account, -41931, "2026-12-31");
+    const matches = (id: string) => json("/api/transfers?transaction_id=" + id);
+    await vi.waitFor(async () => {
+      expect((await matches(incoming.id)).items).toMatchObject([{
+        kind: "automatic",
+        outgoing: { id: outgoing.id, amount: -41931 },
+        incoming: { id: incoming.id, amount: 41931 },
+      }]);
+    }, { timeout: 5000 });
+    const { items: [pair] } = await matches(outgoing.id);
+    const unlink = "/api/transfers/" + incoming.id;
+    expect((await req(unlink, "DELETE", {
+      revision: pair.incoming.revision, otherRevision: outgoing.revision,
+    })).status).toBe(409);
+    await json(unlink, "DELETE", {
+      revision: pair.incoming.revision, otherRevision: pair.outgoing.revision,
+    });
+    expect(await json("/api/transactions/" + outgoing.id)).toMatchObject({
+      type: "expense", category_id: "office", reviewed: 1, transfer_id: null,
+    });
+    await json("/api/transfers/resume", "POST", {});
+    expect((await matches(outgoing.id)).items).toEqual([]);
+    const candidates = await json("/api/transfers/candidates?transaction_id=" + outgoing.id);
+    expect(candidates.items[0].id).toBe(incoming.id);
   });
   it("previews CSV duplicates without dropping legitimate repeated transactions", async () => {
     const text =

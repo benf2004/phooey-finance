@@ -11,6 +11,7 @@ import {
 import { id, hash, assert } from "./util";
 import {
   transactionSchema,
+  typeSchema,
   accountSchema,
   categorySchema,
   ruleSchema,
@@ -401,6 +402,8 @@ const tables = [
   "imports",
   "transactions",
   "splits",
+  "transfer_links",
+  "transfer_dismissals",
   "balance_snapshots",
   "settings",
   "tax_payments",
@@ -416,6 +419,79 @@ const backupSchema = z.object({
     z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
   ),
 });
+
+function validateTransfers(rows: z.infer<typeof backupSchema>["tables"]) {
+  const transactions = new Map(rows.transactions.map((t) => [t.id, t]));
+  const currencies = new Map(rows.accounts.map((a) => [a.id, a.currency]));
+  const split = new Set(rows.splits.map((s) => s.transaction_id));
+  const links = new Map(rows.transfer_links.map((l) => [l.transaction_id, l]));
+  assert(
+    links.size === rows.transfer_links.length,
+    400,
+    "Duplicate transfer link in backup",
+  );
+  for (const link of links.values()) {
+    assert(
+      typeof link.transfer_id === "string" &&
+        transactions.get(link.transaction_id)?.transfer_id ===
+          link.transfer_id &&
+        typeSchema.safeParse(link.original_type).success &&
+        // The original category may have been removed while the pair was linked.
+        // Unlinking handles that case by marking the entry for review.
+        (link.original_category_id === null ||
+          typeof link.original_category_id === "string") &&
+        (link.automatic === 0 || link.automatic === 1),
+      400,
+      "Invalid transfer link in backup",
+    );
+  }
+  const pairs = new Map<string, typeof rows.transactions>();
+  for (const t of rows.transactions) {
+    if (t.transfer_id == null) continue;
+    assert(
+      typeof t.transfer_id === "string" &&
+        t.transfer_id &&
+        t.type === "transfer" &&
+        !t.deleted &&
+        !split.has(t.id),
+      400,
+      "Invalid linked transaction in backup",
+    );
+    const pair = pairs.get(t.transfer_id) ?? [];
+    pair.push(t);
+    pairs.set(t.transfer_id, pair);
+  }
+  // Older links rely on the audit trail and have no saved metadata on either side.
+  for (const pair of pairs.values()) {
+    const [a, b] = pair;
+    assert(
+      pair.length === 2 &&
+        a.account_id !== b.account_id &&
+        currencies.get(a.account_id) === currencies.get(b.account_id) &&
+        a.amount !== 0 &&
+        a.amount === -Number(b.amount) &&
+        links.get(a.id)?.automatic === links.get(b.id)?.automatic,
+      400,
+      "Invalid transfer pair in backup",
+    );
+  }
+  const dismissed = new Set<string>();
+  for (const { first_id, second_id } of rows.transfer_dismissals) {
+    const key = JSON.stringify([first_id, second_id]);
+    assert(
+      typeof first_id === "string" &&
+        typeof second_id === "string" &&
+        first_id < second_id &&
+        transactions.has(first_id) &&
+        transactions.has(second_id) &&
+        !dismissed.has(key),
+      400,
+      "Invalid transfer dismissal in backup",
+    );
+    dismissed.add(key);
+  }
+}
+
 export async function backup(ledger: Ledger) {
   const data: Partial<Record<BackupTable, unknown[]>> = {};
   const results = await ledger.db.batch([
@@ -457,6 +533,10 @@ export async function backup(ledger: Ledger) {
 }
 export async function restore(ledger: Ledger, input: unknown) {
   const data = backupSchema.parse(input);
+  // Early version 1 backups only recorded transfer decisions in the audit log.
+  const recoverDismissals = data.tables.transfer_dismissals === undefined;
+  data.tables.transfer_links ??= [];
+  data.tables.transfer_dismissals ??= [];
   assert(
     tables.every((t) => Array.isArray(data.tables[t])),
     400,
@@ -482,6 +562,7 @@ export async function restore(ledger: Ledger, input: unknown) {
       reviewed: !!t.reviewed,
       splits: data.tables.splits.filter((s) => s.transaction_id === t.id),
     });
+  validateTransfers(data.tables);
   for (const p of data.tables.tax_payments) paymentSchema.parse(p);
   for (const s of data.tables.settings) {
     assert(
@@ -510,6 +591,7 @@ export async function restore(ledger: Ledger, input: unknown) {
         "INSERT INTO write_guards VALUES(?,(SELECT COUNT(*)=0 FROM transactions) AND (SELECT COUNT(*)=0 FROM connections) AND (SELECT COUNT(*)=0 FROM jobs WHERE status IN ('queued','running')))",
       )
       .bind(restoreGuard),
+    ledger.db.prepare("UPDATE transfer_scan SET version=version+1,lease_until=0 WHERE id=1"),
   ];
   for (const table of [...tables].reverse())
     statements.push(ledger.db.prepare(`DELETE FROM ${table}`));
@@ -544,6 +626,12 @@ export async function restore(ledger: Ledger, input: unknown) {
     }
   }
 
+  if (recoverDismissals)
+    statements.push(
+      ledger.db.prepare(
+        "INSERT OR IGNORE INTO transfer_dismissals(first_id,second_id) SELECT first_id,second_id FROM legacy_transfer_dismissals",
+      ),
+    );
   statements.push(
     ledger.auditStatement("backup.restore", "backup", null, {
       created_at: data.created_at,

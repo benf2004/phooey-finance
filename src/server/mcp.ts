@@ -3,6 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
 import { type AppEnv, type Principal, requireScope } from "./auth";
 import { Ledger } from "./ledger";
+import { checkTransfers } from "./transfer-scan";
 import {
   filterSchema,
   transactionSchema,
@@ -49,6 +50,7 @@ export function handleMcp(
           try {
             requireScope(principal, scope);
             const value = await fn(args as z.output<z.ZodObject<S>>);
+            if (scope === "transactions:write") ctx.waitUntil(checkTransfers(env));
             return {
               content: [{ type: "text" as const, text: JSON.stringify(value) }],
             };

@@ -1,0 +1,28 @@
+export type TransferEntry = {
+  id: string;
+  account_id: string;
+  account_name: string;
+  currency: string;
+  description: string;
+  merchant: string;
+  posted: string;
+  source: string;
+  amount: number;
+  revision: number;
+  transfer_id: string | null;
+};
+
+export type TransferPair = {
+  outgoing: TransferEntry;
+  incoming: TransferEntry;
+  kind: "automatic" | "manual" | "suggestion";
+  tax_payment: boolean;
+};
+
+export type TransferMatches = { items: TransferPair[]; more: boolean };
+export type TransferCandidates = { items: TransferEntry[]; more: boolean };
+export type TransferProgress = {
+  remaining: number;
+  waiting: boolean;
+  version: number;
+};

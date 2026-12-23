@@ -50,6 +50,16 @@ Your data stays in local Cloudflare storage under `.wrangler/`. Restart the deve
 
 Optional: configure quarterly estimates using the [tax guide](docs/taxes.md), or connect an AI client using the [MCP guide](docs/mcp.md).
 
+## Review transfers
+
+Open **Transactions → Transfer matches** to review suggestions and linked pairs, or open either transaction in the ledger. Use **Find a match** to search all dates and accounts. You can also select two rows and choose **Link transfer**.
+
+For example, a $500 payment from checking and a $500 credit on your card can form one transfer. Both entries stay in their accounts. The payment is excluded from income and spending, and purchases on the card still count as expenses.
+
+Phooey checks existing history and new bank, CSV and manual entries, including reviewed and categorized transactions. It automatically links equal and opposite amounts in the same currency across different accounts when they post within three days and each side has only one match. Multiple matches and recorded tax payments need review.
+
+Check **Linked** after the first scan because a match can change past reports. **Unlink** restores the original types and categories when available. **Dismiss** rejects one suggestion. Phooey remembers both decisions, and you can still link the pair manually.
+
 ## Deploy to Cloudflare
 
 These steps deploy Finance and Invoicer together. Use Workers Paid; Cloudflare hosting and optional SimpleFIN bank syncing have separate costs.

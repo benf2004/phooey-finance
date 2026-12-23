@@ -121,7 +121,13 @@ export function TransactionGrid({
       title: "Category",
       value: (r) => r.category_id ?? "",
       display: (r) =>
-        r.split_count ? "Split" : (r.category_name ?? "Uncategorized"),
+        r.split_count
+          ? "Split"
+          : r.transfer_id
+            ? "Linked transfer"
+            : r.type === "transfer"
+              ? "Transfer"
+              : (r.category_name ?? "Uncategorized"),
       options: [
         { value: "", label: "Uncategorized" },
         ...categories.map((c) => ({ value: c.id, label: c.name })),

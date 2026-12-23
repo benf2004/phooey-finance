@@ -36,6 +36,10 @@ export async function resetData(
     ).bind(guard),
     env.DB.prepare("DELETE FROM jobs"),
     env.DB.prepare("UPDATE tax_payments SET transaction_id=NULL"),
+    // Transfer records cascade with their transactions. Invalidate any scan in progress.
+    env.DB.prepare(
+      "UPDATE transfer_scan SET version=version+1,lease_until=0 WHERE id=1",
+    ),
     env.DB.prepare("DELETE FROM transactions"),
     env.DB.prepare("DELETE FROM imports"),
     env.DB.prepare("DELETE FROM idempotency"),

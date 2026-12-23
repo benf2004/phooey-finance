@@ -564,9 +564,10 @@ export async function syncWindow(
         `INSERT INTO transactions(id,account_id,provider_id,posted,amount,description,type,category_id,pending,source,raw_json,rule_id,tags)
          VALUES(?,?,?,?,?,?,?,?,?,'simplefin',?,?,?)
          ON CONFLICT(account_id,provider_id) DO UPDATE SET
-           raw_json=excluded.raw_json,pending=excluded.pending,
-           posted=CASE WHEN transactions.user_edited=0 THEN excluded.posted ELSE transactions.posted END,
-           amount=CASE WHEN transactions.user_edited=0 THEN excluded.amount ELSE transactions.amount END,
+           raw_json=excluded.raw_json,
+           pending=CASE WHEN transactions.transfer_id IS NULL THEN excluded.pending ELSE MIN(transactions.pending,excluded.pending) END,
+           posted=CASE WHEN transactions.user_edited=0 AND transactions.transfer_id IS NULL THEN excluded.posted ELSE transactions.posted END,
+           amount=CASE WHEN transactions.user_edited=0 AND transactions.transfer_id IS NULL THEN excluded.amount ELSE transactions.amount END,
            description=CASE WHEN transactions.user_edited=0 THEN excluded.description ELSE transactions.description END,
            category_id=CASE WHEN ${settling} THEN excluded.category_id ELSE transactions.category_id END,
            type=CASE WHEN ${settling} THEN excluded.type ELSE transactions.type END,

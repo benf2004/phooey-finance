@@ -10,6 +10,14 @@ Categories include tax treatment. Split allocations replace the parent's report 
 
 Rules are case-insensitive substring matches, ordered by priority, creation time and ID. Optional account, signed amount range and flow direction narrow matches. The first matching enabled rule wins. Imported and bank transactions can be auto-categorized. Explicit edits take priority over rules and provider updates.
 
+## Transfer matching
+
+Migration `0011_transfer_matching.sql` queues existing eligible records once. D1 triggers add new or changed entries to the same durable queue. A scan starts on workspace access, after transaction saves, and on completion of CSV or bank jobs. Scheduled recovery and the active workspace can resume an interrupted scan. Each batch checks the full ledger for possible partners even when the two entries are in different batches.
+
+Each side must be the other's only eligible match within three calendar days. Pending, zero, split, archived, deleted and already linked entries are ineligible. Entries tied to a recorded tax payment need confirmation. Dismissed candidates count as alternatives when checking uniqueness, so dismissing one suggestion never confirms another.
+
+The server rechecks the pair before writing both rows, their prior classifications and the audit entries in one transaction. Undo restores the saved classifications or consults the audit history for older links. Missing categories need review. Portable backups retain original classifications and pair dismissals. Manual linking can cross the three-day window.
+
 ## Sync and jobs
 
 SimpleFIN setup tokens are claimed once on the server. The access URL is encrypted with AES-GCM using a Worker secret. Only the official Bridge hosts are accepted; redirects are rejected. No bank credentials pass through the app. Limits: 20 account fetches per day, four sync requests per hour, 45-day request windows. Connection setup fetches account names with `balances-only=1` and waits for an explicit selection. Sync requests include only selected account IDs; responses are filtered again before staging and ingestion. New accounts are never added automatically. Changing the selection cancels previous-generation jobs. Scheduled sync overlaps five days to refresh recent transactions; explicit historical backfill uses consecutive windows.

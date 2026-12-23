@@ -8,6 +8,7 @@ import { hash } from "bcryptjs";
 let mf: Miniflare, cookie: string;
 let db: Awaited<ReturnType<Miniflare["getD1Database"]>>;
 let redirectAt: "claim" | "accounts" | undefined;
+let personalPosted: number;
 let bankHistory:
   | {
       id: string;
@@ -28,6 +29,7 @@ const accessURL = "https://test:password@bridge.simplefin.org/simplefin";
 const setupToken = btoa("https://bridge.simplefin.org/simplefin/claim/test");
 beforeEach(async () => {
   redirectAt = undefined;
+  personalPosted = 1793000000;
   bankHistory = undefined;
   requests.length = 0;
   mf = new Miniflare(
@@ -71,7 +73,7 @@ beforeEach(async () => {
               transactions: [
                 {
                   id: "personal-tx",
-                  posted: 1793000000,
+                  posted: personalPosted,
                   amount: "-20.00",
                   description: "Personal purchase",
                 },
@@ -241,6 +243,160 @@ async function consume(jobId: string) {
     .bind(jobId)
     .first<{ status: string; error: string | null }>();
 }
+
+it("links transfers only after the last sync window and keeps them intact on provider refresh", async () => {
+  const day = 86400;
+  const today = Math.floor(Date.now() / (day * 1000)) * day;
+  personalPosted = today - 9 * day;
+  bankHistory = [
+    {
+      id: "deposit",
+      posted: today - 8 * day,
+      amount: "20.00",
+      description: "Transfer received",
+    },
+  ];
+  await connect();
+  await selection(["bank", "personal"]);
+  const jobId = await queue(
+    new Date((today - 50 * day) * 1000).toISOString().slice(0, 10),
+  );
+  await consume(jobId); // Fetch the first 45 days, including both entries.
+  expect(await consume(jobId)).toMatchObject({ status: "queued", error: null });
+  const pair = async () =>
+    (
+      await db
+        .prepare(
+          "SELECT id,account_id,amount,posted,pending,type,transfer_id FROM transactions ORDER BY amount",
+        )
+        .all()
+    ).results;
+  expect(await pair()).toMatchObject([
+    { account_id: "sf:personal", amount: -2000, transfer_id: null },
+    { account_id: "sf:bank", amount: 2000, transfer_id: null },
+  ]);
+  await finish(jobId);
+  const linked = await pair();
+  expect(linked).toMatchObject([
+    { type: "transfer", transfer_id: expect.any(String) },
+    { type: "transfer", transfer_id: linked[0].transfer_id },
+  ]);
+
+  bankHistory[0].amount = "25.00";
+  bankHistory[0].posted += day;
+  bankHistory[0].pending = true;
+  await finish(await queue());
+  expect(
+    await db
+      .prepare(
+        "SELECT json_extract(raw_json,'$.amount') amount FROM transactions WHERE provider_id='deposit'",
+      )
+      .first(),
+  ).toEqual({ amount: "25.00" });
+  expect(await pair()).toEqual(linked);
+  expect(
+    await db
+      .prepare("SELECT COUNT(*) AS n FROM transfer_links WHERE automatic=1")
+      .first(),
+  ).toEqual({ n: 2 });
+});
+
+it("waits for a bank credit to post and restores the debit if its counterpart is removed", async () => {
+  personalPosted = Math.floor(Date.now() / 1000) - 86400;
+  bankHistory = [
+    {
+      id: "deposit",
+      posted: personalPosted,
+      amount: "20.00",
+      description: "Deposit",
+      pending: true,
+    },
+  ];
+  await connect();
+  await selection(["bank", "personal"]);
+  await finish(await queue());
+  const rows = db.prepare(
+    "SELECT type,pending,transfer_id FROM transactions ORDER BY amount",
+  );
+  expect((await rows.all()).results).toEqual([
+    { type: "expense", pending: 0, transfer_id: null },
+    { type: "income", pending: 1, transfer_id: null },
+  ]);
+  bankHistory[0].pending = false;
+  await finish(await queue());
+  expect((await rows.all()).results).toEqual([
+    { type: "transfer", pending: 0, transfer_id: expect.any(String) },
+    { type: "transfer", pending: 0, transfer_id: expect.any(String) },
+  ]);
+  await selection(["personal"], true);
+  expect((await rows.all()).results).toEqual([
+    { type: "expense", pending: 0, transfer_id: null },
+  ]);
+  expect(await db.prepare("SELECT 1 FROM transfer_links").first()).toBeNull();
+});
+
+it("waits for the final CSV chunk so a late competing credit prevents a false match", async () => {
+  await db.exec(
+    "INSERT INTO accounts(id,name,kind) VALUES('bank','Checking','checking'),('card','Card','credit'); " +
+      "INSERT INTO transactions(id,account_id,posted,amount,description,type) VALUES('one','bank','2026-02-10',-10000,'Card payment','expense'),('two','bank','2026-02-10',-8000,'Other payment','expense');",
+  );
+  const response = await post("/import", {
+    data: {
+      name: "card.csv",
+      account_id: "card",
+      mapping: {
+        date: 0,
+        description: 1,
+        amount: 2,
+        dateFormat: "iso",
+        invert: false,
+      },
+      text: [
+        "Date,Description,Amount",
+        "2026-02-11,Payment received,100.00",
+        "2026-02-10,First credit,80.00",
+        ...Array.from(
+          { length: 48 },
+          (_, i) => `2026-02-11,Purchase ${i},-1.00`,
+        ),
+        "2026-02-12,Second credit,80.00",
+      ].join("\n"),
+    },
+    skipRows: [],
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { jobId } = (await response.json()) as { jobId: string };
+  expect(await consume(jobId)).toMatchObject({ status: "queued", error: null });
+  expect(
+    await db
+      .prepare(
+        "SELECT COUNT(*) entries,COUNT(transfer_id) linked FROM transactions",
+      )
+      .first(),
+  ).toEqual({ entries: 52, linked: 0 });
+  await finish(jobId);
+  expect(
+    (
+      await db
+        .prepare(
+          "SELECT t.amount,t.source,l.automatic FROM transactions t JOIN transfer_links l ON l.transaction_id=t.id ORDER BY t.amount",
+        )
+        .all()
+    ).results,
+  ).toEqual([
+    { amount: -10000, source: "manual", automatic: 1 },
+    { amount: 10000, source: "csv", automatic: 1 },
+  ]);
+  expect(await (await get("/transfers?view=suggestions")).json()).toMatchObject(
+    {
+      items: [
+        { outgoing: { id: "two" }, incoming: { amount: 8000 } },
+        { outgoing: { id: "two" }, incoming: { amount: 8000 } },
+      ],
+    },
+  );
+});
+
 it("discovers accounts without importing and syncs only the explicit selection", async () => {
   const response = await connect();
   expect(response.status).toBe(200);

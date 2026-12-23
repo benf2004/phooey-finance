@@ -53,6 +53,8 @@ import {
 import { Button, Field, Loading, ErrorNotice, Modal } from "./ui";
 import { WorkspaceContext } from "./context";
 import { createAppearanceAutosave } from "./appearance-autosave";
+import { TransferScanStatus } from "./TransferScanStatus";
+import type { TransferProgress } from "../shared/transfers";
 import { AppearanceSaveStatus } from "./AppearanceSaveStatus";
 import type { Account, Category } from "../shared/models";
 import {
@@ -295,6 +297,7 @@ function App() {
       invoicerUrl?: string;
       budgetUrl?: string;
       mcpUrl?: string;
+      transferProgress?: TransferProgress;
       username: string;
       displayName: string;
       transactionAppearance: TransactionAppearance;
@@ -754,6 +757,9 @@ function App() {
               {workspaceTools}
             </header>
             <main className="content" id="main-content" tabIndex={-1}>
+              {session.transferProgress && (
+                <TransferScanStatus initial={session.transferProgress} />
+              )}
               {!appearanceTabActive &&
                 appearanceSaveState.status === "error" && (
                   <AppearanceSaveStatus />

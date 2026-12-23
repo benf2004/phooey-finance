@@ -1,0 +1,152 @@
+.transfer-heading,
+.transfer-actions,
+.transfer-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.transfer-heading,
+.transfer-actions {
+  flex-wrap: wrap;
+}
+.transfer-caption {
+  margin-block: 10px 14px;
+}
+.transfer-detail,
+.transfer-list {
+  container-type: inline-size;
+}
+.transfer-detail {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.transfer-detail h3 {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+.transfer-detail p {
+  font-size: 12px;
+}
+.transfer-heading {
+  justify-content: space-between;
+}
+.transfer-search input {
+  min-width: 0;
+}
+.transfer-pairs {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.transfer-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 208px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+}
+.transfer-detail .transfer-pair {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 0;
+}
+.transfer-pair + .transfer-pair {
+  border-top: 1px solid var(--line);
+}
+.transfer-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+button.transfer-entry {
+  border-radius: var(--suite-control);
+}
+button.transfer-entry:hover {
+  background: var(--surface-soft);
+}
+button.transfer-entry:hover .transfer-account {
+  text-decoration: underline;
+}
+.transfer-account,
+.transfer-value {
+  font-weight: 600;
+}
+.transfer-value {
+  position: relative;
+  white-space: nowrap;
+}
+.transfer-value small {
+  font-weight: 500;
+  color: var(--muted);
+  padding-left: 5px;
+}
+.transfer-entry > .muted,
+.transfer-description {
+  grid-column: 1 / -1;
+}
+.transfer-entry > .muted {
+  font-size: 12px;
+}
+.transfer-direction {
+  color: var(--muted);
+}
+.transfer-actions {
+  justify-content: flex-end;
+}
+.transfer-list .error-notice {
+  margin: 12px;
+}
+.transfer-detail .pagination {
+  padding: 8px 0 0;
+}
+@container (max-width: 760px) {
+  .transfer-list .transfer-pair {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .transfer-list .transfer-actions {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 560px) {
+  .transfer-list .transfer-pair,
+  .transfer-detail .transfer-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .transfer-list .transfer-pair {
+    padding: 12px;
+  }
+  button.transfer-entry {
+    padding: 4px;
+  }
+  .transfer-direction {
+    display: none;
+  }
+  .transfer-pair > .button {
+    justify-self: end;
+  }
+}
+@container (max-width: 320px) {
+  .transfer-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .transfer-heading {
+    gap: 6px;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .app .ledger-workspace .view-switch[aria-label="Transfer matches"] button,
+  .transfer-list .button,
+  .transfer-detail .button {
+    min-height: 44px;
+  }
+}

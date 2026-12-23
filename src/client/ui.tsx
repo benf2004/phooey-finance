@@ -200,6 +200,7 @@ export function ErrorNotice({ error }: { error: string | null }) {
 const pageIcons = new Map([
   ["Accounts", Landmark],
   ["Transactions", ArrowLeftRight],
+  ["Transfer matches", ArrowLeftRight],
   ["Categories & rules", Shapes],
   ["Quarterly taxes", Calculator],
   ["Settings", Settings2],

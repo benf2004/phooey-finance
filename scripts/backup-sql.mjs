@@ -12,6 +12,8 @@ const tables = [
   "imports",
   "transactions",
   "splits",
+  "transfer_links",
+  "transfer_dismissals",
   "balance_snapshots",
   "settings",
   "tax_payments",

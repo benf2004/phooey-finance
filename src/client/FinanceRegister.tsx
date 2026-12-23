@@ -167,9 +167,11 @@ export function Register({
               );
               const type = t.split_count
                 ? "Split transaction"
-                : t.type === "transfer" || t.transfer_id
-                  ? "Transfer"
-                  : "";
+                : t.transfer_id
+                  ? "Linked transfer"
+                  : t.type === "transfer"
+                    ? "Transfer"
+                    : "";
               const partial =
                 t.contribution != null && t.contribution !== t.amount;
               const review =

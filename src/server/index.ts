@@ -34,6 +34,8 @@ import {readPayees, savePayee, undoCorrection} from "./payees";
 
 import { checkSyncHistory } from "./sync-history";
 import { Ledger } from "./ledger";
+import { dismissTransfer, pairSchema, transferCandidates, transferMatches } from "./transfers";
+import { checkTransfers, runTransferScan, transferMessage, transferProgress } from "./transfer-scan";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
 import { taxState, taxLedger, saveTax, addPayment } from "./taxes";
 import {
@@ -126,6 +128,11 @@ app.use("/api/*", async (c, next) => {
   c.set("principal", p);
   c.set("ledger", new Ledger(c.env.DB, p.actor));
   await next();
+  if (c.res.ok && (
+    c.req.path === "/api/session" ||
+    (["POST", "PUT", "PATCH"].includes(c.req.method) &&
+      /^\/api\/(transactions(?:\/[^/]+)?|restore|accounts\/[^/]+|sync\/accounts)$/.test(c.req.path))
+  )) c.executionCtx.waitUntil(checkTransfers(c.env));
 });
 app.get("/api/session", async (c) =>
   c.json({
@@ -136,6 +143,7 @@ app.get("/api/session", async (c) =>
     budgetUrl: c.env.budgetUrl,
     mcpUrl: c.env.mcpUrl,
     hosted: !!c.env.hostedCustomer,
+    transferProgress: await transferProgress(c.env.DB),
     ...(await readAccountPreferences(c.env.DB)),
     ...(c.env.hostedDisplayName !== undefined && { displayName: c.env.hostedDisplayName }),
     sourceUrl: c.env.SOURCE_URL,
@@ -357,15 +365,33 @@ app.post("/api/bulk-category", async (c) => {
     await c.get("ledger").bulkCategory(data.items, data.category_id),
   );
 });
-app.post("/api/transfers", async (c) => {
-  const data = z
-    .object({ first: z.string(), second: z.string() })
-    .parse(await readJSON(c.req.raw));
-  return c.json(await c.get("ledger").linkTransfer(data.first, data.second));
-});
-app.delete("/api/transfers/:id", async (c) =>
-  c.json(await c.get("ledger").unlinkTransfer(c.req.param("id"))),
+app.get("/api/transfers", async (c) =>
+  c.json(await transferMatches(c.env.DB, c.req.query())),
 );
+app.get("/api/transfers/candidates", async (c) =>
+  c.json(await transferCandidates(c.env.DB, c.req.query())),
+);
+app.get("/api/transfers/status", async (c) =>
+  c.json(await transferProgress(c.env.DB)),
+);
+app.post("/api/transfers/resume", async (c) => {
+  c.executionCtx.waitUntil(checkTransfers(c.env));
+  return c.json(await transferProgress(c.env.DB));
+});
+app.post("/api/transfers/dismiss", async (c) =>
+  c.json(await dismissTransfer(c.get("ledger"), await readJSON(c.req.raw))),
+);
+app.post("/api/transfers", async (c) => {
+  const data = pairSchema.partial({ revisions: true }).parse(await readJSON(c.req.raw));
+  return c.json(await c.get("ledger").linkTransfer(data.first, data.second, data.revisions));
+});
+app.delete("/api/transfers/:id", async (c) => {
+  const { revision, otherRevision } = z.object({
+    revision: z.number().int().positive().optional(),
+    otherRevision: z.number().int().positive().optional(),
+  }).parse(c.req.raw.body ? await readJSON(c.req.raw) : {});
+  return c.json(await c.get("ledger").unlinkTransfer(c.req.param("id"), revision, otherRevision));
+});
 app.get("/api/rules", async (c) => c.json(await c.get("ledger").rules()));
 app.post("/api/rules", async (c) =>
   c.json(
@@ -776,6 +802,7 @@ export default {
         .all<{ id: string }>()
     ).results;
     for (const job of recovery) await env.JOBS.send({ jobId: job.id });
+    await checkTransfers(env);
     if (connected) await requestSync(env);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at<?").bind(now()),
@@ -786,6 +813,15 @@ export default {
   },
   async queue(batch: MessageBatch<{ jobId: string }>, env: AppEnv) {
     for (const message of batch.messages) {
+      if (message.body.jobId === transferMessage) {
+        try {
+          await runTransferScan(env);
+          message.ack();
+        } catch {
+          message.retry({ delaySeconds: 30 });
+        }
+        continue;
+      }
       const job = await claimJob(env, message.body.jobId);
       if (!job) {
         const pending = await env.DB.prepare(
@@ -807,6 +843,7 @@ export default {
         else if (job.kind === "cleanup")
           await cleanupFiles(env, job.id, payload);
         else if (job.kind === "export") await exportChunk(env, job.id, payload);
+        if (job.kind === "sync" || job.kind === "import") await checkTransfers(env);
         message.ack();
       } catch (e) {
         const current = await env.DB.prepare(

@@ -18,6 +18,7 @@ import {
   type Filters,
 } from "../shared/models";
 import { assert, id, hash, AppError } from "./util";
+import { linkTransfer, unlinkTransfer } from "./transfer-links";
 type StoredTransaction = Omit<Transaction, "tags"> & { tags: string };
 const withTags = (tx: StoredTransaction): Transaction => ({
   ...tx,
@@ -367,7 +368,7 @@ export class Ledger {
       args.push(...contribution.args);
     } else if (f.category === "uncategorized")
       clauses.push(
-        `(${alias}.category_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND category_id IS NULL))`,
+        `${alias}.transfer_id IS NULL AND (${alias}.category_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND category_id IS NULL))`,
       );
     else if (f.category) {
       clauses.push(
@@ -538,9 +539,11 @@ export class Ledger {
         data.amount === existing.amount &&
           data.account_id === existing.account_id &&
           data.type === "transfer" &&
+          data.category_id === existing.category_id &&
+          data.pending === !!existing.pending &&
           data.splits.length === 0,
         409,
-        "Unlink the transfer before changing its amount, account, type, or splits.",
+        "Unlink the transfer before changing its amount, account, type, category, posting status, or splits.",
       );
     let rule: Rule | undefined;
     if (
@@ -792,78 +795,11 @@ export class Ledger {
     ]);
     return { deleted: true };
   }
-  async linkTransfer(a: string, b: string, expected?: [number, number]) {
-    assert(a !== b, 400, "Select two different transactions");
-    const [left, right] = await Promise.all([
-      this.transaction(a),
-      this.transaction(b),
-    ]);
-    assert(
-      !expected ||
-        (left.revision === expected[0] && right.revision === expected[1]),
-      409,
-      "A transaction changed. Review the current amounts.",
-    );
-    assert(
-      left.account_id !== right.account_id &&
-        left.currency === right.currency &&
-        left.amount === -right.amount &&
-        left.amount !== 0,
-      400,
-      "Transfers need equal opposite amounts in different accounts with the same currency",
-    );
-    assert(
-      !left.splits.length &&
-        !right.splits.length &&
-        !left.transfer_id &&
-        !right.transfer_id,
-      400,
-      "Transactions must be unsplit and unlinked",
-    );
-    const transfer = id();
-    const guard = id();
-    await this.db.batch([
-      this.db
-        .prepare(
-          "INSERT INTO write_guards VALUES(?,(SELECT COUNT(*)=2 FROM transactions WHERE id IN (?,?) AND transfer_id IS NULL AND deleted=0 AND ((id=? AND revision=?) OR (id=? AND revision=?))))",
-        )
-        .bind(guard, a, b, a, left.revision, b, right.revision),
-      this.db
-        .prepare(
-          "UPDATE transactions SET transfer_id=?,type='transfer',category_id=NULL,user_edited=1,reviewed=1,revision=revision+1 WHERE id IN (?,?)",
-        )
-        .bind(transfer, a, b),
-      this.auditStatement("transfer.link", a, left, {
-        transfer_id: transfer,
-        other: b,
-      }),
-      this.auditStatement("transfer.link", b, right, {
-        transfer_id: transfer,
-        other: a,
-      }),
-      this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
-    ]);
-    return { transfer_id: transfer };
+  linkTransfer(a: string, b: string, expected?: [number, number], automatic = false) {
+    return linkTransfer(this, a, b, expected, automatic);
   }
-  async unlinkTransfer(key: string, revision?: number) {
-    const tx = await this.transaction(key);
-    assert(tx.transfer_id, 400, "Transaction is not linked");
-    const guard = id();
-    await this.db.batch([
-      this.db
-        .prepare(
-          "INSERT INTO write_guards VALUES(?,EXISTS(SELECT 1 FROM transactions WHERE id=? AND transfer_id=? AND revision=?))",
-        )
-        .bind(guard, key, tx.transfer_id, revision ?? tx.revision),
-      this.db
-        .prepare(
-          "UPDATE transactions SET transfer_id=NULL,revision=revision+1 WHERE transfer_id=?",
-        )
-        .bind(tx.transfer_id),
-      this.auditStatement("transfer.unlink", key, tx, null),
-      this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
-    ]);
-    return { unlinked: true };
+  unlinkTransfer(key: string, revision?: number, otherRevision?: number) {
+    return unlinkTransfer(this, key, revision, otherRevision);
   }
   async saveRule(input: unknown, key?: string, requestKey?: string) {
     const data = ruleSchema.parse(input);
@@ -943,7 +879,7 @@ export class Ledger {
     const rows = (
       await this.db
         .prepare(
-          "SELECT t.id,t.description,t.merchant,t.account_id,t.amount,t.revision,a.currency FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE t.deleted=0 AND t.user_edited=0 AND NOT EXISTS(SELECT 1 FROM splits s WHERE s.transaction_id=t.id) ORDER BY t.posted DESC LIMIT 5000",
+          "SELECT t.id,t.description,t.merchant,t.account_id,t.amount,t.revision,a.currency FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE t.deleted=0 AND t.user_edited=0 AND t.transfer_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits s WHERE s.transaction_id=t.id) ORDER BY t.posted DESC LIMIT 5000",
         )
         .all<{
           id: string;
@@ -975,7 +911,7 @@ export class Ledger {
     const rows = (
       await this.db
         .prepare(
-          "SELECT t.* FROM transactions t JOIN json_each(?) j ON t.id=json_extract(j.value,'$.id') AND t.revision=json_extract(j.value,'$.revision') WHERE t.deleted=0 AND t.user_edited=0 AND NOT EXISTS(SELECT 1 FROM splits s WHERE s.transaction_id=t.id)",
+          "SELECT t.* FROM transactions t JOIN json_each(?) j ON t.id=json_extract(j.value,'$.id') AND t.revision=json_extract(j.value,'$.revision') WHERE t.deleted=0 AND t.user_edited=0 AND t.transfer_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits s WHERE s.transaction_id=t.id)",
         )
         .bind(JSON.stringify(items))
         .all<Transaction>()
@@ -986,7 +922,7 @@ export class Ledger {
     const statements: D1PreparedStatement[] = [
       this.db
         .prepare(
-          "INSERT INTO write_guards VALUES(?,(SELECT COUNT(*) FROM transactions t JOIN json_each(?) j ON t.id=json_extract(j.value,'$.id') AND t.revision=json_extract(j.value,'$.revision') WHERE t.deleted=0 AND t.user_edited=0)=?)",
+          "INSERT INTO write_guards VALUES(?,(SELECT COUNT(*) FROM transactions t JOIN json_each(?) j ON t.id=json_extract(j.value,'$.id') AND t.revision=json_extract(j.value,'$.revision') WHERE t.deleted=0 AND t.user_edited=0 AND t.transfer_id IS NULL)=?)",
         )
         .bind(
           guard,
