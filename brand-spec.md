@@ -36,7 +36,7 @@ The header keeps the original logo. In the introduction, each character uses a r
 
 `jelly.js` renders the meshes in WebGL 2. Drag a letter to move it or flick to throw. The low-gravity simulation runs at 1.5× speed. Loose letters exchange momentum in midair and bounce off held letters and the letters still in the word. They can land on projects, the circular portrait, and each line of the About me heading and paragraph. Letters that miss those surfaces can fall to the bottom of the page.
 
-Tap or press Enter to launch a letter or return it to the word. Arrow keys throw in a chosen direction. Refresh the page or press Escape to restore the word.
+Drag a letter near its original position to snap it back into place. Tap or press Enter to launch a letter or return it to the word. Arrow keys throw in a chosen direction. Refresh the page or press Escape to restore the word.
 
 ## Local assets
 

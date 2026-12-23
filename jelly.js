@@ -476,8 +476,18 @@ function collide(a, b) {
 }
 
 function followPointer(b) {
-  b.x = clamp(drag.x + drag.dx, b.radius, pageWidth - b.radius);
-  b.y = clamp(drag.y + drag.dy + scrollY, b.head, floor - b.foot);
+  const x = drag.x + drag.dx;
+  const y = drag.y + drag.dy + scrollY;
+  const distance = Math.hypot(x - b.homeX, y - b.homeY);
+  const radius = clamp(20 * unit, 22, 36);
+  // Let the initial pickup move freely. Once back in place, require a little
+  // extra travel to pull the letter out again so the boundary doesn't jitter.
+  if (distance > radius) drag.leftHome = true;
+  const snap = drag.leftHome && distance <= radius * (drag.snapped ? 1.25 : 1);
+  if (snap && !drag.snapped) b.spring = 5;
+  drag.snapped = snap;
+  b.x = snap ? b.homeX : clamp(x, b.radius, pageWidth - b.radius);
+  b.y = snap ? b.homeY : clamp(y, b.head, floor - b.foot);
 }
 
 function wake() {
@@ -536,7 +546,7 @@ function grab(event, b) {
   drag = {
     letter: b, id: event.pointerId, x, y, startX: x, startY: y,
     dx: b.x - x, dy: b.y - y - scrollY, time: event.timeStamp,
-    vx: 0, vy: 0, wasDocked: b.docked
+    vx: 0, vy: 0, wasDocked: b.docked, leftHome: !b.docked, snapped: false
   };
   b.grounded = false;
   b.vx = b.vy = b.compression = 0;
@@ -580,7 +590,13 @@ function release(event) {
   if (drag.moved) {
     followPointer(b);
     const keep = clamp((100 - (event.timeStamp - drag.time)) / 70, 0, 1);
-    toss(b, clamp(drag.vx * keep, -1150, 1150), clamp(drag.vy * keep, -800, 800));
+    if (drag.snapped || (!drag.leftHome && Math.hypot(drag.vx, drag.vy) * keep < 450)) {
+      dock(b);
+      updateCue();
+      wake();
+    } else {
+      toss(b, clamp(drag.vx * keep, -1150, 1150), clamp(drag.vy * keep, -800, 800));
+    }
   } else {
     activate(b);
   }
