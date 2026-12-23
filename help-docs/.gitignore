@@ -1,0 +1,5 @@
+site/
+site-build-tmp/
+.wrangler/
+.venv/
+__pycache__/
