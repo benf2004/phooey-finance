@@ -653,6 +653,9 @@ body:has(dialog.pp-panel[open]):not(:has(dialog:modal)) {
 .pf-move > div {
   flex-wrap: wrap;
 }
+.pf-preview:has(.pf-carry-total) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .pf-preview strong.expense-value {
   color: var(--red);
 }
@@ -681,6 +684,9 @@ body:has(dialog.pp-panel[open]):not(:has(dialog:modal)) {
   }
   .pf-progress {
     gap: 6px;
+  }
+  .pf-preview:has(.pf-carry-total) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pf-preview {
     font-size: 11.5px;
@@ -727,4 +733,139 @@ body:has(dialog.pp-panel[open]):not(:has(dialog:modal)) {
 .preview-periods > strong {
   display: block;
   margin-bottom: 4px;
+}
+
+/* Keep limit inputs and their previews aligned as the category list scrolls. */
+.pf-limits {
+  overflow: auto;
+  max-height: clamp(204px, 34dvh, 390px);
+  scroll-padding-block: 40px 6px;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.pf-limit-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(105px, 17%) minmax(86px, 16%)
+    minmax(94px, 17%);
+  align-items: center;
+  padding: 6px 10px;
+  gap: 14px;
+  font-size: 13px;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.pf-limit-row > :first-child {
+  text-align: start;
+}
+.pf-limit-row + .pf-limit-row {
+  border-top: 1px solid var(--line);
+}
+.pf-limit-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  padding-block: 8px;
+}
+.pf-limit-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--tint) 65%, var(--paper));
+}
+.pf-limit-row[data-depth="1"] .pf-category {
+  padding-inline-start: 22px;
+}
+.pf-limit-row[data-depth="2"] .pf-category {
+  padding-inline-start: 44px;
+}
+.pf-category .check {
+  min-height: 33px;
+  align-items: center;
+  text-align: start;
+  line-height: 1.25;
+}
+.pf-category .check[data-muted="true"],
+.pf-roll {
+  color: var(--muted);
+}
+.pf-category .check:has(:disabled) {
+  cursor: default;
+}
+.pf-category .check:has(:checked) {
+  font-weight: 600;
+}
+.pf-category .quiet,
+.pf-label .pf-filter {
+  font-size: 12px;
+  padding: 3px 0;
+  line-height: 1.25;
+  text-align: start;
+}
+.pf-category .quiet {
+  padding-inline-start: 25px;
+}
+.pf-limit-row input[inputmode="decimal"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.pf-limit-row small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+}
+.pf-limit-row > span:last-child small {
+  display: none;
+}
+.pf-limit-row[data-selected="true"] .pf-left {
+  color: var(--blue);
+  font-weight: 600;
+}
+@media (max-width: 625px) {
+  .pf-limit-row {
+    grid-template-columns: minmax(0, 1fr) minmax(81px, 26%) minmax(66px, 23%);
+    gap: 7px;
+    padding-inline: 3px;
+  }
+  .pf-limit-row > span:last-child small {
+    display: block;
+    font-size: 11px;
+  }
+  .pf-roll {
+    display: none;
+  }
+  .pf-limit-row[data-depth="1"] .pf-category {
+    padding-inline-start: 10px;
+  }
+  .pf-limit-row[data-depth="2"] .pf-category {
+    padding-inline-start: 20px;
+  }
+  .pf-category .check {
+    gap: 6px;
+    min-height: 37px;
+  }
+  .pf-limit-row input[inputmode="decimal"] {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 460px) {
+  .pf-category .check > :nth-child(2) {
+    display: none;
+  }
+}
+.pf-rule {
+  align-items: start;
+}
+.pf-rule small {
+  display: block;
+  margin-top: 5px;
+}
+.dialog-fold[open] .pf-check-dates {
+  display: none;
+}
+@media (max-width: 590px) {
+  dialog .pair.target-fields.pf-repeat {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

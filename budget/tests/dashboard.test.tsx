@@ -8,7 +8,8 @@ import {
 import { selectedParts, registerRows } from "../src/client/format";
 import { Context, type Workspace } from "../src/client/workspace";
 import { Budget } from "../src/client/Budget";
-import { Plan } from "../src/client/Plan";
+import { canCancelBudgetChange, Plan } from "../src/client/Plan";
+import { openPlan, clearDestination } from "../src/client/plan-navigation";
 import { BalanceDetails, planTotals } from "../src/client/BalanceDetails";
 import { MoneyMove, freeToMove, moveRows } from "../src/client/Targets";
 import { Scheduled } from "../src/client/Scheduled";
@@ -247,10 +248,105 @@ describe("dashboard actions", () => {
       expect(html).not.toContain("Edit limit for Coffee");
       expect(html.includes("Edit limit for Food")).toBe(edit);
       expect(html).not.toContain("Edit limit for Travel");
-      expect(html.includes("Add budget")).toBe(edit);
+      expect(html.includes("New limit")).toBe(edit);
       expect(html.includes("Period &amp; accounts")).toBe(edit);
       expect(html.includes("Move limit")).toBe(edit);
     }
+  });
+  it("shows flexible limits under their parent and keeps the budget total independent of them", () => {
+    const ctx = sample(true);
+    const { data } = ctx;
+    data.categories[1].name = "Dining out";
+    data.categories.push({ id: "cafe", parentId: "child", name: "Coffee" });
+    data.targets[0].amount = 60000;
+    data.targets[0].limits = [
+      { categoryId: "cafe", amount: 9000 },
+      { categoryId: "child", amount: 20000 },
+    ];
+    const purchase = data.transactions[0];
+    data.transactions = [
+      { ...purchase, categoryId: "cafe", amount: -4000 },
+      { ...purchase, id: "market", categoryId: "parent", amount: -50000 },
+    ];
+    const result = calculate(data, day);
+    expect(result.planned).toMatchObject({
+      target: 65000,
+      spent: 54000,
+      remaining: 11000,
+    });
+    openPlan(() => {}, "child");
+    try {
+      for (const edit of [true, false]) {
+        const html = renderToStaticMarkup(
+          <Context.Provider value={{ ...ctx, demo: true, result, edit }}>
+            <Plan />
+            <Budget />
+          </Context.Provider>,
+        );
+        expect(html).toContain("Spending limits");
+        expect(html).toContain("Dining out within Food");
+        expect(html).toContain("Coffee within Dining out");
+        expect(html.indexOf("Dining out within Food")).toBeLessThan(
+          html.indexOf("Coffee within Dining out"),
+        );
+        expect(html).toContain("Limited by Food");
+        expect(html).toContain("View Dining out spending, $40.00");
+        expect(html).toContain("Dining out balance details, $60.00 left");
+        expect(html).toContain("Coffee balance details, $50.00 left");
+        expect(html).toContain("Subcategory limits");
+        expect(html).toContain("$40.00 of $200.00");
+        expect(html).toMatch(/Dining out<small[^>]*>\$60\.00 left/);
+        expect(html.includes("Edit limit for Dining out")).toBe(edit);
+        expect(html).not.toMatch(
+          /Split limit|Combine limits|Add budget|Spending budgets/,
+        );
+      }
+    } finally {
+      clearDestination();
+    }
+  });
+  it("does not offer to combine siblings when one already has a nested limit", () => {
+    const ctx = sample(true);
+    ctx.data.categories[0].parentId = "unused";
+    ctx.data.categories[2].parentId = "unused";
+    function render() {
+      return renderToStaticMarkup(
+        <Context.Provider value={{ ...ctx, result: calculate(ctx.data, day) }}>
+          <Plan />
+        </Context.Provider>,
+      );
+    }
+    openPlan(() => {}, "other");
+    try {
+      expect(render()).toContain("Combine limits");
+      ctx.data.targets[0].limits = [{ categoryId: "child", amount: 700 }];
+      expect(render()).not.toContain("Combine limits");
+    } finally {
+      clearDestination();
+    }
+  });
+  it("protects both sides of a scheduled move into a parent limit", () => {
+    const { data } = sample(true);
+    const from = "2027-02-01";
+    data.targets.push(
+      {
+        ...data.targets[0],
+        from,
+        limits: [{ categoryId: "child", amount: 500 }],
+      },
+      { ...data.targets[0], from, categoryId: "child", inactive: true },
+    );
+    data.plans = [
+      {
+        id: "nest",
+        period: from,
+        type: "nest",
+        categoryId: "parent",
+        lines: [{ categoryId: "child", root: "child", rollover: true }],
+      },
+    ];
+    expect(canCancelBudgetChange(data, "parent", from, day)).toBe(false);
+    expect(canCancelBudgetChange(data, "child", from, day)).toBe(false);
   });
   it("previews the selected deficit without allocating reserved funds", () => {
     const ctx = sample(true);

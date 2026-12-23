@@ -1,4 +1,4 @@
-import { purchaseAssignment } from "./named";
+import { limitLookup, purchaseAssignment } from "./named";
 import { principalOnly } from "./wealth";
 import { displayCoverage, planAccounts, splitCarry } from "./planning";
 import { plannedAmount, skipped } from "./planned-postings";
@@ -9,6 +9,7 @@ import type {
   Data,
   DueEvent,
   Filters,
+  LimitBalance,
   Period,
   Result,
   Target,
@@ -389,6 +390,26 @@ function planCategories(
     const moveOwner = (id: string) => (active.has(id) ? id : own(id));
     const grouped = new Map<string, number>();
     const direct = new Map<string, number>();
+    // Subcategory balances are a breakdown for display, never rows in the
+    // household totals or new allowances in the cash forecast.
+    const nested = new Map<string, LimitBalance[]>();
+    if (period.start === current.start) {
+      for (const [id, rule] of active)
+        if (rule.limits?.length)
+          nested.set(
+            id,
+            rule.limits.map((limit) => ({
+              ...limit,
+              name: categories.get(limit.categoryId)?.name ?? limit.categoryId,
+              carry: 0,
+              spent: 0,
+              remaining: 0,
+            })),
+          );
+    }
+    const limitsFor = nested.size
+      ? limitLookup(data.categories, period.start, [...nested.values()].flat())
+      : undefined;
     const selected = planAccounts(data, period.start);
     for (const t of spent) {
       if (selected && !selected.includes(t.accountId)) continue;
@@ -411,6 +432,9 @@ function planCategories(
         } else {
           addAmount(direct, category, -s.amount);
           addAmount(grouped, id, -s.amount);
+          if (limitsFor && !envelope && nested.has(id))
+            for (const limit of limitsFor(category))
+              limit.spent = cents(limit.spent - s.amount);
         }
       }
     }
@@ -440,6 +464,7 @@ function planCategories(
       : [];
     // Only discretionary carry changes hands. Installments follow the
     // occurrence, including across a category move or a split.
+    const inherited = new Map<string, number>();
     for (const p of changes) {
       if (p.type === "split") {
         const shares = splitCarry(
@@ -455,6 +480,17 @@ function planCategories(
           addAmount(carry, p.categoryId, carry.get(line.categoryId) ?? 0);
           carry.delete(line.categoryId);
         }
+      } else if (p.type === "nest" && active.has(p.categoryId)) {
+        // Keep this opening amount even if the new parent won't roll over
+        // next period. Bills already follow their own occurrence above.
+        for (const line of p.lines) {
+          const amount = line.rollover ? (carry.get(line.categoryId) ?? 0) : 0;
+          carry.delete(line.categoryId);
+          addAmount(inherited, p.categoryId, amount);
+          if (limitsFor && owners.get(line.root) === p.categoryId)
+            for (const limit of limitsFor(line.root))
+              limit.carry = cents(limit.carry + amount);
+        }
       }
     }
     const computed = new Map<string, CategoryBalance>();
@@ -468,7 +504,9 @@ function planCategories(
         0,
       );
       const opening = cents(
-        (rule?.rollover ? (carry.get(id) ?? 0) : 0) + saved,
+        (rule?.rollover ? (carry.get(id) ?? 0) : 0) +
+          (inherited.get(id) ?? 0) +
+          saved,
       );
       let bills = 0;
       const allocation = new Map<string, number>();
@@ -567,6 +605,24 @@ function planCategories(
     }
     for (const [id, row] of computed) {
       const { remaining, available, spent: spending } = row;
+      const limits = nested.get(id);
+      if (limitsFor && limits) {
+        row.limits = limits;
+        for (const limit of limits) {
+          // An exhausted parent removes spending room. Only the category
+          // that exceeded its own limit should show a negative balance.
+          const own = cents(limit.amount + limit.carry - limit.spent);
+          let room = remaining;
+          for (const parent of limitsFor(limit.categoryId)) {
+            if (parent === limit) continue;
+            room = Math.min(
+              room,
+              cents(parent.amount + parent.carry - parent.spent),
+            );
+          }
+          limit.remaining = Math.min(own, Math.max(0, room));
+        }
+      }
       const rule = active.get(id);
       const allocation = savings.get(id)!;
       const visible = id && id !== "$outside" && !categories.get(id)?.archived;

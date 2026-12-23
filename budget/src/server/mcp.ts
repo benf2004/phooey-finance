@@ -52,7 +52,11 @@ function checkTargetWrite(d: Data, a: Action) {
       (!owner || owner === id) &&
       !target?.branches &&
       !target?.include?.length &&
-      !(a.kind === "target" && (a.value.branches || a.value.include?.length)),
+      !target?.limits?.length &&
+      !(
+        a.kind === "target" &&
+        (a.value.branches || a.value.include?.length || a.value.limits?.length)
+      ),
     409,
     "This category belongs to a named budget or envelope. Edit the plan in Budget.",
   );

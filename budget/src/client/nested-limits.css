@@ -1,0 +1,43 @@
+.pp-budget[data-depth] {
+  --branch-inset: 22px;
+  min-height: 40px;
+  border-color: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.pp-budget[data-depth="2"] {
+  --branch-inset: 44px;
+}
+.pp-budget[data-depth] .pp-name button {
+  padding-inline-start: var(--branch-inset);
+  padding-block: 5px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.pp-budget[data-depth] .pp-name svg {
+  color: var(--muted);
+  width: 14px;
+}
+.pp-budget[data-depth] .pp-track {
+  height: 2px;
+}
+.pp-sub-detail small {
+  display: block;
+  max-width: none;
+  margin-top: 2px;
+  text-align: start;
+}
+.pp-sub-detail {
+  padding-block: 8px;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 630px) {
+  .pp-budget[data-depth] {
+    --branch-inset: 12px;
+  }
+  .pp-budget[data-depth="2"] {
+    --branch-inset: 24px;
+  }
+  .pp-budget[data-depth] .pp-limit {
+    padding-inline-start: var(--branch-inset);
+  }
+}

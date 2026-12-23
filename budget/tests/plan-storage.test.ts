@@ -2,6 +2,8 @@ import { describe, expect, it, afterEach } from "vitest";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { backupEnvelope, planRestore } from "../src/backup";
+import { applyActions } from "../src/actions";
+import { calculate } from "../src/engine";
 import { initial } from "../src/initial";
 import { accountImpact, applyWealth } from "../src/wealth";
 import { clearFinances } from "../src/reset";
@@ -132,6 +134,53 @@ function currentPlan() {
 }
 
 describe("Plan durability", () => {
+  it("reloads a converted subcategory with a single rollover and independent earlier history", async () => {
+    const store = household();
+    const d = await store.load();
+    Object.assign(d, initial("2028-01-01"));
+    d.categories = [
+      { id: "food", name: "Food" },
+      { id: "cafe", name: "Cafe", parentId: "food" },
+    ];
+    applyActions(d, {
+      kind: "target",
+      value: {
+        categoryId: "cafe",
+        from: "2028-01-01",
+        amount: 1500,
+        rollover: true,
+      },
+    });
+    await store.save(d);
+    const next = await store.load();
+    applyActions(next, {
+      kind: "budget",
+      value: {
+        id: "meal",
+        name: "Food",
+        categories: ["food"],
+        from: "2028-02-01",
+        amount: 5000,
+        rollover: false,
+        limits: [{ categoryId: "cafe", amount: 2000 }],
+        absorb: ["cafe"],
+      },
+    });
+    await store.save(next);
+    const saved = await store.load();
+    expect(calculate(saved, "2028-01-01").planned?.target).toBe(1500);
+    const result = calculate(saved, "2028-02-01");
+    expect(result.planned).toMatchObject({
+      target: 5000,
+      carry: 1500,
+      remaining: 6500,
+    });
+    expect(
+      result.rows.find((r) => r.budgetId === "meal")?.limits,
+    ).toMatchObject([
+      { categoryId: "cafe", amount: 2000, carry: 1500, remaining: 3500 },
+    ]);
+  });
   it("protects direct and transaction-level planning references when deleting accounts", () => {
     const remove = {
       kind: "deleteAccount" as const,

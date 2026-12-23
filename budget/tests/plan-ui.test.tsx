@@ -21,6 +21,7 @@ import {
   previewBudget,
 } from "../src/client/PlanEditor";
 import { categoryChoices, PlanCategoryPicker } from "../src/client/PlanFields";
+import { limitActions, limitSelection } from "../src/client/limit-draft";
 import { CategoryForm, MoneyMove } from "../src/client/Targets";
 
 const from = "2028-01-01",
@@ -156,7 +157,8 @@ describe("Plan setup and permissions", () => {
     const d = applyActions(imported(), first);
     const home = render(d, <Plan />);
     expect(home).toContain("Period &amp; accounts");
-    expect(home).toContain("Add budget");
+    expect(home).toContain("New limit");
+    expect(home).not.toMatch(/Add budget|New budget/);
     expect(home).not.toContain("Manage categories");
     expect(home).toContain("Edit limit for Meals");
     expect(home).not.toMatch(/pencil|Edit target/i);
@@ -164,16 +166,175 @@ describe("Plan setup and permissions", () => {
     expect(read).toContain("Open Meals details");
     expect(read).toContain("View Meals spending, $17.00");
     expect(read).not.toMatch(
-      /Add budget|Add envelope|Edit limit|Manage categories/,
+      /New limit|Add envelope|Edit limit|Manage categories/,
     );
-    expect(render(d, <PlanEditor categoryId="travel" />)).toMatch(
-      /Budget name.*value="Transit".*Repeats.*Once.*Weekly.*Custom.*Roll over unused limit/,
+    const editor = render(d, <PlanEditor categoryId="travel" />);
+    expect(editor).toContain("dialog-wide");
+    expect(editor).toContain("New limit");
+    expect(editor).toContain('aria-label="Transit limit"');
+    expect(editor).not.toContain("Budget name");
+    expect(editor).toMatch(
+      /Repeats.*Once.*Weekly.*Custom.*Roll over unused limit/,
     );
   });
 });
 
+describe("New limit", () => {
+  function draft(d: Data, picks: string[], amounts: Record<string, string>) {
+    const selection = limitSelection(d, d.categories, from, picks);
+    return limitActions(d, selection, new Map(Object.entries(amounts)), "new", {
+      from,
+      rollover: false,
+    });
+  }
+  it("previews independent amounts and nested spending without changing the ledger", () => {
+    const d = imported();
+    const original = structuredClone(d);
+    const amounts = { food: "50", buy: "30", rice: "20", travel: "40" };
+    const actions = draft(d, ["food", "buy", "rice", "travel"], amounts);
+    expect(actions).toMatchObject([
+      { value: { categories: ["food"], name: "Food" } },
+      { value: { categories: ["travel"], name: "Transit" } },
+    ]);
+    const period = { start: from, end: "2028-02-01" };
+    const [food, transit] = actions.map((a) => a.value.id);
+    const meals = previewBudget(d, actions, period, food)!;
+    expect(meals).toMatchObject({ target: 5000, spent: 1700, remaining: 3300 });
+    expect(meals.limits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          categoryId: "buy",
+          spent: 1700,
+          remaining: 1300,
+        }),
+        expect.objectContaining({
+          categoryId: "rice",
+          spent: 1700,
+          remaining: 300,
+        }),
+      ]),
+    );
+    expect(previewBudget(d, actions, period, transit)).toMatchObject({
+      target: 4000,
+      spent: 0,
+      remaining: 4000,
+    });
+    expect(d).toEqual(original);
+    const saved = applyActions(d, actions);
+    const result = calculate(saved, today);
+    expect(result.planned).toMatchObject({
+      target: 9000,
+      spent: 1700,
+      remaining: 7300,
+    });
+    const row = spendingPlan(saved, result).budgets.find(
+      (r) => r.budgetId === food,
+    )!;
+    const editor = render(saved, <PlanEditor row={row} />);
+    expect(editor).toContain('aria-label="Groceries limit"');
+    expect(editor).toContain('aria-label="Rice limit"');
+    expect(editor).toContain('value="30.00"');
+    expect(editor).toContain('value="20.00"');
+  });
+  it("keeps a typed amount in either selection order and drops inferred picks when the parent is removed", () => {
+    const d = applyActions(imported(), {
+      kind: "budget",
+      value: {
+        ...first.value,
+        id: "dining",
+        name: "Dining out",
+        categories: ["eat"],
+        amount: 1250,
+      },
+    });
+    const amounts = { food: "50", buy: "20" };
+    const parentFirst = draft(d, ["food", "buy"], amounts);
+    expect(draft(d, ["buy", "food"], amounts)).toEqual(parentFirst);
+    expect(parentFirst).toMatchObject([
+      {
+        value: {
+          amount: 5000,
+          absorb: ["dining"],
+          limits: expect.arrayContaining([
+            { categoryId: "eat", amount: 1250 },
+            { categoryId: "buy", amount: 2000 },
+          ]),
+        },
+      },
+    ]);
+    const adjusted = draft(d, ["food"], { food: "50", eat: "15" });
+    expect(adjusted[0].value.limits).toEqual([
+      { categoryId: "eat", amount: 1500 },
+    ]);
+    const standalone = draft(d, ["buy"], amounts);
+    expect(standalone).toMatchObject([
+      { value: { categories: ["buy"], amount: 2000 } },
+    ]);
+    expect(standalone[0].value.absorb).toBeUndefined();
+    expect(standalone[0].value.limits).toBeUndefined();
+  });
+  it("adds a subcategory to an existing parent without resetting its other limits or settings", () => {
+    const d = applyActions(imported(), {
+      kind: "budget",
+      value: { ...first.value, limits: [{ categoryId: "eat", amount: 1250 }] },
+    });
+    const changes = draft(d, ["buy"], { buy: "0" });
+    expect(changes).toMatchObject([
+      {
+        value: {
+          ...first.value,
+          limits: expect.arrayContaining([
+            { categoryId: "eat", amount: 1250 },
+            { categoryId: "buy", amount: 0 },
+          ]),
+        },
+      },
+    ]);
+    expect(() => draft(d, ["buy"], { buy: "" })).toThrow(/Groceries/);
+  });
+  it("shows a legacy subcategory's opening rollover once in the preview total", () => {
+    const d = imported();
+    const previous = "2027-12-01";
+    d.settings.schedule.anchor = previous;
+    applyActions(d, {
+      kind: "target",
+      value: {
+        categoryId: "buy",
+        from: previous,
+        amount: 1000,
+        rollover: true,
+      },
+    });
+    applyActions(d, draft(d, ["food"], { food: "50" }));
+    const rows = spendingPlan(d, calculate(d, today)).budgets;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      carry: 1000,
+      remaining: 4300,
+      limits: [{ categoryId: "buy", carry: 1000, spent: 1700, remaining: 300 }],
+    });
+    const editor = render(d, <PlanEditor row={rows[0]} />);
+    expect(editor).toMatch(
+      /pf-preview.*Planned.*\$50.00.*Rollover.*\$10.00.*Already spent.*\$17.00.*Left this period.*\$43.00/,
+    );
+  });
+  it("reopens a balance limit with a required deadline separate from the optional pause", () => {
+    const d = applyActions(imported(), {
+      kind: "budget",
+      value: { ...first.value, strategy: "balance", by: "2028-06-01" },
+    });
+    const row = spendingPlan(d, calculate(d, today)).budgets[0];
+    const editor = render(d, <PlanEditor row={row} />);
+    expect(editor).toMatch(
+      /Deadline.*type="date"[^>]*required=""[^>]*value="2028-06-01"/,
+    );
+    expect(editor).toContain("Pause until");
+    expect(editor).not.toMatch(/invalid_format|Invalid ISO date/);
+  });
+});
+
 describe("Plan assignments and navigation", () => {
-  it("allows only non-overlapping category branches and shows their current owners", () => {
+  it("keeps the shared picker used by envelopes exclusive and shows current owners", () => {
     const d = imported();
     const taken = new Map([["buy", "Market"]]);
     const choices = categoryChoices(d.categories, [], taken, from);
@@ -304,7 +465,7 @@ describe("Plan assignments and navigation", () => {
     expect(html).toContain("Restore regular limit");
     expect(html).toContain("-$17.00");
   });
-  it("previews both remaining balances for a move between named budgets", () => {
+  it("previews both remaining balances for a move between limits", () => {
     const d = applyActions(imported(), [
       first,
       {

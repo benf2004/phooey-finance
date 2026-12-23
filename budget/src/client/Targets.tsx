@@ -363,7 +363,7 @@ export function BranchTarget({
   } catch {
     /* Show a validation error on save. */
   }
-  const action = target ? "Split budget" : "Combine budgets";
+  const action = target ? "Split limit" : "Combine limits";
   return (
     <Dialog
       title={action}
@@ -653,11 +653,11 @@ export function MoneyMove({ from, to }: { from?: string; to?: string }) {
     data.budgets?.find((b) => b.id === id)?.name ??
     pathAt(data.categories, id, period.start);
   // Re-run the plan including automatic cover rules. A simple subtraction
-  // would miss a third budget that changes when a deficit is covered.
+  // would miss a third limit that changes when a deficit is covered.
   const move = useMemo(() => {
     try {
       if (!sender || !recipient || source === destination)
-        throw Error("Choose two different budgets.");
+        throw Error("Choose two different limits.");
       const amount = amountFor(value, currency);
       if (amount > available)
         throw Error("Choose an amount within the unreserved balance.");
@@ -722,7 +722,7 @@ export function MoneyMove({ from, to }: { from?: string; to?: string }) {
       {!canMove && !undo && (
         <p>
           {choices.length < 2
-            ? "Add a second budget to move part of a limit."
+            ? "Add a second limit to move money between categories."
             : "No unreserved money is available to move this period."}
         </p>
       )}
@@ -739,7 +739,7 @@ export function MoneyMove({ from, to }: { from?: string; to?: string }) {
                   setSource(id);
                   if (destination === id) setDestination("");
                 }}
-                empty="Choose budget"
+                empty="Choose a limit"
                 day={period.start}
                 categories={options(funds)}
                 hint={(category) => balances.get(category.id) ?? ""}
@@ -755,7 +755,7 @@ export function MoneyMove({ from, to }: { from?: string; to?: string }) {
                 required
                 value={destination}
                 onChange={setDestination}
-                empty="Choose budget"
+                empty="Choose a limit"
                 day={period.start}
                 categories={options(
                   choices.filter((r) => r.categoryId !== source),

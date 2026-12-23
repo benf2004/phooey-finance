@@ -63,6 +63,73 @@ it("keeps ambiguous legacy spending inspectable and verifies a correction before
   expect(migrateBudgets(d)).toEqual([]);
   expect(calculate(d, feb).planned?.carry).toBe(4000);
 });
+function sharedLimit() {
+  const d = setup();
+  d.categories.push({ id: "travel", name: "Travel" });
+  d.budgets = [{ id: "shared", name: "Everyday" }];
+  d.targets = [
+    {
+      categoryId: "shared",
+      branches: ["child", "meals", "travel"],
+      from: start,
+      amount: 5000,
+      rollover: false,
+    },
+    { categoryId: "child", from: start, amount: 2000, rollover: false },
+    { categoryId: "meals", from: start, amount: 3000, rollover: false },
+  ];
+  return d;
+}
+it("removes both overlapping branches in one edit and keeps the period exception", () => {
+  const d = sharedLimit();
+  d.overrides = [{ categoryId: "shared", period: start, amount: 4000 }];
+  const before = structuredClone(d);
+  const preview = compareAssignments(d, collisions(d), ["child", "meals"]);
+  expect(d).toEqual(before);
+  expect(preview.actions).toMatchObject([
+    { kind: "target", value: { categoryId: "shared", branches: ["travel"] } },
+    { kind: "override", value: d.overrides[0] },
+  ]);
+  applyActions(d, preview.actions);
+  expect(collisions(d)).toEqual([]);
+  expect(calculate(d, start).planned).toMatchObject({
+    target: 9000,
+    spent: 1000,
+  });
+  expect(calculate(d, feb).planned?.target).toBe(10000);
+});
+it("offers each disputed branch once when the same two limits share several", () => {
+  const d = sharedLimit();
+  d.categories.push({ id: "tea", name: "Tea", parentId: "child" });
+  d.budgets!.push({ id: "second", name: "Restaurants" });
+  d.targets = [
+    d.targets[0],
+    { ...d.targets[1], categoryId: "second", branches: ["child", "meals"] },
+  ];
+  const rows = collisions(d);
+  expect(rows.map((r) => r.id)).toEqual(["child", "meals"]);
+  const preview = compareAssignments(d, rows, ["second", "shared"]);
+  applyActions(d, preview.actions);
+  expect(collisions(d)).toEqual([]);
+  expect(d.targets).toMatchObject([
+    { categoryId: "shared", branches: ["meals", "travel"] },
+    { categoryId: "second", branches: ["child"] },
+  ]);
+});
+it("keeps earlier branch removals when the last branch leaves in a later period", () => {
+  const d = sharedLimit();
+  d.targets[0].branches = ["child", "meals"];
+  d.targets[2].from = feb;
+  const preview = compareAssignments(d, collisions(d), ["child", "meals"]);
+  expect(preview.actions).toMatchObject([
+    { kind: "target", value: { from: start, branches: ["meals"] } },
+    { kind: "endBudget", id: "shared", from: feb },
+  ]);
+  applyActions(d, preview.actions);
+  expect(collisions(d)).toEqual([]);
+  expect(calculate(d, start).planned?.target).toBe(7000);
+  expect(calculate(d, feb).planned?.target).toBe(5000);
+});
 it("preserves a named root's identity through a split, correction and merge", () => {
   const d = setup();
   applyActions(d, {

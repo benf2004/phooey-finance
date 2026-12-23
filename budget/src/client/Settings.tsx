@@ -615,7 +615,7 @@ function PeriodSettings() {
         <p className="muted">
           {frequency(settings.schedule)}{" "}
           {settings.schedule.anchor > today ? "starting" : "since"}{" "}
-          {shortDate(settings.schedule.anchor)}. Each budget can repeat on its
+          {shortDate(settings.schedule.anchor)}. Each limit can repeat on its
           own schedule.
         </p>
         <ol className="period-list">

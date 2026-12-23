@@ -217,7 +217,7 @@ export function AccountForm({ account }: { account?: Account }) {
               checked={excluded}
               onChange={(e) => setExcluded(e.target.checked)}
             />
-            Exclude from budgets and reports
+            Exclude from the budget and reports
           </label>
           {account && (
             <label className="check">

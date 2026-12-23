@@ -37,7 +37,13 @@ import { useBudget } from "./workspace";
 import { CategoryIcon, IconBadge } from "./CategoryIcon";
 import { PayeeIcon, TransactionIcon } from "./LedgerIcons";
 import { openPlan } from "./plan-navigation";
-import { budgetOwnerIds, hasPlan, planQuery, spendingPlan } from "../named";
+import {
+  budgetOwnerIds,
+  hasPlan,
+  limitLookup,
+  planQuery,
+  spendingPlan,
+} from "../named";
 import { envelopeSummary } from "../envelopes";
 import { SidePanel } from "./SidePanel";
 import "./planning.css";
@@ -122,6 +128,11 @@ function Watches({ ids }: { ids: string[] }) {
     period.start <= today && today < period.end ? today : period.start,
   );
   const planRows = spendingPlan(data, result);
+  const limitsFor = limitLookup(
+    data.categories,
+    period.start,
+    planRows.budgets.flatMap((row) => row.limits ?? []),
+  );
   const purchases = new Map(
     result.report.categories.map((c) => [c.id, c.amount]),
   );
@@ -137,7 +148,8 @@ function Watches({ ids }: { ids: string[] }) {
   return list.map((category) => {
     const key = category.id;
     const id = owners.get(key);
-    const plan = planRows.budgets.find((b) => b.budgetId === id);
+    const plan =
+      limitsFor(key)[0] ?? planRows.budgets.find((b) => b.budgetId === id);
     const envelope = data.envelopes?.find((e) => e.id === id);
     const children = descendants(data.categories, key, period.start);
     const amount = children.reduce(
@@ -237,7 +249,7 @@ function Cards({ layout }: { layout: Layout }) {
   const actions = {
     upcoming: ["View schedule", () => go("scheduled")],
     recent: ["All transactions", () => go("transactions")],
-    watch: ["Spending budgets", () => openPlan(go)],
+    watch: ["Spending limits", () => openPlan(go)],
     goals: ["Savings envelopes", () => openPlan(go, undefined, "envelopes")],
   } as const;
   return (
@@ -437,8 +449,8 @@ export function Budget() {
                   {configured
                     ? remaining < 0
                       ? "Over budget"
-                      : "Left in budgets"
-                    : "Spending budgets"}
+                      : "Left in budget"
+                    : "Spending limits"}
                 </span>
                 <button onClick={() => openPlan(go)}>
                   {configured ? "View budget" : "Set up budget"}
@@ -459,7 +471,7 @@ export function Budget() {
                   </span>
                 </>
               ) : (
-                <p>Create a budget for the categories you want to track.</p>
+                <p>Set limits for the categories you want to track.</p>
               )}
             </div>
             <section aria-label="Period totals" className="home-stats">
@@ -531,7 +543,7 @@ export function Budget() {
               <>
                 <strong className="home-detail-total">{fmt(outside)}</strong>
                 {!sections.outside.length && (
-                  <p>No purchases outside your budgets this period.</p>
+                  <p>No purchases outside your budget this period.</p>
                 )}
                 {sections.outside.map((row) => (
                   <button
@@ -571,8 +583,8 @@ export function Budget() {
                   {[
                     ["Spending limits", target],
                     ["Rollover", carry],
-                    ["Spent in budgets", spent],
-                    ["Left in budgets", remaining],
+                    ["Spent in budget", spent],
+                    ["Left in budget", remaining],
                     ["Outside budget", outside],
                     ["From envelopes", result.envelopeSpent ?? 0],
                   ].map(([name, amount]) => (

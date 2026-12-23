@@ -1,10 +1,16 @@
 import { applyEnvelope, validateEnvelopes } from "./envelopes";
 import { calendarLocked, namedBudget, migrateBudgets } from "./named";
-import { applyPlanning, validateTargets } from "./planning";
+import {
+  activeTargets,
+  applyPlanning,
+  descendants,
+  scheduleConflict,
+  validateTargets,
+} from "./planning";
 import { applyWealth, validateWealth } from "./wealth";
 import { matchScheduled } from "./planned-postings";
 import { z } from "zod";
-import type { Action, Data } from "./model";
+import type { Action, Data, Target } from "./model";
 import { dateInZone, periodAt, validateSchedule } from "./engine-calendar";
 import { accountFor, applyLedger, day, key, minor } from "./server/ledger";
 
@@ -63,6 +69,10 @@ export const bill = z.object({
 export const target = z.object({
   once: z.boolean().optional(),
   branches: z.array(key).min(1).max(5000).optional(),
+  limits: z
+    .array(z.object({ categoryId: key, amount: minor.nonnegative() }))
+    .max(5000)
+    .optional(),
   categoryId: key,
   from: day,
   amount: minor.nonnegative(),
@@ -88,6 +98,7 @@ function requireOwner(data: Data, id: string) {
 function writeTarget(data: Data, t: z.infer<typeof target>) {
   requireOwner(data, t.categoryId);
   for (const id of t.branches ?? []) requireCategory(data, id);
+  for (const limit of t.limits ?? []) requireCategory(data, limit.categoryId);
   if (t.once && t.schedule)
     throw Error("Choose one period or a recurring schedule.");
   if (t.strategy === "balance" && (!t.by || t.by < t.from))
@@ -124,10 +135,153 @@ function writeTarget(data: Data, t: z.infer<typeof target>) {
     (v) => v.categoryId !== t.categoryId || v.period !== t.from,
   );
 }
+
+// Converting existing limits records the source identities, not a snapshot of
+// their balances. A correction to an earlier purchase must replay the transfer.
+function nestLimits(data: Data, parent: Target, sources: string[]) {
+  const from = parent.from;
+  if (parent.once)
+    throw Error("Choose a repeating parent limit to keep the existing limits.");
+  const taking = new Set(sources);
+  if (
+    taking.size !== sources.length ||
+    taking.has(parent.categoryId) ||
+    parent.branches?.length !== 1
+  )
+    throw Error("Choose one parent and each existing limit only once.");
+  const active = activeTargets(data, from);
+  const children = new Set(
+    descendants(data.categories, parent.branches[0], from).slice(1),
+  );
+  const selected = new Set(parent.limits?.map((l) => l.categoryId));
+  if (data.overrides.some((o) => o.period >= from && taking.has(o.categoryId)))
+    throw Error(
+      "Restore the regular subcategory limit before adding its parent.",
+    );
+  if (data.targets.some((t) => t.from > from && taking.has(t.categoryId)))
+    throw Error(
+      "Resolve future subcategory limit changes before adding the parent.",
+    );
+  if (
+    [
+      parent,
+      ...active.values(),
+      ...data.targets.filter((t) => t.from > from),
+    ].some((t) => t.coverFrom && taking.has(t.coverFrom))
+  )
+    throw Error(
+      "Change the rule that covers overspending from this subcategory first.",
+    );
+  const affected = new Set([...sources, parent.categoryId]);
+  // If the user just combined a grandchild under this child in this same
+  // period, move the original sources forward together in one event.
+  const previous = (data.plans ?? []).filter(
+    (p) => p.period === from && p.type === "nest" && affected.has(p.categoryId),
+  );
+  if (
+    data.plans?.some((p) => {
+      if (p.period < from || previous.includes(p)) return false;
+      if (p.type === "move")
+        return taking.has(p.source) || taking.has(p.destination);
+      return (
+        (p.type === "split" || p.type === "merge" || p.type === "nest") &&
+        (affected.has(p.categoryId) ||
+          p.lines.some((l) => affected.has(l.categoryId)))
+      );
+    })
+  )
+    throw Error(
+      "Review scheduled moves and changes to these limits before combining them.",
+    );
+  const lines = sources.map((id) => {
+    const old = active.get(id);
+    if (!old)
+      throw Error(
+        "A subcategory limit has changed. Refresh the budget and try again.",
+      );
+    const roots = old.branches ?? [id, ...(old.include ?? [])];
+    if (roots.length !== 1)
+      throw Error(
+        "Edit the shared limit before including its categories under this parent.",
+      );
+    const [root] = roots;
+    if (
+      !children.has(root) ||
+      !selected.has(root) ||
+      old.limits?.some((l) => !selected.has(l.categoryId))
+    )
+      throw Error(
+        "Keep every existing subcategory limit under the selected parent.",
+      );
+    if (
+      old.once ||
+      old.schedule ||
+      old.coverFrom ||
+      (old.snooze && old.snooze > from) ||
+      (old.strategy && old.strategy !== "fixed")
+    )
+      throw Error(
+        "Change the existing subcategory to a fixed limit for each period before combining.",
+      );
+    if (
+      JSON.stringify(old.accounts?.slice().sort()) !==
+      JSON.stringify(parent.accounts?.slice().sort())
+    )
+      throw Error(
+        "Choose the same accounts for the parent and subcategory limits.",
+      );
+    return { categoryId: id, root, rollover: old.rollover };
+  });
+  for (const p of previous) if (p.type === "nest") lines.push(...p.lines);
+  // Retire only the versions being replaced, in one pass even for a large
+  // category tree. Earlier rules still drive the opening balances.
+  data.targets = [
+    ...data.targets.filter((t) => t.from !== from || !taking.has(t.categoryId)),
+    ...sources.map((categoryId) => ({
+      categoryId,
+      from,
+      amount: 0,
+      rollover: false,
+      inactive: true,
+    })),
+  ];
+  data.plans = [
+    ...(data.plans ?? []).filter((p) => !previous.includes(p)),
+    {
+      id: crypto.randomUUID(),
+      type: "nest",
+      categoryId: parent.categoryId,
+      period: from,
+      lines,
+    },
+  ];
+}
+
 export function applyActions(data: Data, actions: Action | Action[]) {
   const list = Array.isArray(actions) ? actions : [actions];
   if (!list.length || list.length > 250)
     throw Error("Send between 1 and 250 edits.");
+  // Limit creation may include setup, new categories and several independent
+  // limits. Only publish those edits once all dated assignments are valid.
+  if (list.some((a) => a?.kind === "budget")) {
+    // The editor only replaces category, target and override arrays. Mixed
+    // requests can include in-place ledger edits and need a complete copy.
+    const setupOnly = list.every(
+      (a) =>
+        a?.kind === "budget" ||
+        a?.kind === "settings" ||
+        a?.kind === "category" ||
+        (a?.kind === "plan" && a.value?.type === "accounts"),
+    );
+    const next = setupOnly
+      ? { ...data, settings: { ...data.settings }, plans: data.plans?.slice() }
+      : structuredClone(data);
+    applyList(next, list);
+    return Object.assign(data, next);
+  }
+  return applyList(data, list);
+}
+function applyList(data: Data, list: Action[]) {
   for (const a of list) {
     if (!a || typeof a !== "object") throw Error("Invalid edit.");
     if (applyLedger(data, a)) continue;
@@ -170,21 +324,12 @@ export function applyActions(data: Data, actions: Action | Action[]) {
                 " to preserve previous periods.",
             );
           if (old.anchor < boundary) history = [...history, old];
-          const dated = [
-            ...(data.plans ?? []).map((p) => p.period),
-            ...data.categories.flatMap(
-              (c) => c.moves?.map((m) => m.from) ?? [],
-            ),
-          ];
-          if (
-            dated.some(
-              (start) =>
-                start >= boundary &&
-                periodAt({ settings: next }, start).start !== start,
-            )
-          )
+          const conflict = scheduleConflict(data, next.schedule);
+          if (conflict)
             throw Error(
-              "Remove planned moves that fall between new period boundaries first.",
+              "Choose a schedule that keeps " +
+                conflict +
+                " as a period start for the planned change.",
             );
           if (
             data.targets.some(
@@ -212,6 +357,11 @@ export function applyActions(data: Data, actions: Action | Action[]) {
       }
       case "budget": {
         const { id, name } = namedBudget.parse(a.value);
+        if (
+          a.value.strategy === "balance" &&
+          !day.safeParse(a.value.by).success
+        )
+          throw Error("Choose a valid deadline on or after the start.");
         const existing = data.budgets?.find((b) => b.id === id);
         if (
           !existing &&
@@ -219,7 +369,7 @@ export function applyActions(data: Data, actions: Action | Action[]) {
           !data.targets.some((t) => t.categoryId === id) &&
           !data.overrides.some((o) => o.categoryId === id)
         )
-          throw Error("Use a new ID for this budget.");
+          throw Error("Use a new ID for this limit.");
         const roots = z.array(key).min(1).max(5000).parse(a.value.categories);
         const rule = target.parse({
           ...a.value,
@@ -228,6 +378,8 @@ export function applyActions(data: Data, actions: Action | Action[]) {
           include: undefined,
           inactive: false,
         });
+        const sources = z.array(key).max(5000).optional().parse(a.value.absorb);
+        if (sources?.length) nestLimits(data, rule, sources);
         data.budgets = [
           ...(data.budgets ?? []).filter((b) => b.id !== id),
           {
@@ -250,7 +402,7 @@ export function applyActions(data: Data, actions: Action | Action[]) {
           !data.targets.some((t) => t.categoryId === id) &&
           !data.overrides.some((o) => o.categoryId === id)
         )
-          throw Error("Choose a budget to end.");
+          throw Error("Choose a limit to end.");
         writeTarget(data, {
           categoryId: id,
           from,
@@ -277,14 +429,14 @@ export function applyActions(data: Data, actions: Action | Action[]) {
         if (
           data.plans?.some(
             (p) =>
-              (p.type === "split" || p.type === "merge") &&
+              (p.type === "split" || p.type === "merge" || p.type === "nest") &&
               p.period === from &&
               (p.categoryId === categoryId ||
                 p.lines.some((l) => l.categoryId === categoryId)),
           )
         )
           throw Error(
-            "A split or merge must stay together. Change the budget in another period.",
+            "Linked limits must stay together. Change the limits in another period.",
           );
         const index = data.targets.findIndex(
           (t) => t.categoryId === categoryId && t.from === from,

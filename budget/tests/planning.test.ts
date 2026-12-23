@@ -215,6 +215,55 @@ describe("hierarchy and allocation", () => {
 });
 
 describe("dated targets and transfers", () => {
+  it("keeps the original account filter when a one-time limit is split", () => {
+    const d = household();
+    applyActions(d, {
+      kind: "budget",
+      value: {
+        id: "food-limit",
+        name: "Food",
+        from: jan,
+        amount: 60000,
+        once: true,
+        rollover: false,
+        categories: ["food"],
+        accounts: ["bank"],
+      },
+    });
+    split(d);
+    d.transactions = [
+      purchase("g", 900, { date: feb, accountId: "card" }),
+      purchase("d", 500, { date: feb }),
+    ];
+    expect(result(d, feb)).toMatchObject({
+      planned: { target: 60000, spent: 500 },
+      outsideSpent: 900,
+    });
+    expect(d.plans?.[0]).toMatchObject({ categoryId: "food-limit" });
+  });
+  it("checks one-time account filters before merging sibling limits", () => {
+    const d = household();
+    d.targets = [
+      target("g", 4000, { once: true, rollover: false, accounts: ["bank"] }),
+      target("d", 1000, { accounts: ["card"] }),
+    ];
+    expect(() =>
+      applyActions(d, {
+        kind: "plan",
+        value: {
+          type: "merge",
+          id: "merge",
+          period: feb,
+          categoryId: "food",
+          amount: 5000,
+          lines: [
+            { categoryId: "g", weight: 0, amount: 0 },
+            { categoryId: "d", weight: 0, amount: 0 },
+          ],
+        },
+      }),
+    ).toThrow(/same accounts/);
+  });
   it("distributes available carry by target weights, supports edit and replay, merges only once", () => {
     const d = household();
     d.targets = [target("food", 60000)];

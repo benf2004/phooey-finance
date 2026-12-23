@@ -37,7 +37,7 @@ Keep Transaction ID, Account ID, Category ID, Transfer ID, Payment ID, Refund of
 
 ## Backups and recovery
 
-The Owner can download a JSON backup under Settings → Data. Version 2 includes named budgets, dated limits, envelopes, funding settings, allocations and review decisions. Budget also accepts version 1 and older unwrapped downloads. Existing savings goals require a decision before any opening amount is reserved. Recovery excludes membership, credentials, job queues, trash, undo logs, account access and billing. Store the unencrypted file privately.
+The Owner can download a JSON backup under Settings → Data. Version 2 includes category and subcategory limits, their history, envelopes, funding settings, allocations and review decisions. Budget also accepts version 1 and older unwrapped downloads. Existing savings goals require a decision before any opening amount is reserved. Recovery excludes membership, credentials, job queues, trash, undo logs, account access and billing. Store the unencrypted file privately.
 
 Choose Merge to add missing records by ID and resolve conflicts. The current household settings stay in place. Replace applies the incoming settings and financial records, removing records absent from the backup. Check the counts and confirm the household before typing RESTORE. Budget saves a private safety copy first. A failed safety copy, changed revision or loss of Owner access stops the operation. Afterward, verify balances and reporting, remap bank feeds and check pending jobs.
 

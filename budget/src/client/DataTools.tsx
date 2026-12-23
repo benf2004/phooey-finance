@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { request } from "../api";
 import {
   backupEnvelope,
-  planRestore,
+  previewRestore,
   type Resolution,
   type RestoreMode,
 } from "../backup";
@@ -210,14 +210,20 @@ function Restore() {
   const preview = useMemo(() => {
     if (!file) return;
     try {
-      return { plan: planRestore(data, file.backup, mode, choices) };
+      const plan = previewRestore(data, file.backup, mode, choices);
+      return {
+        plan,
+        error: plan.next
+          ? undefined
+          : issue(plan.error) + " Review the choices below.",
+      };
     } catch (e) {
       return { error: issue(e) };
     }
   }, [file, data, mode, choices]);
   const plan = preview?.plan;
   async function apply() {
-    if (!file || !plan || pending || confirmation !== "RESTORE") return;
+    if (!file || !plan?.next || pending || confirmation !== "RESTORE") return;
     busy(true);
     fail("");
     try {
@@ -363,18 +369,25 @@ function Restore() {
                 <>
                   <div className="row">
                     <span>{plan.conflicts.length} conflicts</span>
-                    <button className="quiet" onClick={() => resolve({})}>
+                    <button
+                      className="quiet"
+                      onClick={() => {
+                        resolve({});
+                        confirm("");
+                      }}
+                    >
                       Keep all current
                     </button>
                     <button
                       className="quiet"
-                      onClick={() =>
+                      onClick={() => {
                         resolve(
                           Object.fromEntries(
                             plan.conflicts.map((c) => [c.key, "backup"]),
                           ),
-                        )
-                      }
+                        );
+                        confirm("");
+                      }}
                     >
                       Use all incoming
                     </button>
@@ -430,14 +443,16 @@ function Restore() {
                   Budget changed · review again
                 </button>
               ) : (
-                <label>
-                  Type RESTORE to confirm
-                  <input
-                    value={confirmation}
-                    autoComplete="off"
-                    onChange={(e) => confirm(e.target.value)}
-                  />
-                </label>
+                plan.next && (
+                  <label>
+                    Type RESTORE to confirm
+                    <input
+                      value={confirmation}
+                      autoComplete="off"
+                      onChange={(e) => confirm(e.target.value)}
+                    />
+                  </label>
+                )
               )}
             </>
           )}
@@ -445,7 +460,7 @@ function Restore() {
             <button
               className={mode === "merge" ? "primary" : "danger"}
               disabled={
-                !plan ||
+                !plan?.next ||
                 confirmation !== "RESTORE" ||
                 file.revision !== data.revision
               }

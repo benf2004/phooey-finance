@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Landmark, ShieldCheck } from "lucide-react";
-import { planAccounts } from "../planning";
+import { planAccounts, scheduleConflict } from "../planning";
 import { envelopeSummary, type FundingSettings } from "../envelopes";
 import { range, money, calendarDate, frequency } from "./format";
 import { PlanAccountList } from "./PlanFields";
@@ -243,6 +243,7 @@ export function CalendarDialog({ close }: { close: () => void }) {
   ]
     .filter((t) => t.day >= next)
     .sort((a, b) => a.day.localeCompare(b.day));
+  const blocked = preview.length ? scheduleConflict(data, schedule) : undefined;
   const conflicts = preview.length
     ? edits.filter((t) => periodFor(schedule, t.day).start !== t.day)
     : [];
@@ -261,6 +262,7 @@ export function CalendarDialog({ close }: { close: () => void }) {
       title="Change budget periods"
       close={close}
       action="Save schedule"
+      saveDisabled={!!blocked}
       onSave={async () => {
         if (!preview.length)
           throw Error("Enter a valid start date and interval.");
@@ -304,7 +306,13 @@ export function CalendarDialog({ close }: { close: () => void }) {
           <div key={p.start}>{range(p)}</div>
         ))}
       </div>
-      {conflicts.length > 0 ? (
+      {blocked ? (
+        <p className="error" role="status">
+          A planned change on {shortDate(blocked)} needs a period start on that
+          date. Choose a schedule that keeps it, or change periods after it
+          takes effect.
+        </p>
+      ) : conflicts.length > 0 ? (
         <>
           <p className="error">
             These changes fall between the new start dates.

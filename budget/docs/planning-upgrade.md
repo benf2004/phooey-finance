@@ -10,15 +10,17 @@
 
 ## Data and replay
 
-The existing D1 ledger stays at schema version 5. No new planning tables are required. The Worker adds `budgets`, `envelopes`, `funding`, `allocations` and `reviews` to the household’s record collections. Named budget metadata uses version 1. A target keeps its original ID and effective date, and an override keeps its ID and period. New named budgets may use an ID independent of their member categories.
+The existing D1 ledger stays at schema version 5. No new planning tables are required. The Worker stores limit names in the `budgets` collection alongside `envelopes`, `funding`, `allocations` and `reviews`. Limit metadata uses version 1. A target keeps its original ID and effective date, and an override keeps its ID and period. A limit may use an ID independent of its category.
 
-Loading a compatible legacy plan derives its names in memory. The next successful revision-checked save writes the metadata. Unresolved overlaps leave the original records in place and prevent scheduled funding. An empty ledger gets no inferred budgets. A legacy tracker needs explicit review before an opening allocation.
+A parent target stores optional subcategory amounts in `limits`. When existing limits join a parent, a dated `nest` event records their original IDs so corrections to earlier periods can recalculate rollover. Check that the opening rollover appears under both the parent and the affected subcategory but adds to the household total only once. Keep readers and writers on a version that understands these fields before saving or restoring nested limits.
+
+Loading a compatible legacy plan derives its names in memory. The next successful revision-checked save writes the metadata. Unresolved overlaps leave the original records in place and prevent scheduled funding. An empty ledger gets no inferred limits. A legacy tracker needs explicit review before an opening allocation.
 
 Automatic contributions use the household date and a per-envelope occurrence key. The scheduler processes at most 62 due-date groups per visit. A pending review stops further automatic allocations. Partial imports, active refreshes, stale or disconnected required bank feeds, and conflicting assignments defer funding. Cash assignments recheck job and bank state in the ledger write batch. After a stale revision, reload the household and review the latest amounts. Reuse a request key only for an exact retry.
 
 ## Restore or stop the rollout
 
-Download a version 2 JSON backup from **Settings → Data**. Merge and replace accept raw exports and v1 or v2 backups. CSV and Excel carry transactions only. Merge preserves current household settings and retains existing budget names when the older file has no names. Choose between conflicting records in the preview. Replacement uses the file’s settings and financial records. The Owner must confirm the restore against the current revision.
+Download a version 2 JSON backup from **Settings → Data**. Merge and replace accept raw exports and v1 or v2 backups. CSV and Excel carry transactions only. Merge preserves current household settings and retains existing limit names when the older file has no names. Choose between conflicting records in the preview. Replacement uses the file’s settings and financial records. The Owner must confirm the restore against the current revision.
 
 A restore saves a recovery copy first, rotates the ledger generation, cancels old jobs and pauses bank connections. Verify balances, category assignments, funding sources and outstanding decisions before reconnecting. Clearing financial data also clears recovery copies, approvals, funding choices and the plan activation date. Household membership and bank credentials are outside portable backups.
 

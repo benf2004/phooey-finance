@@ -5,6 +5,7 @@ import { envelopeFor } from "./envelope-schema";
 import {
   activeTargets,
   displayCoverage,
+  parentAt,
   planAccounts,
   validateTargets,
 } from "./planning";
@@ -12,6 +13,7 @@ import { principalOnly } from "./wealth";
 import type {
   CategoryBalance,
   Data,
+  LimitBalance,
   Result,
   Target,
   Transaction,
@@ -32,6 +34,7 @@ export type BudgetAction =
       value: Pick<NamedBudget, "id" | "name"> &
         Omit<Target, "categoryId" | "branches" | "include" | "inactive"> & {
           categories: string[];
+          absorb?: string[];
           once?: boolean;
         };
     }
@@ -151,8 +154,12 @@ type Portion = {
   transactionIds: string[];
   allowed: Record<string, string[]>;
 };
-export type BudgetRow = CategoryBalance &
-  Portion & { budgetId: string; categories: string[] };
+export type BudgetRow = Omit<CategoryBalance, "limits"> &
+  Portion & {
+    budgetId: string;
+    categories: string[];
+    limits?: (LimitBalance & Portion)[];
+  };
 type OutsideRow = Portion & { categoryId: string };
 type EnvelopeRow = Portion & { envelopeId: string };
 function empty(): Pick<Portion, "allowed" | "transactionIds"> {
@@ -181,6 +188,28 @@ export function purchaseAssignment(data: Data) {
     return { id, envelope };
   };
 }
+
+// Return all caps on a portion's path, starting with the most specific.
+// A cap tracks a share of its owner's spending. It never owns the purchase.
+export function limitLookup<T extends { categoryId: string }>(
+  categories: Data["categories"],
+  day: string,
+  limits: T[],
+) {
+  const byId = new Map(limits.map((limit) => [limit.categoryId, limit]));
+  const parents = new Map(categories.map((c) => [c.id, parentAt(c, day)]));
+  return (category: string) => {
+    const found: T[] = [];
+    let id: string | undefined = category;
+    for (let depth = 0; id && depth < 3; depth++) {
+      const limit = byId.get(id);
+      if (limit) found.push(limit);
+      id = parents.get(id);
+    }
+    return found;
+  };
+}
+
 // Both Plan and the register refer to the original purchase. The query masks
 // only the portions being totalled, leaving the editable ledger intact.
 export function spendingPlan(data: Data, result: Result) {
@@ -192,12 +221,25 @@ export function spendingPlan(data: Data, result: Result) {
     period.start,
     data.overrides,
   );
-  const budgets: BudgetRow[] = result.rows.flatMap((r) => {
+  const budgets: BudgetRow[] = result.rows.flatMap(({ limits, ...r }) => {
     if (!r.budgetId) return [];
     const rule = rules.get(r.budgetId);
     const categories = rule?.branches ?? [r.budgetId, ...(rule?.include ?? [])];
-    return [{ ...r, budgetId: r.budgetId, categories, ...empty() }];
+    return [
+      {
+        ...r,
+        budgetId: r.budgetId,
+        categories,
+        ...(limits && {
+          limits: limits.map((limit) => ({ ...limit, ...empty() })),
+        }),
+        ...empty(),
+      },
+    ];
   });
+  const caps = budgets.flatMap((row) => row.limits ?? []);
+  const limitsFor =
+    caps.length && limitLookup(data.categories, period.start, caps);
   const rows = new Map(budgets.map((r) => [r.budgetId, r]));
   const outside = new Map<string, OutsideRow>();
   const envelopes = new Map<string, EnvelopeRow>();
@@ -236,6 +278,9 @@ export function spendingPlan(data: Data, result: Result) {
       const filter = owner ? rules.get(owner)?.accounts : undefined;
       if (!env && row && (!filter || filter.includes(t.accountId))) {
         include(row, t.id, part.categoryId);
+        if (limitsFor && row.limits)
+          for (const limit of limitsFor(id))
+            include(limit, t.id, part.categoryId);
         continue;
       }
 

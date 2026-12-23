@@ -103,6 +103,42 @@ describe("Report views", () => {
       matchingPurchases(result.report, "payee", "Home").map((t) => t.id),
     ).toEqual(["a", "b"]);
   });
+  it("shows nested limits without counting child purchases twice", () => {
+    const data = household();
+    data.categories[1].parentId = "water";
+    data.targets[0].limits = [{ categoryId: "house", amount: 1500 }];
+    const result = calculate(data, date);
+    const rows = breakdown(result, "category", true);
+    expect(rows).toContainEqual({
+      name: "Water › House",
+      amount: 1020,
+      available: 1500,
+      id: "house",
+    });
+    expect(rows).toContainEqual({
+      name: "Water",
+      amount: 0,
+      available: 2750,
+      id: "water",
+    });
+    expect(rows.reduce((sum, row) => sum + row.amount, 0)).toBe(
+      result.report.expenses,
+    );
+    expect(result.planned).toMatchObject({
+      target: 2750,
+      spent: 1020,
+      remaining: 1730,
+    });
+    const workspace = { data, day: date, today: date, result } as Workspace;
+    const html = renderToStaticMarkup(
+      <Context.Provider value={workspace}>
+        <Reports />
+      </Context.Provider>,
+    );
+    expect(html).toContain("Within Water");
+    expect(html).toMatch(/Within Water.*\$15\.00.*\$4\.80/);
+    expect(html).toMatch(/<tfoot>.*\$27\.50.*\$17\.30/);
+  });
   it("balances ribbons with refunds and cash surplus", () => {
     const { incoming, outgoing, total } = ribbons(
       calculate(household(), date).report,

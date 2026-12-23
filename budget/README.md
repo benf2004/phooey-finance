@@ -44,9 +44,17 @@ Under **Settings → Data**, download an empty CSV or Excel template. Enter expe
 
 ## Plan a household budget
 
-Open **Budget → Set up budget** after adding an account or importing transactions. Choose the period and included accounts, then name a budget, select its categories and set **Repeats**. Only selected branches have a limit. A purchase outside those branches appears under **Outside budget** and still counts in Reports. Select a limit for a temporary or continuing edit. Select the spent amount to inspect the matching purchases.
+Open **Budget → Set up budget** after adding an account or importing transactions. Choose the period and included accounts. Select one or more categories, enter a limit for each and choose **Repeats**. Review the totals and save the limits together. Use **New limit** to add more categories later.
 
-**Budget → Period & accounts** controls the household calendar, spending accounts and envelope funding accounts. Each budget can repeat on a separate schedule. **Move limit** reallocates unused spending capacity between budgets. It never changes an account balance.
+**Subcategory limits** fit inside their parent. Choose individual categories or use **Select all subcategories**. For example, set Food to $600 and Dining out to $200. Spending $500 on groceries leaves $100 available for dining. The $200 cap never sets money aside. Each purchase counts once toward the household total.
+
+When you select a parent, the form brings in existing subcategory limits for review. Check the amounts before saving. If Dining out brings $30 of rollover into Food, the period starts with $630 available for Food and up to $230 for Dining out. The budget counts the $30 once. Earlier periods stay intact.
+
+Select a limit amount for a temporary or continuing change. Open the category details and choose **Edit limit** to change subcategories or the rule. For **Reach a balance by date**, enter a **Deadline** on or after the start of the budget period. **Pause until** is optional.
+
+Select the spent amount to inspect the matching purchases. A purchase outside the selected categories appears under **Outside budget** and still counts in Reports.
+
+**Budget → Period & accounts** controls the household calendar, spending accounts and envelope funding accounts. **Move limit** reallocates unused spending capacity between limits. It never changes an account balance.
 
 **Add envelope** sets aside cash for a goal. Pick the categories for purchases, an optional deadline and manual or automatic contributions. The household selects cash accounts and a rolling window for upcoming payments. Available cash always uses today, even when you browse an earlier period. Contributions reserve cash inside Budget. No bank transfer takes place.
 

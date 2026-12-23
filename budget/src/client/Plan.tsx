@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
+  CornerDownRight,
   CircleHelp,
   Landmark,
   ListFilter,
@@ -19,7 +20,7 @@ import {
   Settings2,
   Wallet,
 } from "lucide-react";
-import type { Data } from "../model";
+import type { Data, Target } from "../model";
 import { activeTargets, descendants, parentAt, pathAt } from "../planning";
 import {
   budgetConflicts,
@@ -54,6 +55,7 @@ import { Bank } from "./Imports";
 import { PeriodAccounts } from "./PeriodAccounts";
 import "./planning.css";
 import "./plan.css";
+import "./nested-limits.css";
 
 const AccountForm = lazy(async () => ({
   default: (await import("./Accounts")).AccountForm,
@@ -67,6 +69,34 @@ type Selection = {
 };
 type PlanData = ReturnType<typeof spendingPlan>;
 type Outside = PlanData["outside"][number];
+type SubLimit = NonNullable<BudgetRow["limits"]>[number];
+type ViewLimit = (row: BudgetRow | SubLimit, category?: string) => void;
+
+// A category tree has at most three levels. Keep grandchildren beside their
+// nearest selected ancestor even if they were selected first.
+function nestedLimits(row: BudgetRow, data: Data, start: string) {
+  const limits = row.limits ?? [];
+  const ids = new Set(limits.map((limit) => limit.categoryId));
+  const roots: SubLimit[] = [];
+  const children = new Map<string, SubLimit[]>();
+  for (const limit of limits) {
+    const category = data.categories.find((c) => c.id === limit.categoryId);
+    const parent = category && parentAt(category, start);
+    if (parent && ids.has(parent)) {
+      const group = children.get(parent) ?? [];
+      group.push(limit);
+      children.set(parent, group);
+    } else roots.push(limit);
+  }
+  return roots.flatMap((limit) => [
+    { limit, parent: row.name, depth: 1 },
+    ...(children.get(limit.categoryId) ?? []).map((child) => ({
+      limit: child,
+      parent: limit.name,
+      depth: 2,
+    })),
+  ]);
+}
 
 export function resolvePlanLink(
   data: Data,
@@ -88,8 +118,7 @@ export function resolvePlanLink(
   return { outside: true, categoryId };
 }
 
-// A split or merge writes a coordinated group of target versions. Clearing
-// only one would detach the rule from the recorded rollover weights.
+// Clearing just one rule from a coordinated change would break rollover.
 export function canCancelBudgetChange(
   data: Data,
   id: string,
@@ -102,7 +131,9 @@ export function canCancelBudgetChange(
     !data.plans?.some(
       (event) =>
         event.period === start &&
-        (event.type === "split" || event.type === "merge") &&
+        (event.type === "split" ||
+          event.type === "merge" ||
+          event.type === "nest") &&
         (event.categoryId === id ||
           event.lines.some((line) => line.categoryId === id)),
     )
@@ -118,7 +149,7 @@ function BudgetDetails({
   row: BudgetRow;
   canMove: boolean;
   highlight?: string;
-  onView: (row: BudgetRow, category?: string) => void;
+  onView: ViewLimit;
   onClose: () => void;
 }) {
   const { data, result, edit, open, close, save, today } = useBudget();
@@ -164,12 +195,16 @@ function BudgetDetails({
     siblings.length > 1 &&
     siblings.every((c) =>
       assignments.some(
-        (r) => r.categories.length === 1 && r.categories[0] === c.id,
+        (r) =>
+          !r.limits?.length &&
+          r.categories.length === 1 &&
+          r.categories[0] === c.id,
       ),
     );
   const allowSplit =
     edit &&
     !!rule &&
+    !rule.limits?.length &&
     row.categories.length === 1 &&
     branch &&
     data.categories.some(
@@ -243,13 +278,44 @@ function BudgetDetails({
             onClick={() => open(<PlanEditor row={row} />)}
           >
             <Settings2 aria-hidden />
-            Edit budget
+            Edit limit
           </button>
         )}
         <button className="secondary" onClick={() => onView(row)}>
           Transactions <ArrowRight aria-hidden />
         </button>
       </div>
+      {!!row.limits?.length && (
+        <div>
+          <h3>Subcategory limits</h3>
+          <p className="pp-caption">
+            These purchases count toward {row.name}. Each subcategory can use
+            only what’s left in its parent.
+          </p>
+          {nestedLimits(row, data, period.start).map(({ limit, depth }) => (
+            <button
+              key={limit.categoryId}
+              className="pp-part pp-sub-detail"
+              data-child={depth > 1}
+              data-active={highlight === limit.categoryId}
+              onClick={() => onView(limit)}
+            >
+              <span>
+                {limit.name}
+                <small>
+                  {fmt(limit.spent)} of {fmt(limit.amount)}
+                  {!!limit.carry && ` · ${fmt(limit.carry)} rollover`}
+                </small>
+              </span>
+              <strong className={limit.remaining < 0 ? "negative" : ""}>
+                {fmt(Math.abs(limit.remaining))}{" "}
+                {limit.remaining < 0 ? "over" : "left"}
+              </strong>
+              <ChevronRight aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
       <div>
         <h3>Spending by category</h3>
         {categories.map(
@@ -259,8 +325,13 @@ function BudgetDetails({
                 key={c.id}
                 className="pp-part"
                 data-child={!root}
-                data-active={highlight === c.id}
-                aria-label={"View " + c.name + " spending, " + fmt(spent)}
+                data-active={
+                  highlight === c.id &&
+                  !row.limits?.some((limit) => limit.categoryId === c.id)
+                }
+                aria-label={
+                  "View " + c.name + " direct spending, " + fmt(spent)
+                }
                 onClick={() => onView(row, c.id)}
               >
                 <CategoryIcon
@@ -299,7 +370,7 @@ function BudgetDetails({
               className="quiet"
               onClick={() => open(<BranchTarget category={parent} />)}
             >
-              Combine budgets
+              Combine limits
             </button>
           )}
           {allowSplit && (
@@ -309,7 +380,7 @@ function BudgetDetails({
                 open(<BranchTarget category={branch} budgetId={row.budgetId} />)
               }
             >
-              Split budget
+              Split limit
             </button>
           )}
           {canCancelBudgetChange(data, row.budgetId, period.start, today) && (
@@ -343,6 +414,146 @@ function BudgetDetails({
         </div>
       )}
     </PlanPanel>
+  );
+}
+
+function LimitRows({
+  row,
+  rule,
+  selection,
+  select,
+  onView,
+}: {
+  row: BudgetRow;
+  rule?: Target;
+  selection: Selection;
+  select: (selection: Selection) => void;
+  onView: ViewLimit;
+}) {
+  const { data, result, edit, open } = useBudget();
+  const {
+    currency,
+    period: { start },
+  } = result;
+  const fmt = (amount: number) => money(amount, currency);
+  const recurrence = row.override
+    ? "This period only"
+    : rule?.schedule
+      ? frequency(rule.schedule)
+      : !rule || rule.once
+        ? "Once"
+        : "";
+
+  function line(child?: ReturnType<typeof nestedLimits>[number]) {
+    const entry = child?.limit ?? row;
+    const { name, carry, spent, remaining } = entry;
+    const id = child?.limit.categoryId ?? row.categories[0];
+    const iconProps = {
+      category: data.categories.find((c) => c.id === id) ?? { id, name },
+      categories: data.categories,
+      day: start,
+    };
+    const on =
+      selection.budgetId === row.budgetId &&
+      (!child || selection.categoryId === id);
+    const toggle = () =>
+      select(
+        on
+          ? {}
+          : { budgetId: row.budgetId, categoryId: child?.limit.categoryId },
+      );
+    const amount = child ? child.limit.amount : row.target;
+    const available = child ? amount + carry : row.available;
+    const text = child
+      ? remaining < available - spent
+        ? "Limited by " + child.parent
+        : ""
+      : recurrence;
+    const color =
+      remaining < 0 ? "var(--red)" : categoryAppearance(iconProps).color;
+    const ratio = Math.max(
+      0,
+      Math.min(
+        100,
+        available > 0 ? (spent / available) * 100 : spent > 0 ? 100 : 0,
+      ),
+    );
+    return (
+      <div
+        role="row"
+        key={id}
+        className="pp-columns pp-budget"
+        data-depth={child?.depth}
+        data-active={on}
+        aria-label={child ? name + " within " + child.parent : undefined}
+      >
+        <div role="cell" className="pp-name">
+          <button
+            aria-expanded={on}
+            onClick={toggle}
+            aria-label={"Open " + name + " details"}
+          >
+            {child ? (
+              <CornerDownRight aria-hidden />
+            ) : (
+              <CategoryIcon {...iconProps} />
+            )}
+            <span className="pp-info">
+              <span>{name}</span>
+              {text && <small>{text}</small>}
+              <span className="pp-track" aria-hidden>
+                <span style={{ width: ratio + "%", background: color }} />
+              </span>
+            </span>
+          </button>
+        </div>
+        <div role="cell" className="pp-limit">
+          {edit ? (
+            <button
+              aria-label={"Edit limit for " + name}
+              onClick={() =>
+                open(child ? <PlanEditor row={row} /> : <LimitEdit row={row} />)
+              }
+            >
+              {fmt(amount)}
+            </button>
+          ) : (
+            fmt(amount)
+          )}
+        </div>
+        <div role="cell" className="pp-carry">
+          {carry ? fmt(carry) : "—"}
+        </div>
+        <div role="cell" className="pp-spent">
+          <button
+            aria-label={"View " + name + " spending, " + fmt(spent)}
+            className={
+              spent > 0 ? "expense-value" : spent < 0 ? "positive-value" : ""
+            }
+            onClick={() => onView(entry)}
+          >
+            {fmt(spent)}
+          </button>
+        </div>
+        <div role="cell" className="pp-left">
+          <button
+            className={remaining < 0 ? "negative" : ""}
+            onClick={toggle}
+            aria-expanded={on}
+            aria-label={name + " balance details, " + fmt(remaining) + " left"}
+          >
+            {fmt(remaining)}
+            <ChevronRight aria-hidden />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div role="rowgroup">
+      {line()}
+      {nestedLimits(row, data, start).map(line)}
+    </div>
   );
 }
 
@@ -445,7 +656,7 @@ function PlanScreen() {
       );
     }
   }, [start]);
-  function view(row: BudgetRow | Outside, category?: string) {
+  function view(row: BudgetRow | Outside | SubLimit, category?: string) {
     const query = planQuery(data, result, row);
     if (category !== undefined) {
       query.categoryIds = [category];
@@ -495,7 +706,7 @@ function PlanScreen() {
             {existing && hasAccounts && (
               <button className="primary" onClick={() => create()}>
                 <Plus aria-hidden />
-                Add budget
+                New limit
               </button>
             )}
           </div>
@@ -503,7 +714,7 @@ function PlanScreen() {
       </div>
       {!!conflicts.length && (
         <div role="alert" className="pp-issue">
-          <strong>Check these budget assignments</strong>
+          <strong>Check these limit assignments</strong>
           {conflicts.map((c) => (
             <p key={c}>{c}</p>
           ))}
@@ -546,8 +757,8 @@ function PlanScreen() {
                 ? "Add a spending account"
                 : "No spending accounts yet"
               : edit
-                ? "Set up your first budget"
-                : "No spending budgets yet"}
+                ? "Set up your budget"
+                : "No spending limits yet"}
           </h2>
           <p>
             {!edit
@@ -602,7 +813,7 @@ function PlanScreen() {
             <dd>{fmt(totals.carry)}</dd>
           </div>
           <div>
-            <dt>Spent in budgets</dt>
+            <dt>Spent in budget</dt>
             <dd
               className={
                 totals.spent > 0
@@ -616,7 +827,7 @@ function PlanScreen() {
             </dd>
           </div>
           <div>
-            <dt>Left in budgets</dt>
+            <dt>Left in budget</dt>
             <dd className={totals.remaining < 0 ? "negative" : "pp-blue"}>
               {fmt(totals.remaining)}
             </dd>
@@ -628,7 +839,7 @@ function PlanScreen() {
           {existing && (
             <section aria-labelledby="pp-limits" className="pp-sheet">
               <div className="pp-heading">
-                <h2 id="pp-limits">Spending budgets</h2>
+                <h2 id="pp-limits">Spending limits</h2>
                 <div className="pp-actions">
                   {edit && canMove && (
                     <button
@@ -643,13 +854,13 @@ function PlanScreen() {
                     <label className="pp-sort">
                       <ListFilter aria-hidden />
                       <select
-                        aria-label="Sort budgets"
+                        aria-label="Sort limits"
                         value={sorting}
                         onChange={(e) =>
                           setSorting(e.target.value as typeof sorting)
                         }
                       >
-                        <option value="default">Budget order</option>
+                        <option value="default">Category order</option>
                         <option value="remaining">Least left</option>
                         <option value="spent">Most spent</option>
                       </select>
@@ -661,132 +872,25 @@ function PlanScreen() {
                 <div
                   className="pp-table"
                   role="table"
-                  aria-label="Spending budgets"
+                  aria-label="Spending limits"
                 >
                   <div role="row" className="pp-columns pp-labels">
-                    <span role="columnheader">Budget</span>
+                    <span role="columnheader">Category</span>
                     <span role="columnheader">Limit</span>
                     <span role="columnheader">Rollover</span>
                     <span role="columnheader">Spent</span>
                     <span role="columnheader">Left</span>
                   </div>
-                  {sorted.map((row) => {
-                    const c = data.categories.find(
-                      (c) => c.id === row.categories[0],
-                    ) ?? { id: row.budgetId, name: row.name };
-                    const iconProps = {
-                      category: c,
-                      categories: data.categories,
-                      day: start,
-                    };
-                    const on = selected?.budgetId === row.budgetId;
-                    const toggle = () =>
-                      select(on ? {} : { budgetId: row.budgetId });
-                    const rule = rules.get(row.budgetId);
-                    const text = row.override
-                      ? "This period only"
-                      : rule?.schedule
-                        ? frequency(rule.schedule)
-                        : !rule || rule.once
-                          ? "Once"
-                          : "";
-                    const color =
-                      row.remaining < 0
-                        ? "var(--red)"
-                        : categoryAppearance(iconProps).color;
-                    const ratio = Math.max(
-                      0,
-                      Math.min(
-                        100,
-                        row.available > 0
-                          ? (row.spent / row.available) * 100
-                          : row.spent > 0
-                            ? 100
-                            : 0,
-                      ),
-                    );
-                    return (
-                      <div
-                        role="row"
-                        key={row.budgetId}
-                        className="pp-columns pp-budget"
-                        data-active={on}
-                      >
-                        <div role="cell" className="pp-name">
-                          <button
-                            aria-expanded={on}
-                            onClick={toggle}
-                            aria-label={"Open " + row.name + " details"}
-                          >
-                            <CategoryIcon {...iconProps} />
-                            <span className="pp-info">
-                              <span>{row.name}</span>
-                              {text && <small>{text}</small>}
-                              <span className="pp-track" aria-hidden>
-                                <span
-                                  style={{
-                                    width: ratio + "%",
-                                    background: color,
-                                  }}
-                                />
-                              </span>
-                            </span>
-                          </button>
-                        </div>
-                        <div role="cell" className="pp-limit">
-                          {edit ? (
-                            <button
-                              aria-label={"Edit limit for " + row.name}
-                              onClick={() => open(<LimitEdit row={row} />)}
-                            >
-                              {fmt(row.target)}
-                            </button>
-                          ) : (
-                            fmt(row.target)
-                          )}
-                        </div>
-                        <div role="cell" className="pp-carry">
-                          {row.carry ? fmt(row.carry) : "—"}
-                        </div>
-                        <div role="cell" className="pp-spent">
-                          <button
-                            aria-label={
-                              "View " +
-                              row.name +
-                              " spending, " +
-                              fmt(row.spent)
-                            }
-                            className={
-                              row.spent > 0
-                                ? "expense-value"
-                                : row.spent < 0
-                                  ? "positive-value"
-                                  : ""
-                            }
-                            onClick={() => view(row)}
-                          >
-                            {fmt(row.spent)}
-                          </button>
-                        </div>
-                        <div role="cell" className="pp-left">
-                          <button
-                            className={row.remaining < 0 ? "negative" : ""}
-                            onClick={toggle}
-                            aria-expanded={on}
-                            aria-label={
-                              row.name +
-                              " balance details, " +
-                              fmt(row.remaining) +
-                              " left"
-                            }
-                          >
-                            {fmt(row.remaining)}
-                            <ChevronRight aria-hidden />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {sorted.map((row) => (
+                    <LimitRows
+                      key={row.budgetId}
+                      row={row}
+                      rule={rules.get(row.budgetId)}
+                      selection={selection}
+                      select={select}
+                      onView={view}
+                    />
+                  ))}
                 </div>
               ) : (
                 <p className="pp-placeholder">No limits for {range(period)}.</p>
@@ -846,10 +950,10 @@ function PlanScreen() {
                           <button
                             className="quiet"
                             onClick={() => create(row.categoryId)}
-                            aria-label={"Add budget for " + row.name}
+                            aria-label={"New limit for " + row.name}
                           >
                             <Plus aria-hidden />
-                            Add budget
+                            New limit
                           </button>
                         )}
                       </div>
@@ -864,7 +968,7 @@ function PlanScreen() {
                           onClick={() => create(focused.id)}
                         >
                           <Plus aria-hidden />
-                          Add budget
+                          New limit
                         </button>
                       )}
                     </div>

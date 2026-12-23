@@ -31,6 +31,7 @@ import {
   dailyChanges,
   matchingPurchases,
   reportCSV,
+  reportLimits,
   ribbons,
 } from "./reports-data";
 import type {
@@ -299,12 +300,20 @@ function Spending({
     return visuals.find(([name]) => name === saved)?.[0] ?? "Money flow";
   });
   const [group, setGroup] = useState<SpendingGroup>("category");
-  const [active, highlight] = useState<string>();
+  // Scrolling a focused row under a stationary pointer can fire pointerenter
+  // on another row. Follow the keyboard until blur or an actual pointer move.
+  const [hovered, highlight] = useState<string>();
+  const [focused, setFocused] = useState<string>();
+  const active = focused ?? hovered;
   const { report, currency } = result;
   const showPlan = group === "category" && compare;
+  const plan = useMemo(
+    () => (showPlan ? reportLimits(result) : undefined),
+    [result, showPlan],
+  );
   const rows = useMemo(
-    () => breakdown(result, group, showPlan),
-    [result, group, showPlan],
+    () => breakdown(result, group, showPlan, plan),
+    [result, group, showPlan, plan],
   );
   const categories = useMemo(
     () => new Map(data.categories.map((c) => [c.id, c])),
@@ -331,14 +340,7 @@ function Spending({
     [donut, rows, categories, data, report.end, group],
   );
   const shares = new Map(slices.map((s) => [s.id, s]));
-  // Limits with several roots belong to the whole budget, never to each
-  // category in it. A single-root limit can also have a separate budget ID.
   const totals = result.planned ?? result;
-  const plan = new Map(
-    result.rows
-      .filter((row) => row.budgetId && row.reportCategory !== null)
-      .map((row) => [row.reportCategory ?? row.categoryId, row]),
-  );
   const purchased = new Set(report.categories.map((row) => row.id));
   function planSummary(target: number, carry: number) {
     return (
@@ -350,7 +352,16 @@ function Spending({
     );
   }
   return (
-    <div className="rp-spending">
+    <div
+      className="rp-spending"
+      onPointerMove={
+        focused !== undefined
+          ? (e) => {
+              if (e.movementX || e.movementY) setFocused(undefined);
+            }
+          : undefined
+      }
+    >
       <section>
         <div className="heading">
           <h2>{chart}</h2>
@@ -368,6 +379,7 @@ function Spending({
                 onClick={() => {
                   choose(name);
                   highlight(undefined);
+                  setFocused(undefined);
                   localStorage.setItem(key, name);
                 }}
               >
@@ -403,7 +415,11 @@ function Spending({
           <select
             aria-label="Group spending by"
             value={group}
-            onChange={(e) => setGroup(e.target.value as SpendingGroup)}
+            onChange={(e) => {
+              setGroup(e.target.value as SpendingGroup);
+              highlight(undefined);
+              setFocused(undefined);
+            }}
           >
             <option value="category">Category</option>
             <option value="payee">Payee</option>
@@ -436,7 +452,7 @@ function Spending({
               <tbody>
                 {rows.map((r) => {
                   const text = money(r.amount, currency);
-                  const row = plan.get(r.id);
+                  const row = plan?.get(r.id);
                   const slice = shares.get(r.id);
                   const category = categories.get(r.id);
                   const focus = slice ? () => highlight(r.id) : undefined;
@@ -449,8 +465,8 @@ function Spending({
                       }
                       onPointerEnter={focus}
                       onPointerLeave={clear}
-                      onFocus={focus}
-                      onBlur={clear}
+                      onFocus={slice ? () => setFocused(r.id) : undefined}
+                      onBlur={() => setFocused(undefined)}
                     >
                       <th scope="row">
                         <div className="spending-label">
@@ -474,6 +490,7 @@ function Spending({
                             <small>{(slice.portion * 100).toFixed(1)}%</small>
                           )}
                         </div>
+                        {row?.parent && <small>Within {row.parent}</small>}
                         {showPlan && row && planSummary(row.target, row.carry)}
                       </th>
                       {showPlan && (
@@ -552,8 +569,8 @@ function Spending({
         {showPlan && (
           <p className="rp-note">
             Spending includes all categories. Remaining counts only spending
-            against limits, including rollover. Shared limits appear once in the
-            total.{" "}
+            against limits, including rollover. Each shared limit counts once.
+            Subcategory limits are included in their parents.{" "}
             <button className="rp-link" onClick={() => go("plan")}>
               View budget
             </button>

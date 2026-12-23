@@ -70,16 +70,15 @@ export async function testBudgetPurchases(page, base) {
   await button("Cancel", dialog).click();
   await dialog.waitFor({ state: "hidden" });
   await visit("Budget");
-  await button("Add budget").click();
-  await field("Budget name").fill("Bicycle");
-  await field("Limit (USD)").fill("45");
+  await button("New limit").click();
   const category = dialog.getByRole("searchbox", { name: "Categories" });
   await category.fill("Bike repairs");
   await button("Create category Bike repairs").waitFor();
   await category.fill("Bicycle");
   await button("Create category Bicycle").click();
+  await field("Bicycle limit").fill("45");
   await field("Roll over unused limit").check();
-  await button("Add budget", dialog).click();
+  await button("Save limit", dialog).click();
   await button("Close details").click();
   await totals.getByText("$886.11").waitFor();
   await button("Edit limit for Bicycle").click();
@@ -157,11 +156,121 @@ export async function testBudgetPurchases(page, base) {
     .waitFor();
   await visit("Dashboard");
   await metrics.getByText("$861.11").waitFor();
+
+  // Gifts starts outside the budget, with $54 already spent this period.
+  await visit("Organize");
+  for (const name of ["Birthday", "Gift wrap"]) {
+    await button("Add subcategory under Gifts").click();
+    await page.getByLabel("Subcategory name").fill(name);
+    await button("Save category").click();
+    await button("Rename Gifts › " + name).waitFor();
+  }
+  await visit("Budget");
+  const choose = (name) =>
+    dialog.getByRole("checkbox", { name, exact: true }).check();
+  const edit = async (name) => {
+    await button("Open " + name + " details").click();
+    await button("Edit limit").click();
+  };
+  const saveLimits = async () => {
+    await button("Save limits", dialog).click();
+    await button("Close details").click();
+  };
+  // Choosing all children should preserve the parent and stay local until save.
+  await button("New limit").click();
+  await choose("Gifts");
+  await field("Gifts limit").fill("100");
+  await button("Select all subcategories of Gifts", dialog).click();
+  assert.equal(await field("Gifts limit").inputValue(), "100");
+  await field("Birthday limit").fill("30");
+  await field("Gift wrap limit").fill("10");
+  await button("Cancel", dialog).click();
+  await totals.getByText("$861.11").waitFor();
+
+  await button("New limit").click();
+  await choose("Gifts › Birthday");
+  await field("Birthday limit").fill("30");
+  await category.fill("Garden");
+  await button("Create category Garden").click();
+  await field("Garden limit").fill("120");
+  await saveLimits();
+  await totals.getByText("$1,011.11").waitFor();
+
+  // Picking a parent preserves the typed amount and pulls in the saved child.
+  await button("New limit").click();
+  await choose("Gifts › Gift wrap");
+  await field("Gift wrap limit").fill("10");
+  await choose("Gifts");
+  await field("Gifts limit").fill("100");
+  assert.equal(await field("Birthday limit").inputValue(), "30.00");
+  assert.equal(Number(await field("Gift wrap limit").inputValue()), 10);
+  await field("Birthday limit").fill("80");
+  assert.ok(
+    await dialog
+      .locator(".dialog-body")
+      .evaluate((body) => body.scrollWidth <= body.clientWidth + 1),
+    "The category limit form overflows",
+  );
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  assert.equal((await dialog.boundingBox()).width, 880);
+  await page.setViewportSize(viewport);
+  await saveLimits();
+  // $861.11 + $120 + $100 - $54. The child amounts are inside the $100.
+  await totals.getByText("$1,027.11").waitFor();
+  const birthday = page.getByRole("row", { name: "Birthday within Gifts" });
+  await button("Birthday balance details, $46.00 left", birthday).waitFor();
+  await edit("Gifts");
+  for (const [name, amount] of [
+    ["Gifts", "100.00"],
+    ["Birthday", "80.00"],
+    ["Gift wrap", "10.00"],
+  ]) {
+    assert.equal(await field(name + " limit").inputValue(), amount);
+  }
+  await button("Cancel", dialog).click();
+  await button("Close details").click();
+
+  // Selecting or clearing a balance deadline used to expose a raw schema error.
+  await button("New limit").click();
+  await category.fill("Concerts");
+  await button("Create category Concerts").click();
+  await field("Concerts limit").fill("90");
+  const more = dialog.getByText("More options", { exact: true });
+  await more.click();
+  await combobox("Limit rule").selectOption("balance");
+  const deadline = field("Deadline");
+  const start = await deadline.getAttribute("min");
+  assert.match(start, /^\d{4}-\d{2}-\d{2}$/);
+  const date = new Date(start);
+  date.setUTCDate(date.getUTCDate() - 1);
+  for (const value of ["", date.toISOString().slice(0, 10), start, ""]) {
+    await deadline.fill(value);
+    const text = await dialog.innerText();
+    assert.doesNotMatch(text, /invalid_format|Invalid ISO date/);
+    if (!value) assert.match(text, /Choose a deadline\./);
+    else if (value < start) assert.match(text, /Choose a deadline on or after/);
+    assert.equal(
+      await button("Save limit", dialog).isEnabled(),
+      value === start,
+    );
+  }
+  await deadline.fill(start);
+  await button("Save limit", dialog).click();
+  await button("Close details").click();
+  await edit("Concerts");
+  if (!(await deadline.isVisible())) await more.click();
+  assert.equal(await combobox("Limit rule").inputValue(), "balance");
+  assert.equal(await deadline.inputValue(), start);
+  assert.equal(await field("Pause until").inputValue(), "");
+  await button("Cancel", dialog).click();
+  await button("Close details").click();
+  await visit("Dashboard");
   await page.reload();
   await metrics.getByText("$841.11").waitFor();
   assert.deepEqual(requests, []);
   await page.close();
   console.log(
-    "Sample · keyboard, rollover, exceptions, splits, drill-down, accounts, transfers, scheduling, offline edits and reset passed.",
+    "Sample · keyboard, multiple limits, subcategories, deadlines, rollover, exceptions, splits, drill-down, accounts, transfers, scheduling, offline edits and reset passed.",
   );
 }

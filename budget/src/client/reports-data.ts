@@ -21,38 +21,60 @@ export function matchingPurchases(
   );
 }
 
+// Keep plan amounts separate from the spending breakdown. Parent and child
+// limits can both appear here, but purchases and totals must only count once.
+export function reportLimits(result: Result) {
+  const limits = new Map<
+    string,
+    Pick<
+      Result["rows"][number],
+      "name" | "target" | "carry" | "remaining" | "available"
+    > & { parent?: string }
+  >();
+  for (const row of result.rows) {
+    // A shared limit has no single category to display it on.
+    if (!row.budgetId || row.reportCategory === null) continue;
+    limits.set(row.reportCategory ?? row.categoryId, row);
+    for (const limit of row.limits ?? []) {
+      limits.set(limit.categoryId, {
+        name: limit.name,
+        target: limit.amount,
+        carry: limit.carry,
+        available: limit.amount + limit.carry,
+        remaining: limit.remaining,
+        parent: row.name,
+      });
+    }
+  }
+  return limits;
+}
+
 export function breakdown(
   result: Result,
   group: SpendingGroup,
   showPlan: boolean,
+  limits = showPlan ? reportLimits(result) : undefined,
 ) {
   if (group === "payee")
     return result.report.payees.map((item) => ({ ...item, available: null }));
   const byCategory = new Map(
     result.report.categories.map((item) => [item.id, item]),
   );
-  if (showPlan) {
-    for (const row of result.rows) {
-      if (
-        row.reportCategory === null ||
-        (row.reportCategory && row.reportCategory !== row.categoryId)
-      )
-        continue;
-      if (!byCategory.has(row.categoryId) && row.available)
-        byCategory.set(row.categoryId, {
-          id: row.categoryId,
-          name: row.name,
-          amount: 0,
-        });
+  const available = new Map<string, number>();
+  if (showPlan && limits) {
+    function include(id: string, row: { name: string; available: number }) {
+      if (!byCategory.has(id))
+        byCategory.set(id, { id, name: row.name, amount: 0 });
+      available.set(id, row.available);
     }
+    // A bill can have an allowance even without a category limit.
+    for (const row of result.rows)
+      if (!row.budgetId && row.available) include(row.categoryId, row);
+    for (const [id, row] of limits) include(id, row);
   }
-  const plan = new Map<string, number>();
-  for (const row of result.rows)
-    if (row.reportCategory !== null && row.available)
-      plan.set(row.reportCategory ?? row.categoryId, row.available);
   return [...byCategory.values()].map((item) => ({
     ...item,
-    available: showPlan ? (plan.get(item.id) ?? 0) : null,
+    available: showPlan ? (available.get(item.id) ?? 0) : null,
   }));
 }
 

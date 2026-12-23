@@ -137,6 +137,7 @@ export type EditBatch = {
 export type Target = {
   once?: boolean;
   branches?: string[];
+  limits?: { categoryId: string; amount: number }[];
   categoryId: string;
   from: string;
   amount: number;
@@ -274,7 +275,16 @@ export type Session = {
   portal?: string;
 };
 
+export type LimitBalance = {
+  categoryId: string;
+  name: string;
+  amount: number;
+  carry: number;
+  spent: number;
+  remaining: number;
+};
 export type CategoryBalance = {
+  limits?: LimitBalance[];
   reportCategory?: string | null;
   budgetId?: string;
   coveredBy?: string;

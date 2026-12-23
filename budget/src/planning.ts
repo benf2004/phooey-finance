@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { addDays, dateInZone, periodAt } from "./engine-calendar";
-import type { Action, Category, Data, Target } from "./model";
+import { addDays, dateInZone, periodAt, periodFor } from "./engine-calendar";
+import type { Action, Category, Data, Schedule, Target } from "./model";
 
 const key = z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/);
 const date = z.iso.date();
@@ -20,6 +20,14 @@ export const event = z.discriminatedUnion("type", [
     categoryId: key,
     lines: z.array(line).min(1).max(200),
     amount: money,
+  }),
+  base.extend({
+    type: z.literal("nest"),
+    categoryId: key,
+    lines: z
+      .array(z.object({ categoryId: key, root: key, rollover: z.boolean() }))
+      .min(1)
+      .max(5000),
   }),
   base.extend({
     type: z.literal("move"),
@@ -171,7 +179,7 @@ export function coverage(
         start +
           " — " +
           (categories.find((c) => c.id === id)?.name ?? id) +
-          ": These targets overlap. Split the existing target or remove the overlapping category first.",
+          ": These limits overlap. Edit the existing limit or remove the overlapping category first.",
       );
     result.set(id, owner);
     for (const child of children.get(id) ?? []) visit(child, owner, depth + 1);
@@ -228,6 +236,15 @@ export function categoryChange(
   if (action.effective && periodAt(data, effective).start !== effective)
     throw Error("Move at the start of a period.");
   if (
+    c.archived &&
+    !prev?.archived &&
+    [
+      ...activeTargets(data, effective).values(),
+      ...data.targets.filter((t) => t.from > effective),
+    ].some((t) => t.limits?.some((l) => l.categoryId === c.id))
+  )
+    throw Error("Remove the subcategory limit before archiving this category.");
+  if (
     all.some(
       (x) => x.id !== c.id && x.name.toLowerCase() === c.name.toLowerCase(),
     )
@@ -272,6 +289,33 @@ export function validateTargets(d: Data) {
     ...d.overrides.map((o) => o.period),
   ]);
   const ids = new Map(d.categories.map((c) => [c.id, c]));
+  const transfers = d.plans?.filter((p) => p.type === "nest");
+  if (transfers?.length) {
+    // Keep the dated transfer and all the versions it connects together,
+    // including when a later edit or backup merge touches only one of them.
+    const versions = new Map(
+      d.targets.map((t) => [t.from + ":" + t.categoryId, t]),
+    );
+    const used = new Set<string>();
+    for (const p of transfers) {
+      const prefix = p.period + ":";
+      if (
+        !versions.has(prefix + p.categoryId) ||
+        new Set(p.lines.map((line) => line.root)).size !== p.lines.length
+      )
+        throw Error("Check the original limits for this rollover.");
+      for (const line of p.lines) {
+        const key = prefix + line.categoryId;
+        if (
+          used.has(key) ||
+          !versions.get(key)?.inactive ||
+          !ids.has(line.root)
+        )
+          throw Error("Check the original limits for this rollover.");
+        used.add(key);
+      }
+    }
+  }
   const named = new Set(d.budgets?.map((b) => b.id));
   if (named.size !== (d.budgets?.length ?? 0)) throw Error("Duplicate budget.");
   if (d.envelopes?.some((e) => named.has(e.id) || ids.has(e.id)))
@@ -281,6 +325,20 @@ export function validateTargets(d: Data) {
       throw Error(o.period + " — no active budget for this exception.");
   if (ids.size !== d.categories.length) throw Error("Duplicate category.");
   for (const t of d.targets) {
+    if (t.limits?.length) {
+      if (
+        t.inactive ||
+        t.include?.length ||
+        (t.branches && t.branches.length !== 1)
+      )
+        throw Error("Choose one parent category for subcategory limits.");
+      const seen = new Set<string>();
+      for (const limit of t.limits) {
+        if (seen.has(limit.categoryId))
+          throw Error("Choose each subcategory only once.");
+        seen.add(limit.categoryId);
+      }
+    }
     if (t.strategy === "balance" && (!t.by || t.by < t.from))
       throw Error("A balance target needs a valid deadline.");
     if (t.strategy && t.strategy !== "fixed" && !t.rollover)
@@ -302,6 +360,19 @@ export function validateTargets(d: Data) {
     const boundary = start === "0001-01-01" ? start : periodAt(d, start).start;
     const active = activeTargets(d, boundary);
     const owners = coverage(d.categories, active, boundary, d.overrides);
+    for (const [id, t] of active) {
+      const root = t.branches?.[0] ?? id;
+      for (const limit of t.limits ?? [])
+        if (limit.categoryId === root || owners.get(limit.categoryId) !== id)
+          throw Error(
+            boundary +
+              " — " +
+              (ids.get(limit.categoryId)?.name ?? "The selected category") +
+              " must be a subcategory of " +
+              (ids.get(root)?.name ?? "the parent") +
+              ". Change its limit before moving it.",
+          );
+    }
     // Envelope activations can fall in the middle of a household period.
     for (const env of d.envelopes ?? []) {
       if (start < env.from || (env.until ? start >= env.until : env.archived))
@@ -313,7 +384,7 @@ export function validateTargets(d: Data) {
               start +
                 " — " +
                 (ids.get(id)?.name ?? id) +
-                " overlaps another budget or envelope. Choose an unassigned category.",
+                " overlaps another limit or envelope. Choose an unassigned category.",
             );
           owners.set(id, env.id);
         }
@@ -358,7 +429,7 @@ export function validatePlanning(d: Data) {
         !categoryIds.has(p.destination))
     )
       throw Error("Invalid budget move.");
-    if (p.type === "split" || p.type === "merge") {
+    if (p.type === "split" || p.type === "merge" || p.type === "nest") {
       const ids = [p.categoryId, ...p.lines.map((l) => l.categoryId)];
       const key = p.categoryId + ":" + p.period;
       if (
@@ -409,6 +480,16 @@ export function splitCarry(total: number, weights: number[]) {
   for (let i = 0; i < extra; i++) order[i].q++;
   return shares.map((p) => (p.q ? (total < 0 ? -p.q : p.q) : 0));
 }
+// These dates belong to coordinated changes and can't be removed by
+// clearing individual limits in the calendar dialog.
+export function scheduleConflict(d: Data, schedule: Schedule) {
+  return [
+    ...(d.plans ?? []).map((p) => p.period),
+    ...d.categories.flatMap((c) => c.moves?.map((m) => m.from) ?? []),
+  ].find(
+    (day) => day >= schedule.anchor && periodFor(schedule, day).start !== day,
+  );
+}
 export function planAccounts(d: Data, day: string) {
   const policy = d.plans
     ?.filter(
@@ -435,10 +516,12 @@ function changeMode(
     throw Error("Include every immediate subcategory once.");
   if (split && !e.lines.some((l) => l.weight))
     throw Error("Assign rollover weights.");
-  const old = activeTargets(d, addDays(e.period, -1));
+  // One-time rules are active only when queried by their period start.
+  const previousStart = periodAt(d, addDays(e.period, -1)).start;
+  const old = activeTargets(d, previousStart);
   // The editor supplies category roots. Resolve them once to permanent
   // budget IDs so subsequent category edits cannot reroute saved carry.
-  const owners = coverage(d.categories, old, addDays(e.period, -1));
+  const owners = coverage(d.categories, old, previousStart);
   const roots = [e.categoryId, ...ids];
   const group = roots.map((root, index) => {
     if (split === (index === 0)) {
@@ -449,7 +532,7 @@ function changeMode(
         (target.branches ?? [owner, ...(target.include ?? [])]).length !== 1 ||
         (target.branches?.[0] ?? owner) !== root
       )
-        throw Error("Choose a budget covering only this branch.");
+        throw Error("Choose a limit covering only this branch.");
       return owner;
     }
     const previous = d.targets
@@ -466,15 +549,20 @@ function changeMode(
       : root;
   });
   if (new Set(group).size !== group.length)
-    throw Error("Choose separate budgets for each branch.");
+    throw Error("Choose separate limits for each branch.");
   e.categoryId = group[0];
   e.lines.forEach((line, i) => (line.categoryId = group[i + 1]));
-  if (d.targets.some((t) => group.includes(t.categoryId) && t.from > e.period))
-    throw Error("Cancel later target changes before switching.");
+  if (
+    d.targets.some((t) => group.includes(t.categoryId) && t.from >= e.period) ||
+    d.overrides.some(
+      (o) => group.includes(o.categoryId) && o.period === e.period,
+    )
+  )
+    throw Error("Review scheduled limit changes before switching.");
   if (
     d.plans?.some(
       (p) =>
-        (p.type === "split" || p.type === "merge") &&
+        (p.type === "split" || p.type === "merge" || p.type === "nest") &&
         p.period === e.period &&
         p.categoryId === e.categoryId,
     )
@@ -483,6 +571,10 @@ function changeMode(
   const rules = (split ? [e.categoryId] : group.slice(1))
     .map((i) => old.get(i))
     .filter((t) => !!t);
+  if (rules.some((t) => t.limits?.length))
+    throw Error(
+      "Remove subcategory limits before splitting or combining limits.",
+    );
   if (rules.some((t) => t.include?.length))
     throw Error(
       "Remove additional categories from this target before switching.",
@@ -503,12 +595,6 @@ function changeMode(
     deficit: rules.some((t) => t.deficit),
     accounts: rules[0]?.accounts,
   };
-  d.targets = d.targets.filter(
-    (t) => t.from !== e.period || !group.includes(t.categoryId),
-  );
-  d.overrides = d.overrides.filter(
-    (o) => o.period !== e.period || !group.includes(o.categoryId),
-  );
   d.targets.push({
     categoryId: e.categoryId,
     branches: e.categoryId === roots[0] ? undefined : [roots[0]],
@@ -542,6 +628,10 @@ export function applyPlanning(d: Data, a: Action) {
   switch (a.kind) {
     case "plan": {
       const p = event.parse(a.value);
+      if (p.type === "nest")
+        throw Error(
+          "Select the parent and subcategories together to combine limits.",
+        );
       if (periodAt(d, p.period).start !== p.period)
         throw Error("Choose a period start.");
       d.plans ??= [];
@@ -576,7 +666,10 @@ export function applyPlanning(d: Data, a: Action) {
       const i = values.findIndex((p) => p.id === a.id);
       if (i < 0) throw Error("Item no longer exists.");
       const item = values[i];
-      if ("type" in item && (item.type === "split" || item.type === "merge"))
+      if (
+        "type" in item &&
+        (item.type === "split" || item.type === "merge" || item.type === "nest")
+      )
         throw Error("Change targets at the start of another period.");
       values.splice(i, 1);
       return true;
@@ -665,7 +758,10 @@ export function applyPlanning(d: Data, a: Action) {
       if (
         d.envelopes?.some((e) => !e.archived && e.categories.includes(c.id)) ||
         d.targets.some(
-          (t) => t.branches?.includes(c.id) || t.include?.includes(c.id),
+          (t) =>
+            t.branches?.includes(c.id) ||
+            t.include?.includes(c.id) ||
+            t.limits?.some((l) => l.categoryId === c.id),
         )
       )
         throw Error(

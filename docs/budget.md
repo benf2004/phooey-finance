@@ -25,9 +25,9 @@ Open the printed local address at `/budget/`. For a disposable example, use `/bu
 
 ### First household
 
-1. Under Settings choose the time zone and planning currency. In Budget, use Set up budget to select the current period and included accounts. Check the next reset date. Each named budget can have its own frequency.
-2. Add a checking account with an opening balance immediately before activity on its starting date. Create a $200 Food budget and select Groceries. Add a $42.50 expense, reload and follow the spending amount back to the purchase. Food should show $157.50 remaining. Unassigned purchases belong under Outside budget.
-3. Enable rollover for budgets that should carry positive balances. Choose whether to carry an overage as well. Set a one-time exception, including zero, or change the recurring rule. Clearing an exception restores the recurring amount. Corrections recalculate later periods.
+1. Under Settings choose the time zone and planning currency. Add a checking account with an opening balance immediately before activity on its starting date. In Budget, use **Set up budget** to select the current period and included accounts. Check the next reset date.
+2. If the category list is empty, choose **Use starter categories**. Select Food and its subcategory Groceries. Enter $200 for Food and $100 for Groceries. Save both limits, then add a $42.50 grocery expense. Reload and select the spent amount to see the purchase. Food should have $157.50 left, with up to $57.50 available for Groceries. Use **New limit** to add more categories to the same budget.
+3. Enable rollover for limits that should carry positive balances. Choose whether to carry an overage as well. Set a one-time exception, including zero, or change the recurring rule. Clearing an exception restores the recurring amount. Corrections recalculate later periods.
 4. Under Scheduled, choose a full amount when due or spread a bill over its remaining periods. Match the eventual payment to its occurrence. Use the Reports tables to check cash and savings. Only posted activity counts toward actual spending.
 5. Import a small CSV first. Check dates, amount direction, invalid records and possible duplicates. If wanted, the Owner connects SimpleFIN separately, chooses which accounts to share, and checks the last successful refresh. Disconnecting keeps imported history. SimpleFIN has its own billing.
 6. Under Settings → Household & sharing create a link for a Viewer or Editor and share it privately. Hosted links require the invited email. Local links can be redeemed by anyone who gets the link before expiry. They expire after 24 hours and work once. The recipient must save the new personal key. Revoke unused links and remove former members promptly.
@@ -110,7 +110,7 @@ If a job stops, check whether the member still has permission and whether the co
 
 ## Backup, restore and deletion
 
-See the [file reference](budget-files.md) for the application restore flow and retention. Owner JSON exports include the live ledger, observations, categories, rules, named budgets, target versions, bills, funding settings, envelopes, allocations and reviews. They exclude secrets, pending jobs and membership. They are portable data copies. Full service recovery requires the corresponding database and configuration.
+See the [file reference](budget-files.md) for the application restore flow and retention. Owner JSON exports include the live ledger, observations, categories, rules, category limits and their history, bills, funding settings, envelopes, allocations and reviews. They exclude secrets, pending jobs and membership. They are portable data copies. Full service recovery requires the corresponding database and configuration.
 
 1. Back up each D1, the hosted access registry, private files, binding manifest, migration versions and secrets. Keep secrets in a separate protected store. Set an explicit backup retention policy. Track the current D1 recovery window separately from retained exports.
 2. Restore a single database to an isolated target. Block external calls, disable all schedules, pause queue consumers, and attach an empty private test bucket. Do not point a staging Worker at live CONTROL, bank or billing credentials.

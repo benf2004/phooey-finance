@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { z } from "zod";
+import { LimitPicker } from "./LimitPicker";
+import { limitActions, limitSelection } from "./limit-draft";
 import { Archive, CalendarDays, ChevronLeft, Layers, Plus } from "lucide-react";
 import type {
   Action,
@@ -147,12 +150,26 @@ export function previewBudget(
   return previewRows(data, actions, period).find((r) => r.budgetId === id);
 }
 
-function Preview({ row, currency }: { row?: BudgetRow; currency: string }) {
+function Preview({
+  row,
+  currency,
+}: {
+  row?: Pick<BudgetRow, "target" | "carry" | "spent" | "remaining">;
+  currency: string;
+}) {
   return (
     <div className="plan-stats pf-preview" aria-live="polite">
       <span>
         Planned<strong>{money(row?.target ?? null, currency)}</strong>
       </span>
+      {!!row?.carry && (
+        <span className="pf-carry-total">
+          Rollover
+          <strong className={row.carry < 0 ? "negative" : ""}>
+            {money(row.carry, currency)}
+          </strong>
+        </span>
+      )}
       <span>
         Already spent
         <strong className={row?.spent && row.spent > 0 ? "expense-value" : ""}>
@@ -290,6 +307,14 @@ export function LimitEdit({ row }: { row: BudgetRow }) {
   );
 }
 
+const date = z.iso.date();
+export function deadlineError(by: string, start: string) {
+  if (!by) return "Choose a deadline.";
+  if (!date.safeParse(by).success) return "Enter a valid deadline.";
+  if (by < start)
+    return "Choose a deadline on or after " + calendarDate(start, true) + ".";
+}
+
 export function PlanEditor({
   row,
   categoryId,
@@ -340,15 +365,48 @@ export function PlanEditor({
   const [value, setValue] = useState(
     row ? inputFor(target?.amount ?? row.target, currency) : "",
   );
-  const [categories, setCategories] = useState<string[]>(
-    row?.categories ?? (categoryId ? [categoryId] : []),
+  const shared = !!row && row.categories.length > 1;
+  const editing = !shared ? row?.categories[0] : undefined;
+  const [categories, setCategories] = useState<string[]>(() =>
+    row
+      ? [...row.categories, ...(target?.limits ?? []).map((l) => l.categoryId)]
+      : categoryId
+        ? [categoryId]
+        : [],
   );
+  const [inputs, setInputs] = useState(() => {
+    const initial = new Map<string, string>();
+    if (editing && !target) initial.set(editing, value);
+    return initial;
+  });
   const [extra, setExtra] = useState<Category[]>([]);
-  const catalog = useMemo(() => data.categories.concat(extra), [data, extra]);
+  const catalog = useMemo(
+    () => [
+      ...new Map(data.categories.concat(extra).map((c) => [c.id, c])).values(),
+    ],
+    [data.categories, extra],
+  );
+  const selection = useMemo(
+    () => limitSelection(data, catalog, start, categories, editing),
+    [data, catalog, start, categories, editing],
+  );
+  const count = shared ? 1 : selection.selected.size;
+  const configure = !!row || !count || selection.groups.some((g) => !g.rule);
+  const hasExisting = !row && selection.groups.some((g) => !!g.rule);
   const taken = useMemo(() => {
     const taken = new Map(
       budgetOwners(data, start <= today && today < period.end ? today : start),
     );
+    if (!shared) {
+      // Single limits can be edited in place or automatically nested. Shared
+      // groups and cash envelopes still own their whole category branch.
+      for (const [id, t] of activeTargets(data, start)) {
+        const roots = t.branches ?? [id, ...(t.include ?? [])];
+        if (roots.length === 1)
+          for (const child of descendants(data.categories, roots[0], start))
+            taken.delete(child);
+      }
+    }
     for (const env of data.envelopes ?? []) {
       if (
         env.from >= period.end ||
@@ -363,7 +421,7 @@ export function PlanEditor({
       for (const child of descendants(data.categories, id, start))
         taken.delete(child);
     return taken;
-  }, [data, start, period.end, today, row]);
+  }, [data, start, period.end, today, row, shared]);
   const [schedule, setSchedule] = useState<Schedule>(
     target?.schedule ?? { anchor: start, unit: "month", interval: 1 },
   );
@@ -386,21 +444,56 @@ export function PlanEditor({
   const [accounts, setAccounts] = useState(target?.accounts);
   const [cover, setCover] = useState(target?.coverFrom ?? "");
   const [priority, setPriority] = useState(target?.priority ?? 0);
-  const choices = useMemo(
-    () => spendingPlan(data, result).budgets.filter((r) => r.budgetId !== id),
-    [data, result, id],
-  );
+  const choices = useMemo(() => {
+    const excluded = new Set(selection.groups.flatMap((g) => g.absorb));
+    return spendingPlan(data, result).budgets.filter(
+      (r) => r.budgetId !== id && !excluded.has(r.budgetId),
+    );
+  }, [data, result, id, selection]);
+  const deadline =
+    configure && !once && strategy === "balance"
+      ? deadlineError(by, start)
+      : undefined;
+  const pauseError =
+    configure &&
+    !once &&
+    snooze &&
+    (!date.safeParse(snooze).success || snooze < start)
+      ? "Choose a pause date on or after " + calendarDate(start, true) + "."
+      : undefined;
   const draft = useMemo(() => {
     try {
       if (guided && !current)
         throw Error("Choose a period that includes today.");
       if (!categories.length) throw Error("Select at least one category.");
-      if (!name.trim()) throw Error("Give this budget a name.");
-      if (accounts && !accounts.some((id) => included.includes(id)))
+      if (row && !name.trim()) throw Error("Give this limit a name.");
+      if (deadline || pauseError) throw Error(deadline || pauseError);
+      if (!shared) {
+        const missing = [...selection.selected].find(
+          (k) => !(inputs.get(k) ?? selection.defaults.get(k))?.trim(),
+        );
+        if (missing)
+          return {
+            hint:
+              "Enter a limit for " + selection.byId.get(missing)?.name + ".",
+          };
+      }
+      if (!shared && [...selection.selected].some((k) => taken.has(k)))
+        throw Error(
+          "This category already belongs to a shared limit or envelope.",
+        );
+      if (
+        configure &&
+        accounts &&
+        !accounts.some((id) => included.includes(id))
+      )
         throw Error("Choose an included spending account.");
-      if (recurring && (!validateSchedule(schedule) || schedule.interval > 366))
+      if (
+        configure &&
+        recurring &&
+        (!validateSchedule(schedule) || schedule.interval > 366)
+      )
         throw Error("Check the recurrence and first date.");
-      const amount = amountFor(value, currency, true);
       const actions: Action[] = [];
       if (guided) {
         if (!included.length) throw Error("Choose an account.");
@@ -421,30 +514,64 @@ export function PlanEditor({
       }
       for (const c of extra)
         actions.push({ kind: "category", value: c, effective: start });
-      actions.push({
-        kind: "budget",
-        value: {
-          id,
-          name: name.trim(),
-          from: start,
-          categories,
-          amount,
-          once,
-          schedule: recurring && strategy === "fixed" ? schedule : undefined,
-          rollover: !once && rollover,
-          deficit: !once && rollover && deficit,
-          strategy: once ? "fixed" : strategy,
-          by: !once && strategy === "balance" ? by : undefined,
-          snooze: (!once && snooze) || undefined,
-          accounts: accounts?.filter((id) => included.includes(id)),
-          coverFrom: (!once && cover) || undefined,
-          priority,
-        },
-      });
-      const preview = previewBudget(data, actions, period, id);
-      return { actions, preview };
+      const settings = {
+        from: start,
+        once,
+        schedule: recurring && strategy === "fixed" ? schedule : undefined,
+        rollover: !once && rollover,
+        deficit: !once && rollover && deficit,
+        strategy: once ? ("fixed" as const) : strategy,
+        by: !once && strategy === "balance" ? by : undefined,
+        snooze: (!once && snooze) || undefined,
+        accounts: accounts?.filter((id) => included.includes(id)),
+        coverFrom: (!once && cover) || undefined,
+        priority,
+      };
+      const changes = shared
+        ? [
+            {
+              kind: "budget" as const,
+              value: {
+                ...settings,
+                id,
+                name: name.trim(),
+                categories,
+                amount: amountFor(value, currency, true),
+              },
+            },
+          ]
+        : limitActions(
+            data,
+            selection,
+            inputs,
+            id,
+            settings,
+            row ? name.trim() : undefined,
+          );
+      actions.push(...changes);
+      const ids = new Set(changes.map((a) => a.value.id));
+      const rows = previewRows(data, actions, period).filter((r) =>
+        ids.has(r.budgetId),
+      );
+      if (rows.length !== ids.size)
+        throw Error("Review the selected limits before saving.");
+      const preview = rows.reduce(
+        (sum, r) => ({
+          target: sum.target + r.target,
+          carry: sum.carry + r.carry,
+          spent: sum.spent + r.spent,
+          remaining: sum.remaining + r.remaining,
+        }),
+        { target: 0, carry: 0, spent: 0, remaining: 0 },
+      );
+      return { actions, preview, rows, firstId: changes[0].value.id };
     } catch (e) {
-      return { error: describeError(e) };
+      return {
+        error:
+          e instanceof z.ZodError
+            ? "Check the amounts and dates for these limits."
+            : describeError(e),
+      };
     }
   }, [
     data,
@@ -456,6 +583,14 @@ export function PlanEditor({
     current?.start,
     included,
     accountEventId,
+    selection,
+    inputs,
+    row,
+    shared,
+    configure,
+    deadline,
+    pauseError,
+    taken,
     extra,
     value,
     currency,
@@ -472,17 +607,22 @@ export function PlanEditor({
     cover,
     priority,
   ]);
+  function createCategory(text: string) {
+    const item = { id: crypto.randomUUID(), name: text };
+    setExtra([...extra, item]);
+    setCategories([...categories, item.id]);
+  }
   if (step === "end")
     return (
       <Dialog
         step="end"
         title={"End " + row?.name + "?"}
         close={close}
-        action="End budget"
+        action="End limit"
         danger
         onSave={async () => {
           await save({ kind: "endBudget", id, from: start });
-          notice("Budget ended.");
+          notice("Limit ended.");
         }}
       >
         <p>
@@ -500,17 +640,15 @@ export function PlanEditor({
     );
   const first = step === "calendar";
   const next = guided ? current : period;
-  const header = first
-    ? "Period & accounts"
-    : row
-      ? "Edit budget"
-      : "Add budget";
+  const header = first ? "Period & accounts" : row ? "Edit limit" : "New limit";
   return (
     <Dialog
       title={header}
+      wide={!first}
+      saveDisabled={!first && !draft.actions}
       close={close}
       step={step}
-      action={first ? "Continue" : row ? "Save budget" : "Add budget"}
+      action={first ? "Continue" : count > 1 ? "Save limits" : "Save limit"}
       secondaryActions={
         guided && !first ? (
           <button
@@ -539,8 +677,8 @@ export function PlanEditor({
         if (!draft.actions) throw Error(draft.error);
         await save(draft.actions);
         if (guided) changeDay(today);
-        onSaved?.(id);
-        notice(name.trim() + (row ? " updated." : " added."));
+        onSaved?.(draft.firstId);
+        notice(count > 1 ? count + " limits saved." : "Limit saved.");
       }}
     >
       {guided && (
@@ -604,29 +742,32 @@ export function PlanEditor({
               </button>
             )}
           </div>
-          <div className="pair target-fields">
-            <label>
-              Budget name
-              <input
-                data-focus
-                required
-                maxLength={100}
-                placeholder="Food"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              {strategy === "fixed" ? "Limit" : "Target balance"} ({currency})
-              <input
-                placeholder="0"
-                inputMode="decimal"
-                required
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
-            </label>
-          </div>
+          {row && (
+            <div className={shared ? "pair target-fields" : undefined}>
+              <label>
+                {shared ? "Shared limit name" : "Limit name"}
+                <input
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              {shared && (
+                <label>
+                  {strategy === "fixed" ? "Shared limit" : "Target balance"} (
+                  {currency})
+                  <input
+                    placeholder="0"
+                    inputMode="decimal"
+                    required
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          )}
           {!catalog.length && (
             <button
               type="button"
@@ -637,55 +778,78 @@ export function PlanEditor({
               Use starter categories
             </button>
           )}
-          <PlanCategoryPicker
-            categories={catalog}
-            value={categories}
-            taken={taken}
-            day={start}
-            onChange={setCategories}
-            onCreate={(text) => {
-              const item = { id: crypto.randomUUID(), name: text };
-              setExtra([...extra, item]);
-              setCategories([...categories, item.id]);
-              if (!name.trim()) setName(text);
-            }}
-          />
-          <div className={recurring ? "stack" : "pair target-fields"}>
-            <Recurrence
-              label="Repeats"
-              rule={rule}
-              value={schedule}
-              set={setSchedule}
-              anchor={start}
-              change={(next) => {
-                setRule(next);
-                if (next !== "Each budget period") setStrategy("fixed");
-              }}
+          {shared ? (
+            <PlanCategoryPicker
+              categories={catalog}
+              value={categories}
+              taken={taken}
+              day={start}
+              onChange={setCategories}
+              onCreate={createCategory}
             />
-            {!once && (
-              <div className="target-checks">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={rollover}
-                    disabled={strategy !== "fixed"}
-                    onChange={(e) => setRollover(e.target.checked)}
-                  />
-                  Roll over unused limit
-                </label>
-                {rollover && (
+          ) : (
+            <LimitPicker
+              day={start}
+              currency={currency}
+              catalog={catalog}
+              taken={taken}
+              picked={categories}
+              onPick={setCategories}
+              onCreate={createCategory}
+              editing={editing}
+              balance={configure && strategy !== "fixed"}
+              selection={selection}
+              inputs={inputs}
+              onInput={(key, v) => setInputs((old) => new Map(old).set(key, v))}
+              preview={draft.rows}
+            />
+          )}
+          {hasExisting && (
+            <small>
+              Existing limits keep their current rules.{" "}
+              {configure && "The settings below apply to new limits."}
+            </small>
+          )}
+          {configure && (
+            <div
+              className={recurring ? "stack" : "pair target-fields pf-repeat"}
+            >
+              <Recurrence
+                label="Repeats"
+                rule={rule}
+                value={schedule}
+                set={setSchedule}
+                anchor={start}
+                change={(next) => {
+                  setRule(next);
+                  if (next !== "Each budget period") setStrategy("fixed");
+                }}
+              />
+              {!once && (
+                <div className="target-checks">
                   <label className="check">
                     <input
                       type="checkbox"
-                      checked={deficit}
-                      onChange={(e) => setDeficit(e.target.checked)}
+                      checked={rollover}
+                      disabled={strategy !== "fixed"}
+                      onChange={(e) => setRollover(e.target.checked)}
                     />
-                    Carry overspending
+                    Roll over unused limit
                   </label>
-                )}
-              </div>
-            )}
-          </div>
+                  {rollover && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={deficit}
+                        onChange={(e) => setDeficit(e.target.checked)}
+                      />
+                      Carry overspending
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {row?.override && (
             <small>
               Saving replaces the temporary limit of{" "}
@@ -693,18 +857,26 @@ export function PlanEditor({
             </small>
           )}
           <Preview row={draft.preview} currency={currency} />
-          {draft.error && value && name && categories.length > 0 && (
-            <small className="negative">{draft.error}</small>
+          {draft.hint && <small role="status">{draft.hint}</small>}
+          {draft.error && categories.length > 0 && !deadline && !pauseError && (
+            <small role="status" className="negative">
+              {draft.error}
+            </small>
           )}
-          <details className="dialog-fold">
-            <summary>
-              <Layers aria-hidden />
-              More options
-            </summary>
-            <div className="stack">
-              {!once && (
-                <>
-                  <div className="pair">
+          {configure && (
+            <details className="dialog-fold">
+              <summary>
+                <Layers aria-hidden />
+                More options
+                {(deadline || pauseError) && (
+                  <small className="pf-check-dates">
+                    {deadline || pauseError}
+                  </small>
+                )}
+              </summary>
+              <div className="stack">
+                {!once && (
+                  <div className="pair pf-rule">
                     <label>
                       Limit rule
                       <select
@@ -722,88 +894,112 @@ export function PlanEditor({
                         <option value="balance">Reach a balance by date</option>
                       </select>
                     </label>
-                    <label>
-                      Pause until
-                      <input
-                        type="date"
-                        min={start}
-                        value={snooze}
-                        onChange={(e) => setSnooze(e.target.value)}
-                      />
-                    </label>
+                    {strategy === "balance" && (
+                      <div>
+                        <label>
+                          Deadline
+                          <input
+                            type="date"
+                            required
+                            min={start}
+                            value={by}
+                            aria-invalid={!!by && !!deadline}
+                            aria-describedby={
+                              deadline ? "pf-deadline" : undefined
+                            }
+                            onChange={(e) => setBy(e.target.value)}
+                          />
+                        </label>
+                        {deadline && (
+                          <small
+                            role="status"
+                            id="pf-deadline"
+                            className={by ? "negative" : ""}
+                          >
+                            {deadline}
+                          </small>
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <label>
+                        Pause until
+                        <input
+                          type="date"
+                          min={start}
+                          value={snooze}
+                          aria-invalid={!!pauseError}
+                          aria-describedby={pauseError ? "pf-pause" : undefined}
+                          onChange={(e) => setSnooze(e.target.value)}
+                        />
+                      </label>
+                      {pauseError && (
+                        <small role="status" id="pf-pause" className="negative">
+                          {pauseError}
+                        </small>
+                      )}
+                    </div>
                   </div>
-                  {strategy === "balance" && (
+                )}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!accounts}
+                    onChange={(e) =>
+                      setAccounts(e.target.checked ? undefined : included)
+                    }
+                  />
+                  All included household accounts
+                </label>
+                {accounts && (
+                  <PlanAccountList
+                    accounts={eligible.filter((a) => included.includes(a.id))}
+                    selected={accounts}
+                    onChange={setAccounts}
+                  />
+                )}
+                {choices.length > 0 && !once && (
+                  <div className="pair">
                     <label>
-                      Deadline
-                      <input
-                        type="date"
-                        required
-                        min={start}
-                        value={by}
-                        onChange={(e) => setBy(e.target.value)}
-                      />
+                      Cover overspending from
+                      <select
+                        value={cover}
+                        onChange={(e) => setCover(e.target.value)}
+                      >
+                        <option value="">No automatic moves</option>
+                        {choices.map((r) => (
+                          <option key={r.budgetId} value={r.budgetId}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                  )}
-                </>
-              )}
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={!accounts}
-                  onChange={(e) =>
-                    setAccounts(e.target.checked ? undefined : included)
-                  }
-                />
-                All included household accounts
-              </label>
-              {accounts && (
-                <PlanAccountList
-                  accounts={eligible.filter((a) => included.includes(a.id))}
-                  selected={accounts}
-                  onChange={setAccounts}
-                />
-              )}
-              {choices.length > 0 && !once && (
-                <div className="pair">
-                  <label>
-                    Cover overspending from
-                    <select
-                      value={cover}
-                      onChange={(e) => setCover(e.target.value)}
-                    >
-                      <option value="">No automatic moves</option>
-                      {choices.map((r) => (
-                        <option key={r.budgetId} value={r.budgetId}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {cover && (
-                    <label>
-                      Priority, lowest first
-                      <input
-                        type="number"
-                        min="0"
-                        value={priority}
-                        onChange={(e) => setPriority(Number(e.target.value))}
-                      />
-                    </label>
-                  )}
-                </div>
-              )}
-              {row && (
-                <button
-                  type="button"
-                  className="quiet negative"
-                  onClick={() => setStep("end")}
-                >
-                  <Archive aria-hidden />
-                  End budget
-                </button>
-              )}
-            </div>
-          </details>
+                    {cover && (
+                      <label>
+                        Priority, lowest first
+                        <input
+                          type="number"
+                          min="0"
+                          value={priority}
+                          onChange={(e) => setPriority(Number(e.target.value))}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+                {row && (
+                  <button
+                    type="button"
+                    className="quiet negative"
+                    onClick={() => setStep("end")}
+                  >
+                    <Archive aria-hidden />
+                    End limit
+                  </button>
+                )}
+              </div>
+            </details>
+          )}
         </>
       )}
     </Dialog>

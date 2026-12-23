@@ -990,7 +990,7 @@ export function TransactionForm({
                 checked={!!info.excluded}
                 onChange={(e) => patch({ ...info, excluded: e.target.checked })}
               />
-              Exclude from budgets and spending reports
+              Exclude from the budget and spending reports
             </label>
             {t?.rawPayee && <small>Original payee · {t.rawPayee}</small>}
             {t?.ruleFields

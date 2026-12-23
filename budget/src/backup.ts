@@ -213,6 +213,7 @@ export function checkLinks(d: Data) {
   for (const t of d.targets) {
     t.accounts?.forEach(requirePlanAccount);
     t.branches?.forEach(requireCategory);
+    t.limits?.forEach((l) => requireCategory(l.categoryId));
   }
 }
 function validate(contents: Contents): Data {
@@ -255,7 +256,61 @@ export function backupEnvelope(data: Data) {
 }
 export type RestoreMode = "replace" | "merge";
 export type Resolution = Record<string, "current" | "backup">;
-export function planRestore(
+// A nested limit, the retired child versions and their rollover event must
+// travel together. A second conversion in the same period can replace the
+// event ID and include more children, so follow links from both snapshots.
+function* nestedConflicts(base: Contents, incoming: Contents) {
+  const links = new Map<string, string[]>();
+  const index = (data: Contents) => {
+    const rows = new Map<
+      string,
+      Contents["targets"][number] | Contents["plans"][number]
+    >();
+    for (const p of data.plans) {
+      if (p.type !== "nest") continue;
+      const event = "plans:" + p.id;
+      rows.set(event, p);
+      for (const { categoryId } of [p, ...p.lines]) {
+        const key = "targets:" + JSON.stringify([categoryId, p.period]);
+        if (!links.has(event)) links.set(event, []);
+        if (!links.has(key)) links.set(key, []);
+        links.get(event)!.push(key);
+        links.get(key)!.push(event);
+      }
+    }
+    for (const t of data.targets) rows.set("targets:" + identity(t), t);
+    return rows;
+  };
+  const current = index(base);
+  const backup = index(incoming);
+  for (const first of links.keys()) {
+    const group = new Set([first]);
+    for (const key of group) {
+      for (const next of links.get(key) ?? []) group.add(next);
+      links.delete(key);
+    }
+    const keys = [...group];
+    if (!keys.some((k) => current.has(k)) || !keys.some((k) => backup.has(k)))
+      continue;
+    const changed = keys.filter(
+      (k) => JSON.stringify(current.get(k)) !== JSON.stringify(backup.get(k)),
+    );
+    if (!changed.length) continue;
+    const active = (rows: typeof current) =>
+      keys.flatMap((k) => {
+        const row = rows.get(k);
+        return row && "from" in row && !row.inactive ? [row] : [];
+      });
+    yield {
+      key: changed.find((k) => current.has(k) && backup.has(k)) ?? first,
+      keys,
+      current: active(current),
+      backup: active(backup),
+    };
+  }
+}
+
+export function previewRestore(
   current: Data,
   raw: unknown,
   mode: RestoreMode,
@@ -359,6 +414,15 @@ export function planRestore(
           row.categoryId,
         "from" in row ? row.from : row.period,
         amount(row.amount),
+        ...("limits" in row && row.limits
+          ? row.limits.map(
+              (l) =>
+                (records.categories.find((c) => c.id === l.categoryId)?.name ??
+                  l.categoryId) +
+                " " +
+                amount(l.amount),
+            )
+          : []),
       ].join(" · ");
     return "balance" in row && "currency" in row
       ? row.name + " · " + amount(row.balance, row.currency)
@@ -375,17 +439,40 @@ export function planRestore(
             )
           : identity(row);
   };
+  const linked = new Map<string, "current" | "backup">();
+  if (mode === "merge") {
+    for (const group of nestedConflicts(base, incoming)) {
+      conflicts.push({
+        key: group.key,
+        name: "Linked limits and rollover",
+        current:
+          group.current.map((t) => describe(t, base)).join(" / ") || "Ended",
+        backup:
+          group.backup.map((t) => describe(t, incoming)).join(" / ") || "Ended",
+      });
+      for (const key of group.keys)
+        linked.set(key, choices[group.key] ?? "current");
+    }
+  }
   for (const name of collections) {
     const source = incoming[name];
     const prev = base[name];
     const map = new Map(prev.map((r) => [identity(r), r]));
     const incomingIds = new Set(source.map(identity));
-    if (mode === "replace")
-      removed += prev.filter((r) => !incomingIds.has(identity(r))).length;
+    // Only a selected linked change may replace a version or event absent
+    // from the file. Other records retain normal additive merge semantics.
+    for (const id of map.keys()) {
+      if (incomingIds.has(id)) continue;
+      if (mode === "replace" || linked.get(name + ":" + id) === "backup") {
+        map.delete(id);
+        removed++;
+      }
+    }
     for (const row of source) {
       const id = identity(row),
         left = map.get(id),
         key = name + ":" + id;
+      if (linked.get(key) === "current") continue;
       if (!left) {
         map.set(id, row);
         added++;
@@ -395,7 +482,7 @@ export function planRestore(
         unchanged++;
         continue;
       }
-      if (mode === "merge") {
+      if (mode === "merge" && !linked.has(key)) {
         conflicts.push({
           key,
           name,
@@ -425,7 +512,22 @@ export function planRestore(
       activated: base.settings.activated ?? incoming.settings.activated,
     };
   }
-  const next = validate(incoming);
-  next.revision = current.revision;
-  return { next, added, removed, updated, unchanged, conflicts };
+  const summary = { added, removed, updated, unchanged, conflicts };
+  try {
+    const next = validate(incoming);
+    next.revision = current.revision;
+    return { ...summary, next };
+  } catch (error) {
+    // Both snapshots were parsed and the backup validated before merging.
+    // A combination of choices can still conflict with a later dated rule.
+    // Keep the controls available, but never return an invalid ledger.
+    if (!conflicts.length) throw error;
+    return { ...summary, next: undefined, error };
+  }
+}
+
+export function planRestore(...args: Parameters<typeof previewRestore>) {
+  const result = previewRestore(...args);
+  if (!result.next) throw result.error;
+  return result;
 }
