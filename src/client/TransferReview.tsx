@@ -7,7 +7,7 @@ import {
   Search,
   Unlink2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   TransferCandidates,
   TransferEntry,
@@ -148,10 +148,11 @@ function MorePages({
 type TransferContext = {
   transaction: Side & { linked: boolean };
   disabled: boolean;
+  startFinding?: boolean;
   onBusyChange: (busy: boolean) => void;
   onLinkChange: () => void;
 };
-type View = "all" | "suggestions" | "linked";
+type View = "all" | "suggestions" | "linked" | "find";
 
 // Both views share the same server-side pairs. The editor shows only the other side.
 function Review({
@@ -165,20 +166,29 @@ function Review({
 }) {
   const { refresh, version, notify } = useWorkspace();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState<string | null>(null);
+  const [search, setSearch] = useState<string | null>(
+    context?.startFinding || view === "find" ? "" : null,
+  );
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const current = context?.transaction;
   const manual = !!current && !current.linked && search !== null;
+  const finding = view === "find";
+  const filtering = (manual || finding) && query.trim() !== search;
+  useEffect(() => {
+    if (!filtering) return;
+    const timer = window.setTimeout(() => find(query.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [filtering, query]);
   const params = new URLSearchParams({
     page: String(page),
     limit: current ? "4" : "20",
   });
   if (current) params.set("transaction_id", current.id);
-  if (manual) params.set("q", search);
-  else params.set("view", view);
+  if (search !== null && (manual || finding)) params.set("q", search);
+  if (!manual) params.set("view", view);
   const path = (manual ? "/transfers/candidates?" : "/transfers?") + params;
   const result = useAsync(async () => {
     if (manual) {
@@ -188,7 +198,7 @@ function Review({
     const { items, more } = await api<TransferMatches>(path);
     return { candidates: [], pairs: items, more };
   }, [path, version]);
-  const disabled = busy || context?.disabled || result.loading;
+  const disabled = busy || context?.disabled || result.loading || filtering;
   function find(value: string | null) {
     setSearch(value);
     if (value === null) setQuery("");
@@ -234,6 +244,9 @@ function Review({
     const first = current ?? outgoing;
     const other = first.id === outgoing.id ? incoming : outgoing;
     const linked = kind !== "suggestion";
+    const days =
+      Math.abs(Date.parse(outgoing.posted) - Date.parse(incoming.posted)) /
+      86400000;
     return (
       <li className="transfer-pair" key={outgoing.id + ":" + incoming.id}>
         {current ? (
@@ -270,20 +283,31 @@ function Review({
               {pair.tax_payment && (
                 <span className="badge amber">Tax payment</span>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => apply("dismiss", first, other)}
-              >
-                Dismiss
-              </Button>
+              {finding ? (
+                <small className="muted">
+                  {pair.dismissed && "Previously dismissed · "}
+                  {days === 0
+                    ? "Same day"
+                    : days === 1
+                      ? "1 day apart"
+                      : days + " days apart"}
+                </small>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => apply("dismiss", first, other)}
+                >
+                  Dismiss
+                </Button>
+              )}
               <Button
                 type="button"
                 disabled={disabled}
                 onClick={() => apply("link", first, other)}
               >
-                <Link2 size={15} /> Link
+                <Link2 size={15} /> {finding ? "Link transfer" : "Link"}
               </Button>
             </>
           )}
@@ -296,7 +320,13 @@ function Review({
   const empty = !candidates.length && !pairs.length;
   return (
     <section
-      className={current ? "transfer-detail" : "panel transfer-list"}
+      className={
+        current
+          ? "transfer-detail"
+          : finding
+            ? "panel transfer-list transfer-finder"
+            : "panel transfer-list"
+      }
       aria-label={current ? "Transfer" : "Transfer results"}
     >
       {current && (
@@ -328,14 +358,22 @@ function Review({
           )}
         </div>
       )}
-      {manual && (
+      {(manual || finding) && (
         <div className="transfer-search">
           <input
             type="search"
             value={query}
             maxLength={200}
-            aria-label="Search for the other transaction"
-            placeholder="Search by account or description"
+            aria-label={
+              finding
+                ? "Search transfer pairs"
+                : "Search for the other transaction"
+            }
+            placeholder={
+              finding
+                ? "Account, description, date or amount"
+                : "Account or description"
+            }
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -350,7 +388,7 @@ function Review({
             disabled={busy}
             onClick={() => find(query.trim())}
           >
-            Search
+            <Search size={15} /> Search
           </Button>
         </div>
       )}
@@ -393,9 +431,38 @@ function Review({
               ) : current ? (
                 <p className="muted">
                   {manual
-                    ? "No matching transactions."
-                    : "No suggestions within three days. Search all dates to link another transaction."}
+                    ? search
+                      ? "No results. Try a different account or description."
+                      : "No posted, unlinked transaction in another account has the opposite amount in this currency."
+                    : "No suggestions within three days. Choose Find a match to search all dates."}
                 </p>
+              ) : finding ? (
+                <Empty
+                  title={
+                    search
+                      ? "No pairs match your search"
+                      : "No matching transactions"
+                  }
+                  detail={
+                    search
+                      ? "Try another account, amount or description."
+                      : "Both sides must be posted in different accounts with equal and opposite amounts in the same currency. Pending, split and already linked entries are excluded."
+                  }
+                  action={
+                    search ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setQuery("");
+                          find("");
+                        }}
+                      >
+                        Clear search
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <Empty
                   title={
@@ -405,7 +472,7 @@ function Review({
                         ? "No suggestions to review"
                         : "No transfer matches"
                   }
-                  detail="Open a transaction to search for the other side across all dates."
+                  detail="Choose Find a match to link two transactions across all dates."
                 />
               )
             ) : (
@@ -446,7 +513,10 @@ export function TransferMatchesView({
   const { navigate } = useWorkspace();
   const params = workspaceLocation().searchParams;
   const mode = params.get("transfers");
-  const view: View = mode === "suggestions" || mode === "linked" ? mode : "all";
+  const view: View =
+    mode === "suggestions" || mode === "linked" || mode === "find"
+      ? mode
+      : "all";
   function change(next?: View) {
     if (next === view) return;
     if (next) params.set("transfers", next);
@@ -465,25 +535,37 @@ export function TransferMatchesView({
           </Button>
         }
       />
-      <div className="view-switch" role="group" aria-label="Transfer matches">
-        {(["all", "suggestions", "linked"] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={view === key}
-            onClick={() => change(key)}
-          >
-            {key === "all"
-              ? "All"
-              : key === "suggestions"
-                ? "Suggestions"
-                : "Linked"}
-          </button>
-        ))}
+      <div className="transfer-toolbar">
+        <div className="view-switch" role="group" aria-label="Transfer matches">
+          {(["all", "suggestions", "linked"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => change(key)}
+            >
+              {key === "all"
+                ? "All"
+                : key === "suggestions"
+                  ? "Suggestions"
+                  : "Linked"}
+            </button>
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant={view === "find" ? "secondary" : "primary"}
+          aria-pressed={view === "find"}
+          onClick={() => change(view === "find" ? "all" : "find")}
+        >
+          <Search size={16} />{" "}
+          {view === "find" ? "Close search" : "Find a match"}
+        </Button>
       </div>
       <p className="transfer-caption muted">
-        Across all accounts and dates. Linked transfers stay out of income and
-        expenses.
+        {view === "find"
+          ? "Compare equal and opposite amounts across all dates. Choose Link transfer only if both entries are the same transfer."
+          : "Suggestions cover three days either side of the posting date. Use Find a match to link entries farther apart."}
       </p>
       <Review key={view} view={view} open={onOpen} />
     </>

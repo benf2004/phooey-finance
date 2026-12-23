@@ -191,6 +191,108 @@ it("leaves tax payments for review and includes only eligible accounts and posti
   const manual = await transferCandidates(env.DB, { transaction_id: "debit" });
   expect(manual.items.map((e) => e.id)).toEqual(["candidate", "later"]);
   expect(manual.items[0]).not.toHaveProperty("raw_json");
+  const found = await transferMatches(env.DB, { view: "find" });
+  expect(found.items.map((p) => p.incoming.id)).toEqual(["candidate", "later"]);
+  expect(found.items.every((p) => p.tax_payment)).toBe(true);
+});
+
+it("finds both sides across years by account, description, merchant, date or partial amount", async () => {
+  entry("card payment", "bank", -123456);
+  entry("posted credit", "card", 123456, 24);
+  entry("unrelated", "card", 123457, 21);
+  entry("other payment", "other", -9900, 18);
+  entry("other credit", "card", 9900, 25);
+  db.raw.exec(`
+    UPDATE transactions SET merchant='River Bank',notes='Private notes' WHERE id='card payment';
+    UPDATE transactions SET merchant='Northwind',posted='2027-01-24' WHERE id='posted credit';`);
+  await runTransferScan(env);
+  expect((await transferMatches(env.DB, {})).items).toEqual([]);
+  for (const q of [
+    "CheCKing",
+    "card pay",
+    "river",
+    "2026-12-10",
+    "posted cre",
+    "NORTHWIND",
+    "2027-01",
+    " $1,234.56 ",
+    "−1,234.5",
+    "234.56",
+    ".56",
+    "1234",
+  ]) {
+    const result = await transferMatches(env.DB, { view: "find", q });
+    expect(result, q).toMatchObject({
+      more: false,
+      items: [
+        {
+          kind: "suggestion",
+          dismissed: false,
+          tax_payment: false,
+          outgoing: { id: "card payment", amount: -123456, revision: 1 },
+          incoming: { id: "posted credit", amount: 123456, revision: 1 },
+        },
+      ],
+    });
+    expect(result.items[0].outgoing).not.toHaveProperty("notes");
+    expect(result.items[0].incoming).not.toHaveProperty("raw_json");
+  }
+  const visa = await transferMatches(env.DB, { view: "find", q: "visa" });
+  expect(visa.items.map((p) => p.outgoing.id)).toEqual([
+    "other payment",
+    "card payment",
+  ]);
+  expect(
+    (await transferMatches(env.DB, { view: "find", q: "$1,234.57" })).items,
+  ).toEqual([]);
+  expect(
+    (await transferMatches(env.DB, { view: "find", q: "Private notes" })).items,
+  ).toEqual([]);
+  expect((await ledger.transaction("card payment")).transfer_id).toBeNull();
+});
+
+it("pages one result per pair by date distance, with dismissed and unlinked matches last", async () => {
+  entry("debit", "bank", -5000);
+  entry("near", "card", 5000);
+  entry("far", "card", 5000, 30);
+  entry("middle", "other", 5000, 16);
+  await dismissTransfer(ledger, {
+    first: "near",
+    second: "debit",
+    revisions: [1, 1],
+  });
+  await runTransferScan(env);
+  expect(
+    (await transferMatches(env.DB, { view: "suggestions" })).items,
+  ).toEqual([]);
+  const first = await transferMatches(env.DB, {
+    view: "find",
+    limit: 2,
+    q: "$50",
+  });
+  expect(first.more).toBe(true);
+  expect(first.items.map((p) => p.incoming.id)).toEqual(["middle", "far"]);
+  expect(first.items.every((p) => !p.dismissed)).toBe(true);
+  const last = await transferMatches(env.DB, {
+    view: "find",
+    limit: 2,
+    page: 2,
+    q: "$50",
+  });
+  expect(last).toMatchObject({
+    more: false,
+    items: [{ incoming: { id: "near" }, dismissed: true }],
+  });
+  await ledger.linkTransfer("debit", "far", [1, 1]);
+  expect((await transferMatches(env.DB, { view: "find" })).items).toEqual([]);
+  await ledger.unlinkTransfer("far");
+  const all = await transferMatches(env.DB, { view: "find", q: "" });
+  expect(all.items.map((p) => [p.incoming.id, p.dismissed])).toEqual([
+    ["middle", false],
+    ["near", true],
+    ["far", true],
+  ]);
+  expect((await transferMatches(env.DB, { view: "all" })).items).toEqual([]);
 });
 
 it("waits for incomplete files and rechecks the first chunk once a failed import is resumed", async () => {

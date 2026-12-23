@@ -13,8 +13,9 @@ const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 const matchesQuery = pagination.extend({
-  view: z.enum(["suggestions", "linked", "all"]).default("all"),
+  view: z.enum(["suggestions", "linked", "all", "find"]).default("all"),
   transaction_id: z.string().min(1).optional(),
+  q: z.string().trim().max(500).default(""),
 });
 const candidateQuery = pagination.extend({
   transaction_id: z.string().min(1),
@@ -36,11 +37,61 @@ function entry(tx: string, account: string) {
     'transfer_id',${tx}.transfer_id)`;
 }
 
-export async function transferMatches(
+type MatchesQuery = z.infer<typeof matchesQuery>;
+
+// Search individual entries before pairing them. An empty query starts from
+// debits only. When both entries match the search, keep the debit's result.
+function findPairs(
   db: D1Database,
-  input: unknown,
-): Promise<TransferMatches> {
-  const { page, limit, view, transaction_id } = matchesQuery.parse(input);
+  { page, limit, transaction_id, q }: MatchesQuery,
+) {
+  const args: string[] = [];
+  let seeds = "SELECT * FROM transfer_eligible WHERE amount<0";
+  if (q) {
+    const amount = q
+      .replace(/[$,\s]/g, "")
+      .replace(/^[+−-]/, "")
+      .replace(/^\((.+)\)$/, "$1");
+    const numeric = /^\d*\.?\d*$/.test(amount) && /\d/.test(amount);
+    seeds = `SELECT e.id,e.account_id,e.posted,e.amount,e.currency FROM transfer_eligible e
+      JOIN transactions t ON t.id=e.id JOIN accounts a ON a.id=e.account_id
+      WHERE instr(lower(t.description||' '||t.merchant||' '||a.name||' '||e.posted),lower(?))>0
+      ${numeric ? "OR instr(printf('%.2f',abs(e.amount)/100.0),?)>0" : ""}`;
+    args.push(q);
+    if (numeric) args.push(amount);
+  }
+  if (transaction_id) args.push(transaction_id, transaction_id);
+  const order = "dismissed, distance, latest DESC, source_id, other_id";
+  // Reuse text hits for deduplication. Look up the opposite amount via
+  // tx_matching, then fetch full entries and tax flags for just this page.
+  return db
+    .prepare(
+      `
+    WITH seeds AS ${q ? "MATERIALIZED" : ""} (${seeds}), pairs AS (
+      SELECT s.id source_id,o.id other_id,d.first_id IS NOT NULL dismissed,
+        abs(julianday(s.posted)-julianday(o.posted)) distance,max(s.posted,o.posted) latest
+      FROM seeds s CROSS JOIN transfer_eligible o
+      LEFT JOIN transfer_dismissals d
+        ON d.first_id=min(s.id,o.id) AND d.second_id=max(s.id,o.id)
+      WHERE o.amount=-s.amount AND o.currency=s.currency AND o.account_id<>s.account_id
+        ${q ? "AND (s.amount<0 OR o.id NOT IN (SELECT id FROM seeds))" : ""}
+        ${transaction_id ? "AND (s.id=? OR o.id=?)" : ""}
+      ORDER BY ${order} LIMIT ? OFFSET ?
+    )
+    SELECT ${entry("t", "a")} first_entry,${entry("u", "b")} second_entry,
+      'suggestion' kind,p.dismissed,
+      EXISTS(SELECT 1 FROM tax_payments WHERE transaction_id IN (p.source_id,p.other_id)) tax_payment
+    FROM pairs p JOIN transactions t ON t.id=p.source_id JOIN accounts a ON a.id=t.account_id
+    JOIN transactions u ON u.id=p.other_id JOIN accounts b ON b.id=u.account_id
+    ORDER BY ${order}`,
+    )
+    .bind(...args, limit + 1, (page - 1) * limit);
+}
+
+function reviewPairs(
+  db: D1Database,
+  { page, limit, view, transaction_id }: MatchesQuery,
+) {
   // The list is oriented by debit so a pair occurs once. The detail view can
   // instead start from a credit without searching the current page of debits.
   const parts: string[] = [];
@@ -60,7 +111,7 @@ export async function transferMatches(
         AND ${transaction_id ? "a.id=?" : "a.amount<0"}`);
     if (transaction_id) args.push(transaction_id);
   }
-  const { results } = await db
+  return db
     .prepare(
       `
     WITH pairs AS (${parts.join(" UNION ALL ")})
@@ -70,13 +121,23 @@ export async function transferMatches(
     WHERE a.archived=0 AND b.archived=0
     ORDER BY p.priority,p.posted DESC,p.source_id,p.other_id LIMIT ? OFFSET ?`,
     )
-    .bind(...args, limit + 1, (page - 1) * limit)
-    .all<{
-      first_entry: string;
-      second_entry: string;
-      kind: TransferPair["kind"];
-      tax_payment: number;
-    }>();
+    .bind(...args, limit + 1, (page - 1) * limit);
+}
+
+export async function transferMatches(
+  db: D1Database,
+  input: unknown,
+): Promise<TransferMatches> {
+  const query = matchesQuery.parse(input);
+  const { view, limit } = query;
+  const pairs = view === "find" ? findPairs(db, query) : reviewPairs(db, query);
+  const { results } = await pairs.all<{
+    first_entry: string;
+    second_entry: string;
+    kind: TransferPair["kind"];
+    tax_payment: number;
+    dismissed?: number;
+  }>();
   return {
     more: results.length > limit,
     items: results.slice(0, limit).map((row) => {
@@ -87,6 +148,7 @@ export async function transferMatches(
         incoming: a.amount < 0 ? b : a,
         kind: row.kind,
         tax_payment: !!row.tax_payment,
+        ...(view === "find" ? { dismissed: !!row.dismissed } : {}),
       };
     }),
   };

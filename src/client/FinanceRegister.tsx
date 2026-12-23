@@ -43,6 +43,7 @@ export function Register({
   selected,
   check,
   open,
+  findMatch,
   editor,
   saved,
   upload,
@@ -55,6 +56,7 @@ export function Register({
   selected: Set<string>;
   check: (next: Set<string>) => void;
   open: (id: string, attachments?: boolean) => void;
+  findMatch?: (id: string) => void;
   editor: string | null;
   saved: (
     tx: Transaction,
@@ -172,6 +174,11 @@ export function Register({
                   : t.type === "transfer"
                     ? "Transfer"
                     : "";
+              const match =
+                type === "Transfer" &&
+                !t.pending &&
+                t.amount !== 0 &&
+                findMatch;
               const partial =
                 t.contribution != null && t.contribution !== t.amount;
               const review =
@@ -221,16 +228,18 @@ export function Register({
                     {type ? (
                       <button
                         className="cell-content"
-                        title={type}
-                        aria-label={type + " for " + name}
-                        onClick={() => open(t.id)}
+                        title={match ? "Find a match for this transfer" : type}
+                        aria-label={
+                          (match ? "Find a match" : type) + " for " + name
+                        }
+                        onClick={() => (match ? match(t.id) : open(t.id))}
                       >
                         {t.split_count ? (
                           <Split size={16} />
                         ) : (
                           <Link2 size={16} />
                         )}
-                        <span>{type}</span>
+                        <span>{match ? "Find a match" : type}</span>
                       </button>
                     ) : (
                       <CategoryPicker

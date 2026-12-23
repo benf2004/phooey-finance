@@ -17,6 +17,7 @@ export type TransferPair = {
   incoming: TransferEntry;
   kind: "automatic" | "manual" | "suggestion";
   tax_payment: boolean;
+  dismissed?: boolean;
 };
 
 export type TransferMatches = { items: TransferPair[]; more: boolean };

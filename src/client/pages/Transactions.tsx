@@ -81,11 +81,15 @@ export function TransactionEditor({
   transactionId,
   onClose,
   focusAttachments = false,
+  startFinding = false,
+  onMatchSaved,
   back,
 }: {
   transactionId?: string;
   onClose: () => void;
   focusAttachments?: boolean;
+  startFinding?: boolean;
+  onMatchSaved?: (id: string) => void;
   back?: string;
 }) {
   const {
@@ -96,7 +100,7 @@ export function TransactionEditor({
     version,
     notify,
   } = useWorkspace();
-  const [blank] = useState(() => fresh(accounts[0]?.id ?? "")),
+  const [blank, setBlank] = useState(() => fresh(accounts[0]?.id ?? "")),
     [draft, setDraft] = useState<Partial<TransactionInput>>({}),
     [transferBusy, setTransferBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -106,6 +110,11 @@ export function TransactionEditor({
   const [tagsChanged, setTagsChanged] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [attempt, retry] = useState(0);
+  // A direct link to Add transaction can mount before the accounts arrive.
+  useEffect(() => {
+    if (!transactionId && !blank.account_id && accounts[0])
+      setBlank({ ...blank, account_id: accounts[0].id });
+  }, [transactionId, blank, accounts]);
   const details = useAsync(async () => {
     if (!transactionId) return null;
     const tx = await api<
@@ -133,6 +142,16 @@ export function TransactionEditor({
       ) ||
       (key === "type" && draft.type !== "transfer"),
   );
+  const needsSave = !saved || transferChanged || draft.posted !== undefined;
+  const canFindAfterSave =
+    !!onMatchSaved &&
+    !requestSignIn &&
+    needsSave &&
+    data.type === "transfer" &&
+    !linked &&
+    !data.pending &&
+    !data.splits.length &&
+    data.amount !== 0;
   const conflict =
     (linked && transferChanged) ||
     fields.some(
@@ -183,7 +202,7 @@ export function TransactionEditor({
     if (submission.current?.json !== json)
       submission.current = { json, key: crypto.randomUUID() };
     try {
-      await post(
+      const result = await post<{ id: string }>(
         transactionId ? "/transactions/" + transactionId : "/transactions",
         transactionId
           ? { transaction: data, revision }
@@ -193,7 +212,11 @@ export function TransactionEditor({
       );
       refresh();
       notify("Transaction saved");
-      onClose();
+      if (canFindAfterSave && onMatchSaved) {
+        setDraft({});
+        setDirty(false);
+        onMatchSaved(result.id);
+      } else onClose();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -226,16 +249,17 @@ export function TransactionEditor({
               </small>
             </div>
           )}
-          {saved &&
-            !requestSignIn &&
-            (transferChanged || (!linked && draft.posted !== undefined) ? (
-              <p className="muted">
-                Save your changes before matching this transaction.
-              </p>
-            ) : linked ||
-              (!saved.pending && !saved.splits.length && saved.amount !== 0) ? (
+          {!requestSignIn &&
+            (saved || data.type === "transfer") &&
+            (saved &&
+            (linked ||
+              (!needsSave &&
+                !data.pending &&
+                !data.splits.length &&
+                data.amount !== 0)) ? (
               <TransactionTransfer
                 transaction={{ id: saved.id, revision, linked }}
+                startFinding={startFinding && !linked}
                 disabled={busy || attachmentBusy || locked}
                 onBusyChange={setTransferBusy}
                 onLinkChange={() => {
@@ -243,11 +267,19 @@ export function TransactionEditor({
                   if (fields.every((key) => key === "type")) setDirty(false);
                 }}
               />
-            ) : saved.pending ? (
+            ) : (
               <p className="muted">
-                Transfer matching starts when this transaction posts.
+                {data.pending
+                  ? "Transfer matching starts when this transaction posts."
+                  : data.splits.length
+                    ? "Only unsplit transactions can be linked as transfers."
+                    : data.amount === 0
+                      ? "Enter a nonzero amount to find the other side of this transfer."
+                      : canFindAfterSave
+                        ? "Save this transfer to choose the matching transaction in another account."
+                        : "Save your changes before matching this transaction."}
               </p>
-            ) : null)}
+            ))}
           <fieldset
             className="transaction-fields"
             disabled={busy || transferBusy}
@@ -534,10 +566,10 @@ export function TransactionEditor({
             </Button>
             <Button
               busy={busy}
-              disabled={attachmentBusy || locked}
+              disabled={attachmentBusy || locked || !data.account_id}
               type="submit"
             >
-              Save transaction
+              {canFindAfterSave ? "Save and find a match" : "Save transaction"}
             </Button>
           </div>
           {history.length > 0 && (
@@ -612,6 +644,7 @@ function TransactionLedger() {
       params.has("new") ? "new" : params.get("edit"),
     ),
     [focusAttachments, setFocusAttachments] = useState(false),
+    [focusMatch, setFocusMatch] = useState(params.get("focus") === "match"),
     [importing, setImporting] = useState(false),
     [linking, setLinking] = useState(false),
     [selected, setSelected] = useState<Set<string>>(new Set()),
@@ -663,6 +696,7 @@ function TransactionLedger() {
   useEffect(() => {
     if (showDates) setFiltersOpen(true);
     setFocusAttachments(false);
+    setFocusMatch(params.get("focus") === "match");
     setEditor(params.has("new") ? "new" : params.get("edit"));
     if (params.get("focus") === "search")
       document.querySelector<HTMLInputElement>("#transaction-search")?.focus();
@@ -707,10 +741,12 @@ function TransactionLedger() {
   function closeEditor() {
     setEditor(null);
     setFocusAttachments(false);
+    setFocusMatch(false);
     if (params.has("new") || params.has("edit")) {
       const next = new URL(location.href);
       next.searchParams.delete("new");
       next.searchParams.delete("edit");
+      next.searchParams.delete("focus");
       history.replaceState(history.state, "", next);
     }
   }
@@ -718,7 +754,23 @@ function TransactionLedger() {
     if (id === editor && !attachments) return;
     if (id !== editor && !canLeaveTransaction()) return;
     setFocusAttachments(attachments);
+    setFocusMatch(false);
     setEditor(id);
+  }
+  function openMatch(id: string) {
+    setFocusAttachments(false);
+    setFocusMatch(true);
+    setEditor(id);
+    if (params.has("new") || params.has("edit")) {
+      const next = new URL(location.href);
+      next.searchParams.delete("new");
+      next.searchParams.set("edit", id);
+      next.searchParams.set("focus", "match");
+      history.replaceState(history.state, "", next);
+    }
+  }
+  function findMatch(id: string) {
+    if (canLeaveTransaction()) openMatch(id);
   }
   function fieldSaved(
     original: Transaction,
@@ -1143,6 +1195,22 @@ function TransactionLedger() {
             >
               Apply
             </Button>
+            {!requestSignIn &&
+              selectedItems.length === 1 &&
+              !selectedItems[0].transfer_id &&
+              !selectedItems[0].pending &&
+              !selectedItems[0].split_count &&
+              selectedItems[0].amount !== 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    findMatch(selectedItems[0].id);
+                  }}
+                >
+                  <Search size={15} /> Find a match
+                </Button>
+              )}
             {!requestSignIn && selectedItems.length === 2 && (
               <Button
                 variant="secondary"
@@ -1213,6 +1281,7 @@ function TransactionLedger() {
                   key={data.data?.query}
                   rows={items}
                   open={openEditor}
+                  findMatch={requestSignIn ? undefined : findMatch}
                   upload={receiptUpload}
                   tagsOnly={tagsOnly}
                   onSaved={fieldSaved}
@@ -1223,6 +1292,7 @@ function TransactionLedger() {
                   selected={selected}
                   check={setSelected}
                   open={openEditor}
+                  findMatch={requestSignIn ? undefined : findMatch}
                   editor={editor}
                   saved={fieldSaved}
                   upload={receiptUpload}
@@ -1263,7 +1333,9 @@ function TransactionLedger() {
       </div>
       {editor && (
         <TransactionEditor
-          key={editor}
+          key={JSON.stringify([editor, focusMatch])}
+          startFinding={focusMatch}
+          onMatchSaved={openMatch}
           transactionId={editor === "new" ? undefined : editor}
           onClose={closeEditor}
           focusAttachments={focusAttachments}

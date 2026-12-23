@@ -52,7 +52,9 @@ Optional: configure quarterly estimates using the [tax guide](docs/taxes.md), or
 
 ## Review transfers
 
-Open **Transactions → Transfer matches** to review suggestions and linked pairs, or open either transaction in the ledger. Use **Find a match** to search all dates and accounts. You can also select two rows and choose **Link transfer**.
+Choose **Transactions → Transfer matches → Find a match** to see equal and opposite entries in different accounts across all dates. Search by account, description, date or amount. Check both entries, then choose **Link transfer**. Use **Linked** to review or undo a link.
+
+You can also select one transaction in the list and choose **Find a match**, or check two rows and choose **Link transfer**. When adding a transfer, **Save and find a match** saves the first entry and opens the search for the other side.
 
 For example, a $500 payment from checking and a $500 credit on your card can form one transfer. Both entries stay in their accounts. The payment is excluded from income and spending, and purchases on the card still count as expenses.
 

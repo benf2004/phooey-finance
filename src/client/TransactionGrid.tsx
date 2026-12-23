@@ -16,12 +16,14 @@ export function TransactionGrid({
   rows,
   tagsOnly,
   open,
+  findMatch,
   upload,
   onSaved,
 }: {
   rows: Transaction[];
   tagsOnly: boolean;
   open: (id: string, attachments?: boolean) => void;
+  findMatch?: (id: string) => void;
   upload: ReturnType<typeof useAttachmentUpload>;
   onSaved: (
     row: Transaction,
@@ -120,14 +122,29 @@ export function TransactionGrid({
       key: "category",
       title: "Category",
       value: (r) => r.category_id ?? "",
-      display: (r) =>
-        r.split_count
-          ? "Split"
-          : r.transfer_id
-            ? "Linked transfer"
-            : r.type === "transfer"
-              ? "Transfer"
-              : (r.category_name ?? "Uncategorized"),
+      display: (r) => {
+        if (r.split_count) return "Split";
+        if (!r.transfer_id && r.type !== "transfer")
+          return r.category_name ?? "Uncategorized";
+        const label = r.transfer_id ? "Linked transfer" : "Transfer";
+        if (!findMatch) return label;
+        const match = !r.transfer_id && !r.pending && r.amount !== 0;
+        const action = match ? "Find a match" : label;
+        return (
+          <button
+            type="button"
+            className="text-link"
+            aria-label={action + " for " + r.description}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (match) findMatch(r.id);
+              else open(r.id);
+            }}
+          >
+            {action}
+          </button>
+        );
+      },
       options: [
         { value: "", label: "Uncategorized" },
         ...categories.map((c) => ({ value: c.id, label: c.name })),
