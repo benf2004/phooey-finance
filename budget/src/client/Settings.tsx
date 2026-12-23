@@ -697,7 +697,7 @@ export function Settings({
                 : 0,
     );
   const portal =
-    (session.portal || "https://finance.phooey.foo") + "/cloud/account";
+    session.accountUrl || (session.portal || "https://finance.phooey.foo") + "/cloud/account";
   return (
     <div className="settings-layout">
       <div className="tools-tabs" role="group" aria-label="Settings sections">
@@ -728,7 +728,7 @@ export function Settings({
               {session.hosted || demo ? (
                 <p>
                   <a className="settings-link" href={portal}>
-                    phooey! account settings <ExternalLink aria-hidden="true" />
+                    {session.budgetOnly ? "Budget sign-in settings" : "phooey! account settings"} <ExternalLink aria-hidden="true" />
                   </a>
                 </p>
               ) : (

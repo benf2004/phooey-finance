@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   PanelLeftClose,
   Building2,
+  CircleUserRound,
   Wallet,
   Landmark,
   Monitor,
@@ -65,6 +66,7 @@ const themeChoices = [
 
 function App() {
   const [authenticated, setAuthenticated] = useState(false);
+  const [accountUrl, setAccountUrl] = useState("");
   const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>(
     [],
   );
@@ -144,9 +146,10 @@ function App() {
   }, [toast]);
   useEffect(() => {
     history.replaceState({ ...history.state, invoiceEntry: entry.current }, "");
-    api<{ csrfToken: string }>("/auth/session")
+    api<{ csrfToken: string; accountUrl?: string }>("/auth/session")
       .then((r) => {
         setCsrf(r.csrfToken);
+        setAccountUrl(r.accountUrl ?? "");
         setAuthenticated(true);
       })
       .catch(() => {})
@@ -228,13 +231,18 @@ function App() {
       <span>{n.label}</span>
     </a>
   ));
-  const switches = (budgetUrl || financeUrl) && (
+  const switches = (budgetUrl || financeUrl || accountUrl) && (
     <nav className="app-links" aria-label="Other apps">
       {budgetUrl && (
         <a href={budgetUrl} title="Budget" aria-label="Budget">
           <Wallet size={18} />
           <span>Budget</span>
           <ArrowRight size={15} />
+        </a>
+      )}
+      {accountUrl && (
+        <a href={accountUrl} aria-label="Phooey account" title="Phooey account">
+          <CircleUserRound size={18} /><span>Account</span><ArrowRight size={15} />
         </a>
       )}
       {financeUrl && (

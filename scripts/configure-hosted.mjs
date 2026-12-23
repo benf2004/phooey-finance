@@ -41,6 +41,7 @@ checkId(m.controlDatabaseId);
 Object.assign(base.vars, {
   PORTAL_ORIGIN: origin(m.portalOrigin),
   APP_ORIGIN: m.appOrigin ? origin(m.appOrigin) : "",
+  ACCOUNT_ORIGIN: m.accountOrigin ? origin(m.accountOrigin) : "",
   INVOICER_ORIGIN: m.invoicerOrigin ? origin(m.invoicerOrigin) : "",
   INVOICER_MARKETING_ORIGIN: m.invoicerMarketingOrigin ? origin(m.invoicerMarketingOrigin) : "",
   CANONICAL_APP: m.appOrigin ? "true" : "false",
@@ -89,6 +90,13 @@ if (m.appOrigin) {
   if (m.attachAppDomain !== false)
     (configs[0][1].routes ??= []).push({ pattern: new URL(app).hostname, custom_domain: true });
 }
+if (m.accountOrigin) {
+  const account = origin(m.accountOrigin);
+  if (account !== "https://account.phooey.foo") throw Error("Use the dedicated Phooey Account domain.");
+  if (!m.appOrigin || origins.has(account)) throw Error("Account requires a distinct Finance app domain.");
+  origins.add(account);
+  (configs[0][1].routes ??= []).push({ pattern: new URL(account).hostname, custom_domain: true });
+}
 for (const host of [m.invoicerOrigin,m.invoicerMarketingOrigin].filter(Boolean)) {
   if (origins.has(origin(host))) throw Error("Use distinct Finance and Invoicer domains.");
   origins.add(origin(host));
@@ -125,7 +133,8 @@ if (m.budgetOrigin) {
     vars: {
       BUDGET_ORIGIN: host,
       BUDGET_PROMO_ORIGIN: gateway.vars.BUDGET_PROMO_ORIGIN,
-      PORTAL: m.appOrigin,
+      PORTAL: m.accountOrigin || m.appOrigin,
+      FINANCE_ORIGIN: m.appOrigin,
     },
     d1_databases:[structuredClone(base.d1_databases[0])],
     r2_buckets:[{binding:'FILES',bucket_name:'phooey-hosted-budget-files'}],
@@ -133,6 +142,21 @@ if (m.budgetOrigin) {
     triggers:{crons:['*/10 * * * *']},observability:base.observability,limits:base.limits
   };
   configs.push(['budget',budget]);
+}
+// The optional separate sign-in uses the same account and billing service,
+// with a distinct Budget-only principal. Never enable the old prototype on
+// the legacy Finance identity host; the persisted audience is immutable.
+if (m.separateBudgetLogin === true) {
+  if (!m.accountOrigin || !m.budgetOrigin || !m.melodyClient ||
+      typeof m.budgetInviteMailService !== "string" ||
+      !/^[a-z][a-z0-9-]{0,62}$/.test(m.budgetInviteMailService) ||
+      /^phooey-hosted-|^phooey-finance-melody$/.test(m.budgetInviteMailService))
+    throw Error("Separate Budget login requires the account host, Budget, identity provider and a dedicated verified invitation email service.");
+  const gateway = configs[0][1];
+  Object.assign(gateway.vars, { SEPARATE_SIGNINS: "true", BUDGET_INVITES: "true" });
+  (gateway.services ??= []).push({ binding: "BUDGET_INVITE_MAIL", service: m.budgetInviteMailService });
+} else if (m.budgetInviteMailService) {
+  throw Error("Do not configure the invitation service until enabling separate Budget sign-ins.");
 }
 for (const slot of m.slots) {
   if (

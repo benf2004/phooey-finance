@@ -53,7 +53,7 @@ const settingsTabs = [
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 export default function Settings() {
-  const { hosted, keyAuth, mcpUrl, version, refresh, notify, sourceUrl, navigate } = useWorkspace();
+  const { hosted, accountUrl, keyAuth, mcpUrl, version, refresh, notify, sourceUrl, navigate } = useWorkspace();
   const serverUrl = mcpUrl || location.origin + "/mcp";
   const requestedTab = new URLSearchParams(location.search).get("tab");
   const activeTab = settingsTabs.find((tab) => tab.id === requestedTab)?.id ?? "connections";
@@ -105,7 +105,7 @@ export default function Settings() {
       <PageHeading
         title="Settings"
         actions={hosted && (
-          <a className="button secondary" {...privateLink("/cloud/account")}>
+          <a className="button secondary" {...privateLink(accountUrl || "/cloud/account")}>
             Manage account <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         )}

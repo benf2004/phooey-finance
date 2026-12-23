@@ -358,7 +358,11 @@ it.each(["Google", "Apple"] as const)(
   async (provider) => {
     const f = setup();
     const { html, submit } = await f.form(await f.start(undefined, provider));
-    expect(html).toContain("Business name (optional)");
+    expect(html).toContain("<label>Business name<input");
+    expect(html).not.toContain("Business name (optional)");
+    expect(html).toContain(
+      'Your name <span class="signup-required" aria-hidden="true">*</span>',
+    );
     expect(html).not.toMatch(/name="businessName"[^>]*required/);
     expect(html).toMatch(/name="displayName"[^>]*required/);
     expect((await submit({})).status).toBe(400);

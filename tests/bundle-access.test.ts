@@ -227,7 +227,7 @@ describe("subscriber workspace", () => {
     expect(html).toContain('class="account-page security-page"');
     expect(html).toContain('id="authenticator-title"');
     expect(html).toContain('id="setup-qr"');
-    expect(html).toContain('data-value="second">Add passkey for 2FA');
+    expect(html).toContain('data-value="second">Add second-factor passkey');
     expect(html).not.toContain('<fieldset class="security-controls" disabled>');
     db.raw.exec("UPDATE sessions SET expires=expires-601");
     const stale = await request(app + "/cloud/security", {
@@ -1119,6 +1119,44 @@ describe("subscriber workspace", () => {
       }
     },
   );
+  it.each([app, "https://account.phooey.foo"])("requires an enrolled second-factor passkey on %s after verified password login", async (origin) => {
+    const {env,db,request}=fixture("melody:"+app+"|password-owner");
+    if(origin!==app) env.ACCOUNT_ORIGIN=origin;
+    env.MELODY_CLIENT="test-client";
+    env.MELODY={fetch:async(req:Request)=>Response.json(req.url.endsWith("/token")
+      ? {access_token:"synthetic"}
+      : {authId:"password-owner",socialAccountType:null,socialAccountId:null,email:"owner@example.test",emailVerified:true,attributes:{displayName:"Owner"}})} as Fetcher;
+    const ck=(res:Response,name:string)=>res.headers.getSetCookie().find(c=>c.startsWith("__Host-phooey_"+name+"="))?.split(";")[0]??"";
+    const post=(path:string,Cookie:string,body:unknown={})=>request(origin+"/cloud/security/"+path,{
+      method:"POST",headers:{Origin:origin,Cookie,"Content-Type":"application/json"},body:JSON.stringify(body),
+    });
+    const session=(await issueSession(env,"owner",origin)).split(";")[0];
+    const key=authenticator(origin);
+    const opts=await post("register/options",session,{role:"second",label:"Laptop"});
+    expect(opts.status).toBe(200);
+    const registered=await post("register/finish",session+"; "+ck(opts,"ceremony"),key.register((await opts.json() as {challenge:string}).challenge));
+    expect(registered.status).toBe(200);
+    // A passwordless ceremony cannot authenticate a second-role credential.
+    const primary=await post("login/options","");
+    expect((await post("login/finish",ck(primary,"ceremony"),key.authenticate((await primary.json() as {challenge:string}).challenge,"owner"))).status).toBe(403);
+    const start=await request(origin+"/cloud/start");
+    const state=new URL(start.headers.get("Location")!).searchParams.get("state");
+    const callback=await request(origin+"/cloud/callback?code=ok&state="+state,{headers:{Cookie:ck(start,"login")}});
+    expect(callback.headers.get("Location")).toBe("/cloud/security/verify");
+    expect(ck(callback,"session")).toBe("__Host-phooey_session=");
+    const pending=ck(callback,"pending");
+    expect((await request(origin+"/cloud/account",{headers:{Cookie:pending}})).headers.get("Location")).toBe("/cloud/start?next=%2Fcloud%2Faccount");
+    const second=await post("second/options",pending);
+    const options=await second.json() as {challenge:string;allowCredentials:{id:string}[]};
+    expect(options.allowCredentials).toHaveLength(1);
+    const assertion=key.authenticate(options.challenge,"owner");
+    expect((await post("second/finish",ck(second,"ceremony"),assertion)).status).toBe(403);
+    const passed=await post("second/finish",pending+"; "+ck(second,"ceremony"),assertion);
+    expect(passed.status).toBe(200);
+    expect(ck(passed,"session")).toMatch(/session=.+/);
+    expect((await post("second/finish",pending+"; "+ck(second,"ceremony"),assertion)).status).toBe(403);
+    expect(db.raw.prepare("SELECT role FROM login_keys WHERE customer='owner'").get()?.role).toBe("second");
+  });
   it("can replace a missing passkey and denies the revoked key on the next sign-in", async () => {
     const { env, request } = fixture("https://accounts.google.com|owner");
     env.MELODY = {} as Fetcher;

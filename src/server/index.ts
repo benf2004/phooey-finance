@@ -141,6 +141,7 @@ app.get("/api/session", async (c) =>
     brandSearch: !!c.env.LOGO_DEV_SECRET_KEY,
     invoicerUrl: c.env.invoicerUrl,
     budgetUrl: c.env.budgetUrl,
+    accountUrl: c.env.accountUrl,
     mcpUrl: c.env.mcpUrl,
     hosted: !!c.env.hostedCustomer,
     transferProgress: await transferProgress(c.env.DB),

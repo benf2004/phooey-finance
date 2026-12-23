@@ -5,6 +5,7 @@ import { AppError, assert, hash, id, now, randomToken } from "../server/util";
 import {
   finishSession,
   portal,
+  identityNamespace,
   readCookie,
   type Customer,
   type HostedEnv,
@@ -22,7 +23,7 @@ type Change = Login & {
 const lifetime = 600;
 const expired = "This verification expired. Start again to get a new code.";
 const unavailable = "We couldn’t reach the sign-in service. Try again shortly.";
-const identityPrefix = (env: HostedEnv) => "melody:" + portal(env) + "|";
+const identityPrefix = (env: HostedEnv) => "melody:" + identityNamespace(env) + "|";
 
 // The public proxy only forwards identity/v1 and the authorization UI. This
 // private service call never inherits a user-supplied URL, cookie or header.

@@ -142,7 +142,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     const keyAllowed = keys.some((k) => k.role === "second") && !pending.primaryKey;
     const instruction = otp
       ? "Enter the six-digit code from your authenticator app" + (keyAllowed ? " or use an enrolled key." : ".")
-      : "Use your passkey or security key to finish signing in.";
+      : "Use your enrolled passkey or security key for the second step.";
     return page(
       "Verify your sign-in",
       `<p class="page-lead">${instruction}</p>` +
@@ -172,6 +172,13 @@ export async function securityRoute(req: Request, env: HostedEnv) {
       300,
     );
     const primary = path.startsWith("/login/");
+    if (primary) {
+      const dedicatedSetup = await env.CONTROL.prepare(
+        `SELECT 1 FROM challenges WHERE digest=? AND audience='melody'
+         AND expires>? AND (json_extract(payload,'$.budgetSetup') IS NOT NULL OR json_extract(payload,'$.budgetLoginExpected') IS NOT NULL OR json_extract(payload,'$.budgetInvite') IS NOT NULL OR json_extract(payload,'$.budgetEmail') IS NOT NULL)`,
+      ).bind(await hash(readCookie(req,"login")), now()).first();
+      assert(!dedicatedSetup,403,"Use email or a supported provider to verify the separate Budget sign-in.");
+    }
     const pending = primary ? null : await pendingLogin(env, req);
     assert(primary || pending, 403, "Sign-in expired. Start again.");
     let owner = pending?.customer;
@@ -343,8 +350,8 @@ export async function securityRoute(req: Request, env: HostedEnv) {
     const passkey = keys.some((key) => key.role === "primary")
       ? ""
       : `<section class="security-method">
-           <div><h2>Passkey</h2><p>Use a passkey on your device or a security key as the second step.</p></div>
-           ${button("register", "Add passkey", "second")}
+           <div><h2>Passkey or security key</h2><p>Use after your password or other sign-in.</p></div>
+           ${button("register", "Add second-factor passkey", "second")}
          </section>`;
     return page(
       "Two-factor authentication",
@@ -398,8 +405,8 @@ export async function securityRoute(req: Request, env: HostedEnv) {
           <fieldset class="security-controls"${disabled}><legend class="visually-hidden">Manage passkeys and security keys</legend>
             ${items ? `<ul class="security-key-list">${items}</ul>` : ""}
             <label for="key-label">Device name<input id="key-label" name="key-label" maxlength="60" placeholder="e.g. My MacBook" autocomplete="off"></label>
-            <div class="security-buttons">${!keys.some((key) => key.role === "second") ? button("register", "Add sign-in passkey", "primary") : ""}${!keys.some((key) => key.role === "primary") ? button("register", "Add passkey for 2FA", "second") : ""}</div>
-            <p class="security-help">Keys can sign you in or act as a second factor. Remove existing keys before switching between these uses.</p>
+            <div class="security-buttons">${!keys.some((key) => key.role === "second") ? button("register", "Add passwordless passkey", "primary") : ""}${!keys.some((key) => key.role === "primary") ? button("register", "Add second-factor passkey", "second") : ""}</div>
+            <p class="security-help">Choose passwordless sign-in or require a key after your password. Remove existing keys before changing how they are used.</p>
           </fieldset>
         </section>
         <section class="security-setting" aria-labelledby="authenticator-title">

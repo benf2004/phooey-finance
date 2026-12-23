@@ -94,6 +94,8 @@ async function main() {
     );
     m = await read(resources);
   }
+  if (m.accountOrigin && (m.accountOrigin !== "https://account.phooey.foo" || (mode !== "prepare" && process.env.PHOOEY_ACCOUNT_CUTOVER !== "confirmed")))
+    throw Error("Account-origin deployment requires verified provider callbacks and explicit cutover approval.");
   if (m.portalOrigin !== market || m.appOrigin !== app)
     throw Error("Unexpected public domains in the launch manifest.");
   m.invoicerOrigin = "https://invoicer.phooey.foo";

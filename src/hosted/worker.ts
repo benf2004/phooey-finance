@@ -7,6 +7,7 @@ import {
   assert,
   errorMessage,
   now,
+  hash,
   randomToken,
   readJSON,
 } from "../server/util";
@@ -21,6 +22,9 @@ import {
   finishIdentity,
   issueSession,
   portal,
+  financeOrigin,
+  identityNamespace,
+  accountUrl,
   readCookie,
   redirect,
   reviewCookie,
@@ -52,6 +56,11 @@ import { giftPage } from "./gifts";
 import {closurePage,closureStatus,eraseWorkspace,retryClosures} from "./closure";
 import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
+import { beginFinance, financeHandoff, acceptFinance } from "./finance-handoff";
+import { budgetLoginFor, dedicatedBudgetEnabled } from "./suite-identities";
+import { budgetEmailPath, budgetEmailRoute } from "./budget-email-change";
+import { budgetInvitesEnabled, invitePath, inviteRoute } from "./budget-invites";
+import { manageSeparate, separateComplete, separateSignup, signupChoices } from "./separate-signins";
 const json = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "no-store" } });
 
@@ -68,10 +77,12 @@ function workspaceService(env: HostedEnv, slot: Slot) {
 function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
   if (invoice && invoiceOrigin(env)) return invoiceEntry(env);
   return workspaceService(env, slot)
-    ? portal(env) + (invoice ? "/invoicer/" : "/")
+    ? financeOrigin(env) + (invoice ? "/invoicer/" : env.ACCOUNT_ORIGIN ? "/cloud/enter" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
 function suiteOffer(env: HostedEnv, response: Response) {
+  if (env.ACCOUNT_ORIGIN && response.headers.get("content-type")?.includes("text/html"))
+    response = new HTMLRewriter().on('a[href="https://finance.phooey.foo/cloud/signup"]', { element(link) { link.setAttribute("href", portal(env) + "/cloud/signup"); } }).transform(response);
   if (!env.BUDGET_ORIGIN || !response.headers.get("content-type")?.includes("text/html")) return response;
   const href = escape(env.BUDGET_PROMO_ORIGIN || env.BUDGET_ORIGIN) + "/";
   const wallet = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5M21 12h-4a1.5 1.5 0 0 0 0 3h4"/></svg>';
@@ -134,7 +145,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   }
   if (isPortal && p === "/business/assets/northline-0024.pdf" &&
       (req.method === "GET" || req.method === "HEAD") &&
-      [marketing(env), env.INVOICER_MARKETING_ORIGIN, portal(env)].includes(url.origin))
+      [marketing(env), env.INVOICER_MARKETING_ORIGIN, financeOrigin(env), portal(env)].includes(url.origin))
     return redirect((env.INVOICER_MARKETING_ORIGIN ?? "https://getinvoicer.phooey.foo") + "/demo/");
   if (isPortal && env.INVOICER_MARKETING_ORIGIN === url.origin) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", {status:405});
@@ -148,17 +159,19 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   }
   if (isPortal && invoiceOrigin(env) && url.origin === invoiceOrigin(env)) return invoiceDomain(req,env);
   if (isPortal && url.origin === portal(env) && p === "/cloud/invoicer" && req.method === "GET" && invoiceOrigin(env)) return invoiceHandoff(req,env);
-  if (url.origin === portal(env) && invoiceOrigin(env) && /^\/invoicer(?:\/|$)/.test(p) && ['GET','HEAD'].includes(req.method) && !p.startsWith('/invoicer/api/') && !p.startsWith('/invoicer/auth/')) return invoiceAlias(env, url);
+  if (url.origin === financeOrigin(env) && invoiceOrigin(env) && /^\/invoicer(?:\/|$)/.test(p) && ['GET','HEAD'].includes(req.method) && !p.startsWith('/invoicer/api/') && !p.startsWith('/invoicer/auth/')) return invoiceAlias(env, url);
   const isMarketing = isPortal && url.origin === marketing(env);
   const isApp = isPortal && url.origin === portal(env);
+  const isFinance = isPortal && url.origin === financeOrigin(env);
+  const splitHost = !!env.ACCOUNT_ORIGIN && portal(env) !== financeOrigin(env);
   const read = req.method === "GET" || req.method === "HEAD";
   const slot = isPortal ? null : await ownerSlot(env);
-  const appWorkspace = !isPortal && env.CANONICAL_APP === "true" && (url.origin === portal(env) || url.origin === invoiceOrigin(env));
+  const appWorkspace = !isPortal && env.CANONICAL_APP === "true" && (url.origin === financeOrigin(env) || url.origin === invoiceOrigin(env));
   if (slot) env = { ...env, mcpRouting: {
     db: env.CONTROL, workspace: slot.id, sharedClients: appWorkspace,
   } };
   assert(
-    isPortal ? isMarketing || isApp : appWorkspace || url.origin === slot?.origin,
+    isPortal ? isMarketing || isApp || isFinance : appWorkspace || url.origin === slot?.origin,
     404,
     "Unknown workspace.",
   );
@@ -172,7 +185,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     const path = p === "/cloud/enter" || p === "/cloud/accept"
       ? (url.searchParams.get("view") === "invoicer" ? "/invoicer/" : "/")
       : p + url.search;
-    return redirect(portal(env) + path);
+    return redirect(financeOrigin(env) + path);
   }
   if (!isPortal && publicInvoiceRead(req, p) && slot?.owner && active(slot)) return forwardInvoice(env, req, false);
   const pagePath = p.replace(/\/$/, "");
@@ -209,7 +222,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return new Response("Not found", { status: 404 });
     }
   }
-  if (isApp && read && p === "/cloud/contact")
+  if ((isFinance || isApp) && read && p === "/cloud/contact")
     return redirect(marketing(env) + p);
   if (isApp && env.MELODY) {
     if (p === "/cloud/security" || p.startsWith("/cloud/security/")) return securityRoute(req,env);
@@ -258,7 +271,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         await env.CONTROL.prepare(
           `UPDATE customers SET security_version=security_version+1
            WHERE id=(SELECT customer FROM login_identities WHERE subject=?)`,
-        ).bind("melody:" + portal(env) + "|" + resetId).run();
+        ).bind("melody:" + identityNamespace(env) + "|" + resetId).run();
       }
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("Referrer-Policy", "strict-origin");
@@ -272,8 +285,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return jsonError("This endpoint is no longer available.", 410);
   if (isPortal && p === "/cloud/social/apple/callback" && req.method === "POST")
     return finishSocial(env, req, "apple");
-  if (isPortal && p === "/cloud/mobile/start" && req.method === "GET") return beginMobile(env, req);
-  if (isPortal && p === "/cloud/mobile/exchange" && req.method === "POST") return exchangeMobile(env, req);
+  if (isPortal && p === "/cloud/mobile/start" && req.method === "GET") return splitHost && isFinance ? redirect(portal(env) + p + url.search) : isApp ? beginMobile(env, req) : jsonError("Open Phooey Account to sign in.", 404);
+  if ((isApp || isFinance) && p === "/cloud/mobile/exchange" && req.method === "POST") return exchangeMobile(env, req);
   if (slot && p === "/cloud/mobile/accept" && req.method === "POST") {
     const { ticket } = z.object({ ticket: z.string().length(43) }).parse(await req.json());
     const grant = await consume(env, "mobile-workspace:" + url.origin, ticket);
@@ -296,6 +309,16 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return forwardInvoice(env,req,false,true);
   }
   const c = await customer(env, req, isPortal || appWorkspace ? "session" : "dashboard");
+  if (isApp && (p === budgetEmailPath || p.startsWith(budgetEmailPath+"/"))) return budgetEmailRoute(req,env,c);
+  if (isApp && (p === invitePath || p === invitePath+"/manage")) return inviteRoute(req,env,c);
+  if (isApp && p === "/cloud/signup/separate/complete") {
+    if (!c || !(await budgetLoginFor(env,c.id,"sponsor"))) return new Response("Not found",{status:404});
+    return separateComplete(req,env);
+  }
+  if (isApp && (p === "/cloud/signup/separate/manage" || p.startsWith("/cloud/signup/separate/manage/")))
+    return manageSeparate(req,env,c);
+  if (isApp && (p === "/cloud/signup/separate" || p.startsWith("/cloud/signup/separate/")))
+    return budgetInvitesEnabled(env) ? new Response("Use the Budget invitation during signup.",{status:404}) : separateSignup(req,env,c);
   if (p === "/cloud/logout" || p === "/api/logout" || (!isPortal && p === "/invoicer/auth/logout")) {
     assert(req.method === "POST", 405, "Use POST.");
     if (c)
@@ -315,13 +338,30 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return adminRoute(env, req, c);
   }
   if (isPortal) {
-    if (isApp && env.CANONICAL_APP === "true") {
+    if (splitHost && isFinance) {
+      if (req.method === "GET" && p === "/cloud/accept") return acceptFinance(req, env);
+      if (req.method === "GET" && p === "/cloud/enter")
+        return beginFinance(req, env, url.searchParams.get("next") || "/");
+      if (read && p === "/cloud/start") {
+        const next = url.searchParams.get("next") || "/";
+        const safe = signInDestination(next);
+        return safe.startsWith("/cloud/") && safe !== "/cloud/open"
+          ? redirect(portal(env) + "/cloud/start?next=" + encodeURIComponent(safe))
+          : beginFinance(req, env, safe);
+      }
+      if (read && (p === "/cloud/signup" || p === "/cloud/account" || p === "/cloud/security" || p === "/admin"))
+        return redirect(portal(env) + p + url.search);
+      if (read && p === "/cloud/open") return c ? redirect("/") : beginFinance(req, env, "/");
+      if (p.startsWith("/cloud/")) return jsonError("Open your Phooey account to continue.", 404);
+    }
+    if (splitHost && isApp && req.method === "GET" && p === "/cloud/finance") return financeHandoff(req, env);
+    if (isFinance && env.CANONICAL_APP === "true") {
       const mcpResponse = await mcpGateway(req, env);
       if (mcpResponse) return mcpResponse;
       if (!c && p === "/oauth/authorize")
-        return redirect("/cloud/start?next=" + encodeURIComponent(p + url.search));
+        return splitHost ? beginFinance(req, env, p + url.search) : redirect("/cloud/start?next=" + encodeURIComponent(p + url.search));
     }
-    const workspaceRequest = isApp && (p === "/" || p === "/dashboard" || p === "/dashboard/" ||
+    const workspaceRequest = isFinance && (p === "/" || p === "/dashboard" || p === "/dashboard/" ||
       p === "/cloud/open" || (!p.startsWith("/cloud/") && !p.startsWith("/assets/")));
     if (workspaceRequest) {
       if (!c && (p.startsWith("/api/") || p.startsWith("/invoicer/api/") || p.startsWith("/invoicer/auth/")))
@@ -341,9 +381,9 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         if (env.CANONICAL_APP === "true") return redirect("/cloud/account");
       }
       if (!c && env.CANONICAL_APP === "true" && p !== "/" && p !== "/cloud/open") {
-        if (p.startsWith("/invoicer")) return redirect("/cloud/start?next=/invoicer/");
+        if (p.startsWith("/invoicer")) return splitHost ? beginFinance(req, env, "/invoicer/") : redirect("/cloud/start?next=/invoicer/");
         const next = workspaceReturnPath(url);
-        return redirect(next === "/cloud/open" ? "/cloud/start" : "/cloud/start?next=" + encodeURIComponent(next));
+        return splitHost ? beginFinance(req, env, next) : redirect(next === "/cloud/open" ? "/cloud/start" : "/cloud/start?next=" + encodeURIComponent(next));
       }
     }
     if ((p === "/invoicer" || p === "/invoicer/") && read) {
@@ -352,6 +392,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return redirect(assigned && active(c) ? workspaceLink(env, assigned, true) : "/cloud/account");
     }
     if (p === "/dashboard" || p === "/dashboard/") return redirect(c ? "/cloud/open" : "/cloud/start");
+    if (splitHost && isApp && p === "/" && read) return redirect("/cloud/account");
     if (p === "/cloud/open" || p === "/") {
       if (!c) return redirect(marketing(env) + "/");
       const assigned = await workspace(env, c.id);
@@ -363,7 +404,20 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return startSocial(env, req, p.endsWith("google") ? "google" : "apple");
     if ((p === "/cloud/start" || p === "/cloud/signup") && req.method === "GET") {
       const destination = signInDestination(url.searchParams.get("next") ?? undefined);
-      if (c) return redirect(destination);
+      const mode = url.searchParams.get("signins");
+      if (dedicatedBudgetEnabled(env) && !budgetInvitesEnabled(env) && p === "/cloud/signup" && !c &&
+          mode !== "shared" && mode !== "separate")
+        return signupChoices(req);
+      const budgetOnly = dedicatedBudgetEnabled(env) && p === "/cloud/start" &&
+        destination === "/cloud/budget" && url.searchParams.get("budgetOnly") === "1";
+      if (c && !budgetOnly) return redirect(destination);
+      if (budgetOnly && c) {
+        const pair = await budgetLoginFor(env,c.id,"sponsor");
+        assert(pair?.state==="active",403,"Your separate Budget sign-in is unavailable.");
+        return startIdentity(env,req,undefined,undefined,undefined,{
+          personal:pair.personal,sponsor:c.id,session:await hash(readCookie(req,"session")),
+        });
+      }
       if (env.MELODY) return startIdentity(env, req);
       if (providers.length) {
         const next = "?next=" + encodeURIComponent(destination);
@@ -424,7 +478,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       }
       // An existing dashboard may already have a name from before hosted profiles.
       const service = slot && workspaceService(env, slot);
-      if (c.display_name === null && active(c) && service) {
+      if (!splitHost && c.display_name === null && active(c) && service) {
         const session = await service.fetch(new Request(new URL("/api/session", url), {
           headers: { Cookie: req.headers.get("Cookie") || "" }, redirect: "manual",
         })).catch(() => null);
@@ -537,7 +591,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   );
   return legacy.fetch(
     req as Parameters<typeof legacy.fetch>[0],
-    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? invoiceEntry(env) : undefined, mcpUrl: (env.CANONICAL_APP === "true" ? portal(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
+    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? invoiceEntry(env) : undefined, accountUrl: accountUrl(env), mcpUrl: (env.CANONICAL_APP === "true" ? financeOrigin(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
     ctx,
   );
 }
@@ -618,7 +672,7 @@ export default {
         const badMapping = await env.CONTROL.prepare(
           `SELECT 1 FROM workspaces w LEFT JOIN budget_households h ON w.id=h.id
            WHERE h.id IS NULL OR h.binding<>'BUDGET_DB_'||replace(w.id,'-','_')
-              OR (h.state='active' AND h.owner IS NOT w.owner) LIMIT 1`,
+              OR (h.state='active' AND h.owner IS NOT (SELECT storage_owner FROM budget_entitlements e WHERE e.household=w.id)) LIMIT 1`,
         ).first();
         if (badMapping) await operationalAlert(env, "budget_storage_failed");
       }

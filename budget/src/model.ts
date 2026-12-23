@@ -281,6 +281,9 @@ export type Session = {
   ownUnavailable?: boolean;
   households: Household[];
   portal?: string;
+  accountUrl?: string;
+  budgetOnly?: boolean;
+  financeUrl?: string;
 };
 
 export type LimitBalance = {

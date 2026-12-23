@@ -40,10 +40,10 @@ private struct BudgetRoot: View {
                         } actions: {
                             Button("Enter Invitation") { join = true }.buttonStyle(.borderedProminent)
                             Button("Refresh") { Task { await store.refresh() } }
-                            if let url = URL(string: store.session["portal"].string + "/cloud/account"),
+                            if let url = hostedAccountURL(store),
                                 url.scheme == "https"
                             {
-                                Link("Manage Phooey Account", destination: url)
+                                Link(store.session["budgetOnly"].bool ? "Manage Budget Sign-In" : "Manage Phooey Account", destination: url)
                             }
                             Button("Sign Out") { Task { await store.signOut() } }
                         }
