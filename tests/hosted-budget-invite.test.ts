@@ -238,6 +238,28 @@ describe("optional signup invitation", () => {
     expect(cancel.status).toBe(303);
     expect((await f.request(f.messages[1].url)).status).toBe(410);
   });
+  it("does not use a passwordless ceremony to bypass the invitation's verified-email proof", async () => {
+    const f = host();
+    const { link } = await f.invited();
+    const landing = await f.request(link);
+    const started = await f.request(
+      app + path,
+      post({}, cookie(landing, "budget_invite")),
+    );
+    const blocked = await f.request(app + "/cloud/security/login/options", {
+      method: "POST",
+      headers: {
+        Origin: app,
+        Cookie: cookie(started, "login"),
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+    expect(blocked.status).toBe(403);
+    expect(
+      f.db.raw.prepare("SELECT count(*) n FROM suite_budget_logins").get()?.n,
+    ).toBe(0);
+  });
   it("rejects expired invite and no account created", async () => {
     const f = host();
     const { link } = await f.invited();
