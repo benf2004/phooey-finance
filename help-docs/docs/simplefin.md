@@ -4,19 +4,44 @@ SimpleFIN Bridge connects supported financial institutions to compatible apps. Y
 
 ## 1. Create your Bridge account
 
-1. Go to [SimpleFIN Bridge](https://beta-bridge.simplefin.org/).
-2. Create an account or sign in.
-3. Choose a Bridge subscription. SimpleFIN currently advertises $1.50/month or $15/year, plus applicable tax. Check its pricing before subscribing.
+Go to [SimpleFIN Bridge](https://beta-bridge.simplefin.org/). Before subscribing, check that your institution appears in the [supported institutions search](https://beta-bridge.simplefin.org/search-institutions).
+
+![SimpleFIN's public home page with Get started highlighted](assets/simplefin-public-start.png)
+
+**Where to click:** ① Get started.
+
+*Actual public SimpleFIN Bridge screen, captured while signed out on December 23, 2026.*
+
+1. On the sign-in page, enter your email address. The same form registers new accounts.
+2. Select **Send sign-in email** and follow the link in your inbox. If you've already set up a passkey, you can use that instead.
+
+![SimpleFIN's public sign-in and registration screen with the email field and Send sign-in email button highlighted](assets/simplefin-public-signin.png)
+
+**Where to click:** ① Email address → ② Send sign-in email.
+
+*Actual signed-out screen. The form is empty; the address shown is its placeholder.*
+
+3. After signing in, choose a Bridge subscription. SimpleFIN currently advertises $1.50/month or $15/year, plus applicable tax. Review its live pricing and billing details before subscribing.
 
 SimpleFIN charges separately from any Phooey hosted subscription. You don't need bank syncing to use manual transactions or CSV import.
 
 ## 2. Connect your financial institution
 
-1. In SimpleFIN Bridge, open the account linking area and choose your financial institution.
-2. Follow its authentication and consent process. You may be redirected to your bank or asked to provide additional verification.
+If you're unsure whether SimpleFIN supports your institution, open its [public institution search](https://beta-bridge.simplefin.org/search-institutions).
+
+![SimpleFIN supported institutions page with empty search field and Search highlighted](assets/simplefin-public-institutions.png)
+
+**Where to click:** ① Enter an institution name → ② Search.
+
+*Actual public SimpleFIN Bridge screen. No personal institution search was performed. SimpleFIN currently lists US and Canadian bank connections.*
+
+Once you're signed in:
+
+1. Navigate to the account linking area and choose your financial institution.
+2. Follow the institution's authentication and consent process. You may be redirected to your bank or asked to complete additional verification.
 3. Complete the connection for the accounts you want available to SimpleFIN.
 
-If an institution isn't listed or can't connect, use [CSV import in Budget](budget/import-csv.md) or [Finance](finance/import-csv.md) instead.
+If an institution isn't listed or can't connect, use [CSV import in Budget](budget/import-csv.md) or [Finance](finance/import-csv.md) instead. No authenticated bank, subscription, or account management screen is pictured here.
 
 ## 3. Create a setup token
 
