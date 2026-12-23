@@ -17,6 +17,7 @@
   container-type: inline-size;
 }
 .transfer-detail {
+  scroll-margin-block-start: 64px;
   border: 1px solid var(--line);
   border-radius: var(--suite-control);
   padding: 12px;
@@ -33,6 +34,33 @@
 }
 .transfer-heading {
   justify-content: space-between;
+}
+.transfer-detail .transfer-link {
+  width: 100%;
+  min-height: 44px;
+}
+.transfer-detail .transfer-close {
+  padding-inline: 0;
+}
+.transfer-or {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.transfer-or::before,
+.transfer-or::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.transfer-detail .transfer-pairs {
+  max-height: min(40dvh, 340px);
+  overflow-y: auto;
+  scroll-padding-block: 8px;
 }
 .transfer-search input {
   min-width: 0;
@@ -148,7 +176,7 @@ button.transfer-entry:hover .transfer-account {
   .transfer-detail .transfer-search button {
     min-width: 44px;
   }
-  .transfer-heading .button {
+  .transfer-heading .button:not(.transfer-close) {
     width: 100%;
   }
   .transfer-entry {

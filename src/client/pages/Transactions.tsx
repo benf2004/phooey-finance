@@ -43,6 +43,7 @@ import type {
   TransactionFieldEdit,
   TransactionInput,
 } from "../../shared/models";
+import type { TransferCandidate } from "../../shared/transfers";
 import ImportDialog from "./ImportDialog";
 import TransactionTags from "../TransactionTags";
 import {
@@ -102,6 +103,8 @@ export function TransactionEditor({
   } = useWorkspace();
   const [blank, setBlank] = useState(() => fresh(accounts[0]?.id ?? "")),
     [draft, setDraft] = useState<Partial<TransactionInput>>({}),
+    [findAfterSave, setFindAfterSave] = useState(false),
+    [candidate, setCandidate] = useState<TransferCandidate | null>(null),
     [transferBusy, setTransferBusy] = useState(false),
     [confirmingLink, setConfirmingLink] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -143,17 +146,34 @@ export function TransactionEditor({
       (key === "type" && draft.type !== "transfer"),
   );
   const needsSave = !saved || transferChanged || draft.posted !== undefined;
+  const isTransfer = data.type === "transfer";
+  const draftTransfer = isTransfer && (needsSave || !data.amount) && !linked;
+  const directionChanged =
+    saved &&
+    saved.type !== "transfer" &&
+    (!saved.amount ||
+      (data.amount !== 0 &&
+        Math.sign(saved.amount) !== Math.sign(data.amount)));
+  const matchUnavailable = requestSignIn
+    ? "Sign in to link transactions."
+    : data.pending
+      ? "You can link this transaction once it posts."
+      : data.splits.length
+        ? "Remove the split to link a transfer."
+        : !data.account_id || !data.posted
+          ? "Choose an account and date first."
+          : directionChanged
+            ? "Save the change in payment direction before linking a transfer."
+            : !isTransfer && (needsSave || !data.amount)
+              ? "Save your changes before matching."
+              : null;
   const canFindAfterSave =
-    !!onMatchSaved &&
-    !requestSignIn &&
-    needsSave &&
-    data.type === "transfer" &&
-    !linked &&
-    !data.pending &&
-    !data.splits.length &&
-    data.amount !== 0;
+    !!(transactionId || onMatchSaved) &&
+    draftTransfer &&
+    !!data.amount &&
+    !matchUnavailable;
   const conflict =
-    (linked && transferChanged) ||
+    (linked && (transferChanged || !!candidate)) ||
     fields.some(
       (key) =>
         JSON.stringify(beforeEdit.current[key]) !== JSON.stringify(base[key]) &&
@@ -164,6 +184,19 @@ export function TransactionEditor({
     !!(transactionId && (details.loading || details.error || conflict));
   function update(changes: Partial<TransactionInput>) {
     for (const key of Object.keys(changes) as (keyof TransactionInput)[]) {
+      if (
+        candidate &&
+        [
+          "amount",
+          "account_id",
+          "pending",
+          "splits",
+          "type",
+          "posted",
+        ].includes(key) &&
+        changes[key] !== data[key]
+      )
+        setCandidate(null);
       if (!(key in draft))
         Object.assign(beforeEdit.current, { [key]: base[key] });
     }
@@ -183,8 +216,8 @@ export function TransactionEditor({
     if (data[key] !== value) setDirty(true);
     update({ [key]: value });
   };
-  const currency =
-    accounts.find((a) => a.id === data.account_id)?.currency ?? "USD";
+  const account = accounts.find((a) => a.id === data.account_id);
+  const currency = account?.currency ?? "USD";
   useTransactionGuard(
     dirty,
     attachmentBusy || attachmentPreviewOpen || busy || transferBusy,
@@ -193,32 +226,39 @@ export function TransactionEditor({
     if (canLeaveTransaction()) onClose();
   }
   const submission = useRef<{ json: string; key: string } | null>(null);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  async function save() {
     if (busy || attachmentBusy || locked || confirmingLink) return;
     setBusy(true);
     setError(null);
-    const json = JSON.stringify({ data, revision });
+    const match = candidate
+      ? { id: candidate.id, revision: candidate.revision }
+      : undefined;
+    const json = JSON.stringify({ data, revision, match });
     if (submission.current?.json !== json)
       submission.current = { json, key: crypto.randomUUID() };
     try {
       const result = await post<{ id: string }>(
         transactionId ? "/transactions/" + transactionId : "/transactions",
         transactionId
-          ? { transaction: data, revision }
-          : { ...data, tags: tagsChanged ? data.tags : undefined },
+          ? { transaction: data, revision, match }
+          : { ...data, tags: tagsChanged ? data.tags : undefined, match },
         transactionId ? "PUT" : "POST",
         submission.current!.key,
       );
       refresh();
-      notify("Transaction saved");
-      if (canFindAfterSave && onMatchSaved) {
+      notify(match ? "Transfer linked" : "Transaction saved");
+      if (canFindAfterSave) {
         setDraft({});
+        setCandidate(null);
         setDirty(false);
-        onMatchSaved(result.id);
+        // Embedded editors stay in their report or transfer list. The ledger
+        // also replaces the Add route with the saved transaction's ID.
+        if (onMatchSaved) onMatchSaved(result.id);
+        else setFindAfterSave(true);
       } else onClose();
     } catch (e) {
       setError((e as Error).message);
+      if (match) refresh();
     } finally {
       setBusy(false);
     }
@@ -238,7 +278,14 @@ export function TransactionEditor({
           <Button onClick={() => retry((n) => n + 1)}>Retry</Button>
         </>
       ) : (
-        <form onSubmit={save} className="form-stack">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Enter in an input must never confirm a selected match.
+            if (!candidate) void save();
+          }}
+          className="form-stack"
+        >
           {transactionId && (
             <div className="transaction-summary">
               <strong>{data.description}</strong>
@@ -250,58 +297,6 @@ export function TransactionEditor({
               </small>
             </div>
           )}
-          {!requestSignIn &&
-            (saved || data.type === "transfer") &&
-            (saved &&
-            (linked ||
-              (!needsSave &&
-                !data.pending &&
-                !data.splits.length &&
-                data.amount !== 0)) ? (
-              <TransactionTransfer
-                transaction={{ ...saved, linked }}
-                isTransfer={data.type === "transfer"}
-                startFinding={startFinding && !linked}
-                disabled={busy || attachmentBusy || locked}
-                onBusyChange={setTransferBusy}
-                onConfirming={setConfirmingLink}
-                onLinkChange={() => {
-                  // Linking replaces the transfer classification on both entries.
-                  setDraft(({ type, category_id, ...edits }) => edits);
-                  if (
-                    fields.every(
-                      (key) => key === "type" || key === "category_id",
-                    )
-                  )
-                    setDirty(false);
-                }}
-              />
-            ) : canFindAfterSave ? (
-              <section className="transfer-detail" aria-label="Transfer">
-                <Button
-                  type="submit"
-                  disabled={
-                    busy || attachmentBusy || locked || !data.account_id
-                  }
-                >
-                  <Link2 size={16} /> Link matching transaction
-                </Button>
-                <p className="muted">
-                  This saves your changes and opens the search in other
-                  accounts.
-                </p>
-              </section>
-            ) : (
-              <p className="muted">
-                {data.pending
-                  ? "Transfer matching starts when this transaction posts."
-                  : data.splits.length
-                    ? "Only unsplit transactions can be linked as transfers."
-                    : data.amount === 0
-                      ? "Enter a nonzero amount to find the other side of this transfer."
-                      : "Save your changes before matching this transaction."}
-              </p>
-            ))}
           <fieldset
             className="transaction-fields"
             disabled={busy || transferBusy || confirmingLink}
@@ -363,31 +358,95 @@ export function TransactionEditor({
                   <option value="transfer">Transfer</option>
                 </select>
               </Field>
-              {data.splits.length === 0 && (
-                <Field label="Category">
-                  <CategoryPicker
-                    value={data.category_id ?? ""}
-                    disabled={linked}
-                    empty={
-                      linked
-                        ? "Linked transfer"
-                        : data.type === "transfer"
-                          ? "Transfer"
-                          : "Uncategorized"
-                    }
-                    label="Category"
-                    onChange={(value) => {
-                      const cat = categories.find((c) => c.id === value);
-                      setDirty(true);
-                      update({
-                        category_id: cat?.id ?? null,
-                        type: cat?.type ?? data.type,
-                      });
-                    }}
-                  />
-                </Field>
-              )}
             </div>
+          </fieldset>
+          {(isTransfer || (saved && !requestSignIn)) &&
+            (!requestSignIn && (linked || !matchUnavailable) ? (
+              <TransactionTransfer
+                key={draftTransfer ? "draft" : "saved"}
+                transaction={{
+                  id: saved?.id ?? "",
+                  account_id: data.account_id,
+                  account_name: account?.name ?? "",
+                  currency,
+                  amount: data.amount,
+                  description: data.description,
+                  merchant: data.merchant,
+                  posted: data.posted,
+                  source: saved?.source ?? "manual",
+                  revision,
+                  transfer_id: saved?.transfer_id ?? null,
+                  linked,
+                }}
+                isTransfer={isTransfer}
+                draft={
+                  draftTransfer
+                    ? {
+                        candidate,
+                        error,
+                        choose: (other) => {
+                          setError(null);
+                          if (other && !data.amount)
+                            set("amount", -other.amount);
+                          setCandidate(other);
+                        },
+                        confirm: save,
+                      }
+                    : undefined
+                }
+                startFinding={(startFinding || findAfterSave) && !linked}
+                disabled={busy || attachmentBusy || locked}
+                onBusyChange={setTransferBusy}
+                onConfirming={setConfirmingLink}
+                onLinkChange={() => {
+                  // Linking replaces the transfer classification on both entries.
+                  setDraft(({ type, category_id, ...edits }) => edits);
+                  if (
+                    fields.every(
+                      (key) => key === "type" || key === "category_id",
+                    )
+                  )
+                    setDirty(false);
+                }}
+              />
+            ) : (
+              <section className="transfer-detail" aria-label="Transfer">
+                <h3>Matching transaction</h3>
+                <Button type="button" disabled>
+                  <Link2 size={16} /> Link the other side
+                </Button>
+                <p className="muted">{matchUnavailable}</p>
+              </section>
+            ))}
+          <fieldset
+            className="transaction-fields"
+            disabled={busy || transferBusy || confirmingLink}
+            onInput={() => setDirty(true)}
+          >
+            {data.splits.length === 0 && (
+              <Field label="Category">
+                <CategoryPicker
+                  value={data.category_id ?? ""}
+                  disabled={linked}
+                  empty={
+                    linked
+                      ? "Linked transfer"
+                      : data.type === "transfer"
+                        ? "Transfer"
+                        : "Uncategorized"
+                  }
+                  label="Category"
+                  onChange={(value) => {
+                    const cat = categories.find((c) => c.id === value);
+                    setDirty(true);
+                    update({
+                      category_id: cat?.id ?? null,
+                      type: cat?.type ?? data.type,
+                    });
+                  }}
+                />
+              </Field>
+            )}
             <div className="actions">
               <label className="checkbox-label">
                 <input
@@ -547,10 +606,12 @@ export function TransactionEditor({
               details.error ??
               (conflict
                 ? "Another edit changed this transaction. Reopen it to review the latest values before saving."
-                : error)
+                : candidate
+                  ? null
+                  : error)
             }
           />
-          {!confirmingLink && (
+          {!confirmingLink && !candidate && (
             <div className="form-footer">
               {transactionId && (
                 <Button

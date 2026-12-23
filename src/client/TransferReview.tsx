@@ -86,12 +86,17 @@ function Entry({
         />
         <small>{entry.currency}</small>
       </span>
-      <span className="transfer-description">{entry.description}</span>
+      <span className="transfer-description">
+        {entry.description || "New transfer"}
+        {entry.merchant &&
+          entry.merchant !== entry.description &&
+          " · " + entry.merchant}
+      </span>
       <span className="muted">
         <time dateTime={entry.posted}>
           {dateFormat.format(new Date(entry.posted + "T12:00:00"))}
         </time>{" "}
-        · {source}
+        · {entry.category_name || source}
       </span>
     </>
   );
@@ -149,6 +154,12 @@ function MorePages({
 type TransferContext = {
   transaction: TransferEntry & { linked: boolean };
   isTransfer: boolean;
+  draft?: {
+    candidate: TransferCandidate | null;
+    choose: (candidate: TransferCandidate | null) => void;
+    confirm: () => Promise<void>;
+    error: string | null;
+  };
   disabled: boolean;
   startFinding?: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -179,21 +190,34 @@ function Review({
     other: TransferCandidate;
   } | null>(null);
   const confirmation = useRef<HTMLElement>(null);
+  const review = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const current = context?.transaction;
+  const draft = context?.draft;
   const manual = !!current && !current.linked && search !== null;
   const finding = view === "find";
   const filtering = (manual || finding) && query.trim() !== search;
   const onConfirming = context?.onConfirming;
   useEffect(() => {
-    if (!selection || current?.linked) return;
-    onConfirming?.(true);
+    setPage(1);
+    setAccount("");
+  }, [current?.account_id]);
+  useEffect(() => {
+    setPage(1);
+  }, [current?.amount, current?.posted]);
+  useEffect(() => {
+    if (manual) review.current?.scrollIntoView({ block: "start" });
+  }, [manual]);
+  useEffect(() => {
+    if ((!selection && !draft?.candidate) || current?.linked) return;
+    // A new transaction can still need a description before it can be saved.
+    if (selection) onConfirming?.(true);
     confirmation.current?.focus({ preventScroll: true });
     confirmation.current?.scrollIntoView({ block: "nearest" });
     return () => onConfirming?.(false);
-  }, [selection, current?.linked, onConfirming]);
+  }, [selection, draft?.candidate, current?.linked, onConfirming]);
   useEffect(() => {
     if (!filtering) return;
     const timer = window.setTimeout(() => find(query.trim()), 200);
@@ -203,7 +227,12 @@ function Review({
     page: String(page),
     limit: current ? "4" : "20",
   });
-  if (current) params.set("transaction_id", current.id);
+  if (current && draft) {
+    params.set("draft_account_id", current.account_id);
+    params.set("draft_amount", String(current.amount));
+    params.set("draft_posted", current.posted);
+    if (current.id) params.set("exclude_id", current.id);
+  } else if (current) params.set("transaction_id", current.id);
   if (manual && account) params.set("account_id", account);
   if (search !== null && (manual || finding)) params.set("q", search);
   if (!manual) params.set("view", view);
@@ -213,6 +242,7 @@ function Review({
       const { items, more } = await api<TransferCandidates>(path);
       return { candidates: items, pairs: [], more };
     }
+    if (draft) return { candidates: [], pairs: [], more: false };
     const { items, more } = await api<TransferMatches>(path);
     return { candidates: [], pairs: items, more };
   }, [path, version]);
@@ -252,6 +282,7 @@ function Review({
         !result.data.more
       )
         setPage(page - 1);
+      return true;
     } catch (e) {
       setSelection(null);
       setError((e as Error).message);
@@ -260,6 +291,40 @@ function Review({
       setBusy(false);
       context?.onBusyChange(false);
     }
+  }
+
+  function linkedActions(first: Side, other?: Side) {
+    return (
+      <>
+        {current && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={disabled}
+            onClick={async () => {
+              if (
+                window.confirm(
+                  "Unlink now and search again? Both entries stay unlinked until you confirm a match.",
+                ) &&
+                (await apply("unlink", first, other))
+              )
+                find("");
+            }}
+          >
+            Change match
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => apply("unlink", first, other)}
+        >
+          <Unlink2 size={15} />
+          {current ? "Unlink transfer" : "Unlink"}
+        </Button>
+      </>
+    );
   }
 
   function pairRow(pair: TransferPair) {
@@ -291,15 +356,7 @@ function Review({
               <span className="badge neutral">
                 {kind === "automatic" ? "Auto-linked" : "Linked manually"}
               </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={disabled}
-                onClick={() => apply("unlink", first, other)}
-              >
-                <Unlink2 size={15} />
-                {current ? "Unlink transfer" : "Unlink"}
-              </Button>
+              {linkedActions(first, other)}
             </>
           ) : (
             <>
@@ -358,8 +415,12 @@ function Review({
 
   const { candidates = [], pairs = [], more = false } = result.data ?? {};
   const empty = !candidates.length && !pairs.length;
-  if (current && selection && !current.linked) {
-    const { first, other } = selection;
+  const chosen =
+    draft?.candidate && current
+      ? { first: current, other: draft.candidate }
+      : selection;
+  if (current && chosen && !current.linked) {
+    const { first, other } = chosen;
     const [debit, credit] = first.amount < 0 ? [first, other] : [other, first];
     const changed =
       first.revision !== current.revision || first.id !== current.id;
@@ -370,15 +431,21 @@ function Review({
         ref={confirmation}
         tabIndex={-1}
       >
-        <h3>Link these transactions?</h3>
+        <h3>Matching transaction</h3>
+        <strong>
+          {draft
+            ? "Save and link these transactions?"
+            : "Link these transactions?"}
+        </strong>
         <Entry entry={debit} />
         <Entry entry={credit} />
         {other.dismissed && <p>Previously dismissed match.</p>}
         {other.tax_payment && <span className="badge amber">Tax payment</span>}
-        <p className="muted">
-          Both entries will be marked as transfers and excluded from income and
-          expenses. You can unlink them to restore their saved categories.
-        </p>
+        <p className="muted">Transfers don’t count as income or expenses.</p>
+        {draft && !first.description.trim() && (
+          <p role="status">Enter a description above to save.</p>
+        )}
+        <ErrorNotice error={draft?.error ?? null} />
         {changed && (
           <p role="alert">This transaction changed. Choose the match again.</p>
         )}
@@ -386,17 +453,23 @@ function Review({
           <Button
             type="button"
             variant="secondary"
-            disabled={busy}
-            onClick={() => setSelection(null)}
+            disabled={busy || context?.disabled}
+            onClick={() => (draft ? draft.choose(null) : setSelection(null))}
           >
             Back to matches
           </Button>
           <Button
             type="button"
-            disabled={disabled || changed}
-            onClick={() => apply("link", first, other)}
+            disabled={
+              disabled || changed || !!(draft && !first.description.trim())
+            }
+            onClick={(event) => {
+              if (!draft) return apply("link", first, other);
+              if (event.currentTarget.form?.reportValidity())
+                void draft.confirm();
+            }}
           >
-            <Link2 size={15} /> Confirm link
+            <Link2 size={15} /> {draft ? "Save and link" : "Confirm link"}
           </Button>
         </div>
       </section>
@@ -411,36 +484,42 @@ function Review({
             ? "panel transfer-list transfer-finder"
             : "panel transfer-list"
       }
+      ref={review}
       aria-label={current ? "Transfer" : "Transfer results"}
     >
       {current && (
         <div className="transfer-heading">
           <h3>
-            {current.linked
-              ? "Other side of transfer"
-              : manual
-                ? "Link matching transaction"
-                : pairs.length
-                  ? "Possible transfers"
-                  : "Transfer"}
+            {manual ? "Find matching transaction" : "Matching transaction"}
           </h3>
           {!current.linked && (
             <Button
               type="button"
-              variant={manual || !context?.isTransfer ? "secondary" : "primary"}
+              className={manual ? "transfer-close" : "transfer-link"}
+              variant={
+                manual ? "ghost" : context?.isTransfer ? "primary" : "secondary"
+              }
               disabled={busy || context?.disabled}
               onClick={() => find(manual ? null : "")}
             >
               {manual ? (
-                "Back to suggestions"
+                "Close search"
               ) : (
                 <>
-                  <Link2 size={16} /> Link matching transaction
+                  <Link2 size={16} /> Link the other side
                 </>
               )}
             </Button>
           )}
         </div>
+      )}
+      {current &&
+        !manual &&
+        !current.linked &&
+        !result.loading &&
+        !!pairs.length && <span className="transfer-or">OR</span>}
+      {manual && (
+        <p className="muted">Link both entries without deleting either one.</p>
       )}
       {manual && (
         <select
@@ -481,7 +560,7 @@ function Review({
             placeholder={
               finding
                 ? "Account, description, date or amount"
-                : "Description, date or amount"
+                : "Payee, date or amount"
             }
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -502,15 +581,15 @@ function Review({
           </Button>
         </div>
       )}
-      {manual && (
+      {manual && !current.amount && (
         <p className="muted">
-          Equal and opposite amounts across all dates, closest dates first.
+          Select a transaction to fill in the opposite amount.
         </p>
       )}
       <ErrorNotice error={error ?? result.error} />
-      {current && (status || current.linked) && (
-        <p role={status ? "status" : undefined} className="muted">
-          {status ? status + ". " : ""}Transfer changes save immediately.
+      {current && status && (
+        <p role="status" className="muted">
+          {status}.
         </p>
       )}
       {result.loading ? (
@@ -528,23 +607,20 @@ function Review({
               current?.linked ? (
                 <div className="transfer-heading">
                   <p className="muted">The other transaction is unavailable.</p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={disabled}
-                    onClick={() => apply("unlink", current)}
-                  >
-                    <Unlink2 size={15} /> Unlink transfer
-                  </Button>
+                  {linkedActions(current)}
                 </div>
               ) : current ? (
-                <p className="muted">
-                  {manual
-                    ? search || account
-                      ? "No results. Try another account, description, date or amount."
-                      : "No posted, unlinked transaction in another account has the opposite amount in this currency."
-                    : "No suggestions within three days. You can search all dates."}
-                </p>
+                draft && !manual ? null : (
+                  <p className="muted">
+                    {manual
+                      ? search || account
+                        ? "No results. Try another account or search."
+                        : current.amount
+                          ? "No posted, unlinked transaction has the opposite amount in another account."
+                          : "No unlinked transactions in other accounts."
+                      : "No suggestions within three days. Search all dates."}
+                  </p>
+                )
               ) : finding ? (
                 <Empty
                   title={
@@ -602,7 +678,12 @@ function Review({
                           type="button"
                           disabled={disabled}
                           onClick={() =>
-                            setSelection({ first: current, other: candidate })
+                            draft
+                              ? draft.choose(candidate)
+                              : setSelection({
+                                  first: current,
+                                  other: candidate,
+                                })
                           }
                         >
                           Select

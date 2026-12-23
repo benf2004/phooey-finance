@@ -60,6 +60,7 @@ try {
     viewport: { width: 1200, height: 900 },
   });
   const errors = [];
+  const creates = [];
   async function capture(stage) {
     if (process.env.PHOOEY_TRANSFER_SHOTS !== "1") return;
     await mkdir(".private", { recursive: true });
@@ -74,6 +75,8 @@ try {
     const request = route.request(),
       url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
+    if (request.method() === "POST" && url.pathname === "/api/transactions")
+      creates.push(request.postDataJSON());
     if (url.pathname.startsWith("/api/")) {
       const response = await mf.dispatchFetch(url.href, {
         method: request.method(),
@@ -230,7 +233,7 @@ try {
   await page.reload();
   await checkPair("auto-out", "auto-in", "10", 32742, autoId);
   await button(register, "Unmatched debit").click();
-  await button(details, "Link matching transaction").click();
+  await button(details, "Link the other side").click();
   await expect(details).toContainText("No posted, unlinked transaction");
   await expect(button(details, "Select")).toHaveCount(0);
   await button(editor, "Close dialog").click();
@@ -276,7 +279,15 @@ try {
   await editor
     .getByRole("textbox", { name: "Notes", exact: true })
     .fill("Note survives unlink");
-  await button(editor, "Unlink transfer").click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await button(details, "Change match").click();
+  await expect(details).toContainText("Visa payment");
+  expect((await read("transactions/visa")).transfer_id).toBe(
+    chosen.transfer_id,
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(details, "Change match").click();
+  await expect(search).toBeVisible();
   await expect(button(editor, "Category")).toHaveText("Office");
   await expect(
     editor.getByRole("combobox", { name: "Type", exact: true }),
@@ -308,7 +319,10 @@ try {
   await editor
     .getByRole("combobox", { name: "Type", exact: true })
     .selectOption("transfer");
-  await button(details, "Link matching transaction").click();
+  await expect(
+    details.getByRole("heading", { name: "Matching transaction" }),
+  ).toBeVisible();
+  await button(details, "Link the other side").click();
   await search.fill("Late credit");
   await search.press("Enter");
   await expect(details.getByRole("listitem")).toHaveCount(1);
@@ -371,24 +385,57 @@ try {
   await button(editor, "Unlink transfer").click();
   await expect(button(editor, "Category")).toHaveText("Office");
   await button(editor, "Close dialog").click();
-  // Creating a transfer should lead to the other side, even when the dates
-  // are too far apart for automatic matching.
+  // Add opens a real picker before the amount or description exists. A closer
+  // automatic match must not take precedence over an explicit selection.
   await db.exec(
-    "INSERT INTO transactions(id,account_id,posted,amount,description,type) VALUES('manual-credit','card','2026-09-15',9324,'Card account credit','income')",
+    "INSERT INTO transactions(id,account_id,posted,amount,description,type,category_id,merchant) VALUES('manual-credit','card','2026-09-15',9324,'Card account credit','income','sales','Card services'),('auto-rival','card','2026-09-02',9324,'Nearby credit','income',NULL,'')",
   );
-  await page.goto(origin + "/transactions?new=1");
   const create = page.getByRole("dialog", { name: "Add a transaction" });
+  const draft = create.getByRole("region", { name: "Transfer" });
+  const draftSearch = draft.getByRole("searchbox");
+  await page.goto(origin + "/transactions?new=1");
   await expect(button(create, "Account")).toContainText("Checking");
-  await create.getByLabel("Description").fill("Manual payment");
   await create.getByLabel("Date", { exact: true }).fill("2026-09-02");
-  await create.getByLabel(/^Amount/).fill("-93.24");
   await create
     .getByRole("combobox", { name: "Type", exact: true })
     .selectOption("transfer");
-  await expect(button(create, "Save and find a match")).toBeVisible();
-  await button(create, "Link matching transaction").click();
-  await expect(search).toBeVisible();
-  await confirmCandidate("Card account credit");
+  await expect(
+    draft.getByRole("heading", { name: "Matching transaction" }),
+  ).toBeVisible();
+  await expect(button(draft, "Link the other side")).toBeEnabled();
+  await capture("add");
+  await create.getByLabel("Pending").check();
+  await expect(button(draft, "Link the other side")).toBeDisabled();
+  await expect(draft).toContainText("once it posts");
+  await create.getByLabel("Pending").uncheck();
+  await button(draft, "Link the other side").click();
+  await expect(
+    draft.getByRole("heading", { name: "Find matching transaction" }),
+  ).toBeVisible();
+  await draftSearch.fill("Card services");
+  const target = row(draft, "Card account credit");
+  await expect(target).toContainText("Sales");
+  await expect(target).toContainText("Visa");
+  await expect(target).toContainText("Card services");
+  await expect(draft.getByRole("listitem")).toHaveCount(1);
+  await capture("add-picker");
+  await button(target, "Select").click();
+  await expect(create.getByLabel(/^Amount/)).toHaveValue("-93.24");
+  await expect(button(draft, "Save and link")).toBeDisabled();
+  await create.getByLabel("Description").fill("Manual payment");
+  await create.getByLabel("Description").press("Enter");
+  await expect(button(draft, "Save and link")).toBeEnabled();
+  expect(creates).toHaveLength(0);
+  await button(draft, "Save and link").click();
+  await expect(button(details, "Unlink transfer")).toBeVisible();
+  await expect(details).toContainText("Card account credit");
+  expect(creates).toHaveLength(1);
+  expect(creates[0]).toMatchObject({
+    type: "transfer",
+    amount: -9324,
+    match: { id: "manual-credit", revision: expect.any(Number) },
+  });
+  expect((await read("transactions/auto-rival")).transfer_id).toBeNull();
   await expect(editor.getByLabel("Description")).toHaveValue("Manual payment");
   await expect(page).not.toHaveURL(/new=1/);
   expect(
@@ -400,9 +447,46 @@ try {
         .first()
     ).count,
   ).toBe(1);
-  // Unlink before testing the direct register and spreadsheet actions below.
+  // Keep the automatic rival out of the next scan after undo.
+  await db.exec("UPDATE transactions SET pending=1 WHERE id='auto-rival'");
   await button(details, "Unlink transfer").click();
   await expect(button(details, "Unlink transfer")).toHaveCount(0);
+  await button(editor, "Close dialog").click();
+  // Embedded editors have no ledger navigation callback. With a new date,
+  // Save and find must reopen the picker here without another insertion.
+  await page.goto(origin + "/transactions?transfers=find");
+  await results
+    .getByRole("button", { name: /Checking.*Manual payment/ })
+    .first()
+    .click();
+  await editor.getByLabel("Date", { exact: true }).fill("2026-09-07");
+  await expect(button(details, "Link the other side")).toBeEnabled();
+  await button(editor, "Save and find a match").click();
+  await expect(row(details, "Card account credit")).toBeVisible();
+  await expect(editor.getByLabel("Date", { exact: true })).toHaveValue(
+    "2026-09-07",
+  );
+  expect(creates).toHaveLength(1);
+  await button(editor, "Close dialog").click();
+  // A saved zero-amount transfer can also choose a match and fill the amount.
+  // It must update this row rather than create a replacement.
+  await db.exec(
+    "INSERT INTO transactions(id,account_id,posted,amount,description,type) VALUES('empty-leg','bank','2026-08-01',0,'Empty transfer','transfer'),('credit-leg','card','2026-08-23',2045,'Small card credit','income')",
+  );
+  await page.goto(origin + "/transactions?edit=empty-leg");
+  await button(details, "Link the other side").click();
+  await search.fill("Small card credit");
+  await button(row(details, "Small card credit"), "Select").click();
+  await expect(editor.getByLabel(/^Amount/)).toHaveValue("-20.45");
+  await button(details, "Save and link").click();
+  await expect(button(details, "Unlink transfer")).toBeVisible();
+  const edited = await read("transactions/empty-leg");
+  expect(edited.amount).toBe(-2045);
+  expect(edited.transfer_id).toEqual(expect.any(String));
+  expect((await read("transactions/credit-leg")).transfer_id).toBe(
+    edited.transfer_id,
+  );
+  expect(creates).toHaveLength(1);
   await button(editor, "Close dialog").click();
   // Start with a saved transfer that has no link. Near dates are ambiguous.
   // The intended credit is outside the automatic window.
@@ -426,7 +510,11 @@ try {
   await expect(
     editor.getByRole("combobox", { name: "Type", exact: true }),
   ).toHaveValue("transfer");
-  await button(details, "Link matching transaction").click();
+  await editor.getByLabel(/^Amount/).fill("19.87");
+  await expect(button(details, "Link the other side")).toBeDisabled();
+  await expect(details).toContainText("Save the change in payment direction");
+  await editor.getByLabel(/^Amount/).fill("-19.87");
+  await button(details, "Link the other side").click();
   await confirmCandidate("New credit");
   await expect(button(editor, "Category")).toHaveText("Linked transfer");
   await button(editor, "Close dialog").click();
@@ -471,8 +559,9 @@ try {
       editor.getByRole("combobox", { name: "Type", exact: true }),
     ).toHaveValue("transfer");
     await expect(row(details, "First credit")).toBeVisible();
+    await expect(details.getByText("OR", { exact: true })).toBeVisible();
     await capture("actions");
-    await button(details, "Link matching transaction").click();
+    await button(details, "Link the other side").click();
     await expect(search).toBeVisible();
     await expect(details.getByRole("listitem")).toHaveCount(3);
     await expect(details.getByRole("listitem").first()).toContainText(
@@ -542,6 +631,28 @@ try {
     await expect(button(register, savedAction)).toBeVisible();
     await checkSaved(null);
   }
+  // Phone users can search without a destination or amount and cancel before saving.
+  await page.goto(origin + "/transactions?new=1");
+  await create
+    .getByRole("combobox", { name: "Type", exact: true })
+    .selectOption("transfer");
+  await expect(button(draft, "Link the other side")).toBeInViewport();
+  await capture("add");
+  await button(draft, "Link the other side").click();
+  await draftSearch.fill("Card services");
+  await expect(target).toBeVisible();
+  await capture("add-picker");
+  await button(target, "Select").click();
+  await expect(create.getByLabel(/^Amount/)).toHaveValue("-93.24");
+  await button(draft, "Back to matches").click();
+  await expect(draftSearch).toHaveValue("Card services");
+  expect(await create.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(create, "Close dialog").click();
+  await expect(create).toHaveCount(0);
+  expect(creates).toHaveLength(1);
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.goto(origin + "/transactions?type=transfer");
   const manualAction = "Link matching transaction for Manual payment";

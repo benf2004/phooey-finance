@@ -190,8 +190,8 @@ async function checkTransfers(browser, control, db, width) {
     editor.getByRole("combobox", { name: "Type", exact: true }),
   ).toHaveValue("transfer");
   await expect(details).toContainText("No suggestions within three days");
-  await capture("details", "Link matching transaction");
-  await button(details, "Link matching transaction").click();
+  await capture("details", "Link the other side");
+  await button(details, "Link the other side").click();
   await expect(details).toContainText("Visa payment received");
   await capture("picker", "Select");
   await button(details, "Select").click();
@@ -206,7 +206,7 @@ async function checkTransfers(browser, control, db, width) {
   await capture("linked", "Unlink transfer");
   await checkLedger(link.transfer_id);
   await mutate("Unlink transfer", "DELETE", "/api/transfers/debit");
-  await expect(button(details, "Link matching transaction")).toBeVisible();
+  await expect(button(details, "Link the other side")).toBeVisible();
   await checkLedger(null);
   expect(errors).toEqual([]);
   await context.close();
