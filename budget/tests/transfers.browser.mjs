@@ -432,15 +432,26 @@ try {
   await end("Close dialog");
   expect((await records()).transactions).toHaveLength(count + 3);
   // An existing expense changed to Transfer can also add just the missing
-  // deposit. Unlink must restore its real classification and keep both rows.
+  // deposit, even while saving an unrelated note edit. Unlink must restore its
+  // real classification and keep both rows and the edited metadata.
   await open("Corner store");
   await button("Transfer", dialog).click();
+  await dialog.getByLabel("Note", { exact: true }).fill("Transfer memo");
   await dialog.getByRole("combobox", { name: "To account" }).fill("Reserve");
   await dialog.getByRole("option").filter({ hasText: "Reserve" }).click();
   await end("Add and link");
+  const paired = (await records()).transactions.find((t) => t.id === "alone");
+  expect(paired).toMatchObject({
+    type: "transfer",
+    amount: -4100,
+    note: "Transfer memo",
+    transferOrigin: { type: "expense", categoryId: "food" },
+  });
+  expect(paired.transferId).toBeTruthy();
   await page.reload();
   await open("Corner store");
   await expect(dialog).toContainText("From Checking");
+  await expect(dialog).toContainText("Transfer memo");
   await button("Unlink transfer", dialog).click();
   await end("Unlink transfer");
   const restored = await records();
@@ -449,7 +460,11 @@ try {
     type: "expense",
     categoryId: "food",
     amount: -4100,
+    note: "Transfer memo",
   });
+  expect(
+    restored.transactions.find((t) => t.id === "alone").transferId,
+  ).toBeUndefined();
   await call(base + "actions", {
     requestKey: randomUUID(),
     revision: restored.revision,

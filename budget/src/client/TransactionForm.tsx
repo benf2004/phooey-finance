@@ -277,7 +277,16 @@ export function TransactionForm({
           : -value.amount,
       };
       return save([
-        ...(changed ? [{ kind: "transaction" as const, value }] : []),
+        // Save draft metadata before pairing, but let linkTransfer capture
+        // the existing classification as the before-image for Unlink.
+        ...(changed
+          ? [
+              {
+                kind: "transaction" as const,
+                value: { ...value, type: t.type, categoryId: t.categoryId },
+              },
+            ]
+          : []),
         { kind: "transaction", value: other },
         { kind: "linkTransfer", left: t.id, right: other.id },
       ]);
