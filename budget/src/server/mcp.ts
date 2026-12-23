@@ -10,9 +10,9 @@ import { activeTargets } from "../planning";
 import { budgetOwnerIds } from "../named";
 import { envelopeSummary } from "../envelopes";
 import { valuation } from "../wealth";
-import type { Action, Data } from "../model";
+import type { Action, Data, Transaction } from "../model";
 import { accessList, registry, getDatabase, type Env } from "./access";
-import { check, hash, HttpError, now } from "./helpers";
+import { check, hash, HttpError } from "./helpers";
 import { storage } from "./storage";
 import { previewRun } from "./ledger";
 import type { Grant } from "./grants";
@@ -60,6 +60,11 @@ function checkTargetWrite(d: Data, a: Action) {
     409,
     "This category belongs to a named budget or envelope. Edit the plan in Budget.",
   );
+}
+
+// Preserve the preview field names and include changes such as tags and notes.
+function previewRow({ id, accountId, categoryId, ...fields }: Transaction) {
+  return { account: accountId, category: categoryId, ...fields };
 }
 
 function totals(d: Data) {
@@ -422,12 +427,12 @@ export async function mcp(req: Request, env: Env, prefix: string) {
   );
   tool(
     "budget_change",
-    "Submit Budget actions: transaction, categorize, transfer, linkTransfer, trashRows, rule, applyRule, target, override or bill. Include the latest revision and a unique requestKey. Bulk and destructive changes return an approvalId to review in Budget Settings → Connections. Repeat with the same arguments and approvalId after confirmation.",
-    z.object({
+    "Submit Budget actions: transaction, categorize, transfer, linkTransfer, trashRows, rule, applyRule, target, override or bill. Include the latest revision and a unique requestKey. Set preview to true to review without saving. Authorized changes, including bulk edits and moves to trash, apply immediately.",
+    // Reject stale approvalId submissions instead of silently applying them.
+    z.strictObject({
       actions: z.array(z.record(z.string(), z.unknown())).min(1).max(100),
       revision: z.number().int().nonnegative(),
       requestKey: z.string().min(8).max(96),
-      approvalId: z.string().uuid().optional(),
       preview: z.boolean().optional(),
     }),
     async (q, d) => {
@@ -452,7 +457,7 @@ export async function mcp(req: Request, env: Env, prefix: string) {
         .first<{ revision: number; fingerprint: string }>();
       if (prior) {
         check(
-          !q.approvalId && prior.fingerprint === fingerprint,
+          prior.fingerprint === fingerprint,
           409,
           "Request already applied.",
         );
@@ -461,118 +466,38 @@ export async function mcp(req: Request, env: Env, prefix: string) {
       check(d.revision === q.revision, 409, "Ledger changed. Preview again.");
       for (const action of actions) checkTargetWrite(d, action);
       const before = totals(d);
-      const bulk =
-        actions.length > 1 ||
-        actions.some(
-          (a) =>
-            a.kind === "trashRows" ||
-            a.kind === "applyRule" ||
-            a.kind === "linkTransfer" ||
-            (a.kind === "categorize" && a.ids.length > 1) ||
-            (a.kind === "transaction" &&
-              d.transactions.some((t) => t.id === a.value.id)) ||
-            a.kind === "rule" ||
-            a.kind === "target" ||
-            a.kind === "bill" ||
-            a.kind === "override",
-        );
-      const original = structuredClone(actions);
-      const beforeRows = bulk
-        ? new Map(
-            d.transactions.map((t) => [
-              t.id,
-              {
-                account: t.accountId,
-                date: t.date,
-                payee: t.payee,
-                amount: t.amount,
-                category: t.categoryId,
-                type: t.type,
-              },
-            ]),
-          )
+      const beforeRows = q.preview
+        ? new Map(d.transactions.map((t) => [t.id, previewRow(t)]))
         : null;
       applyActions(d, actions);
       const after = totals(d);
-      const changed = [];
       if (beforeRows) {
+        const sample = [];
+        let changedCount = 0;
         for (const t of d.transactions) {
           const old = beforeRows.get(t.id);
-          const current = {
-            account: t.accountId,
-            date: t.date,
-            payee: t.payee,
-            amount: t.amount,
-            category: t.categoryId,
-            type: t.type,
-          };
-          if (JSON.stringify(old) !== JSON.stringify(current))
-            changed.push({ id: t.id, before: old, after: current });
+          const current = previewRow(t);
+          if (JSON.stringify(old) !== JSON.stringify(current)) {
+            changedCount++;
+            if (sample.length < 100)
+              sample.push({ id: t.id, before: old, after: current });
+          }
           beforeRows.delete(t.id);
         }
-        for (const [id, old] of beforeRows) changed.push({ id, before: old });
-      }
-      if (q.preview)
+        for (const [id, old] of beforeRows) {
+          if (sample.length === 100) break;
+          sample.push({ id, before: old });
+        }
         return {
           before,
           after,
-          approvalRequired: bulk,
-          changedCount: changed.length,
-          sample: changed.slice(0, 100),
+          approvalRequired: false,
+          changedCount: changedCount + beforeRows.size,
+          sample,
         };
-      const extra: D1PreparedStatement[] = [];
-      if (bulk) {
-        if (!q.approvalId) {
-          const id = crypto.randomUUID();
-          await db
-            .prepare(
-              "INSERT INTO budget_approvals(id,grant_id,person,revision,fingerprint,payload,expires) VALUES(?,?,?,?,?,?,?)",
-            )
-            .bind(
-              id,
-              grant.id,
-              grant.person,
-              d.revision,
-              fingerprint,
-              JSON.stringify({
-                actions: original,
-                before,
-                after,
-                changedCount: changed.length,
-                sample: changed.slice(0, 100),
-              }),
-              now() + 600,
-            )
-            .run();
-          return {
-            approvalId: id,
-            before,
-            after,
-            expiresIn: 600,
-            applied: false,
-          };
-        }
-        const approval = await db
-          .prepare(
-            "SELECT 1 FROM budget_approvals WHERE id=? AND grant_id=? AND revision=? AND fingerprint=? AND approved IS NOT NULL AND expires>unixepoch()",
-          )
-          .bind(q.approvalId, grant.id, d.revision, fingerprint)
-          .first();
-        check(approval, 403, "Approval missing, changed or expired.");
-        extra.push(
-          db
-            .prepare(
-              "INSERT INTO budget_job_guards(id,valid) VALUES(?,EXISTS(SELECT 1 FROM budget_approvals WHERE id=? AND fingerprint=? AND expires>unixepoch() AND approved IS NOT NULL))",
-            )
-            .bind(key, q.approvalId, fingerprint),
-          db
-            .prepare("DELETE FROM budget_approvals WHERE id=?")
-            .bind(q.approvalId),
-          db.prepare("DELETE FROM budget_job_guards WHERE id=?").bind(key),
-        );
-      } else check(!q.approvalId, 409, "Unexpected approval.");
+      }
       await authorize(required);
-      await store.save(d, extra, "mcp", key, fingerprint);
+      await store.save(d, [], "mcp", key, fingerprint);
       return { applied: true, before, after };
     },
     true,

@@ -22,13 +22,13 @@ Automatic contributions use the household date and a per-envelope occurrence key
 
 Download a version 2 JSON backup from **Settings → Data**. Merge and replace accept raw exports and v1 or v2 backups. CSV and Excel carry transactions only. Merge preserves current household settings and retains existing limit names when the older file has no names. Choose between conflicting records in the preview. Replacement uses the file’s settings and financial records. The Owner must confirm the restore against the current revision.
 
-A restore saves a recovery copy first, rotates the ledger generation, cancels old jobs and pauses bank connections. Verify balances, category assignments, funding sources and outstanding decisions before reconnecting. Clearing financial data also clears recovery copies, approvals, funding choices and the plan activation date. Household membership and bank credentials are outside portable backups.
+A restore saves a recovery copy first, rotates the ledger generation, cancels old jobs and pauses bank connections. Verify balances, category assignments, funding sources and outstanding decisions before reconnecting. Clearing financial data also clears recovery copies, funding choices and the plan activation date. Household membership and bank credentials are outside portable backups.
 
 If balances diverge, an occurrence repeats or household isolation fails, pause automatic funding and stop new writes and consumers for the affected deployment. Keep a compatible reader available. Save the current records and reconcile newer transactions and decisions before a data repair. A UI rollback should preserve the current ledger. An older reader is safe only on a database that still uses collections it recognizes.
 
 ## MCP
 
-`budget:read` permits `budget_budgets` for category rows, `budget_named_budgets` for grouped limits and member IDs, `budget_envelopes` for current balances, and `budget_funding_reviews` for pending decisions. Amounts use integer minor units. `targets:write` still requires an eligible household role and approval for an unambiguous legacy target or override. Manage grouped limits, funding and decisions in the app. MCP cannot allocate cash.
+`budget:read` permits `budget_budgets` for category rows, `budget_named_budgets` for grouped limits and member IDs, `budget_envelopes` for current balances, and `budget_funding_reviews` for pending decisions. Amounts use integer minor units. Owners and Editors with `targets:write` can save unambiguous legacy targets and overrides directly, including in a batch. Manage grouped limits, funding and decisions in the app. MCP cannot allocate cash.
 
 ## Local verification
 

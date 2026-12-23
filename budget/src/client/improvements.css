@@ -44,13 +44,6 @@
 .member .row {
   justify-content: flex-end;
 }
-.approval {
-  max-height: 320px;
-  overflow: auto;
-  white-space: pre-wrap;
-  background: var(--canvas);
-  padding: 14px;
-}
 .credit,
 .rp-link.credit,
 .rp-metrics .rp-total.credit {

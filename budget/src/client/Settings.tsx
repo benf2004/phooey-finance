@@ -793,7 +793,7 @@ export function Settings({
         </div>
       )}
       {active === 4 && (
-        <div className="preferences">
+        <div className="connection-settings">
           <Bank />
           <Connections />
         </div>

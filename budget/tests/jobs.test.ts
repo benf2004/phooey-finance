@@ -116,7 +116,7 @@ async function fixture(householdId = "h42") {
         headers: { "Content-Type": "application/json" },
         body: input ? JSON.stringify(input) : undefined,
       }),
-      path,
+      path.split("?")[0],
       { ...ctx, role: roles.get(actor)!, actorId: actor },
     );
     if (!res) throw Error("missing endpoint");
@@ -808,6 +808,9 @@ describe("Lunch Flow", () => {
     ).toMatchObject([{ amount: -123, date, providerId: "lf:tx" }]);
     expect(data.assets).toMatchObject([{ symbol: "EX", units: "2" }]);
     expect(data.prices).toMatchObject([{ source: "lunchflow", amount: 1000 }]);
+    expect((await f.call("/jobs?kind=sync&slot=1")).data.jobs).toHaveLength(1);
+    expect((await f.call("/jobs?kind=sync&slot=2")).data.jobs).toHaveLength(2);
+    expect((await f.call("/jobs?kind=sync")).data.jobs).toHaveLength(3);
     await f.call(path, undefined, "o", "DELETE");
     expect((await f.call("/connection")).data.connected).toBe(true);
     expect((await f.call(path)).data.connected).toBe(false);

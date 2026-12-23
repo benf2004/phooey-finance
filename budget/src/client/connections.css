@@ -1,0 +1,285 @@
+.connection-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 900px;
+}
+.connection-settings .connection-section {
+  margin: 0;
+  container-type: inline-size;
+}
+.connection-heading,
+.connection-heading h2,
+.connection-event,
+.connection-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.connection-heading,
+.connection-event {
+  justify-content: space-between;
+}
+.connection-heading {
+  margin-bottom: 16px;
+}
+.connection-heading h2 {
+  gap: 9px;
+}
+.connection-heading h2 svg {
+  color: var(--blue);
+  width: 20px;
+  height: 20px;
+}
+.connection-heading .row {
+  gap: 6px;
+}
+.connection-section :is(.secondary, .bank-providers button) {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 12px;
+}
+.connection-heading button[title] {
+  color: var(--muted);
+  padding: 9px;
+}
+.bank-providers {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--suite-control);
+  background: var(--canvas);
+}
+.bank-providers button {
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: calc(var(--suite-control) - 3px);
+}
+.bank-providers button[aria-pressed="true"] {
+  font-weight: 650;
+  color: var(--blue);
+  border-color: var(--line);
+  background: var(--paper);
+}
+.bank-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+}
+.bank-panel > :not(.bank-state, .bank-actions) {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.bank-state {
+  flex: 1 1 305px;
+}
+.bank-state strong::before {
+  content: "";
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  vertical-align: 1px;
+}
+.bank-state[data-status="connected"] strong::before {
+  background: var(--positive);
+}
+.bank-state[data-status="syncing"] strong::before {
+  background: var(--blue);
+}
+.bank-state[data-status="attention"] strong::before {
+  background: #b65a12;
+}
+.bank-state span,
+.connection-dates,
+.connection-event time,
+.connection-section .job-row,
+.connection-section .bank-warning {
+  color: var(--muted);
+  font-size: 13px;
+}
+.bank-state small {
+  margin-top: 5px;
+}
+.bank-actions {
+  gap: 8px;
+}
+.bank-actions .bank-remove {
+  margin-left: 6px;
+}
+.connection-section .job-row {
+  gap: 6px 18px;
+  padding-block: 13px 4px;
+}
+.connection-section .job-row > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.connection-section .job-row strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.connection-section .job-row small {
+  font-size: inherit;
+}
+.connection-section .job-row > div:nth-child(2),
+.connection-section .job-row .secondary {
+  margin-left: auto;
+}
+.connection-section .connection-history summary {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  padding: 9px 0 4px;
+  color: var(--blue);
+  font-weight: 550;
+  font-size: 13px;
+}
+.connection-history summary::-webkit-details-marker {
+  display: none;
+}
+.connection-history summary svg {
+  width: 15px;
+  height: 15px;
+}
+.connection-history[open] summary svg {
+  transform: rotate(90deg);
+}
+.connection-history summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.connection-section p.error {
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--red);
+}
+.connection-section .job-row p.error {
+  color: var(--muted);
+}
+.connection-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  font-size: 13px;
+  border-radius: var(--suite-control);
+  background: var(--canvas);
+  padding: 5px 8px 5px 14px;
+  margin-bottom: 14px;
+}
+.connection-server span {
+  color: var(--muted);
+  font-weight: 550;
+}
+.connection-server code {
+  flex: 1 1 220px;
+  font-size: 13px;
+  user-select: all;
+}
+button.copy-connection {
+  color: var(--blue);
+  gap: 6px;
+  font-size: 13px;
+}
+.copy-connection svg {
+  width: 15px;
+  height: 15px;
+}
+.connection-grant {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 0 0 15px;
+}
+.connection-grant + .connection-grant,
+.connection-section > .connection-history,
+.connection-event {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.connection-grant strong {
+  font-size: 15px;
+}
+.connection-grant p,
+.connection-dates {
+  grid-column: 1 / -1;
+}
+.connection-grant p {
+  margin: 0;
+  max-width: none;
+}
+.connection-dates {
+  gap: 3px 20px;
+  margin-top: 5px;
+}
+.connection-event {
+  padding-block: 10px;
+  font-size: 13px;
+}
+.connection-event:first-of-type {
+  margin-top: 10px;
+}
+.connection-permissions p {
+  font-size: 13px;
+  margin-top: 12px;
+}
+@container (max-width: 500px) {
+  .connection-heading {
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .connection-heading .row,
+  .bank-providers {
+    width: 100%;
+  }
+  .connection-heading .row {
+    justify-content: space-between;
+    flex-direction: row-reverse;
+  }
+  .bank-providers button {
+    flex: 1;
+    justify-content: center;
+  }
+  .bank-actions {
+    width: 100%;
+  }
+  .bank-actions .bank-remove {
+    margin-left: auto;
+  }
+  .connection-section .job-row > div:nth-child(2) {
+    margin-left: 0;
+  }
+  .connection-server {
+    padding: 4px 12px 12px;
+    justify-content: space-between;
+  }
+  .connection-server code {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .connection-server button {
+    margin-right: -8px;
+  }
+}
+
+@container (max-width: 355px) {
+  .bank-actions .bank-refresh {
+    padding-inline: 9px;
+  }
+  .bank-refresh span {
+    display: none;
+  }
+}

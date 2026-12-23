@@ -33,15 +33,23 @@ export async function handleJobs(
     if (path === "/backups" || path.startsWith("/backups/"))
       return json(await backups(req, path, ctx));
     if (path === "/jobs" && req.method === "GET") {
+      const params = new URL(req.url).searchParams;
       const kind = z
         .enum(["sync", "import"])
         .nullable()
-        .parse(new URL(req.url).searchParams.get("kind"));
+        .parse(params.get("kind"));
+      const slot =
+        kind === "sync"
+          ? z.enum(["1", "2"]).nullable().parse(params.get("slot"))
+          : null;
       const list = await ctx.db
         .prepare(
-          "SELECT id,kind,status,processed,total,error,updated FROM budget_jobs WHERE (? IS NULL OR kind=?) ORDER BY updated DESC,rowid DESC LIMIT 50",
+          `SELECT id,kind,status,processed,total,error,updated FROM budget_jobs
+           WHERE (? IS NULL OR kind=?)
+           AND (? IS NULL OR generation=(SELECT generation FROM budget_connection WHERE singleton=?))
+           ORDER BY updated DESC,rowid DESC LIMIT 50`,
         )
-        .bind(kind, kind)
+        .bind(kind, kind, slot, slot)
         .all();
       return json({ jobs: list.results });
     }

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  DEFAULT_CONNECTION_DAYS,
+  MAX_CONNECTION_DAYS,
+} from "../connection-limits";
 import { registry, type Env } from "./access";
 import { body, check, hash, now, token } from "./helpers";
 import type { JobContext } from "./jobs-common";
@@ -259,25 +263,17 @@ export async function connections(
         "SELECT id,label,scopes,expires,last_used FROM budget_grants WHERE household=? AND person=? AND expires>unixepoch() ORDER BY created DESC",
       )
       .bind(h, user)
-      .all<{ id: string }>();
+      .all();
     const audit = await db
       .prepare(
         "SELECT label,operation,occurred FROM budget_access_log WHERE household=? AND person=? ORDER BY id DESC LIMIT 30",
       )
       .bind(h, user)
       .all();
-    const approvals = await ctx.db
-      .prepare(
-        "SELECT id,grant_id,revision,payload,expires FROM budget_approvals WHERE person=? AND approved IS NULL AND expires>unixepoch()",
-      )
-      .bind(user)
-      .all<{ grant_id: string }>();
     return Response.json({
       grants: grants.results,
       audit: audit.results,
-      approvals: approvals.results.filter((a) =>
-        grants.results.some((g) => g.id === a.grant_id),
-      ),
+      approvals: [], // Older clients still iterate this list.
       consent,
     });
   }
@@ -292,26 +288,8 @@ export async function connections(
       .run();
     return Response.json({ ok: true });
   }
-  if (v.action === "approve" || v.action === "reject") {
-    const id = String(v.id);
-    if (v.action === "reject")
-      await ctx.db
-        .prepare("DELETE FROM budget_approvals WHERE id=? AND person=?")
-        .bind(id, user)
-        .run();
-    else {
-      check(ctx.role !== "viewer", 403, "Write access required.");
-      const result = await ctx.db
-        .prepare(
-          "UPDATE budget_approvals SET approved=unixepoch() WHERE id=? AND person=? AND expires>unixepoch() AND approved IS NULL AND revision=coalesce((SELECT revision FROM budget_settings WHERE singleton=1),0)",
-        )
-        .bind(id, user)
-        .run();
-      check(result.meta.changes, 409, "Preview expired or records changed.");
-    }
-    return Response.json({ ok: true });
-  }
   const oauth = v.action === "consent" || v.action === "deny";
+  check(oauth || v.action === "create", 400, "Unknown connection request.");
   if (oauth)
     check(
       consent && v.client === consent.client,
@@ -330,7 +308,13 @@ export async function connections(
   );
   const id = crypto.randomUUID(),
     raw = "pbudget_" + token(),
-    days = z.number().int().min(1).max(90).default(30).parse(v.days);
+    days = z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_CONNECTION_DAYS)
+      .default(DEFAULT_CONNECTION_DAYS)
+      .parse(v.days);
   const label = oauth
     ? consent!.label
     : z.string().trim().min(1).max(80).parse(v.label);
@@ -385,7 +369,6 @@ export async function connections(
       { headers: { "Set-Cookie": setConsent(req, "", prefix) } },
     );
   }
-  check(v.action === "create", 400, "Unknown connection request.");
   await insert.run();
   return Response.json({ token: raw });
 }

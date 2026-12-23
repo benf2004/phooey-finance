@@ -1,0 +1,2 @@
+export const DEFAULT_CONNECTION_DAYS = 90;
+export const MAX_CONNECTION_DAYS = 365;

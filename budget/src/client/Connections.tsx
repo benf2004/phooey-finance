@@ -1,8 +1,15 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Bot, Check, ChevronRight, Copy, Plus, RefreshCw } from "lucide-react";
 import { request } from "../api";
+import {
+  DEFAULT_CONNECTION_DAYS,
+  MAX_CONNECTION_DAYS,
+} from "../connection-limits";
 import { useBudget } from "./workspace";
 import { Dialog } from "./shared";
-import { describeError, money } from "./format";
+import { describeError } from "./format";
+import "./connections.css";
+
 type Status = {
   grants: {
     id: string;
@@ -18,118 +25,251 @@ type Status = {
     requested: string[];
   } | null;
   audit: { label: string; operation: string; occurred: number }[];
-  approvals: {
-    id: string;
-    grant_id: string;
-    payload: string;
-    expires: number;
-    revision: number;
-  }[];
 };
-const stamp = (secs: number) => new Date(secs * 1000).toLocaleString();
-function ChangePreview({ payload }: { payload: string }) {
-  const preview = JSON.parse(payload);
-  const { before, after } = preview;
+
+const permissions = [
+  ["transactions:write", "transactions"],
+  ["targets:write", "budget targets"],
+  ["rules:write", "rules"],
+  ["schedules:write", "scheduled payments"],
+] as const;
+
+function describeAccess(scopes: string) {
+  const allowed = scopes.split(" ");
+  const edits = permissions
+    .filter(([scope]) => allowed.includes(scope))
+    .map(([, label]) => label);
+  return edits.length
+    ? "Can read all records and make bulk edits to " +
+        new Intl.ListFormat("en").format(edits) +
+        "."
+    : "Read-only access to all household records.";
+}
+
+const stamp = (secs: number) =>
+  new Date(secs * 1000).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [result, setResult] = useState("");
+  useEffect(() => {
+    if (!result) return;
+    const timer = window.setTimeout(() => setResult(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
   return (
-    <>
-      <p>
-        {preview.changedCount} changed transactions · {before.period.start}
-      </p>
-      <table className="valuation-table">
-        <thead>
-          <tr>
-            <th>Current period</th>
-            <th>Before</th>
-            <th>After</th>
-          </tr>
-        </thead>
-        <tbody>
-          {["income", "expenses", "remaining"].map((k) => (
-            <tr key={k}>
-              <th>{k[0].toUpperCase() + k.slice(1)}</th>
-              <td>{money(before[k], before.currency)}</td>
-              <td>{money(after[k], after.currency)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <details>
-        <summary>Review requested edits and up to 100 changed entries</summary>
-        <pre className="approval">{JSON.stringify(preview, null, 2)}</pre>
-      </details>
-    </>
+    <button
+      type="button"
+      className="copy-connection"
+      aria-live="polite"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setResult("Copied");
+        } catch {
+          setResult("Select and copy manually");
+        }
+      }}
+    >
+      {result === "Copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+      {result || label}
+    </button>
   );
 }
+
+function GrantDialog({
+  pending,
+  close,
+  onCreate,
+}: {
+  pending: Status["consent"];
+  close: () => void;
+  onCreate: (token: string) => void;
+}) {
+  const { edit, household, data } = useBudget();
+  const [label, setLabel] = useState("");
+  const [granted, setGranted] = useState<string[]>([]);
+  const [days, setDays] = useState(String(DEFAULT_CONNECTION_DAYS));
+  const available = permissions.filter(
+    ([scope]) => edit && (!pending || pending.requested.includes(scope)),
+  );
+  return (
+    <Dialog
+      title={pending ? "Authorize " + pending.label + "?" : "Create MCP token"}
+      close={close}
+      onSave={async () => {
+        const result = await request<{ redirect?: string; token?: string }>(
+          household.id,
+          "/connections",
+          {
+            action: pending ? "consent" : "create",
+            client: pending?.client,
+            label,
+            scopes: granted,
+            days: Number(days),
+          },
+        );
+        if (result.redirect) {
+          location.assign(result.redirect);
+          return false;
+        }
+        if (result.token) onCreate(result.token);
+      }}
+      action={pending ? "Allow access" : "Create token"}
+    >
+      {pending ? (
+        <p>Return to {pending.redirect}</p>
+      ) : (
+        <label>
+          Connection name
+          <input
+            data-focus
+            value={label}
+            required
+            maxLength={80}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </label>
+      )}
+      <label>
+        Expires in days
+        <input
+          type="number"
+          required
+          min={1}
+          max={MAX_CONNECTION_DAYS}
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        />
+        <small>Choose 1 to {MAX_CONNECTION_DAYS} days.</small>
+      </label>
+      <p>
+        This assistant can read all financial records in{" "}
+        <strong>{data.settings.name}</strong>. Only grant access to assistants
+        you trust.
+      </p>
+      {available.length > 0 && (
+        <fieldset className="connection-permissions">
+          <legend>Optional permissions</legend>
+          <div className="pair">
+            {available.map(([scope, item]) => (
+              <label className="check" key={scope}>
+                <input
+                  type="checkbox"
+                  checked={granted.includes(scope)}
+                  onChange={(e) =>
+                    setGranted(
+                      e.target.checked
+                        ? [...granted, scope]
+                        : granted.filter((s) => s !== scope),
+                    )
+                  }
+                />
+                Edit {item}
+              </label>
+            ))}
+          </div>
+          <p className="muted">
+            Selected permissions allow bulk edits without further confirmation.
+            {available.some(([scope]) => scope === "transactions:write") &&
+              " Editing transactions includes moving them to the trash."}
+          </p>
+        </fieldset>
+      )}
+    </Dialog>
+  );
+}
+
 export function Connections() {
-  const { demo, edit, household, data } = useBudget();
-  const [status, set] = useState<Status>(),
-    [creating, create] = useState(false),
-    [label, name] = useState(""),
-    [secret, show] = useState(""),
-    [error, fail] = useState(""),
-    [granted, grant] = useState<string[]>([]),
-    [days, setDays] = useState(30);
-  const pending = status?.consent;
-  async function reload() {
-    if (!demo)
-      try {
-        set(await request<Status>(household.id, "/connections"));
-      } catch (e) {
-        fail(describeError(e));
+  const { demo, household } = useBudget();
+  const [status, setStatus] = useState<Status>();
+  const [creating, setCreating] = useState(false);
+  const [secret, setSecret] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = status?.consent ?? null;
+  const address = location.origin + import.meta.env.BASE_URL + "mcp";
+
+  async function reload(action?: "deny" | "revoke", id?: string) {
+    if (demo) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (action) {
+        const result = await request<{ redirect?: string }>(
+          household.id,
+          "/connections",
+          {
+            action,
+            id,
+            client: pending?.client,
+          },
+        );
+        if (result.redirect) {
+          location.assign(result.redirect);
+          return;
+        }
       }
+      setStatus(await request<Status>(household.id, "/connections"));
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setBusy(false);
+    }
   }
   useEffect(() => {
     void reload();
   }, [household.id]);
-  async function perform(action: string, id?: string) {
-    fail("");
-    try {
-      const r = await request<{ redirect?: string; token?: string }>(
-        household.id,
-        "/connections",
-        {
-          action,
-          id,
-          label,
-          scopes: action === "deny" ? [] : granted,
-          days,
-          client: pending?.client,
-        },
-      );
-      if (r.redirect) {
-        location.assign(r.redirect);
-        return;
-      }
-      if (r.token) show(r.token);
-      await reload();
-    } catch (e) {
-      fail(describeError(e));
-    }
-  }
+
   return (
-    <section>
-      <div className="pref-bar">
-        <h2>Assistant connections</h2>
+    <section
+      aria-label="Assistant connections"
+      className="preferences connection-section"
+    >
+      <div className="connection-heading">
+        <h2>
+          <Bot aria-hidden />
+          Assistant connections
+        </h2>
         {!demo && (
           <div className="row">
-            <button onClick={reload}>Refresh</button>
+            <button
+              aria-label="Refresh assistant connections"
+              title="Refresh assistant connections"
+              disabled={busy}
+              onClick={() => void reload()}
+            >
+              <RefreshCw aria-hidden />
+            </button>
             <button
               className="secondary"
-              onClick={() => {
-                grant([]);
-                name("");
-                create(true);
-              }}
+              disabled={busy}
+              onClick={() => setCreating(true)}
             >
+              <Plus aria-hidden />
               New token
             </button>
           </div>
         )}
       </div>
-      <p>Connect an MCP client with OAuth or a private token.</p>
-      <code>{location.origin + import.meta.env.BASE_URL + "mcp"}</code>
-      {demo && (
+      <div className="connection-server">
+        <span>MCP server</span>
+        <code>{address}</code>
+        <CopyButton text={address} label="Copy URL" />
+      </div>
+      {demo ? (
         <p className="muted">Sign in to your own household to grant access.</p>
+      ) : (
+        !status?.grants.length &&
+        !error && (
+          <p className="muted" role="status">
+            {status
+              ? "Connect an assistant with OAuth or create a private token."
+              : "Checking assistant connections…"}
+          </p>
+        )
       )}
       {error && (
         <p className="error" role="alert">
@@ -137,146 +277,68 @@ export function Connections() {
         </p>
       )}
       {status?.grants.map((g) => (
-        <div key={g.id} className="pref-line">
-          <div>
-            <strong>{g.label}</strong>
-            <p>{g.scopes.split(" ").join(" · ")}</p>
-            <small>
-              {g.last_used ? "Used " + stamp(g.last_used) : "Unused"} · Expires{" "}
-              {stamp(g.expires)}
-            </small>
-          </div>
+        <div key={g.id} className="connection-grant">
+          <strong>{g.label}</strong>
           <button
             className="quiet danger-action"
-            onClick={() => perform("revoke", g.id)}
+            aria-label={"Revoke access for " + g.label}
+            disabled={busy}
+            onClick={() => void reload("revoke", g.id)}
           >
             Revoke
           </button>
+          <p>{describeAccess(g.scopes)}</p>
+          <div className="connection-dates">
+            <span>
+              {g.last_used ? "Last used " + stamp(g.last_used) : "Never used"}
+            </span>
+            <span>Expires {stamp(g.expires)}</span>
+          </div>
         </div>
       ))}
       {(pending || creating) && (
-        <Dialog
-          title={
-            pending ? "Authorize " + pending.label + "?" : "Create MCP token"
-          }
-          close={() => (pending ? void perform("deny") : create(false))}
-          onSave={async () => {
-            const r = await request<{ redirect?: string; token?: string }>(
-              household.id,
-              "/connections",
-              {
-                action: pending ? "consent" : "create",
-                client: pending?.client,
-                label,
-                scopes: granted,
-                days,
-              },
-            );
-            if (r.redirect) {
-              set(undefined);
-              location.assign(r.redirect);
-              return false;
-            }
-            if (r.token) show(r.token);
-            grant([]);
-            await reload();
+        <GrantDialog
+          pending={pending}
+          close={() => (pending ? void reload("deny") : setCreating(false))}
+          onCreate={(token) => {
+            setSecret(token);
+            void reload();
           }}
-          action={pending ? "Allow access" : "Create token"}
-        >
-          {pending ? (
-            <p>Return to {pending.redirect}</p>
-          ) : (
-            <label>
-              Connection name
-              <input
-                data-focus
-                value={label}
-                required
-                maxLength={80}
-                onChange={(e) => name(e.target.value)}
-              />
-            </label>
-          )}
-          <p>
-            Read all financial records in <strong>{data.settings.name}</strong>.
-            Only allow clients you trust.
-          </p>
-          <div className="pair">
-            {edit &&
-              ["transactions", "rules", "targets", "schedules"].map((item) => {
-                const scope = item + ":write";
-                return (
-                  (!pending || pending.requested.includes(scope)) && (
-                    <label className="check" key={item}>
-                      <input
-                        type="checkbox"
-                        checked={granted.includes(scope)}
-                        onChange={(e) =>
-                          grant(
-                            e.target.checked
-                              ? [...granted, scope]
-                              : granted.filter((s) => s !== scope),
-                          )
-                        }
-                      />
-                      Edit {item}
-                    </label>
-                  )
-                );
-              })}
-          </div>
-          <label>
-            Expires in days
-            <input
-              type="number"
-              required
-              min={1}
-              max={90}
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-            />
-          </label>
-        </Dialog>
+        />
       )}
       {secret && (
-        <Dialog title="Save your token" close={() => show("")}>
+        <Dialog title="Save your token" close={() => setSecret("")}>
           <p>Copy it now. Budget won’t display it again.</p>
           <textarea
+            aria-label="Private token"
             readOnly
             value={secret}
             onFocus={(e) => e.target.select()}
           />
-          <button type="button" className="primary" onClick={() => show("")}>
-            Done
-          </button>
+          <div className="row">
+            <CopyButton text={secret} label="Copy token" />
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setSecret("")}
+            >
+              Done
+            </button>
+          </div>
         </Dialog>
       )}
-      {status?.approvals.map((a) => (
-        <section key={a.id}>
-          <h3>
-            {status.grants.find((g) => g.id === a.grant_id)?.label} requests a
-            change
-          </h3>
-          <small>Expires {stamp(a.expires)}</small>
-          <ChangePreview payload={a.payload} />
-          <button className="secondary" onClick={() => perform("reject", a.id)}>
-            Reject
-          </button>
-          <button
-            className="primary"
-            disabled={!edit || a.revision !== data.revision}
-            onClick={() => perform("approve", a.id)}
-          >
-            Approve these changes
-          </button>
-        </section>
-      ))}
       {!!status?.audit.length && (
-        <details>
-          <summary>Recent activity</summary>
+        <details className="connection-history">
+          <summary>
+            <ChevronRight aria-hidden />
+            Recent activity
+          </summary>
           {status.audit.map((a, i) => (
-            <div className="pref-line" key={i}>
-              {a.label} · {a.operation} <small>{stamp(a.occurred)}</small>
+            <div className="connection-event" key={i}>
+              <span>
+                {a.label} · {a.operation}
+              </span>
+              <time>{stamp(a.occurred)}</time>
             </div>
           ))}
         </details>

@@ -12,7 +12,7 @@ The suite's Finance connection continues to use `/mcp`. Each product has its own
 ## Connect
 
 1. In an MCP client, select the HTTP transport and enter the Budget URL. OAuth clients can discover the issuer from a 401 challenge. Use a public client, an exact HTTPS or loopback redirect, authorization code, S256 PKCE and the full endpoint URL as the resource at authorization and exchange.
-2. Sign in to Budget. Check the household, client name and return address before consenting. Decline if any detail is unexpected. The default grant allows reading. You can grant individual write permissions and set expiry from one to 90 days.
+2. Sign in to Budget. Check the household, client name and return address before consenting. Decline if any detail is unexpected. New connections are read-only by default. Select any write permissions the assistant needs. OAuth connections and private tokens expire after 90 days by default. You can choose any whole number from 1 to 365 days.
 3. For a client with bearer authentication, use **New token**, set the same permissions and copy the token once. Store it in the client's secret store. Never put it in a URL or a shared configuration file.
 4. Review recent activity and last use in Connections. **Revoke** blocks subsequent calls immediately. Expired clients need a new authorization.
 
@@ -25,6 +25,8 @@ The suite's Finance connection continues to use `/mcp`. Each product has its own
 | `rules:write` | Save rules. Applying a rule to past activity also requires transaction access |
 | `targets:write` | Save recurring or one-period targets |
 | `schedules:write` | Save scheduled items |
+
+Write permissions let assistants make changes immediately, including bulk edits. An assistant with transaction access can move multiple transactions to the trash. You can restore those entries in Budget. This also applies to existing write grants, which keep their original permissions and expiration dates.
 
 The current membership and role still apply. Viewers can only read. Household membership, account deletion, credentials, restores and billing stay in the app.
 
@@ -47,10 +49,12 @@ Use `budget_preview_rule` for before and after rows. For writes, call `budget_ch
 }
 ```
 
-Omit `preview` to submit. An approval request leaves the ledger unchanged. The same person must review and authorize the change in Settings → Connections, then the client must repeat the exact request with the returned `approvalId` within ten minutes. A different batch, changed revision, revoked connection, expired approval or lost permission prevents the write. If a response is lost, read the current revision and affected rows before retrying. A consumed approval cannot be used again.
+With `preview: true`, Budget returns the before and after totals, changed transaction count and up to 100 sample rows without saving. Omit `preview` to apply up to 100 actions in one request. The connection needs permission for every action. Budget saves the batch together without a separate confirmation in Settings.
+
+If a response is lost, retry with the same request key, revision and actions. A changed payload with the same key is rejected. If the revision is stale, read the latest records before submitting a new request. Older requests containing `approvalId` are rejected.
 
 ## Operational details
 
 Apply Budget migrations through 0006 and hosted control migrations through 0013. The hosted portal handles the sign-in handoff. Keep the app and marketing domains separate. The suite forwards only Budget cookies and passes authorization headers only to the Budget MCP transport. Store authorization secrets outside financial backups. Activity records contain the connection label, operation and time, with 90 days of history. The Worker removes expired grants and pending requests on its schedule.
 
-The local integration harness exercises OAuth discovery, a rejected verifier, successful authorization, one-time exchange, a 36-row change, role downgrade, alteration, replay and revocation. Use disposable local or staging data for these checks.
+The local integration harness exercises OAuth discovery, a rejected verifier, successful authorization, one-time exchange, expiration limits, a 36-row edit, moving transactions to trash, role changes, retries and revocation. Use disposable local or staging data for these checks.

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Data } from "../model";
-import { ExternalLink, RefreshCw, Undo2 } from "lucide-react";
+import {
+  ChevronRight,
+  ExternalLink,
+  Landmark,
+  RefreshCw,
+  Undo2,
+} from "lucide-react";
 import { addDays } from "../engine-calendar";
 import { bankCurrency } from "../statement-money";
 import { supportedCurrency } from "../currency";
@@ -45,12 +51,16 @@ function JobHistory({
   kind,
   watch,
   afterSync,
+  slot,
+  connectionError,
 }: {
   kind: Job["kind"];
   watch?: string;
   afterSync?: () => Promise<void>;
+  slot?: number;
+  connectionError?: string;
 }) {
-  const api = useRequests();
+  const api = useRequests(slot);
   const { refresh, owner } = useBudget();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState("");
@@ -112,12 +122,18 @@ function JobHistory({
   );
   const older = jobs.filter((job) => !visible.includes(job));
   function entry(job: Job) {
+    const latest = kind === "sync" && job === jobs[0];
     const label = kind === "sync" ? "Bank sync" : "CSV import";
+    const status =
+      kind === "sync" && job.status === "complete" && job.error
+        ? "Partial"
+        : jobLabels[job.status];
     return (
       <div className="job-row" key={job.id}>
         <div>
           <strong>
-            {label} · {jobLabels[job.status]}
+            {latest ? "Latest sync" : label}
+            {(!latest || job.status !== "complete") && " · " + status}
           </strong>
           <small>
             {new Date(job.updated * 1000).toLocaleString(undefined, {
@@ -152,7 +168,7 @@ function JobHistory({
               : "Resume " + (kind === "sync" ? "sync" : "import")}
           </button>
         )}
-        {job.error && (
+        {job.error && !(latest && job.error === connectionError) && (
           <p className={job.status === "cancelled" ? "muted" : "error"}>
             {job.error}
           </p>
@@ -165,8 +181,9 @@ function JobHistory({
     <div className="job-history">
       <div aria-live="polite">{visible.map(entry)}</div>
       {older.length > 0 && (
-        <details>
+        <details className={kind === "sync" ? "connection-history" : undefined}>
           <summary>
+            {kind === "sync" && <ChevronRight aria-hidden />}
             {kind === "sync" ? "Earlier syncs" : "Earlier imports"} (
             {older.length})
           </summary>
@@ -1239,7 +1256,7 @@ function BankPanel({ slot }: { slot: number }) {
           {(!owner ||
             connection.status !== "selecting" ||
             connection.error) && (
-            <div>
+            <div className="bank-state" data-status={connection.status}>
               <strong>{bankLabels[connection.status] ?? "Connected"}</strong>
               {owner && count > 0 && (
                 <span>
@@ -1256,11 +1273,13 @@ function BankPanel({ slot }: { slot: number }) {
                   })}
                 </small>
               )}
-              {connection.error && (
-                <p role="status" className="error">
-                  {connection.error}
-                </p>
-              )}
+              {connection.error &&
+                connection.error !== error &&
+                connection.error !== loadError && (
+                  <p role="status" className="bank-warning">
+                    {connection.error}
+                  </p>
+                )}
             </div>
           )}
           {owner &&
@@ -1323,19 +1342,21 @@ function BankPanel({ slot }: { slot: number }) {
                     }
                   />
                 )}
-                <div className="row">
+                <div className="row bank-actions">
                   {!manage && (
                     <>
                       {count > 0 && (
                         <button
-                          className="secondary"
+                          className="secondary bank-refresh"
+                          aria-label={busy || "Refresh now"}
+                          title={busy || "Refresh now"}
                           disabled={!!busy || connection.status === "syncing"}
                           onClick={() =>
                             void change("Refreshing…", () => api.refresh())
                           }
                         >
                           <RefreshCw aria-hidden="true" />
-                          {busy || "Refresh now"}
+                          <span>{busy || "Refresh now"}</span>
                         </button>
                       )}
                       <button
@@ -1370,7 +1391,16 @@ function BankPanel({ slot }: { slot: number }) {
           {error}
         </p>
       )}
-      <JobHistory kind="sync" watch={watch} afterSync={load} />
+      {connection?.connected && (
+        <JobHistory
+          key={connection.generation}
+          kind="sync"
+          slot={slot}
+          watch={watch}
+          afterSync={load}
+          connectionError={connection.error}
+        />
+      )}
     </>
   );
 }
@@ -1389,28 +1419,36 @@ export function Bank() {
   const { demo } = useBudget();
   if (demo) return null;
   return (
-    <section aria-label="Bank sync" className="budget-import stack">
-      <h2>Bank sync</h2>
-
-      <div className="row" role="group" aria-label="Bank provider">
-        {["SimpleFIN", "Lunch Flow"].map((name, i) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={slot === i + 1}
-            className={slot === i + 1 ? "primary" : "secondary"}
-            onClick={() => setSlot(i + 1)}
-          >
-            {name}
-          </button>
-        ))}
+    <section
+      aria-label="Bank sync"
+      className="preferences connection-section budget-import"
+    >
+      <div className="connection-heading">
+        <h2>
+          <Landmark aria-hidden />
+          Bank sync
+        </h2>
+        <div className="bank-providers" role="group" aria-label="Bank provider">
+          {["SimpleFIN", "Lunch Flow"].map((name, i) => (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={slot === i + 1}
+              onClick={() => setSlot(i + 1)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
       </div>
-      {callback === "failed" && (
+      {slot === 2 && callback === "failed" && (
         <p className="error" role="alert">
           Lunch Flow could not finish connecting. Sign in and reconnect.
         </p>
       )}
-      <BankPanel slot={slot} key={slot} />
+      <div className="bank-panel">
+        <BankPanel slot={slot} key={slot} />
+      </div>
     </section>
   );
 }

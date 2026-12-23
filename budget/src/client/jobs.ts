@@ -63,7 +63,9 @@ export function householdJobs(id: string, slot = 1) {
         start,
       }),
     list: (kind: Job["kind"]) =>
-      call<{ jobs: Job[] }>("/jobs?kind=" + kind).then((v) => v.jobs),
+      call<{ jobs: Job[] }>(
+        "/jobs?kind=" + kind + (kind === "sync" ? "&slot=" + slot : ""),
+      ).then((v) => v.jobs),
     resume: (jobId: string) =>
       call("/jobs/" + encodeURIComponent(jobId) + "/resume", {}),
     preview: (text: string, accountId: string, mapping?: Mapping) =>

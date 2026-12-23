@@ -138,7 +138,7 @@ Check UI responsiveness and keyboard access on phone and desktop. Before public 
 
 ## Budget operations
 
-- [Assistant connections and OAuth](budget-assistants.md) covers endpoints, per-connection permissions and approvals.
+- [Assistant connections and OAuth](budget-assistants.md) covers endpoints, expiration, permissions and bulk edits.
 - [Files and recovery](budget-files.md) covers safe imports, the optional local Money converter and portable backups.
 - [Account lifecycle](suite-lifecycle.md) covers session revocation, gift redemption and permanent suite closure.
 

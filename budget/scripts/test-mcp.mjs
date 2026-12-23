@@ -50,35 +50,56 @@ export async function testMCP({
     state: "check",
     scope: "budget:read",
   });
-  const enter = await fetch(auth.authorization_endpoint + "?" + q, {
-    redirect: "manual",
-  });
-  assert.equal(enter.status, 302);
-  const cookie = owner + "; " + enter.headers.get("set-cookie").split(";")[0];
   const route = base + "/connections";
-  assert.equal((await api(route, cookie)).value.consent.label, "Local fixture");
-  const consent = { action: "consent", client: client_id, scopes: [] };
-  const redirect = new URL((await api(route, cookie, consent)).value.redirect);
-  assert.equal(redirect.searchParams.get("state"), "check");
-  const redeem = (code_verifier) =>
-    fetch(auth.token_endpoint, {
-      method: "POST",
-      body: new URLSearchParams({
-        code_verifier,
-        code: redirect.searchParams.get("code"),
-        client_id,
-        resource,
-        grant_type: "authorization_code",
-        redirect_uri,
-      }),
+  async function authorize(days) {
+    const enter = await fetch(auth.authorization_endpoint + "?" + q, {
+      redirect: "manual",
     });
-  assert.equal(
-    (await redeem(verifier.split("").reverse().join(""))).status,
-    400,
-  );
-  const token = (await (await redeem(verifier)).json()).access_token;
-  assert(token);
-  assert.equal((await redeem(verifier)).status, 400);
+    assert.equal(enter.status, 302);
+    const cookie = owner + "; " + enter.headers.get("set-cookie").split(";")[0];
+    assert.equal(
+      (await api(route, cookie)).value.consent.label,
+      "Local fixture",
+    );
+    const consent = { action: "consent", client: client_id, scopes: [], days };
+    if (days === undefined)
+      await api(route, cookie, { ...consent, days: 366 }, 400);
+    const start = Math.floor(Date.now() / 1000);
+    const redirect = new URL(
+      (await api(route, cookie, consent)).value.redirect,
+    );
+    assert.equal(redirect.searchParams.get("state"), "check");
+    const redeem = (code_verifier) =>
+      fetch(auth.token_endpoint, {
+        method: "POST",
+        body: new URLSearchParams({
+          code_verifier,
+          code: redirect.searchParams.get("code"),
+          client_id,
+          resource,
+          grant_type: "authorization_code",
+          redirect_uri,
+        }),
+      });
+    assert.equal(
+      (await redeem(verifier.split("").reverse().join(""))).status,
+      400,
+    );
+    const { access_token: token, expires_in } = await (
+      await redeem(verifier)
+    ).json();
+    assert(token);
+    const expected = (days ?? 90) * 86400;
+    assert(
+      expires_in <= expected &&
+        expires_in >= expected - (Math.floor(Date.now() / 1000) - start),
+    );
+    assert.equal((await redeem(verifier)).status, 400);
+    return token;
+  }
+  const token = await authorize();
+  await authorize(365);
+
   async function call(bearer, name, args = {}, expected = 200) {
     const res = await fetch(resource, {
       method: "POST",
@@ -157,25 +178,34 @@ export async function testMCP({
     {
       kind: "categorize",
       ids: result.items.map((t) => t.id),
-      categoryId: "food",
+      categoryId: "bakery",
     },
   ];
   const request = { revision, actions, requestKey: randomUUID() };
   assert.equal(await call(token, "budget_change", request), null);
-  const create = async (who) =>
-    (
-      await api(route, who, {
-        action: "create",
-        label: "Assistant",
-        scopes:
-          who === owner
-            ? ["transactions:write", "targets:write"]
-            : ["transactions:write"],
-        days: 1,
-      })
-    ).value.token;
-  const editor = await create(guest),
-    writer = await create(owner);
+  const create = async (who, label, days) => {
+    const start = Math.floor(Date.now() / 1000);
+    const { value } = await api(route, who, {
+      action: "create",
+      label,
+      scopes:
+        who === owner
+          ? ["transactions:write", "targets:write"]
+          : ["transactions:write"],
+      days,
+    });
+    const record = (await api(route, who)).value.grants.find(
+      (g) => g.label === label,
+    );
+    const issued = record.expires - (days ?? 90) * 86400;
+    assert(issued >= start && issued <= Math.floor(Date.now() / 1000));
+    return value.token;
+  };
+  for (const days of [0, 1.5, 366])
+    await api(route, owner, { action: "create", label: "Invalid", days }, 400);
+  await create(owner, "One day", 1);
+  const editor = await create(guest, "Editor", 365),
+    writer = await create(owner, "Assistant");
   for (const action of [
     { kind: "allocate", id: "cash", envelopeId: "vacation", amount: 1 },
     {
@@ -211,9 +241,13 @@ export async function testMCP({
       }),
       null,
     );
-  const preview = await call(editor, "budget_change", request);
-  assert(preview.result.approvalId);
-  await api(route, guest, { action: "approve", id: preview.result.approvalId });
+  const preview = await call(editor, "budget_change", {
+    ...request,
+    preview: true,
+  });
+  assert.equal(preview.result.approvalRequired, false);
+  assert.equal(preview.result.changedCount, 36);
+  assert.deepEqual((await api(route, guest)).value.approvals, []);
   await api(
     base + "/members/" + viewer,
     owner,
@@ -221,37 +255,119 @@ export async function testMCP({
     200,
     "PATCH",
   );
-  assert.equal(
-    await call(editor, "budget_change", {
-      ...request,
-      approvalId: preview.result.approvalId,
-    }),
-    null,
-  );
+  assert.equal(await call(editor, "budget_change", request), null);
   assert.equal((await api(base + "/data", owner)).value.revision, revision);
-  const approvalId = (await call(writer, "budget_change", request)).result
-    .approvalId;
-  const approved = { ...request, approvalId };
-  assert.equal(await call(writer, "budget_change", approved), null);
-  await api(route, owner, { action: "approve", id: approvalId });
+
+  const submitted = await call(writer, "budget_change", request);
+  assert.equal(submitted.result.applied, true);
+  assert.equal(submitted.result.approvalId, undefined);
+  assert.equal(submitted.revision, revision + 1);
+  assert.deepEqual((await api(route, owner)).value.approvals, []);
+  // Only a retry with the same payload may reuse a committed request key.
+  assert.equal(
+    (await call(writer, "budget_change", request)).result.applied,
+    true,
+  );
   assert.equal(
     await call(writer, "budget_change", {
-      ...approved,
+      ...request,
       requestKey: randomUUID(),
     }),
     null,
   );
   assert.equal(
-    (await call(writer, "budget_change", approved)).result.applied,
-    true,
+    await call(writer, "budget_change", {
+      ...request,
+      revision: submitted.revision,
+      actions: [{ ...actions[0], categoryId: "food" }],
+    }),
+    null,
   );
-  assert.equal(await call(writer, "budget_change", approved), null);
+  const saved = (await api(base + "/data", owner)).value;
+  assert.equal(saved.revision, revision + 1);
+  assert.deepEqual(
+    saved.transactions
+      .filter((t) => t.categoryId === "bakery")
+      .map((t) => t.id)
+      .sort(),
+    [...actions[0].ids].sort(),
+  );
+
+  const batch = await call(writer, "budget_change", {
+    revision: saved.revision,
+    requestKey: randomUUID(),
+    actions: actions[0].ids.slice(0, 2).map((id) => ({
+      kind: "categorize",
+      categoryId: "food",
+      ids: [id],
+    })),
+  });
+  assert.equal(batch.result.applied, true);
+  assert.equal(batch.revision, saved.revision + 1);
+
+  const ids = actions[0].ids.slice(0, 2);
+  const trash = {
+    revision: batch.revision,
+    requestKey: randomUUID(),
+    actions: [{ kind: "trashRows", ids }],
+  };
+  const trashPreview = await call(writer, "budget_change", {
+    ...trash,
+    preview: true,
+  });
+  assert.equal(trashPreview.result.approvalRequired, false);
+  assert.equal(trashPreview.result.changedCount, ids.length);
+  assert.equal(await call(token, "budget_change", trash), null);
+  // An old approval request must never be silently treated as a new direct write.
+  assert.equal(
+    await call(writer, "budget_change", { ...trash, approvalId: randomUUID() }),
+    null,
+  );
+  assert.equal(
+    (await api(base + "/data", owner)).value.revision,
+    batch.revision,
+  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const moved = await call(writer, "budget_change", trash);
+    assert.equal(moved.result.applied, true);
+    assert.equal(moved.result.approvalId, undefined);
+    assert.equal(moved.revision, batch.revision + 1);
+  }
+  const after = (await api(base + "/data", owner)).value;
+  assert.equal(
+    after.transactions.length,
+    saved.transactions.length - ids.length,
+  );
+  assert.deepEqual(
+    after.trash
+      .at(-1)
+      .rows.map((t) => t.id)
+      .sort(),
+    [...ids].sort(),
+  );
+  assert.deepEqual((await api(route, owner)).value.approvals, []);
   const record = (await api(route, owner)).value.grants.find(
     (g) => g.label === "Assistant",
   );
+  // A scoped assistant can move transactions to trash, but cannot purge them.
+  assert.equal(
+    await call(writer, "budget_change", {
+      revision: after.revision,
+      requestKey: randomUUID(),
+      actions: [{ kind: "purgeRows", id: after.trash.at(-1).id }],
+    }),
+    null,
+  );
   await api(route, owner, { action: "revoke", id: record.id });
   await call(writer, "budget_accounts", {}, 401);
+  // Exercise recovery and leave the full ledger for the export browser test.
+  const restored = await api(base + "/actions", owner, {
+    revision: after.revision,
+    requestKey: randomUUID(),
+    action: [{ kind: "restoreRows", id: after.trash.at(-1).id }],
+  });
+  assert.equal(restored.value.transactions.length, saved.transactions.length);
   console.log(
-    "Budget MCP · grouped budgets, funding permissions, PKCE, pagination, 36-row approval, alteration, demotion, replay and revocation passed.",
+    "Budget MCP · grouped budgets, funding permissions, PKCE, expiry, pagination, direct 36-row edits and trash, demotion, replay and revocation passed.",
   );
 }
