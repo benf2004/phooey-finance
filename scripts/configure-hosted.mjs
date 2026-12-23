@@ -143,6 +143,21 @@ if (m.budgetOrigin) {
   };
   configs.push(['budget',budget]);
 }
+// The optional separate sign-in uses the same account and billing service,
+// with a distinct Budget-only principal. Never enable the old prototype on
+// the legacy Finance identity host; the persisted audience is immutable.
+if (m.separateBudgetLogin === true) {
+  if (!m.accountOrigin || !m.budgetOrigin || !m.melodyClient ||
+      typeof m.budgetInviteMailService !== "string" ||
+      !/^[a-z][a-z0-9-]{0,62}$/.test(m.budgetInviteMailService) ||
+      /^phooey-hosted-|^phooey-finance-melody$/.test(m.budgetInviteMailService))
+    throw Error("Separate Budget login requires the account host, Budget, identity provider and a dedicated verified invitation email service.");
+  const gateway = configs[0][1];
+  Object.assign(gateway.vars, { SEPARATE_SIGNINS: "true", BUDGET_INVITES: "true" });
+  (gateway.services ??= []).push({ binding: "BUDGET_INVITE_MAIL", service: m.budgetInviteMailService });
+} else if (m.budgetInviteMailService) {
+  throw Error("Do not configure the invitation service until enabling separate Budget sign-ins.");
+}
 for (const slot of m.slots) {
   if (
     !/^[a-z][a-z0-9-]{0,23}$/.test(slot.id) ||

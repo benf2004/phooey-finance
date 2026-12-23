@@ -156,13 +156,17 @@ export async function identity(req: Request, env: Env): Promise<Actor | null> {
 }
 export async function logout(req: Request, env: Env) {
   if (hosted(env)) {
-    await env
-      .CONTROL!.prepare("DELETE FROM sessions WHERE digest=? AND audience=?")
-      .bind(
-        await hash(readCookie(req, "__Host-phooey_session") || ""),
-        env.BUDGET_ORIGIN!,
-      )
-      .run();
+    const digest = await hash(readCookie(req, "__Host-phooey_session") || "");
+    await env.CONTROL!.batch([
+      env.CONTROL!.prepare(
+        `DELETE FROM sessions WHERE digest IN (
+          SELECT o.portal_digest FROM suite_budget_session_origins o
+          JOIN sessions s ON s.digest=o.digest WHERE s.digest=? AND s.audience=?
+        )`,
+      ).bind(digest,env.BUDGET_ORIGIN!),
+      env.CONTROL!.prepare("DELETE FROM sessions WHERE digest=? AND audience=?")
+        .bind(digest,env.BUDGET_ORIGIN!),
+    ]);
     return Response.json(
       { ok: true },
       {
@@ -184,7 +188,7 @@ export async function logout(req: Request, env: Env) {
 }
 export async function accessList(env: Env, person: string, id?: string) {
   const allowed = hosted(env)
-    ? "AND EXISTS(SELECT 1 FROM hosted_accounts c JOIN workspaces w ON w.owner=c.id AND w.id=h.id WHERE c.id=h.owner AND (c.paid_until>unixepoch() OR c.complimentary OR c.is_admin))"
+    ? "AND EXISTS(SELECT 1 FROM budget_entitlements e WHERE e.household=h.id AND e.principal=h.owner AND (e.paid_until>unixepoch() OR e.complimentary OR e.is_admin))"
     : "";
   return (
     await registry(env)
@@ -203,8 +207,8 @@ export async function session(env: Env, actor: Actor): Promise<Session> {
     // Slots are assigned by the portal. Guests never reserve a business workspace.
     const slot = await registry(env)
       .prepare(
-        `SELECT w.id,h.binding,h.state,h.owner FROM workspaces w JOIN hosted_accounts c ON c.id=w.owner LEFT JOIN budget_households h ON h.id=w.id
- WHERE w.owner=? AND (c.paid_until>unixepoch() OR c.complimentary OR c.is_admin)`,
+        `SELECT e.household id,h.binding,h.state,h.owner FROM budget_entitlements e LEFT JOIN budget_households h ON h.id=e.household
+ WHERE e.principal=? AND (e.paid_until>unixepoch() OR e.complimentary OR e.is_admin)`,
       )
       .bind(actor.id)
       .first<Access & { state: string | null }>();
@@ -218,7 +222,7 @@ export async function session(env: Env, actor: Actor): Promise<Session> {
         await verify(getDatabase(env, slot), slot.id);
         await registry(env)
           .prepare(
-            "UPDATE budget_households SET state='active',owner=? WHERE id=? AND owner IS NULL AND state='ready' AND EXISTS(SELECT 1 FROM workspaces WHERE owner=? AND id=?)",
+            "UPDATE budget_households SET state='active',owner=? WHERE id=? AND owner IS NULL AND state='ready' AND EXISTS(SELECT 1 FROM budget_entitlements e WHERE e.principal=? AND e.household=? AND (e.paid_until>unixepoch() OR e.complimentary OR e.is_admin))",
           )
           .bind(actor.id, slot.id, actor.id, slot.id)
           .run();
@@ -322,7 +326,7 @@ export async function accept(env: Env, req: Request, actor: Actor | null) {
     : z.string().trim().min(1).max(80).parse(input.name);
   const key = hosted(env) ? undefined : token();
   const entitled = hosted(env)
-    ? "AND EXISTS(SELECT 1 FROM hosted_accounts c JOIN workspaces w ON w.owner=c.id AND w.id=h.id WHERE c.id=h.owner AND (c.paid_until>unixepoch() OR c.complimentary OR c.is_admin))"
+    ? "AND EXISTS(SELECT 1 FROM budget_entitlements e WHERE e.household=h.id AND e.principal=h.owner AND (e.paid_until>unixepoch() OR e.complimentary OR e.is_admin))"
     : "";
   const [insert] = await db.batch([
     db

@@ -13,6 +13,13 @@ import {
 } from "./control";
 import { providerOf, socialAccounts } from "./identities";
 import { escape, page } from "./html";
+import {
+  budgetInvitesEnabled,
+  recipientEmail,
+  sendBudgetInvite,
+  invitePath,
+} from "./budget-invites";
+import { type Customer } from "./control";
 
 // Check code requests, verification and account creation before forwarding to Melody.
 // Only the callback consumes the state. Keep credentials and profile data out
@@ -94,11 +101,19 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     .first<{ payload: string }>();
   if (!pending) return expired();
 
-  const { subject, email, destination } = JSON.parse(pending.payload);
+  const {
+    subject,
+    email,
+    destination,
+    setupMfa: requestedMfa,
+  } = JSON.parse(pending.payload);
   const budget = destination === "/cloud/budget" && !!env.BUDGET_ORIGIN;
+  const inviteChoice = budgetInvitesEnabled(env) && !budget;
+  let budgetSeparate = false,
+    budgetEmail = "";
   let displayName = "";
   let businessName = "";
-  let setupMfa = false;
+  let setupMfa = requestedMfa === true;
   let error = "";
   let invalidField = "";
   if (post) {
@@ -106,16 +121,25 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     // A second sign-in in another tab must not receive this form's names.
     if (form.get("flow") !== digest) return expired();
     displayName = form.get("displayName") ?? "";
-    businessName = budget ? "" : form.get("businessName") ?? "";
+    businessName = budget ? "" : (form.get("businessName") ?? "");
     setupMfa = form.get("setupMfa") === "on";
+    budgetSeparate = inviteChoice && form.get("budgetSeparate") === "on";
+    budgetEmail = budgetSeparate ? (form.get("budgetEmail") ?? "").trim() : "";
     const profile = signupProfile.safeParse({ displayName, businessName });
-    if (profile.success) {
+    if (
+      budgetSeparate &&
+      (!recipientEmail(budgetEmail) ||
+        budgetEmail.toLowerCase() === String(email).toLowerCase())
+    ) {
+      invalidField = "budgetEmail";
+      error = "Enter a different email for Budget.";
+    } else if (profile.success) {
       const { subject, email, destination } = await consume(
         env,
         "signup",
         ticket,
       );
-      return completeSignIn(
+      const response = await completeSignIn(
         env,
         subject,
         email,
@@ -123,12 +147,39 @@ export async function finishSignup(req: Request, env: HostedEnv) {
         profile.data,
         setupMfa,
       );
+      if (budgetSeparate) {
+        const owner = await env.CONTROL.prepare(
+          "SELECT c.* FROM hosted_accounts c JOIN login_identities i ON i.customer=c.id WHERE i.subject=?",
+        )
+          .bind(subject)
+          .first<Customer>();
+        assert(
+          owner &&
+            response.headers
+              .getSetCookie()
+              .some((c) => /^__Host-phooey_session=[^;]+;/.test(c)),
+          409,
+          "Sign in again before setting up Budget.",
+        );
+        const sent = await sendBudgetInvite(
+          env,
+          owner,
+          recipientEmail(budgetEmail)!,
+        );
+        if (!setupMfa)
+          response.headers.set(
+            "Location",
+            invitePath + "/manage" + (sent ? "?sent=1" : "?failed=1"),
+          );
+      }
+      return response;
+    } else {
+      invalidField = String(profile.error.issues[0].path[0]);
+      error =
+        invalidField === "displayName"
+          ? "Enter your name on one line, up to 80 characters."
+          : "Use one line for your business name, up to 160 characters, or leave it blank.";
     }
-    invalidField = String(profile.error.issues[0].path[0]);
-    error =
-      invalidField === "displayName"
-        ? "Enter your name on one line, up to 80 characters."
-        : "Use one line for your business name, up to 160 characters, or leave it blank.";
   }
   const provider = providerOf(subject);
   const next = encodeURIComponent(signInDestination(destination));
@@ -143,10 +194,15 @@ export async function finishSignup(req: Request, env: HostedEnv) {
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}
       <label>Your name<input name="displayName" autocomplete="name" maxlength="80" required value="${escape(displayName)}"${invalid("displayName")}></label>
-      ${budget ? "" : `<details${businessName || invalidField === "businessName" ? " open" : ""}>
+      ${
+        budget
+          ? ""
+          : `<details${businessName || invalidField === "businessName" ? " open" : ""}>
         <summary>Business name (optional)</summary>
         <label>Business name<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>
-      </details>`}
+      </details>`
+      }
+      ${inviteChoice ? `<div class="signup-budget-option"><div class="signup-budget-line"><input type="checkbox" name="budgetSeparate" id="budget-separate" aria-label="Use a different login for Budget"${budgetSeparate ? " checked" : ""}><span class="signup-budget-text"><label for="budget-separate">Use a different login for</label> <a href="${escape(new URL("/", env.BUDGET_PROMO_ORIGIN || "https://getbudget.phooey.foo").href)}" target="_blank" rel="noopener noreferrer">Budget</a></span><div class="signup-budget-help"><details><summary aria-label="About separate Budget sign-in" aria-describedby="budget-separate-help" aria-controls="budget-separate-help">?</summary></details><span id="budget-separate-help" role="tooltip">Use your personal email for Budget instead of your work email.</span></div></div><div class="signup-budget-email"><label>Budget email<input type="text" inputmode="email" name="budgetEmail" autocomplete="off" maxlength="254" value="${escape(budgetEmail)}"${invalid("budgetEmail")}></label><small>We’ll send an invite to finish setup.</small></div></div>` : ""}
       <label class="signup-mfa"><input type="checkbox" name="setupMfa"${setupMfa ? " checked" : ""}><span>Set up two-factor authentication next</span></label>
       <button type="submit">Create account</button>
     </form>

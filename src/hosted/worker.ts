@@ -7,6 +7,7 @@ import {
   assert,
   errorMessage,
   now,
+  hash,
   randomToken,
   readJSON,
 } from "../server/util";
@@ -56,6 +57,10 @@ import {closurePage,closureStatus,eraseWorkspace,retryClosures} from "./closure"
 import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
 import { beginFinance, financeHandoff, acceptFinance } from "./finance-handoff";
+import { budgetLoginFor, dedicatedBudgetEnabled } from "./suite-identities";
+import { budgetEmailPath, budgetEmailRoute } from "./budget-email-change";
+import { budgetInvitesEnabled, invitePath, inviteRoute } from "./budget-invites";
+import { manageSeparate, separateComplete, separateSignup, signupChoices } from "./separate-signins";
 const json = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "no-store" } });
 
@@ -302,6 +307,16 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return forwardInvoice(env,req,false,true);
   }
   const c = await customer(env, req, isPortal || appWorkspace ? "session" : "dashboard");
+  if (isApp && (p === budgetEmailPath || p.startsWith(budgetEmailPath+"/"))) return budgetEmailRoute(req,env,c);
+  if (isApp && (p === invitePath || p === invitePath+"/manage")) return inviteRoute(req,env,c);
+  if (isApp && p === "/cloud/signup/separate/complete") {
+    if (!c || !(await budgetLoginFor(env,c.id,"sponsor"))) return new Response("Not found",{status:404});
+    return separateComplete(req,env);
+  }
+  if (isApp && (p === "/cloud/signup/separate/manage" || p.startsWith("/cloud/signup/separate/manage/")))
+    return manageSeparate(req,env,c);
+  if (isApp && (p === "/cloud/signup/separate" || p.startsWith("/cloud/signup/separate/")))
+    return budgetInvitesEnabled(env) ? new Response("Use the Budget invitation during signup.",{status:404}) : separateSignup(req,env,c);
   if (p === "/cloud/logout" || p === "/api/logout" || (!isPortal && p === "/invoicer/auth/logout")) {
     assert(req.method === "POST", 405, "Use POST.");
     if (c)
@@ -387,7 +402,20 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return startSocial(env, req, p.endsWith("google") ? "google" : "apple");
     if ((p === "/cloud/start" || p === "/cloud/signup") && req.method === "GET") {
       const destination = signInDestination(url.searchParams.get("next") ?? undefined);
-      if (c) return redirect(destination);
+      const mode = url.searchParams.get("signins");
+      if (dedicatedBudgetEnabled(env) && !budgetInvitesEnabled(env) && p === "/cloud/signup" && !c &&
+          mode !== "shared" && mode !== "separate")
+        return signupChoices(req);
+      const budgetOnly = dedicatedBudgetEnabled(env) && p === "/cloud/start" &&
+        destination === "/cloud/budget" && url.searchParams.get("budgetOnly") === "1";
+      if (c && !budgetOnly) return redirect(destination);
+      if (budgetOnly && c) {
+        const pair = await budgetLoginFor(env,c.id,"sponsor");
+        assert(pair?.state==="active",403,"Your separate Budget sign-in is unavailable.");
+        return startIdentity(env,req,undefined,undefined,undefined,{
+          personal:pair.personal,sponsor:c.id,session:await hash(readCookie(req,"session")),
+        });
+      }
       if (env.MELODY) return startIdentity(env, req);
       if (providers.length) {
         const next = "?next=" + encodeURIComponent(destination);
@@ -642,7 +670,7 @@ export default {
         const badMapping = await env.CONTROL.prepare(
           `SELECT 1 FROM workspaces w LEFT JOIN budget_households h ON w.id=h.id
            WHERE h.id IS NULL OR h.binding<>'BUDGET_DB_'||replace(w.id,'-','_')
-              OR (h.state='active' AND h.owner IS NOT w.owner) LIMIT 1`,
+              OR (h.state='active' AND h.owner IS NOT (SELECT storage_owner FROM budget_entitlements e WHERE e.household=w.id)) LIMIT 1`,
         ).first();
         if (badMapping) await operationalAlert(env, "budget_storage_failed");
       }

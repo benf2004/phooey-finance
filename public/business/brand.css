@@ -496,13 +496,12 @@ pre {
 .signup-profile .signup-mfa {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   grid-column: 1 / -1;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid #eadfce;
-  border-radius: 14px;
-  background: #fdf9f1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 .signup-profile .signup-mfa input {
@@ -1206,3 +1205,35 @@ body > footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .finance-wordmark, .invoicer-wordmark { font-size: 22px; }
   .finance-wordmark img, .invoicer-wordmark img { width: 85px; }
 }
+
+/* Feature-gated hosted signup choice. Links remain ordinary keyboard-focusable
+   controls and take the chosen entry directly to verified signup. */
+.signup-choices{display:grid;gap:12px;margin:24px 0}
+.signup-choice{display:grid;gap:6px;border:1px solid var(--line);padding:18px 20px;border-radius:14px;background:var(--paper);color:var(--ink);text-decoration:none}
+.signup-choice:is(:hover,:focus-visible){border-color:var(--green);box-shadow:0 0 0 1px var(--green);text-decoration:none}
+.signup-choice strong{font-size:18px}
+.signup-choice>span{font-size:14px;color:var(--muted)}
+.signup-choice small{font-size:11px;padding:2px 6px;background:#f0e6ed;border-radius:5px;color:var(--green);margin-left:5px}
+.signup-products{display:flex;flex-wrap:wrap;gap:6px}
+.signup-products i{font:600 12px/1.4 "DM Sans",sans-serif;background:#f2eaf0;color:var(--green);padding:4px 8px;border-radius:6px}
+.signup-products i.budget{background:#eef4ff;color:#2056d9}
+.signup-identity{border:1px solid var(--line);padding:16px 18px;border-radius:12px;display:grid;gap:4px;margin:12px 0;background:var(--paper)}
+.signup-identity small{font-size:12px;color:var(--muted)}
+.signup-identity span{overflow-wrap:anywhere}
+
+.signup-profile .signup-budget-option { grid-column:1/-1; display:grid; gap:10px; }
+.signup-budget-line { display:flex; align-items:center; gap:8px; min-height:44px; }
+.signup-profile .signup-budget-text { display:flex; flex-wrap:wrap; align-items:center; column-gap:.3em; }
+.signup-profile .signup-budget-text label { display:inline-flex; align-items:center; min-height:44px; font-weight:500; cursor:pointer; }
+.signup-budget-text a { font-weight:500; }
+.signup-budget-help { position:relative; flex:none; }
+.signup-budget-help details { margin:0; }
+.signup-budget-help summary { display:grid; place-items:center; width:26px; height:26px; cursor:pointer; list-style:none; border:1px solid #a48a9e; border-radius:50%; color:#4b2948; font-size:14px; font-weight:650; }
+.signup-budget-help summary::-webkit-details-marker { display:none; }
+.signup-budget-help summary:focus-visible { outline:2px solid #4b2948; outline-offset:2px; }
+.signup-budget-help [role=tooltip] { position:absolute; z-index:4; top:32px; right:0; width:220px; max-width:calc(100vw - 40px); padding:10px 12px; border:1px solid #dacbd4; border-radius:8px; background:#fff; color:#392a38; font-size:13px; line-height:1.4; box-shadow:0 4px 16px #4b294816; visibility:hidden; opacity:0; pointer-events:none; }
+.signup-budget-help:hover [role=tooltip], .signup-budget-help:focus-within [role=tooltip], .signup-budget-help:has(details[open]) [role=tooltip] { visibility:visible; opacity:1; }
+.signup-profile .signup-budget-option input[type=checkbox] { width:16px; height:16px; min-height:0; margin:0; accent-color:#4b2948; }
+.signup-budget-email { display:none; padding-left:25px; }
+.signup-budget-option:has(input[type=checkbox]:checked) .signup-budget-email { display:grid; gap:5px; }
+.signup-budget-email small { color:#786d78; }

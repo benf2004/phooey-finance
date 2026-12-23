@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { budgetPage } from "../../budget/src/routes";
+import { budgetLoginFor, dedicatedBudgetEnabled } from "./suite-identities";
 import { checkOrigin, rateLimit } from "../server/auth";
 import {
   assert,
@@ -32,7 +33,22 @@ export async function budgetHandoff(req: Request, env: HostedEnv) {
   const params = new URL(req.url).searchParams;
   const nonce = params.get("nonce") || readCookie(req, "budget_nonce");
   assert(/^[A-Za-z0-9_-]{43}$/.test(nonce), 400, "Start sign-in from Budget.");
-  const account = await customer(env, req);
+  const dedicated = await customer(env, req, "budget_portal");
+  const work = await customer(env, req);
+  const separated = work && await budgetLoginFor(env, work.id, "sponsor");
+  const dedicatedLink = dedicated && await budgetLoginFor(env, dedicated.id, "personal");
+  const scoped = dedicated && dedicatedLink && dedicatedBudgetEnabled(env) &&
+    dedicatedLink.state === "active" &&
+    dedicatedLink.budget_audience === env.BUDGET_ORIGIN &&
+    dedicatedLink.portal_audience === portal(env) + "#budget_portal";
+  assert(!dedicated || scoped,403,"Restart your Budget sign-in.");
+  if (separated) assert(dedicatedBudgetEnabled(env),403,"This separate Budget setup is unavailable.");
+  const account = scoped ? dedicated : separated ? null : work;
+  if (!account && separated)
+    return redirect(
+      "/cloud/start?next=/cloud/budget&budgetOnly=1",
+      cookie("budget_nonce", nonce, 600),
+    );
   if (!account)
     return redirect(
       singleParam(params, "signup") === "1"
@@ -46,7 +62,8 @@ export async function budgetHandoff(req: Request, env: HostedEnv) {
     {
       customer: account.id,
       nonce,
-      session: await hash(readCookie(req, "session")),
+      session: await hash(readCookie(req, scoped ? "budget_portal" : "session")),
+      ...(scoped ? { source: "budget_portal" } : {}),
     },
     90,
   );
@@ -61,23 +78,34 @@ const proof = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 async function budgetSession(
   env: HostedEnv,
   origin: string,
-  grant: { customer: string; session: string },
+  grant: { customer: string; session: string; source?: string },
 ) {
   // Logout or a security reset can invalidate the portal session even after a handoff was issued.
   const raw = randomToken();
-  const issued = await env.CONTROL.prepare(
+  const personal = await budgetLoginFor(env, grant.customer, "personal");
+  const sponsor = await budgetLoginFor(env, grant.customer, "sponsor");
+  assert(!sponsor, 403, "Use your separate Budget sign-in.");
+  assert(personal
+    ? grant.source === "budget_portal" && dedicatedBudgetEnabled(env) &&
+      personal.state === "active" && personal.budget_audience === origin &&
+      personal.portal_audience === portal(env) + "#budget_portal"
+    : !grant.source, 403, "Restart Budget sign-in.");
+  const digest = await hash(raw);
+  const insert = env.CONTROL.prepare(
     `INSERT INTO sessions(digest,customer,audience,expires)
  SELECT ?,customer,?,expires FROM sessions WHERE digest=? AND customer=? AND audience=? AND expires>? RETURNING expires`,
-  )
-    .bind(
-      await hash(raw),
-      origin,
-      grant.session,
-      grant.customer,
-      portal(env),
-      now(),
-    )
-    .first<{ expires: number }>();
+  ).bind(
+    digest, origin, grant.session, grant.customer,
+    personal?.portal_audience ?? portal(env), now(),
+  );
+  const issued = personal
+    ? (await env.CONTROL.batch<{ expires: number }>([
+        insert,
+        env.CONTROL.prepare(
+          "INSERT INTO suite_budget_session_origins(digest,portal_digest) SELECT digest,? FROM sessions WHERE digest=?",
+        ).bind(grant.session,digest),
+      ]))[0].results[0]
+    : await insert.first<{ expires: number }>();
   assert(issued, 403, "Your session expired. Start sign-in again from Budget.");
   return {
     expires: issued.expires,
@@ -197,7 +225,7 @@ export async function budgetDomain(req: Request, env: HostedEnv) {
       const code = await challenge(
         env,
         "budget-native-code:" + url.origin + ":" + pending.challenge,
-        { customer: grant.customer, session: grant.session },
+        { customer: grant.customer, session: grant.session, ...(grant.source ? { source: grant.source } : {}) },
         90,
       );
       return redirect(
