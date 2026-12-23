@@ -16,7 +16,7 @@
 
 ![Illustration of choosing bank accounts and the transaction start date](../assets/finance-simplefin-select.svg)
 
-*Illustration with fictional accounts.*
+*Illustration with example accounts.*
 
 **Where to click:** ① Check business checking. ② Check the business credit card. ③ Leave personal savings unchecked if not needed. ④ Choose Sync transactions from. ⑤ Import selected.
 

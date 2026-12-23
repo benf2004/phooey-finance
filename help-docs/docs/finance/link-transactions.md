@@ -15,7 +15,7 @@ Transfers between your own accounts should not be counted as business income or 
 
 ![Illustration of how to find a matching transfer in another account](../assets/link-transfer.svg)
 
-*Illustration with fictional data.*
+*Illustration with example transactions.*
 
 **Where to click:** ① Open the original transaction → ② Link the other side → ③ Select the matching record → ④ Link transfer.
 

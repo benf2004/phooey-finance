@@ -17,7 +17,7 @@ Set monthly spending limits for the categories you care about and track how much
 1. Select **New limit**.
 2. Choose a category, such as Groceries.
 3. Enter its spending limit. Repeat for any other categories you want to plan.
-4. Categorize transactions as they arrive so the actual spending reflects those limits.
+4. Categorize transactions as they arrive to track spending against your limits.
 
 For example, if you set Food to $200 and Groceries (a subcategory) to $100, spending $42.50 on groceries leaves $157.50 in Food and $57.50 within Groceries. A subcategory limit is not a separate amount added to its parent.
 

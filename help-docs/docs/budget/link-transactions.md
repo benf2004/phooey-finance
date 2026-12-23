@@ -12,7 +12,7 @@ A transfer is money moving between accounts you own. Paying your credit card fro
 
 ![Illustration of the transaction editor showing the Link the other side action and the matching list](../assets/link-transfer.svg)
 
-*Illustration with fictional data.*
+*Illustration with example transactions.*
 
 **Where to click:** ① Open the original transaction. ② Link the other side. ③ Select the matching record. ④ Link transfer.
 

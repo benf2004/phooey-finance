@@ -10,6 +10,6 @@
 
 **Where to click:** ① Preview PDF → ② Download.
 
-If you're testing the public demo, a sample watermark distinguishes it from a real invoice. Use your signed-in Invoicer workspace for an actual customer invoice.
+If you're testing the public demo, a sample watermark distinguishes it from a real invoice. Create customer invoices in your signed-in workspace.
 
 After collecting a payment, open the issued invoice and use **Record payment** to update your records.

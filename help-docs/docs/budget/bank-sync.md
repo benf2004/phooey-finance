@@ -13,7 +13,7 @@ Before starting, [set up SimpleFIN Bridge](../simplefin.md) and copy a new setup
 
 ![Illustration of selecting two example accounts, mapping to an existing account or a new account, and choosing an import start date](../assets/budget-simplefin-select.svg)
 
-*Illustration with fictional accounts; the actual screen may differ.*
+*Illustration with example accounts.*
 
 **Where to click:** ① Select and map checking. ② Select and map the credit card. ③ Leave unwanted accounts unselected. ④ Choose Start importing on. ⑤ Save and sync.
 
