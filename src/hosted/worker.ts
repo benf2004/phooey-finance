@@ -54,6 +54,7 @@ import {closurePage,closureStatus,eraseWorkspace,retryClosures} from "./closure"
 import { AccountLinkRequired } from "./identities";
 import { mcpGateway } from "./mcp";
 import { budgetLoginFor, dedicatedBudgetEnabled } from "./suite-identities";
+import { budgetInvitesEnabled, invitePath, inviteRoute } from "./budget-invites";
 import { manageSeparate, separateComplete, separateSignup, signupChoices } from "./separate-signins";
 const json = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "no-store" } });
@@ -297,6 +298,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return forwardInvoice(env,req,false,true);
   }
   const c = await customer(env, req, isPortal || appWorkspace ? "session" : "dashboard");
+  if (isApp && (p === invitePath || p === invitePath+"/manage")) return inviteRoute(req,env,c);
   if (isApp && p === "/cloud/signup/separate/complete") {
     if (!c || !(await budgetLoginFor(env,c.id,"sponsor"))) return new Response("Not found",{status:404});
     return separateComplete(req,env);
@@ -304,7 +306,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (isApp && (p === "/cloud/signup/separate/manage" || p.startsWith("/cloud/signup/separate/manage/")))
     return manageSeparate(req,env,c);
   if (isApp && (p === "/cloud/signup/separate" || p.startsWith("/cloud/signup/separate/")))
-    return separateSignup(req,env,c);
+    return budgetInvitesEnabled(env) ? new Response("Use the Budget invitation during signup.",{status:404}) : separateSignup(req,env,c);
   if (p === "/cloud/logout" || p === "/api/logout" || (!isPortal && p === "/invoicer/auth/logout")) {
     assert(req.method === "POST", 405, "Use POST.");
     if (c)
@@ -373,7 +375,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if ((p === "/cloud/start" || p === "/cloud/signup") && req.method === "GET") {
       const destination = signInDestination(url.searchParams.get("next") ?? undefined);
       const mode = url.searchParams.get("signins");
-      if (dedicatedBudgetEnabled(env) && p === "/cloud/signup" && !c &&
+      if (dedicatedBudgetEnabled(env) && !budgetInvitesEnabled(env) && p === "/cloud/signup" && !c &&
           mode !== "shared" && mode !== "separate")
         return signupChoices(req);
       const budgetOnly = dedicatedBudgetEnabled(env) && p === "/cloud/start" &&

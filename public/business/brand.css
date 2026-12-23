@@ -1221,3 +1221,10 @@ body > footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .signup-identity{border:1px solid var(--line);padding:16px 18px;border-radius:12px;display:grid;gap:4px;margin:12px 0;background:var(--paper)}
 .signup-identity small{font-size:12px;color:var(--muted)}
 .signup-identity span{overflow-wrap:anywhere}
+
+.signup-profile .signup-budget-option { grid-column:1/-1; display:grid; gap:10px; }
+.signup-profile .signup-budget-option > label { display:flex; align-items:center; gap:9px; font-weight:500; cursor:pointer; }
+.signup-profile .signup-budget-option input[type=checkbox] { width:16px; height:16px; min-height:0; margin:0; accent-color:#4b2948; }
+.signup-budget-email { display:none; padding-left:25px; }
+.signup-budget-option:has(input[type=checkbox]:checked) .signup-budget-email { display:grid; gap:5px; }
+.signup-budget-email small { color:#786d78; }

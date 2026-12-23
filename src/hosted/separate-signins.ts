@@ -265,7 +265,8 @@ export async function manageSeparate(
     return page(
       "Manage Budget sign-in",
       `
-      <p>Budget access is ${link.state === "active" ? "active" : "suspended"}. Your business data and subscription stay separate from the personal budget.</p>
+      <p>Budget access is ${link.state === "active" ? "active" : "suspended"}.</p>
+      <p>Changing an accepted login must be approved by its current Budget owner. That transfer is not available in this preview.</p>
       <form method="post" action="${managePath}">${
         link.state === "active"
           ? '<p>Suspending signs the personal identity out of Budget. It does not delete the budget or give the work sign-in access.</p><label><input name="confirm" type="checkbox" value="1" required> Suspend Budget access and revoke its sessions</label><button name="action" value="suspend">Suspend Budget sign-in</button>'

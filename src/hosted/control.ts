@@ -7,6 +7,7 @@ import {
   socialAccounts,
   type Provider,
 } from "./identities";
+import { acceptBudgetInvite, budgetInvitesEnabled, pendingBudgetInvite } from "./budget-invites";
 import { budgetLoginFor, canSplitNewSuite, dedicatedBudgetEnabled } from "./suite-identities";
 import { rateLimit, type AppEnv } from "../server/auth";
 import { assert, hash, id, now, randomToken } from "../server/util";
@@ -46,6 +47,8 @@ export type HostedEnv = AppEnv & {
   SUITE_GIFT_CHECKOUT?: string;
   // Local integration preview only; keep disabled in production.
   SEPARATE_SIGNINS?: string;
+  BUDGET_INVITES?: string;
+  BUDGET_INVITE_MAIL?: Fetcher;
 };
 export type Customer = {
   id: string;
@@ -98,6 +101,7 @@ export const setupReturnDestination = (value?: string) =>
   (value && workspacePages.has(value)) ||
   value === "/cloud/signup/separate" ||
   value === "/cloud/signup/separate/manage" ||
+  value === "/cloud/signup/budget-invite/manage" ||
   value === "/cloud/account" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/budget" ||
@@ -215,6 +219,7 @@ export async function workspace(env: HostedEnv, customerId: string) {
     .first<Slot>();
 }
 export async function reserve(env: HostedEnv, customerId: string) {
+  assert(!(await pendingBudgetInvite(env,customerId)),409,"Finish or cancel your Budget invitation before activating the plan.");
   let slot = await workspace(env, customerId);
   if (slot) return slot;
   const ready = env.BUDGET_ORIGIN
@@ -261,6 +266,7 @@ export async function startIdentity(
   linkProvider?: Provider,
   budgetSetup?: { owner: string; version: number; session: string; reconnect?: { personal: string; version: number } },
   budgetLoginExpected?: { personal: string; sponsor: string; session: string },
+  budgetInvite?: { digest: string },
 ) {
   assert(
     env.MELODY ? env.MELODY_CLIENT : env.IDENTITY_CLIENT && env.IDENTITY_SECRET,
@@ -291,6 +297,8 @@ export async function startIdentity(
         : undefined,
       budgetSetup,
       budgetLoginExpected,
+      budgetInvite,
+      showSignupProfile: budgetInvitesEnabled(env) && new URL(request.url).pathname === "/cloud/signup",
     },
     600,
     linkProvider ? "link-" + linkProvider + "." : "",
@@ -307,7 +315,7 @@ export async function startIdentity(
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: "S256",
   }).toString();
-  if (env.MELODY && (new URL(request.url).pathname === "/cloud/signup" || (budgetSetup && !budgetSetup.reconnect)))
+  if (env.MELODY && (new URL(request.url).pathname === "/cloud/signup" || (budgetSetup && !budgetSetup.reconnect) || budgetInvite))
     url.searchParams.set("step", "sign_up");
   const response = redirect(url.href, cookie("login", state, 600));
   // A fresh sign-in abandons outstanding checks for a previous identity.
@@ -326,7 +334,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     "Restart sign-in in this browser.",
   );
   const {
-    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa, budgetSetup, budgetLoginExpected,
+    verifier, linkCustomer, linkProvider, linkSession, destination, setupMfa, budgetSetup, budgetLoginExpected, budgetInvite, showSignupProfile,
   } = await consume(env, env.MELODY ? "melody" : "identity", state);
   assert(query.get("code"), 400, "Sign-in was cancelled.");
   const identityFetch = (legacy: string, melody: string, init: RequestInit) =>
@@ -387,6 +395,10 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
     const subject = provider
       ? socialAccounts[provider].issuer + "|" + p.socialAccountId
       : "melody:" + portal(env) + "|" + p.authId;
+    if (budgetInvite) {
+      assert(!linkCustomer && !budgetSetup && !budgetLoginExpected,400,"Invalid Budget invitation.");
+      return acceptBudgetInvite(env,req,budgetInvite.digest,subject,p.email,signupProfile.safeParse(p.attributes).data?.displayName,setupMfa===true);
+    }
     if (budgetLoginExpected) {
       // A dedicated Budget handoff must not overwrite the work account if
       // the person selects the wrong provider or signs in to another account.
@@ -487,7 +499,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
       subject,
       p.email,
       destination,
-      provider ? null : profile.data ?? null,
+      provider || showSignupProfile ? null : profile.data ?? null,
       !provider && setupMfa === true,
     );
   }
@@ -630,6 +642,7 @@ export async function completeSignIn(
         subject,
         email,
         destination: signInDestination(destination),
+        ...(setupMfa ? {setupMfa:true} : {}),
       });
       return redirect("/cloud/signup/profile", cookie("login", pending, 600));
     }
