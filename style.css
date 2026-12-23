@@ -33,6 +33,10 @@ body, h1, h2, h3, p, ul, fieldset {
   margin: 0;
 }
 
+body {
+  position: relative;
+}
+
 img, svg {
   display: block;
 }
@@ -164,9 +168,9 @@ nav a:not(.email):hover, .socials a:hover, footer a:hover {
 .intro {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
-  align-items: start;
+  align-items: center;
   column-gap: 5%;
-  padding: clamp(56px, 5.5vw, 84px) 0;
+  padding: clamp(44px, 4.5vw, 68px) 0;
 }
 
 h1, h2, h3 {
@@ -185,13 +189,101 @@ h1 span {
   color: var(--accent);
 }
 
-.intro p {
-  margin-bottom: 12px;
-  font-size: clamp(1.125rem, 1.5vw, 1.25rem);
-  line-height: 1.5;
-  letter-spacing: -.02em;
-  max-width: 26em;
-  text-wrap: balance;
+/* The slot stays in the introduction while the word can travel over the page. */
+.jelly-slot {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  min-width: 0;
+  width: min(90%, 400px);
+  aspect-ratio: 900 / 330;
+}
+
+.jelly-slot > * {
+  grid-area: 1 / 1;
+}
+
+.jelly-poster[hidden] {
+  display: none;
+}
+
+.jelly-poster, .jelly canvas {
+  filter: drop-shadow(0 4px 3px rgb(72 28 42 / 12%)) drop-shadow(0 12px 10px rgb(72 28 42 / 9%));
+}
+
+.jelly-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.jelly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: auto;
+  appearance: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.jelly:active {
+  z-index: 1;
+  cursor: grabbing;
+}
+
+.jelly canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.jelly-cue:not([hidden]) {
+  display: flex;
+  align-items: flex-end;
+  justify-self: end;
+  align-self: end;
+  gap: 5px;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 550;
+  transform: translate(8%, 14%) rotate(-6deg);
+  pointer-events: none;
+}
+
+.jelly-cue .icon {
+  width: 34px;
+  height: 28px;
+}
+
+.jelly-reset {
+  align-self: end;
+  transform: translateY(84%);
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  padding: 8px 16px;
+  color: var(--plum);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.jelly-reset:hover {
+  border-color: var(--plum);
 }
 
 .socials {
@@ -201,27 +293,6 @@ h1 span {
 
 .socials img:not(.cup) {
   filter: brightness(0) saturate(100%) invert(18%) sepia(20%) saturate(1658%) hue-rotate(256deg) brightness(88%);
-}
-
-.intro .socials {
-  container-type: inline-size;
-}
-
-@container (max-width: 355px) {
-  .socials .icon {
-    display: none;
-  }
-}
-
-.socials .icon {
-  width: 1em;
-  height: 1em;
-  margin-left: -4px;
-  transition: transform var(--ease);
-}
-
-.socials a:hover .icon {
-  transform: translate(2px, -2px);
 }
 
 /* The radio group switches the layout without changing the links or tab order. */
@@ -576,8 +647,16 @@ footer {
 
   .intro {
     grid-template-columns: 1fr;
-    row-gap: 16px;
-    padding: 44px 0;
+    row-gap: 24px;
+    padding: 40px 0 52px;
+  }
+
+  .jelly-slot {
+    width: min(94%, 330px);
+  }
+
+  .jelly-cue:not([hidden]) {
+    transform: translate(4%, 48%) rotate(-6deg);
   }
 
   h1 {
@@ -690,7 +769,7 @@ footer {
     transition: none !important;
   }
 
-  .socials a:hover .icon, .email:active {
+  .email:active {
     transform: none;
   }
 

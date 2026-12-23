@@ -9,6 +9,7 @@
     <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
     <link rel="preload" href="assets/phooey-brand/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
+    <script defer src="jelly.js"></script>
   </head>
   <body id="top">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -41,25 +42,14 @@
     <main class="wrap" id="main">
       <section class="intro" aria-labelledby="greeting">
         <h1 id="greeting">Hi, I’m Ben<span>.</span></h1>
-        <div>
-          <p>I build software for small businesses, busy students, and friends who take trivia a little too seriously.</p>
-          <div class="socials">
-            <a href="https://www.linkedin.com/in/finch-ben/">
-              <img src="assets/adsonbread-brand/linkedin.svg" alt="" width="19" height="19">
-              LinkedIn
-              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
-            </a>
-            <a href="https://github.com/benf2004">
-              <img src="assets/adsonbread-brand/github.svg" alt="" width="20" height="20">
-              GitHub
-              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
-            </a>
-            <a href="https://ko-fi.com/bennyfi">
-              <img class="cup" src="assets/ko-fi-brand/cup.png" alt="" width="25" height="20">
-              Donate
-              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
-            </a>
-          </div>
+        <div class="jelly-slot">
+          <img class="jelly-poster" src="assets/phooey-brand/jelly.webp" alt="phooey!" width="900" height="330">
+          <div class="jelly-layer" role="group" aria-label="phooey! letters" hidden></div>
+          <span id="jelly-help" hidden>Drag and throw individual letters. Tap or press Enter to toss a letter or bring it back. Use arrow keys to launch it in a direction. Escape resets the word.</span>
+          <span class="jelly-cue" aria-hidden="true" hidden>Throw me
+            <svg class="icon" viewBox="0 0 38 30"><path d="M2 24Q29 29 32 4m-9 6 9-7 4 10"/></svg>
+          </span>
+          <button type="button" class="jelly-reset" hidden>Reset letters</button>
         </div>
       </section>
 
@@ -184,7 +174,7 @@
         <img class="portrait" src="assets/ben.webp" alt="Ben Finch" width="144" height="144" loading="lazy">
         <div>
           <h2 id="about-heading">About me</h2>
-          <p>I’m a software developer studying Information Systems at Brigham Young University.</p>
+          <p>I’m a software developer studying Information Systems at Brigham Young University. I build software for small businesses, busy students, and friends who take trivia a little too seriously.</p>
           <div class="socials">
             <a href="https://www.linkedin.com/in/finch-ben/">
               <img src="assets/adsonbread-brand/linkedin.svg" alt="" width="19" height="19">LinkedIn

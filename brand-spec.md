@@ -9,7 +9,7 @@ The overhaul replaces the salmon background, pixel lettering and two fixed-width
 | Design choice | Level | Application |
 | --- | --- | --- |
 | Layout variety | 6/10 | A typographic introduction with peach punctuation, eight previews, then a short profile |
-| Motion | 3/10 | Links respond over 180ms with ease-out. Reduced motion turns off movement. |
+| Motion | 6/10 | The introductory wordmark responds to dragging and throwing. Reduced motion keeps direct dragging and skips the wobble and bounce. |
 | Density | 5/10 | A title and a short description per project. On wide screens the final row pairs two landscape previews beneath two rows of three. |
 | Imagery | 8/10 | Original product screens and Ben’s avatar |
 | Brand fidelity | 9/10 | Reuse the suite wordmarks, colors and locally served typeface |
@@ -28,7 +28,13 @@ The [Finance](https://getfinance.phooey.foo/business/brand.css) and [Invoicer](h
 | Lines | `#ded5dc` | `#51434f` |
 | Accent | `#e9997f` | `#e9997f` |
 
-The introduction uses DM Sans with peach punctuation. Body copy starts at 16px and the greeting scales up to 78px. Layout uses an 8px spacing scale, a 1120px content width and 12px preview corners. Only the screenshots cast shadows.
+The introduction uses DM Sans with peach punctuation. Body copy starts at 16px and the greeting scales up to 78px. Layout uses an 8px spacing scale, a 1120px content width and 12px preview corners. The screenshots and 3D letters cast soft shadows.
+
+### Interactive wordmark
+
+The header keeps the original logo. In the introduction, each character uses a rounded mesh derived from the same SVG. The base colors from left to right are `#fa416a`, `#ff822b`, `#ffcf24`, `#3bd7a3`, `#3595ff`, `#9859fb` and `#ff5474`.
+
+`jelly.js` renders the meshes in WebGL 2. Drag a letter to move it or flick to throw. A letter can bounce off a project or fall through the gaps to the bottom of the document. Tap or press Enter to launch a letter or return it to the word. Arrow keys throw in a chosen direction. Escape or Reset letters restores the word.
 
 ## Local assets
 
@@ -37,6 +43,7 @@ All paths below start at `assets/`. The page needs no build step or remote fonts
 | Files | Source |
 | --- | --- |
 | `phooey-brand/phooey.svg`, `phooey-brand/phooey-dark.svg`, `phooey-brand/icon.svg` | Both marketing sites use Finance’s `public/business/assets` directory for the wordmark and icon. |
+| `phooey-brand/jelly.glb`, `phooey-brand/jelly.webp`, `phooey-brand/jelly-letters.webp` | Seven meshes based on the phooey! logo, a static render while loading or without JavaScript, and individually rendered letters for dragging without WebGL |
 | `phooey-brand/dm-sans-latin.woff2`, `phooey-brand/DM-Sans-OFL.txt` | Finance’s `public/business/fonts` directory, including the SIL Open Font License |
 | `phooey-brand/finance.webp`, `phooey-brand/invoicer.webp` | Captures of the cash-flow example and invoice from the marketing pages, using their sample data |
 | `jparty-brand/board.webp`, `jparty-brand/favicon.svg` | [JParty!](https://jparty.phooey.foo/) spectator screen running the app’s bundled sample game and the original web icon |
