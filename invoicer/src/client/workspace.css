@@ -725,6 +725,14 @@
     font-size: 13px;
     gap: 10px;
   }
+  .business-switcher strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
   .workspace-context .text-button {
     width: 44px;
     margin-left: 0;

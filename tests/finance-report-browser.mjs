@@ -23,6 +23,7 @@ try {
   );
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
+    hasTouch: true,
     reducedMotion: "reduce",
   });
   const errors = [];
@@ -184,8 +185,10 @@ try {
     market.getByRole("button", { name: "Studio Market", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByRole("button", { name: "Filter by account" }).click();
-  await page.getByRole("option", { name: /Business card/ }).click();
+  const accountFilter = page.getByRole("button", { name: "Filter by account" });
+  await accountFilter.tap();
+  await page.getByRole("option", { name: /Business card/ }).tap();
+  await expect(accountFilter).toContainText("Business card");
   await page.getByRole("button", { name: "Back to Overview" }).click();
   await expect(page.getByLabel("Group cash flow by")).toHaveValue("Quarterly");
   await expect(page.locator(".flow-table")).toBeVisible();
@@ -259,7 +262,7 @@ try {
     .getByRole("link", { name: "Categories & rules", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Office supplies", exact: true })
+    .getByRole("button", { name: "Edit Office supplies", exact: true })
     .click();
   await page.getByRole("button", { name: "Category icon" }).click();
   await page

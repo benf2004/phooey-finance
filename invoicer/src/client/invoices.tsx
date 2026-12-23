@@ -335,7 +335,7 @@ export function Invoices({
             <input
               type="search"
               aria-label="Search invoices"
-              placeholder="Customer or invoice #"
+              placeholder="Customer or #"
               maxLength={100}
               value={search}
               onChange={(e) => filter({ search: e.target.value })}

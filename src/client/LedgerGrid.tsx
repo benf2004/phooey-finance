@@ -879,7 +879,7 @@ export function LedgerGrid<R extends { id: string }>({
               role="dialog"
               aria-label="Choose date"
               aria-busy={busy}
-              onPointerDown={(event) => event.preventDefault()}
+              onMouseDown={(event) => event.preventDefault()}
               onKeyDown={(event) => {
                 if (event.key === "Escape" || event.key === "Tab")
                   editorKey(event);
@@ -952,7 +952,7 @@ export function LedgerGrid<R extends { id: string }>({
                     aria-selected={editor.draft === option.value}
                     data-option-index={i}
                     className={`sheet-dropdown-option${optionIndex === i ? " is-highlighted" : ""}`}
-                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
                     onPointerMove={() => setOptionIndex(i)}
                     onClick={() => void chooseOption(option.value)}
                   >

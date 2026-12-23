@@ -86,15 +86,16 @@ export function InvoicePicker({
       );
       const above = anchor.top - top;
       const below = bottom - anchor.bottom;
-      const popupChrome = popup.offsetHeight - options.offsetHeight + 5;
-      const requiredSpace = popupChrome + Math.min(240, options.scrollHeight);
+      // Reserve the search field, border and gap between the trigger and menu.
+      const menuInsets = popup.offsetHeight - options.offsetHeight + 6;
+      const maxListHeight = 240;
+      const requiredSpace =
+        menuInsets + Math.min(maxListHeight, options.scrollHeight);
       const openAbove = below < requiredSpace && above > below;
-      const optionSpace = (openAbove ? above : below) - popupChrome;
+      const optionSpace = Math.floor((openAbove ? above : below) - menuInsets);
       popup.dataset.placement = openAbove ? "above" : "below";
-      popup.style.setProperty(
-        "--picker-space",
-        `${Math.max(44, optionSpace)}px`,
-      );
+      options.style.maxHeight =
+        Math.max(44, Math.min(maxListHeight, optionSpace)) + "px";
     }
 
     positionMenu();

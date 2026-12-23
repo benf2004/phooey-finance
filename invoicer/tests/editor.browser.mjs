@@ -106,8 +106,11 @@ try {
               email: "accounts@cedar.example",
             },
           },
+          { id: "c3", party: { ...customer.party, name: "Elm Studio" } },
+          { id: "c4", party: { ...customer.party, name: "Fir Press" } },
+          { id: "c5", party: { ...customer.party, name: "Maple House" } },
         ],
-        total: 2,
+        total: 5,
       });
     if (path === "/presets")
       return respond({
@@ -256,6 +259,12 @@ try {
   await shot("mobile-customer-picker");
   await page.keyboard.press("Escape");
   await expect(button("Choose customer")).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(() => document.fonts.ready);
+  const customerLabel = button("Choose customer").locator("span").last();
+  expect(
+    await customerLabel.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await button("Choose customer").click();
   await field("Search customers").fill("accounts@cedar");

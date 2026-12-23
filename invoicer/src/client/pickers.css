@@ -89,7 +89,7 @@ select:not([multiple]) {
   padding-inline-start: 34px;
 }
 .picker-options {
-  max-height: min(240px, var(--picker-space, 35dvh));
+  max-height: 35dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   margin-top: 6px;
@@ -125,6 +125,10 @@ select:not([multiple]) {
   border: none;
   min-height: 34px;
   padding-block: 5px;
+  padding-inline: 8px 28px;
+}
+.party-heading .picker-trigger > svg {
+  right: 6px;
 }
 @media (pointer: coarse) {
   .invoice-paper .picker-menu .picker-search input {

@@ -149,7 +149,7 @@ export function TagInput({
               type="button"
               className="tag-remove"
               aria-label={"Remove tag " + tag}
-              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") e.stopPropagation();
               }}
@@ -269,7 +269,7 @@ export function TagInput({
               id={id + "-" + i}
               role="option"
               aria-selected={active === i}
-              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 commit(tag);
                 input.current?.focus();
