@@ -43,7 +43,7 @@ private struct BudgetRoot: View {
                             if let url = hostedAccountURL(store),
                                 url.scheme == "https"
                             {
-                                Link("Manage Phooey Account", destination: url)
+                                Link(store.session["budgetOnly"].bool ? "Manage Budget Sign-In" : "Manage Phooey Account", destination: url)
                             }
                             Button("Sign Out") { Task { await store.signOut() } }
                         }

@@ -282,6 +282,7 @@ export type Session = {
   households: Household[];
   portal?: string;
   accountUrl?: string;
+  budgetOnly?: boolean;
   financeUrl?: string;
 };
 

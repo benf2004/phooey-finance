@@ -290,13 +290,14 @@ function Frame({
   ));
   const bundled = import.meta.env.BASE_URL === "/budget/";
   const portal = bundled ? undefined : session.portal;
+  const accountLabel = session.budgetOnly ? "Budget sign-in" : "Suite account";
   const suiteAccount = portal && (
-    <a aria-label="Suite account" href={session.accountUrl || portal + "/cloud/account"}>
+    <a aria-label={accountLabel} href={session.accountUrl || portal + "/cloud/account"}>
       <CircleUserRound aria-hidden />
-      <span>Suite account</span>
+      <span>{accountLabel}</span>
     </a>
   );
-  const appLinks = (bundled || portal) && (
+  const appLinks = !session.budgetOnly && (bundled || portal) && (
     <>
       <a aria-label="Finance" href={bundled ? "/" : (session.financeUrl || portal) + "/cloud/open"}>
         <ChartPie aria-hidden />
@@ -744,12 +745,12 @@ function App() {
           {user.ownUnavailable
             ? "Try again in a moment."
             : "Open an invitation from a household owner."}{" "}
-          {user.portal &&
+          {user.portal && !user.budgetOnly &&
             "You can also check your suite subscription and set up your own household."}
         </p>
         {user.portal && (
           <a className="primary" href={user.accountUrl || user.portal + "/cloud/account"}>
-            Suite account
+            {user.budgetOnly ? "Budget sign-in" : "Suite account"}
           </a>
         )}
         <button className="secondary" onClick={() => void verify()}>

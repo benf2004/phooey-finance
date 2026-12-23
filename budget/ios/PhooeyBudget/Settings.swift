@@ -111,7 +111,7 @@ struct HouseholdSettings: View {
 
             Section {
                 if !store.isDemo, let portal = hostedAccountURL(store) {
-                    Link(destination: portal) { Label("Phooey Account", systemImage: "person.crop.circle") }
+                    Link(destination: portal) { Label(store.session["budgetOnly"].bool ? "Budget Sign-In" : "Phooey Account", systemImage: "person.crop.circle") }
                 }
                 Link(destination: URL(string: "https://github.com/benf2004/phooey-finance")!) {
                     Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -650,11 +650,11 @@ private struct HouseholdDataControls: View {
                 Text("These changes are permanent. Type “\(name)” to continue.")
             }
             Section {
-                if let account = hostedAccountURL(store), let closure = URL(string: account.absoluteString + "#closure") {
+                if !store.session["budgetOnly"].bool, let account = hostedAccountURL(store), let closure = URL(string: account.absoluteString + "#closure") {
                     Link("Review Suite Account Closure", destination: closure)
                 }
             } footer: {
-                Text("Closing the suite account affects Budget, Finance and Invoicer.")
+                if !store.session["budgetOnly"].bool { Text("Closing the suite account affects Budget, Finance and Invoicer.") }
             }
         }
         .navigationTitle("Household Data")

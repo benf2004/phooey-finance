@@ -730,7 +730,7 @@ export function Settings({
               {session.hosted || demo ? (
                 <p>
                   <a className="settings-link" href={portal}>
-                    phooey! account settings <ExternalLink aria-hidden="true" />
+                    {session.budgetOnly ? "Budget sign-in settings" : "phooey! account settings"} <ExternalLink aria-hidden="true" />
                   </a>
                 </p>
               ) : (

@@ -203,6 +203,9 @@ export async function accessList(env: Env, person: string, id?: string) {
 }
 export async function session(env: Env, actor: Actor): Promise<Session> {
   let ownUnavailable = false;
+  const budgetOnly = hosted(env) && !!(await registry(env)
+    .prepare("SELECT 1 FROM suite_budget_logins WHERE personal=?")
+    .bind(actor.id).first());
   if (hosted(env)) {
     // Slots are assigned by the portal. Guests never reserve a business workspace.
     const slot = await registry(env)
@@ -238,8 +241,9 @@ export async function session(env: Env, actor: Actor): Promise<Session> {
     name: actor.name,
     hosted: hosted(env),
     portal: env.PORTAL,
-    accountUrl: env.PORTAL ? env.PORTAL + "/cloud/account" : undefined,
-    financeUrl: env.FINANCE_ORIGIN,
+    budgetOnly,
+    accountUrl: env.PORTAL ? env.PORTAL + (budgetOnly ? "/cloud/signup/budget-email" : "/cloud/account") : undefined,
+    financeUrl: budgetOnly ? undefined : env.FINANCE_ORIGIN,
     households: (await accessList(env, actor.id)).map((h) => ({
       id: h.id,
       name: h.label,

@@ -392,9 +392,15 @@ describe("feature-gated separate Budget login, real hosted routes", () => {
     expect(session.status).toBe(200);
     const data = (await session.json()) as {
       userId: string;
+      budgetOnly?: boolean;
+      accountUrl?: string;
+      financeUrl?: string;
       households: { id: string; role: string }[];
     };
     expect(data.userId).toBe(personalId);
+    expect(data.budgetOnly).toBe(true);
+    expect(data.accountUrl).toBe(app + "/cloud/signup/budget-email");
+    expect(data.financeUrl).toBeUndefined();
     expect(data.households).toContainEqual(
       expect.objectContaining({ id: "newslot", role: "owner" }),
     );
