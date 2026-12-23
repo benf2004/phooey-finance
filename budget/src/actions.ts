@@ -8,9 +8,10 @@ import {
   validateTargets,
 } from "./planning";
 import { applyWealth, validateWealth } from "./wealth";
+import { autoMatchTransfers } from "./transfers";
 import { matchScheduled } from "./planned-postings";
 import { z } from "zod";
-import type { Action, Data, Target } from "./model";
+import type { Action, Data, EditBatch, Target } from "./model";
 import { dateInZone, periodAt, validateSchedule } from "./engine-calendar";
 import { accountFor, applyLedger, day, key, minor } from "./server/ledger";
 
@@ -257,7 +258,11 @@ function nestLimits(data: Data, parent: Target, sources: string[]) {
   ];
 }
 
-export function applyActions(data: Data, actions: Action | Action[]) {
+export function applyActions(
+  data: Data,
+  actions: Action | Action[],
+  allowMatching = true,
+) {
   const list = Array.isArray(actions) ? actions : [actions];
   if (!list.length || list.length > 250)
     throw Error("Send between 1 and 250 edits.");
@@ -276,15 +281,46 @@ export function applyActions(data: Data, actions: Action | Action[]) {
     const next = setupOnly
       ? { ...data, settings: { ...data.settings }, plans: data.plans?.slice() }
       : structuredClone(data);
-    applyList(next, list);
+    applyList(next, list, allowMatching);
     return Object.assign(data, next);
   }
-  return applyList(data, list);
+  return applyList(data, list, allowMatching);
 }
-function applyList(data: Data, list: Action[]) {
+function applyList(data: Data, list: Action[], allowMatching: boolean) {
+  const scan = list.some((a) => a?.kind === "matchTransfers");
+  const previous =
+    allowMatching &&
+    !scan &&
+    list.some((a) =>
+      [
+        "transaction",
+        "editRows",
+        "resolvePending",
+        "restoreRows",
+        "account",
+      ].includes(a?.kind),
+    )
+      ? new Map(data.transactions.map((t) => [t.id, t]))
+      : undefined;
+  const archived = new Set(
+    data.accounts.filter((a) => a.archived).map((a) => a.id),
+  );
+  // Undo and redo replay an exact snapshot. Only extend batches actually
+  // created by this request when the matching pass links one of their rows.
+  const batches = new Set<EditBatch>();
   for (const a of list) {
     if (!a || typeof a !== "object") throw Error("Invalid edit.");
-    if (applyLedger(data, a)) continue;
+    if (a.kind === "matchTransfers") {
+      if (!allowMatching)
+        throw Error(
+          "Finish the current import or bank sync before matching transfers.",
+        );
+      continue;
+    }
+    if (applyLedger(data, a)) {
+      if (a.kind === "editRows") batches.add(data.edits!.at(-1)!);
+      continue;
+    }
     if (applyWealth(data, a)) continue;
     if (applyPlanning(data, a)) continue;
     if (applyEnvelope(data, a)) continue;
@@ -531,9 +567,32 @@ function applyList(data: Data, list: Action[]) {
     const issues = migrateBudgets(data);
     if (issues.length) throw Error(issues[0]);
   }
-  if (data.envelopes?.length || data.funding?.length) validateEnvelopes(data);
   if (list.some((a) => a.kind === "transaction" || a.kind === "bill"))
     matchScheduled(data);
+  // Resolve the whole batch before matching. A later row can introduce an
+  // equally plausible partner for an earlier payment or consume its refund.
+  const edits = batches.size
+    ? data.edits?.filter((e) => batches.has(e) && !e.undone)
+    : undefined;
+  if (scan) autoMatchTransfers(data, undefined, edits);
+  else if (previous) {
+    const candidates = new Set<string>();
+    for (const row of data.transactions) {
+      const old = previous.get(row.id);
+      if (
+        !old ||
+        old.accountId !== row.accountId ||
+        old.date !== row.date ||
+        old.amount !== row.amount ||
+        old.pending !== row.pending ||
+        (old.splits?.length && !row.splits?.length) ||
+        archived.has(row.accountId)
+      )
+        candidates.add(row.id);
+    }
+    autoMatchTransfers(data, candidates, edits);
+  }
+  if (data.envelopes?.length || data.funding?.length) validateEnvelopes(data);
   if (data.assets?.length) validateWealth(data);
   return data;
 }

@@ -84,6 +84,21 @@ export function guard(ctx: JobContext, job: Job) {
   ];
 }
 
+// A later page can supply another candidate. Never infer a unique pair from
+// a partially applied job, including a failed statement that can be resumed.
+export async function transferScanReady(db: D1Database, completingJob = "") {
+  const active = await db
+    .prepare(
+      `SELECT 1 FROM budget_jobs WHERE id<>? AND
+        (status IN ('queued','running') OR
+        (kind='import' AND processed>0 AND status IN ('failed','paused')))
+       LIMIT 1`,
+    )
+    .bind(completingJob)
+    .first();
+  return !active;
+}
+
 export async function permitted(ctx: JobContext, job: Job) {
   const role = await ctx.authorize(job.actor);
   if (role === "owner" || (job.kind === "import" && role === "editor"))

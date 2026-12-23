@@ -121,6 +121,7 @@ export function TransactionForm({
   const [funding, fund] = useState<{ accountId: string; value: string }[]>([]);
   const [template, nameTemplate] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => {
     const current = seed?.amount ?? bill?.amount;
     const accountId =
@@ -431,6 +432,30 @@ export function TransactionForm({
       <span>Delete {label}</span>
     </button>
   );
+  const partner = t?.transferId
+    ? data.transactions.find(
+        (row) => row.id !== t.id && row.transferId === t.transferId,
+      )
+    : undefined;
+  if (edit && t?.transferOrigin && partner?.transferOrigin && unlinking)
+    return (
+      <Dialog
+        title="Unlink this transfer?"
+        action="Unlink transfer"
+        close={close}
+        onSave={() =>
+          save({ kind: "unlinkTransfer", left: t.id, right: partner.id })
+        }
+      >
+        <p>
+          {t.payee} · {partner.payee}
+        </p>
+        <p>
+          Both entries stay in their accounts. Budget restores their original
+          types and categories and won’t automatically link them again.
+        </p>
+      </Dialog>
+    );
   if (t && deleting)
     return (
       <Dialog
@@ -486,18 +511,33 @@ export function TransactionForm({
             Open link
           </a>
         )}
-        {t.transferId &&
-          data.transactions
-            .filter((row) => row.id !== t.id && row.transferId === t.transferId)
-            .map((other) => (
-              <p key={other.id}>
-                {other.payee} ·{" "}
-                {money(
-                  other.amount,
-                  data.accounts.find((a) => a.id === other.accountId)!.currency,
-                )}
-              </p>
-            ))}
+        {partner && (
+          <p>
+            {partner.payee} ·{" "}
+            {money(
+              partner.amount,
+              data.accounts.find((a) => a.id === partner.accountId)!.currency,
+            )}
+          </p>
+        )}
+        {t.transferOrigin && partner?.transferOrigin && (
+          <>
+            <p>
+              {t.transferOrigin.automatic
+                ? "Linked automatically"
+                : "Linked manually"}
+            </p>
+            {edit && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setUnlinking(true)}
+              >
+                Unlink transfer
+              </button>
+            )}
+          </>
+        )}
         {edit && remove}
       </Dialog>
     );

@@ -3,6 +3,7 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { transferScanReady } from "./jobs-common";
 import { applyActions } from "../actions";
 import { calculate, dateInZone } from "../engine";
 import { currencyDigits } from "../currency";
@@ -469,7 +470,7 @@ export async function mcp(req: Request, env: Env, prefix: string) {
       const beforeRows = q.preview
         ? new Map(d.transactions.map((t) => [t.id, previewRow(t)]))
         : null;
-      applyActions(d, actions);
+      applyActions(d, actions, await transferScanReady(db));
       const after = totals(d);
       if (beforeRows) {
         const sample = [];

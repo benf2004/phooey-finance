@@ -10,6 +10,7 @@ import { check, digest, JobError } from "./jobs-common";
 import { supportedCurrency } from "../currency";
 import { statementAmount } from "../statement-money";
 import { checkLinks } from "../backup";
+import { autoMatchTransfers } from "../transfers";
 import { matchScheduled } from "../planned-postings";
 import { validateWealth } from "../wealth";
 
@@ -453,7 +454,12 @@ export async function prepareImport(data: Data, input: unknown) {
   }
   return { staged, fingerprint, atomic, accountId };
 }
-export function applyImport(data: Data, rows: Staged[], jobId: string) {
+export function applyImport(
+  data: Data,
+  rows: Staged[],
+  jobId: string,
+  completed = true,
+) {
   const existing = new Map(data.transactions.map((t, i) => [t.id, i]));
   for (const row of rows) {
     const { replace, currency, ...t } = row;
@@ -478,10 +484,22 @@ export function applyImport(data: Data, rows: Staged[], jobId: string) {
     const item = { ...t, importId: jobId };
     if (replace) {
       check(i !== undefined, "The matching transaction changed.", 409);
+      if (data.transactions[i].dismissed)
+        item.dismissed = data.transactions[i].dismissed;
       data.transactions[i] = item;
     } else if (i === undefined) data.transactions.push(item);
   }
   matchScheduled(data);
+  if (completed) {
+    // Include earlier pages. importChanges captures both legs with the final
+    // checkpoint so undo restores an existing partner as well as the new row.
+    autoMatchTransfers(
+      data,
+      new Set(
+        data.transactions.filter((t) => t.importId === jobId).map((t) => t.id),
+      ),
+    );
+  }
   checkLinks(data);
   validateWealth(data);
 }

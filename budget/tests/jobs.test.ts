@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
+import { transferScanReady } from "../src/server/jobs-common";
 import { storage } from "../src/server/storage";
 import {
   handleJobs,
@@ -149,6 +150,55 @@ function csv(n: number) {
   };
 }
 describe("household jobs", () => {
+  it("waits for the final CSV page before matching and undoes both sides atomically", async () => {
+    for (const ambiguous of [true, false]) {
+      const f = await fixture();
+      const d = await f.ctx.load();
+      d.accounts.push({
+        ...d.accounts[0],
+        id: "card",
+        name: "Card",
+        kind: "credit",
+      });
+      d.transactions.push({
+        id: "payment",
+        type: "income",
+        date: "2026-01-01",
+        amount: 4200,
+        payee: "Card payment",
+        accountId: "card",
+      });
+      await f.ctx.save(d);
+      const statement = csv(51);
+      statement.text = statement.text.replace(
+        "Market 0,-1.23",
+        "Market 0,-42.00",
+      );
+      if (ambiguous)
+        statement.text = statement.text.replace(
+          "Market 50,-1.23",
+          "Market 50,-42.00",
+        );
+      const job = (await f.call("/imports", statement)).data.jobId;
+      await f.consume();
+      expect(await transferScanReady(f.ctx.db)).toBe(false);
+      expect((await f.ctx.load()).transactions.some((t) => t.transferId)).toBe(
+        false,
+      );
+      await f.drain();
+      expect(await transferScanReady(f.ctx.db)).toBe(true);
+      const applied = await f.ctx.load();
+      expect(applied.transactions.filter((t) => t.transferId)).toHaveLength(
+        ambiguous ? 0 : 2,
+      );
+      const result = await f.call("/imports/undo", {
+        job,
+        revision: applied.revision,
+      });
+      expect(result.status).toBe(200);
+      expect((await f.ctx.load()).transactions).toEqual(d.transactions);
+    }
+  });
   it("cleans a staging object if the Editor is revoked during upload", async () => {
     const f = await fixture();
     const put = f.ctx.files.put;
@@ -370,6 +420,33 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("matches a posted bank entry to a prior manual card payment after completing the feed", async () => {
+    const f = await fixture();
+    const { raw } = bank();
+    const data = await f.ctx.load();
+    data.transactions.push({
+      id: "manual",
+      type: "income",
+      date: new Date(raw.accounts[0].transactions[0].posted * 1000)
+        .toISOString()
+        .slice(0, 10),
+      amount: 4250,
+      payee: "Card payment",
+      accountId: "a",
+    });
+    await f.ctx.save(data);
+    await connect(f);
+    await f.drain();
+    const rows = (await f.ctx.load()).transactions;
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.every((t) => t.transferOrigin?.automatic && t.type === "transfer"),
+    ).toBe(true);
+    expect(
+      rows.find((t) => t.providerId === "tx")?.transferOrigin?.categoryId,
+    ).toBe("food");
+    expect(rows[0].transferId).toBe(rows[1].transferId);
+  });
   it("refetches an expired window without counting its committed page twice", async () => {
     const f = await fixture();
     const { raw } = bank();

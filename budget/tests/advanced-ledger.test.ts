@@ -259,7 +259,12 @@ describe("Budget ledger extensions", () => {
     expect(d.transactions).toHaveLength(2);
     expect(d.transactions.every((t) => t.type === "transfer")).toBe(true);
     applyLedger(d, { kind: "undoRows", id: d.edits![0].id });
-    expect(d.transactions).toEqual(original);
+    expect(d.transactions).toEqual([
+      { ...original[0], dismissed: ["in"] },
+      original[1],
+    ]);
+    applyLedger(d, { kind: "redoRows", id: d.edits![0].id });
+    expect(d.transactions.every((t) => t.type === "transfer")).toBe(true);
   });
 });
 describe("Spreadsheet", () => {

@@ -108,7 +108,16 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (/^\/invoicer\/s(?:\/|$)/.test(p)) return new Response("Invoice link unavailable", {status:404,headers:{"Cache-Control":"no-store"}});
   if (isPortal && env.BUDGET_ORIGIN) {
     if(url.origin===env.BUDGET_ORIGIN&&p==="/auth/lunchflow"&&req.method==="GET"){
-      const id=url.searchParams.get("state")?.split(".")[0]??"";
+      // The native app verifies its original state and submits the code
+      // using its own Budget session. The Worker checks owner and state again.
+      const state = url.searchParams.get("state") ?? "";
+      if (/^[a-z][a-z0-9-]{0,23}\.ios\.[0-9a-f-]{36}$/.test(state)) {
+        const code = url.searchParams.get("code") || "";
+        return redirect("phooeybudget://lunchflow?" + new URLSearchParams({
+          state, ...(code && code.length <= 4000 ? { code } : { error: "cancelled" }),
+        }));
+      }
+      const id=state.split(".")[0];
       let ok=false;
       if(/^[a-z][a-z0-9-]{0,23}$/.test(id)&&url.searchParams.has("code")){
         url.pathname="/api/households/"+id+"/connection/lunchflow/accept";

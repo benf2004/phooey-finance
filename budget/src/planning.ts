@@ -769,6 +769,8 @@ export function applyPlanning(d: Data, a: Action) {
         );
       for (const t of d.transactions) {
         if (t.categoryId === c.id) t.categoryId = dest.id;
+        if (t.transferOrigin?.categoryId === c.id)
+          t.transferOrigin.categoryId = dest.id;
         for (const s of t.splits ?? [])
           if (s.categoryId === c.id) s.categoryId = dest.id;
       }

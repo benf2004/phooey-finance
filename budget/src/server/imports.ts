@@ -8,6 +8,7 @@ import {
   type Job,
   guard,
   permitted,
+  transferScanReady,
   stage,
   stageRows,
   check,
@@ -102,8 +103,13 @@ export async function importBatch(ctx: JobContext, job: Job) {
   );
   const end = atomic ? rows.length : Math.min(job.processed + 50, rows.length);
   const before = structuredClone(data.transactions);
-  applyImport(data, rows.slice(job.processed, end), job.id);
   const done = end === rows.length;
+  applyImport(
+    data,
+    rows.slice(job.processed, end),
+    job.id,
+    done && (await transferScanReady(ctx.db, job.id)),
+  );
   if (!(await permitted(ctx, job))) return;
   await ctx.save(data, [
     ...guard(ctx, job),

@@ -88,6 +88,7 @@ export function matchScheduled(data: Data) {
       previous = byOccurrence.get(id);
     if (previous) {
       if (
+        previous.transferId ||
         previous.paymentId ||
         previous.splits?.length ||
         data.transactions.some((x) => x.refundOf === previous.id)

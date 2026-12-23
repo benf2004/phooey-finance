@@ -1,3 +1,4 @@
+import { dismissPair, manualPair, unlinkPair } from "../transfers";
 import { categoryChange } from "../planning";
 // Browser-safe so the local demo and Worker exercise the same validation and ledger rules.
 import { supportedCurrency } from "../currency";
@@ -634,6 +635,22 @@ function replay(data: Data, id: string, redo: boolean) {
   )
     throw Error("Unlink the refund before undoing this purchase.");
   validateReplay({ ...data, transactions: restored }, values);
+  if (
+    !redo &&
+    record.name === "Link transfer" &&
+    values.length === 2 &&
+    expected[0]?.transferId &&
+    !expected[0].transferOrigin?.automatic &&
+    expected[0].transferId === expected[1]?.transferId
+  ) {
+    // Undo has the same pair suppression as Unlink. Keep the replay snapshot
+    // consistent so an explicit redo can still restore the exact transfer.
+    dismissPair(values[0], values[1]);
+    dismissPair(
+      restored.find((t) => t.id === values[0].id)!,
+      restored.find((t) => t.id === values[1].id)!,
+    );
+  }
   data.transactions = restored;
   record.undone = !redo;
 }
@@ -868,44 +885,17 @@ function extendedAction(data: Data, a: Action): boolean {
       return true;
     case "dismissMatch": {
       const [left, right] = selected(data, [a.left, a.right]);
-      left.dismissed = cleanList([...(left.dismissed ?? []), right.id]);
+      dismissPair(left, right);
       return true;
     }
-    case "linkTransfer": {
+    case "linkTransfer":
+    case "unlinkTransfer": {
       const [x, y] = selected(data, [a.left, a.right]);
-      if (
-        [x, y].some(
-          (t) =>
-            t.splits?.length ||
-            t.transferId ||
-            t.paymentId ||
-            t.refundOf ||
-            t.pending ||
-            data.transactions.some((o) => o.refundOf === t.id),
-        ) ||
-        x.accountId === y.accountId ||
-        Math.sign(x.amount) === Math.sign(y.amount)
-      )
-        throw Error(
-          "Choose an outgoing and incoming payment in separate accounts.",
-        );
-      if (
-        accountFor(data, x.accountId).currency ===
-          accountFor(data, y.accountId).currency &&
-        x.amount !== -y.amount
-      )
-        throw Error("The transfer amounts must match.");
-      const id = crypto.randomUUID();
-      const after = [x, y].map((t) => ({
-        ...t,
-        type: "transfer" as const,
-        transferId: id,
-        categoryId: undefined,
-        edited: true,
-      }));
+      const link = a.kind === "linkTransfer";
+      const after = link ? manualPair(data, x, y) : unlinkPair(data, x, y);
       remember(
         data,
-        "Link transfer",
+        link ? "Link transfer" : "Unlink transfer",
         structuredClone([x, y]),
         structuredClone(after),
       );

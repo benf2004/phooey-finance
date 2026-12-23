@@ -1,6 +1,6 @@
 import type { Category, Data, Target } from "../model";
-import type { BudgetAction } from "../named";
-import { activeTargets, parentAt } from "../planning";
+import { budgetOwners, type BudgetAction } from "../named";
+import { activeTargets, parentAt, descendants } from "../planning";
 import { amountFor, inputFor } from "./format";
 
 type Group = {
@@ -166,4 +166,38 @@ export function limitActions(
       },
     };
   });
+}
+
+export function limitOwners(
+  data: Data,
+  start: string,
+  end: string,
+  today: string,
+  row?: { categories: string[] },
+) {
+  const shared = !!row && row.categories.length > 1;
+  const taken = new Map(
+    budgetOwners(data, start <= today && today < end ? today : start),
+  );
+  if (!shared) {
+    // Single limits can be edited in place or automatically nested. Shared
+    // groups and cash envelopes still own their whole category branch.
+    for (const [id, t] of activeTargets(data, start)) {
+      const roots = t.branches ?? [id, ...(t.include ?? [])];
+      if (roots.length === 1)
+        for (const child of descendants(data.categories, roots[0], start))
+          taken.delete(child);
+    }
+  }
+  for (const env of data.envelopes ?? []) {
+    if (env.from >= end || (env.until ? env.until <= start : env.archived))
+      continue;
+    for (const root of env.categories)
+      for (const child of descendants(data.categories, root, start))
+        taken.set(child, env.name);
+  }
+  for (const id of row?.categories ?? [])
+    for (const child of descendants(data.categories, id, start))
+      taken.delete(child);
+  return taken;
 }

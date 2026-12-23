@@ -85,6 +85,12 @@ export type Transaction = {
   type: "expense" | "income" | "transfer";
   categoryId?: string;
   transferId?: string;
+  transferOrigin?: {
+    type: "expense" | "income";
+    categoryId?: string;
+    automatic: boolean;
+    edited?: boolean;
+  };
   pending?: boolean;
   splits?: Split[];
   note?: string;
@@ -231,6 +237,8 @@ export type Action =
   | { kind: "undoRows" | "redoRows"; id: string }
   | { kind: "dismissMatch"; left: string; right: string }
   | { kind: "linkTransfer"; left: string; right: string }
+  | { kind: "unlinkTransfer"; left: string; right: string }
+  | { kind: "matchTransfers" }
   | { kind: "mergeDuplicate"; keep: string; remove: string }
   | { kind: "resolvePending"; id: string }
   | { kind: "trashRows"; ids: string[] }
@@ -266,7 +274,7 @@ export type Action =
 export type Member = { id: string; name: string; role: Role };
 export type Household = { id: string; name: string; role: Role };
 export type Session = {
-  brandSearch?:boolean;
+  brandSearch?: boolean;
   userId: string;
   name: string;
   hosted: boolean;

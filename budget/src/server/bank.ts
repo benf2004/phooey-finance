@@ -1,3 +1,4 @@
+import { autoMatchTransfers } from "../transfers";
 import { matchScheduled } from "../planned-postings";
 import { asset, price } from "../wealth";
 import { lunchFlow, LunchFlowError } from "../../../packages/bank/lunchflow";
@@ -22,6 +23,7 @@ import {
   limit,
   guard,
   permitted,
+  transferScanReady,
   stage,
   stageRows,
 } from "./jobs-common";
@@ -637,7 +639,11 @@ export async function bankAction(
       503,
     );
     await limit(ctx, "lunchflow-grant", 5, 3600);
-    const state = ctx.householdId + "." + crypto.randomUUID();
+    const { native } = z
+      .object({ native: z.boolean().optional() })
+      .parse(raw ?? {});
+    const state =
+      ctx.householdId + (native ? ".ios." : ".") + crypto.randomUUID();
     const name = "lunchflow-state-" + ctx.actorId;
     await ctx.db.batch([
       ctx.db
@@ -1034,6 +1040,17 @@ export async function syncBatch(ctx: JobContext, job: Job) {
         ),
     );
   if (!(await permitted(ctx, job))) return;
+  if (done && !error && (await transferScanReady(ctx.db, job.id))) {
+    const included = new Set(map.values());
+    const source = c.singleton === 2 ? "lunchflow" : "simplefin";
+    const changed = data.transactions.filter(
+      (t) =>
+        t.source === source &&
+        included.has(t.accountId) &&
+        t.date >= payload.start,
+    );
+    autoMatchTransfers(data, new Set(changed.map((t) => t.id)));
+  }
   await ctx.save(data, extra);
   if (windowDone)
     await ctx.files.delete(path).catch(() => {

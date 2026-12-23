@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { sqlite, fixture, app } from "./fixtures/hosted";
-import { challenge, issueSession, reserve } from "../src/hosted/control";
+import {
+  challenge,
+  issueSession,
+  reserve,
+  pkceChallenge,
+} from "../src/hosted/control";
 import { handle, scheduled } from "../budget/src/worker";
 import { storage } from "../budget/src/server/storage";
 import type { Env as BudgetEnv } from "../budget/src/server/access";
@@ -120,6 +125,130 @@ describe("Budget product boundaries", () => {
     expect((await call("", "/session")).status).toBe(401);
   });
 
+  it("persists a matched payment and restores the category on unlink without automatic relinking", async () => {
+    const { cookie, call } = hosting();
+    const token = await cookie("owner");
+    await call(token, "/session");
+    const path = "/households/one";
+    const read = async () => (await call(token, path + "/data")).json<Data>();
+    async function commit(revision: number, action: Action | Action[]) {
+      const payload = { requestKey: "mobile-pay-" + revision, revision, action };
+      for (let send = 0; send < 2; send++) {
+        const response = await call(token, path + "/actions", payload);
+        expect(response.status, await response.text()).toBe(200);
+      }
+      const data = await read();
+      expect(data.revision).toBe(revision + 1);
+      return data;
+    }
+    await commit(0, action);
+    const matched = await commit(1, [
+      {
+        kind: "account",
+        value: {
+          id: "card",
+          name: "Card",
+          kind: "credit",
+          currency: "USD",
+          balance: -4250,
+          date: "2026-11-30",
+        },
+      },
+      {
+        kind: "transaction",
+        value: {
+          id: "payment",
+          accountId: "card",
+          type: "income",
+          date: "2026-12-13",
+          amount: 4250,
+          payee: "Payment received",
+        },
+      },
+    ]);
+    expect(matched.transactions).toHaveLength(2);
+    const linked = matched.transactions.find((t) => t.id === "t")!;
+    expect(linked.transferOrigin).toMatchObject({
+      automatic: true,
+      type: "expense",
+      categoryId: "g",
+    });
+    expect(linked.transferId).toBeTruthy();
+    expect(
+      matched.transactions.every(
+        (t) => t.type === "transfer" && t.transferId === linked.transferId,
+      ),
+    ).toBe(true);
+    const report = async () =>
+      (await call(token, path + "/reports?date=2026-12-12")).json<{
+        remaining: number;
+      }>();
+    expect((await report()).remaining).toBe(20000);
+    await commit(2, { kind: "unlinkTransfer", left: "t", right: "payment" });
+    const restored = await commit(3, { kind: "matchTransfers" });
+    expect(restored.transactions.find((t) => t.id === "t")).toMatchObject({
+      type: "expense",
+      categoryId: "g",
+    });
+    expect((await report()).remaining).toBe(15750);
+  });
+  it("saves nested and independent limits in one revision with a single household total", async () => {
+    const { cookie, call } = hosting();
+    const token = await cookie("owner");
+    await call(token, "/session");
+    const path = "/households/one";
+    const from = "2026-12-01";
+    const entries: Action[] = [
+      action[0],
+      { kind: "category", value: { id: "food", name: "Food" } },
+      {
+        kind: "category",
+        value: { id: "g", name: "Groceries", parentId: "food" },
+      },
+      { kind: "category", value: { id: "transport", name: "Transport" } },
+      {
+        kind: "budget",
+        value: {
+          id: "food-limit",
+          categories: ["food"],
+          name: "Food",
+          from,
+          amount: 20000,
+          rollover: false,
+          limits: [{ categoryId: "g", amount: 10000 }],
+        },
+      },
+      {
+        kind: "budget",
+        value: {
+          id: "travel-limit",
+          categories: ["transport"],
+          name: "Transport",
+          from,
+          amount: 5000,
+          rollover: false,
+        },
+      },
+      action[3],
+    ];
+    const response = await call(token, path + "/actions", {
+      revision: 0,
+      action: entries,
+      requestKey: "mobile-limits",
+    });
+    expect(response.status, await response.text()).toBe(200);
+    const data = await (await call(token, path + "/data")).json<Data>();
+    expect(data.revision).toBe(1);
+    expect(
+      data.targets.find((t) => t.categoryId === "food-limit")?.limits,
+    ).toMatchObject([{ categoryId: "g", amount: 10000 }]);
+    const report = await (
+      await call(token, path + "/reports?date=2026-12-12")
+    ).json();
+    expect(report).toMatchObject({
+      planned: { target: 25000, spent: 4250, remaining: 20750 },
+    });
+  });
   it("opens the suite account page, preserves the annual offer and omits business fields on Budget signup", async () => {
     const { env, cookie, request } = hosting();
     const cookieHeader = await cookie("guest", app);
@@ -263,6 +392,135 @@ describe("Budget product boundaries", () => {
     expect(
       (await request(target, { headers: { Cookie: browser } })).status,
     ).toBe(400);
+  });
+  async function nativeGrant(ctx: ReturnType<typeof hosting>, who = "guest") {
+    const { cookie, request } = ctx;
+    const verifier = "a".repeat(43),
+      state = "s".repeat(43);
+    const params = new URLSearchParams({
+      state,
+      challenge: await pkceChallenge(verifier),
+    });
+    const start = await request(origin + "/auth/mobile/start?" + params);
+    expect(start.status).toBe(303);
+    const browser = start.headers.getSetCookie()[0].split(";")[0];
+    const route = start.headers.get("location")!;
+    expect(route).toMatch(
+      /^https:\/\/finance\.phooey\.foo\/cloud\/budget\?nonce=/,
+    );
+    const portalCookie = await cookie(who, app);
+    const handoff = await request(route, { headers: { Cookie: portalCookie } });
+    const target = handoff.headers.get("location")!;
+    const accept = await request(target, { headers: { Cookie: browser } });
+    expect(accept.status).toBe(303);
+    const callback = new URL(accept.headers.get("location")!);
+    expect(callback.protocol).toBe("phooeybudget:");
+    expect(callback.host).toBe("signin");
+    expect(callback.searchParams.get("state")).toBe(state);
+    expect([...callback.searchParams.keys()]).toEqual(["code", "state"]);
+    expect(accept.headers.get("set-cookie")).not.toContain(
+      "__Host-phooey_session",
+    );
+    expect(
+      (await request(target, { headers: { Cookie: browser } })).status,
+    ).toBe(400);
+    const code = callback.searchParams.get("code");
+    return (proof = verifier, from = origin) =>
+      request(origin + "/auth/mobile/exchange", {
+        method: "POST",
+        headers: { Origin: from, "Content-Type": "application/json" },
+        body: JSON.stringify({ code, verifier: proof }),
+      });
+  }
+  it("exchanges one verifier-bound native code for a guest Budget session", async () => {
+    const ctx = hosting();
+    const { call, request, cookie, db } = ctx;
+    expect(
+      (await request(origin + "/auth/mobile/start?state=bad")).status,
+    ).toBe(400);
+    const exchange = await nativeGrant(ctx);
+    expect((await exchange("b".repeat(43))).status).toBe(400);
+    expect((await exchange(undefined, app)).status).toBe(403);
+    const session = await exchange();
+    expect(session.status).toBe(200);
+    expect(session.headers.get("cache-control")).toContain("no-store");
+    const header = session.headers.getSetCookie()[0];
+    expect(header).toMatch(
+      /^__Host-phooey_session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure;/,
+    );
+    const guest = header.split(";")[0];
+    const portal = db.raw
+      .prepare(
+        "SELECT expires FROM sessions WHERE audience=? AND customer='guest'",
+      )
+      .get(app);
+    expect(await session.json()).toEqual({ expires: portal?.expires });
+    expect((await exchange()).status).toBe(400);
+    expect(await (await call(guest, "/session")).json()).toMatchObject({
+      userId: "guest",
+      households: [],
+    });
+    const owner = await cookie("owner");
+    await call(owner, "/session");
+    const { url } = await (
+      await call(owner, "/households/one/invitations", {
+        email: "guest@example.test",
+        role: "viewer",
+      })
+    ).json<{ url: string }>();
+    const token = url.split("=")[1];
+    expect((await call(guest, "/accept", { token })).status).toBe(200);
+    expect((await call(guest, "/households/one/data")).status).toBe(200);
+    expect((await call(guest, "/households/one/actions", write)).status).toBe(
+      403,
+    );
+    expect(
+      db.raw.prepare("SELECT id FROM workspaces WHERE owner='guest'").get(),
+    ).toBeUndefined();
+    expect((await call(guest, "/logout", {})).status).toBe(200);
+    expect((await call(guest, "/session")).status).toBe(401);
+  });
+  it("rechecks the source portal session and expires native grants", async () => {
+    const ctx = hosting();
+    let exchange = await nativeGrant(ctx, "owner");
+    ctx.db.raw.exec("DELETE FROM sessions");
+    expect((await exchange()).status).toBe(403);
+    exchange = await nativeGrant(ctx, "owner");
+    ctx.db.raw.exec("UPDATE challenges SET expires=0");
+    expect((await exchange()).status).toBe(400);
+    const { request } = ctx;
+    const start = await request(
+      origin +
+        "/auth/mobile/start?state=" +
+        "c".repeat(43) +
+        "&challenge=" +
+        "d".repeat(43),
+    );
+    const handoff = await request(start.headers.get("location")!, {
+      headers: { Cookie: await ctx.cookie("guest", app) },
+    });
+    expect((await request(handoff.headers.get("location")!)).status).toBe(403);
+  });
+  it("returns Lunch Flow native authorizations only to the fixed app callback", async () => {
+    const { request } = hosting();
+    const state = "one.ios." + crypto.randomUUID();
+    const url =
+      origin +
+      "/auth/lunchflow?state=" +
+      state +
+      "&code=abc%2Bxyz&redirect=https://ignored.example";
+    const callback = new URL((await request(url)).headers.get("location")!);
+    expect(callback.protocol).toBe("phooeybudget:");
+    expect(callback.host).toBe("lunchflow");
+    expect(Object.fromEntries(callback.searchParams)).toEqual({
+      state,
+      code: "abc+xyz",
+    });
+    expect(
+      (await request(origin + "/auth/lunchflow?state=bad")).headers.get(
+        "location",
+      ),
+    ).toBe("/?lunchflow=failed#connections");
   });
   it("isolates the same account and transaction IDs, replays requests safely and detects stale bindings", async () => {
     const { cookie, call, budget, a, b } = hosting();

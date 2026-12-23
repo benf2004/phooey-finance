@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { LimitPicker } from "./LimitPicker";
-import { limitActions, limitSelection } from "./limit-draft";
+import { limitActions, limitSelection, limitOwners } from "./limit-draft";
 import { Archive, CalendarDays, ChevronLeft, Layers, Plus } from "lucide-react";
 import type {
   Action,
@@ -15,8 +15,8 @@ import { periodAt, periodFor, validateSchedule } from "../engine-calendar";
 import { calculate } from "../engine";
 import { applyDemo } from "../api";
 import { starterCategories } from "../initial";
-import { budgetOwners, calendarLocked, hasPlan, spendingPlan } from "../named";
-import { activeTargets, descendants, planAccounts } from "../planning";
+import { calendarLocked, hasPlan, spendingPlan } from "../named";
+import { activeTargets, planAccounts } from "../planning";
 import {
   active,
   amountFor,
@@ -393,35 +393,10 @@ export function PlanEditor({
   const count = shared ? 1 : selection.selected.size;
   const configure = !!row || !count || selection.groups.some((g) => !g.rule);
   const hasExisting = !row && selection.groups.some((g) => !!g.rule);
-  const taken = useMemo(() => {
-    const taken = new Map(
-      budgetOwners(data, start <= today && today < period.end ? today : start),
-    );
-    if (!shared) {
-      // Single limits can be edited in place or automatically nested. Shared
-      // groups and cash envelopes still own their whole category branch.
-      for (const [id, t] of activeTargets(data, start)) {
-        const roots = t.branches ?? [id, ...(t.include ?? [])];
-        if (roots.length === 1)
-          for (const child of descendants(data.categories, roots[0], start))
-            taken.delete(child);
-      }
-    }
-    for (const env of data.envelopes ?? []) {
-      if (
-        env.from >= period.end ||
-        (env.until ? env.until <= start : env.archived)
-      )
-        continue;
-      for (const root of env.categories)
-        for (const child of descendants(data.categories, root, start))
-          taken.set(child, env.name);
-    }
-    for (const id of row?.categories ?? [])
-      for (const child of descendants(data.categories, id, start))
-        taken.delete(child);
-    return taken;
-  }, [data, start, period.end, today, row, shared]);
+  const taken = useMemo(
+    () => limitOwners(data, start, period.end, today, row),
+    [data, start, period.end, today, row],
+  );
   const [schedule, setSchedule] = useState<Schedule>(
     target?.schedule ?? { anchor: start, unit: "month", interval: 1 },
   );

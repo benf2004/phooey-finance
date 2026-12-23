@@ -1,4 +1,4 @@
-import {limit as limitRequests} from "./server/jobs-common";
+import { limit as limitRequests, transferScanReady } from "./server/jobs-common";
 import { brandResponse } from "../../packages/shared/brand-server";
 import { preferences, dispatch, note } from "./server/notify";
 import { updateRates } from "./server/rates";
@@ -314,6 +314,12 @@ async function route(req: Request, env: Env, prefix: string) {
       409,
       "The budget changed. Refresh before saving.",
     );
+    const allowMatching = await transferScanReady(ctx.db);
+    check(
+      allowMatching || !actions.some((a) => a?.kind === "matchTransfers"),
+      409,
+      "Finish the current import or bank sync before matching transfers.",
+    );
     const priorAllocations = data.allocations?.length ?? 0;
     try {
       check(
@@ -321,7 +327,7 @@ async function route(req: Request, env: Env, prefix: string) {
         403,
         "Only the Owner may delete an account.",
       );
-      applyActions(data, actions);
+      applyActions(data, actions, allowMatching);
     } catch (e) {
       if (e instanceof z.ZodError) throw e;
       throw new HttpError(

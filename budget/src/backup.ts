@@ -50,6 +50,15 @@ const entry = entrySchema.extend({
   source: z.enum(["manual", "simplefin", "lunchflow", "csv"]).optional(),
   providerId: z.string().min(1).max(512).optional(),
   transferId: key.optional(),
+  dismissed: z.array(key).optional(),
+  transferOrigin: z
+    .object({
+      type: z.enum(["expense", "income"]),
+      categoryId: key.optional(),
+      edited: z.boolean().optional(),
+      automatic: z.boolean(),
+    })
+    .optional(),
   paymentId: key.optional(),
   payeeId: key.optional(),
   ruleId: key.optional(),
@@ -146,6 +155,11 @@ export function checkLinks(d: Data) {
         throw Error("Split amounts must match their transaction.");
       for (const s of t.splits) requireCategory(s.categoryId);
     }
+    if (t.transferOrigin) {
+      requireCategory(t.transferOrigin.categoryId);
+      if (!t.transferId || (t.transferOrigin.type === "income" && t.amount < 0))
+        throw Error("Invalid original transfer details.");
+    }
     if (t.transferId) {
       if (t.type !== "transfer" || t.categoryId || t.splits?.length)
         throw Error("Invalid transfer.");
@@ -162,6 +176,7 @@ export function checkLinks(d: Data) {
     const [a, b] = pair;
     if (
       pair.length !== 2 ||
+      a.transferOrigin?.automatic !== b.transferOrigin?.automatic ||
       a.accountId === b.accountId ||
       a.amount * b.amount >= 0 ||
       (accounts.get(a.accountId)?.currency ===
