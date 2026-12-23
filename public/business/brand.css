@@ -486,6 +486,7 @@ pre {
   font-size: 15px;
   min-width: 0;
 }
+.signup-profile .signup-required { color: #b52632; font-weight: 650; }
 .signup-profile input {
   width: 100%;
   min-width: 0;

@@ -84,6 +84,12 @@ function host() {
       'role="tooltip">Use your personal email for Budget instead of your work email.',
     );
     expect(html).not.toContain("Choose your sign-ins");
+    expect(html).toContain("<label>Business name<input");
+    expect(html).not.toContain("Business name (optional)");
+    expect(html).toContain(
+      'Budget email <span class="signup-required" aria-hidden="true">*</span>',
+    );
+    expect(html).toContain('aria-required="true" name="budgetEmail"');
     if (process.env.PHOOEY_INVITE_PREVIEW_DIR)
       writeFileSync(
         process.env.PHOOEY_INVITE_PREVIEW_DIR + "/signup.html",

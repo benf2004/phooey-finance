@@ -193,19 +193,17 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     <form method="post" action="/cloud/signup/profile" class="signup-profile">
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}
-      <label>Your name<input name="displayName" autocomplete="name" maxlength="80" required value="${escape(displayName)}"${invalid("displayName")}></label>
+      <label><span>Your name <span class="signup-required" aria-hidden="true">*</span></span><input name="displayName" autocomplete="name" maxlength="80" required value="${escape(displayName)}"${invalid("displayName")}></label>
       ${
         budget
           ? ""
-          : `<details${businessName || invalidField === "businessName" ? " open" : ""}>
-        <summary>Business name (optional)</summary>
-        <label>Business name<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>
-      </details>`
+          : `<label>Business name<input name="businessName" autocomplete="organization" maxlength="160" value="${escape(businessName)}"${invalid("businessName")}></label>`
       }
-      ${inviteChoice ? `<div class="signup-budget-option"><div class="signup-budget-line"><input type="checkbox" name="budgetSeparate" id="budget-separate" aria-label="Use a different login for Budget"${budgetSeparate ? " checked" : ""}><span class="signup-budget-text"><label for="budget-separate">Use a different login for</label> <a href="${escape(new URL("/", env.BUDGET_PROMO_ORIGIN || "https://getbudget.phooey.foo").href)}" target="_blank" rel="noopener noreferrer">Budget</a></span><div class="signup-budget-help"><details><summary aria-label="About separate Budget sign-in" aria-describedby="budget-separate-help" aria-controls="budget-separate-help">?</summary></details><span id="budget-separate-help" role="tooltip">Use your personal email for Budget instead of your work email.</span></div></div><div class="signup-budget-email"><label>Budget email<input type="text" inputmode="email" name="budgetEmail" autocomplete="off" maxlength="254" value="${escape(budgetEmail)}"${invalid("budgetEmail")}></label><small>We’ll send an invite to finish setup.</small></div></div>` : ""}
+      ${inviteChoice ? `<div class="signup-budget-option"><div class="signup-budget-line"><input type="checkbox" name="budgetSeparate" id="budget-separate" aria-label="Use a different login for Budget"${budgetSeparate ? " checked" : ""}><span class="signup-budget-text"><label for="budget-separate">Use a different login for</label> <a href="${escape(new URL("/", env.BUDGET_PROMO_ORIGIN || "https://getbudget.phooey.foo").href)}" target="_blank" rel="noopener noreferrer">Budget</a></span><div class="signup-budget-help"><details><summary aria-label="About separate Budget sign-in" aria-describedby="budget-separate-help" aria-controls="budget-separate-help">?</summary></details><span id="budget-separate-help" role="tooltip">Use your personal email for Budget instead of your work email.</span></div></div><div class="signup-budget-email"><label><span>Budget email <span class="signup-required" aria-hidden="true">*</span></span><input type="text" inputmode="email" aria-required="true" name="budgetEmail" autocomplete="off" maxlength="254" value="${escape(budgetEmail)}"${invalid("budgetEmail")}></label><small>We’ll send an invite to finish setup.</small></div></div>` : ""}
       <label class="signup-mfa"><input type="checkbox" name="setupMfa"${setupMfa ? " checked" : ""}><span>Set up two-factor authentication next</span></label>
       <button type="submit">Create account</button>
     </form>
+    ${inviteChoice ? '<script defer src="/business/assets/signup.js"></script>' : ""}
     <p class="page-footnote">By signing up, you agree to our <a target="_blank" rel="noreferrer" href="/business/terms/">Terms of Service</a> and <a target="_blank" rel="noreferrer" href="/business/privacy/">Privacy Policy</a>.</p>
     <a href="/cloud/signup?next=${next}">Use another account</a>`,
     error ? 400 : 200,
