@@ -269,24 +269,6 @@ h1 span {
   height: 28px;
 }
 
-.jelly-reset {
-  align-self: end;
-  transform: translateY(84%);
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--paper);
-  padding: 8px 16px;
-  color: var(--plum);
-  font: inherit;
-  font-size: .875rem;
-  cursor: pointer;
-}
-
-.jelly-reset:hover {
-  border-color: var(--plum);
-}
-
 .socials {
   gap: 0 clamp(14px, 2vw, 28px);
   flex-wrap: wrap;

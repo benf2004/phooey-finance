@@ -146,7 +146,6 @@ const slot = document.querySelector('.jelly-slot');
 const layer = slot.querySelector('.jelly-layer');
 const poster = slot.querySelector('.jelly-poster');
 const cue = slot.querySelector('.jelly-cue');
-const reset = slot.querySelector('.jelly-reset');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const sheet = document.createElement('canvas');
 const sprites = new Image();
@@ -256,9 +255,8 @@ function paint() {
   }
 }
 
-function updateControls() {
-  reset.hidden = letters.every(b => b.docked);
-  cue.hidden = !reset.hidden;
+function updateCue() {
+  cue.hidden = letters.some(b => !b.docked);
 }
 
 function dock(b) {
@@ -277,7 +275,7 @@ function toss(b, vx, vy) {
   b.vy = vy;
   b.spin = clamp(-vx / 180, -8, 8);
   b.spring = -4;
-  updateControls();
+  updateCue();
   wake();
 }
 
@@ -292,10 +290,12 @@ function support(x, bottom) {
   return surface;
 }
 
+const GRAVITY = 350; // CSS pixels per second squared, one sixth of the original pull.
+
 function fly(b, dt) {
   const bottom = b.y + b.foot;
   b.x += b.vx * dt;
-  b.vx *= Math.exp(-(b.grounded ? 6 : .3) * dt);
+  b.vx *= Math.exp(-(b.grounded ? 6 : .14) * dt);
   if (b.x < b.radius || b.x > pageWidth - b.radius) {
     b.x = clamp(b.x, b.radius, pageWidth - b.radius);
     b.vx *= -.68;
@@ -309,7 +309,7 @@ function fly(b, dt) {
     if (Math.abs(surface - bottom) < .01 && !reduced.matches) return;
     b.compression = 0;
   }
-  b.vy += 2100 * dt;
+  b.vy += GRAVITY * dt;
   b.y += b.vy * dt;
   b.grounded = false;
   if (b.y < b.head) {
@@ -319,16 +319,16 @@ function fly(b, dt) {
   }
   if (reduced.matches || b.y + b.foot > floor || (b.y + b.foot >= surface && b.vy >= 0)) {
     b.y = surface - b.foot;
-    if (reduced.matches || b.vy < 95) {
+    if (reduced.matches || b.vy < 48) {
       b.vy = 0;
       b.grounded = true;
       if (reduced.matches || Math.abs(b.vx) < 3) b.vx = 0;
     } else {
       b.compression = .045;
-      b.spring = Math.min(11, b.vy / 87);
+      b.spring = Math.min(11, b.vy / 43);
       b.spin -= b.vx / 230;
-      b.vy *= -.52;
-      b.vx *= .79;
+      b.vy *= -.5;
+      b.vx *= .74;
     }
   }
 }
@@ -440,7 +440,7 @@ function move(event) {
   if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) > 3) {
     drag.moved = true;
     drag.letter.docked = false;
-    updateControls();
+    updateCue();
   }
   if (x === drag.x && y === drag.y) return;
   // Estimate release speed over several pointer samples, independent of frame rate.
@@ -455,10 +455,10 @@ function move(event) {
 }
 
 function activate(b) {
-  if (b.docked) toss(b, (b.i - 3) * 75, -460);
+  if (b.docked) toss(b, (b.i - 3) * 44, -240);
   else {
     dock(b);
-    updateControls();
+    updateCue();
     wake();
   }
 }
@@ -470,7 +470,7 @@ function release(event) {
   if (drag.moved) {
     followPointer(b);
     const keep = clamp((100 - (event.timeStamp - drag.time)) / 70, 0, 1);
-    toss(b, clamp(drag.vx * keep, -2100, 2100), clamp(drag.vy * keep, -2100, 2100));
+    toss(b, clamp(drag.vx * keep, -1150, 1150), clamp(drag.vy * keep, -800, 800));
   } else {
     activate(b);
   }
@@ -481,19 +481,19 @@ function cancel(event) {
   if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
   if (drag.wasDocked) dock(drag.letter);
   drag = null;
-  updateControls();
+  updateCue();
   wake();
 }
 
 function resetWord() {
   drag = null;
   letters.forEach(dock);
-  updateControls();
+  updateCue();
   wake();
 }
 
 function listen() {
-  const launches = {ArrowLeft: [-720, -320], ArrowRight: [720, -320], ArrowDown: [0, 400], ArrowUp: [0, -780]};
+  const launches = {ArrowLeft: [-400, -180], ArrowRight: [400, -180], ArrowDown: [0, 220], ArrowUp: [0, -340]};
   for (const b of letters) {
     b.button.addEventListener('pointerdown', event => grab(event, b));
     b.button.addEventListener('pointermove', move);
@@ -522,7 +522,6 @@ function listen() {
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') resetWord();
   });
-  reset.addEventListener('click', resetWord);
   const observer = new ResizeObserver(measure);
   observer.observe(document.body);
   observer.observe(slot);
@@ -556,7 +555,7 @@ async function start() {
   paint();
   poster.remove();
   layer.hidden = false;
-  updateControls();
+  updateCue();
   listen();
   if (!reduced.matches) {
     letters.forEach((b, i) => {
