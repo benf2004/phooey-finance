@@ -10,6 +10,7 @@ import {
   readCookie,
   type HostedEnv,
 } from "./control";
+import { beginNativeBudget } from "./budget-domain";
 import { socialAccounts, type Provider } from "./identities";
 
 const bundle = "foo.phooey.budget";
@@ -46,21 +47,28 @@ export async function budgetProvider(
     40,
     900,
   );
-  const budget = await hash(readCookie(req, "budget_nonce"));
+  const entry = readCookie(req, "budget_nonce");
   const purpose = "budget-ios:" + provider;
   if (start) {
-    assert(
-      await env.CONTROL.prepare(
-        "SELECT 1 FROM challenges WHERE digest=? AND audience=? AND expires>?",
-      )
-        .bind(budget, "budget-native-start:" + env.BUDGET_ORIGIN, now())
-        .first(),
-      400,
-      "Start sign-in from Budget.",
-    );
+    // Accept a prior Budget start or create one with the app's PKCE challenge
+    // here, avoiding two redirects before the system prompt.
+    const nonce =
+      entry || (await beginNativeBudget(req, env, await readJSON(req, 1024)));
+    const budget = await hash(nonce);
+    if (entry) {
+      assert(
+        await env.CONTROL.prepare(
+          "SELECT 1 FROM challenges WHERE digest=? AND audience=? AND expires>?",
+        )
+          .bind(budget, "budget-native-start:" + env.BUDGET_ORIGIN, now())
+          .first(),
+        400,
+        "Start sign-in from Budget.",
+      );
+    }
     // The provider sees a digest. Its ID token alone cannot redeem this attempt.
     const secret = await challenge(env, purpose, { budget }, 300);
-    return Response.json(
+    const response = Response.json(
       {
         nonce: await hash(secret),
         ...(google
@@ -74,13 +82,20 @@ export async function budgetProvider(
         },
       },
     );
+    if (!entry)
+      response.headers.append("Set-Cookie", cookie("budget_nonce", nonce, 600));
+    return response;
   }
   const { identityToken } = z
     .object({ identityToken: z.string().min(1).max(8192) })
     .parse(await readJSON(req, 10000));
   const secret = readCookie(req, "ceremony");
   const attempt = await consume(env, purpose, secret);
-  assert(attempt.budget === budget, 403, "Restart Budget sign-in.");
+  assert(
+    attempt.budget === (await hash(entry)),
+    403,
+    "Restart Budget sign-in.",
+  );
   const verified = await jwtVerify(identityToken, keys[provider], {
     issuer: google ? [issuer, "accounts.google.com"] : issuer,
     audience,
@@ -108,7 +123,9 @@ export async function budgetProvider(
   const response = await env.MELODY.fetch(
     new Request("https://finance-internal.invalid/account", {
       method: "POST",
-      redirect: "error",
+      // Workers supports manual redirects. Only a successful JSON response
+      // from the private binding can authorize this identity.
+      redirect: "manual",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "provider-login",
@@ -116,11 +133,13 @@ export async function budgetProvider(
         subject: claims.sub,
       }),
     }),
-  );
-  assert(response.status !== 409, 403, missing);
+  ).catch(() => null);
+  assert(response?.status !== 409, 403, missing);
+  const verifiedProfile = response?.ok
+    ? await response.json<{ subject?: string }>().catch(() => null)
+    : null;
   assert(
-    response.ok &&
-      (await response.json<{ subject?: string }>()).subject === claims.sub,
+    verifiedProfile?.subject === claims.sub,
     503,
     "Account verification is unavailable. Try again later.",
   );

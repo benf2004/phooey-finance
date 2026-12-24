@@ -118,12 +118,13 @@ enum BudgetProvider: String, CaseIterable {
 struct MobileAuthorization {
     private let verifier: String
     let state: String
+    let challenge: String
     let url: URL
 
     init() throws {
         verifier = try Self.randomProof()
         state = try Self.randomProof()
-        let challenge = Self.urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
+        challenge = Self.urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
         var target = URLComponents(string: BudgetServer.hosted.origin + "/auth/mobile/start")!
         target.queryItems = [.init(name: "challenge", value: challenge), .init(name: "state", value: state)]
         url = target.url!

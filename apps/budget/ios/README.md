@@ -64,7 +64,7 @@ Use the email and password form, **Continue with Apple**, **Continue with Google
 
 Apple and Google sign in to an existing linked identity. To add a provider, sign in another way and connect it in Phooey Account. New users can choose **Sign up**. Email verification, password recovery, authenticator codes and second-factor security keys stay in the app. Open a Budget invitation directly or use **Sign up → Use an invitation link**. Sign in with the invited address to accept or decline.
 
-Each attempt starts at `/auth/mobile/start`. Budget validates the callback destination and state, then exchanges a short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is retained. The system browser used to connect Lunch Flow is independent of sign-in.
+Apple and Google send the Budget PKCE challenge and state with the provider options request. Email and passkey sign-in start at `/auth/mobile/start`. Budget validates the callback destination and state, then exchanges a short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is retained. The system browser used to connect Lunch Flow is independent of sign-in.
 
 ### Configure a hosted release
 

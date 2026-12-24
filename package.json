@@ -14,7 +14,7 @@
     "build": "vite build && node scripts/build-source.mjs && node scripts/bundle-hosted.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm --prefix apps/invoicer run typecheck && npm run build && npm run build:self-hosted && npm test && npm --prefix apps/invoicer test && npm run check:budget",
+    "check": "npm run typecheck && npm --prefix apps/invoicer run typecheck && npm run build && node tests/budget-provider-worker.mjs && npm run build:self-hosted && npm test && npm --prefix apps/invoicer test && npm run check:budget",
     "db:migrate": "wrangler d1 migrations apply phooey-finance --local",
     "setup:local": "node scripts/setup-local.mjs",
     "cf:types": "wrangler types",

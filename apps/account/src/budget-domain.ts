@@ -115,18 +115,22 @@ async function budgetSession(
 
 // Native sign-in uses the normal portal handoff. Only the app holding the
 // original verifier can exchange the returned code for a Budget session.
-async function startNative(req: Request, url: URL, env: HostedEnv) {
-  const challengeValue = proof.parse(url.searchParams.get("challenge"));
-  const state = proof.parse(url.searchParams.get("state"));
+export async function beginNativeBudget(req: Request, env: HostedEnv, input: unknown) {
+  assert(env.BUDGET && env.BUDGET_ORIGIN, 503, "Budget is temporarily unavailable.");
+  const params = z.object({ challenge: proof, state: proof }).parse(input);
   await rateLimit(
     env.CONTROL,
     "budget-ios:" + (req.headers.get("CF-Connecting-IP") || "local"),
     40,
     900,
   );
-  const nonce = await challenge(env, "budget-native-start:" + url.origin, {
-    challenge: challengeValue,
-    state,
+  return challenge(env, "budget-native-start:" + env.BUDGET_ORIGIN, params);
+}
+
+async function startNative(req: Request, url: URL, env: HostedEnv) {
+  const nonce = await beginNativeBudget(req, env, {
+    challenge: url.searchParams.get("challenge"),
+    state: url.searchParams.get("state"),
   });
   return redirect(
     portal(env) + "/cloud/budget?nonce=" + nonce,

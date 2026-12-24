@@ -192,6 +192,9 @@ final class AuthenticationTests: XCTestCase {
                 let client = HostedSignIn(http: backend.client)
                 let result = try await client.provider(method) { provider, options, second in
                     XCTAssertEqual(method, provider)
+                    if method != .passkey {
+                        XCTAssertEqual(backend.requests, ["/cloud/security/budget/" + method.rawValue + "/options"])
+                    }
                     XCTAssertFalse(second)
                     XCTAssertEqual(options["challenge"], "testChallenge")
                     return method == .passkey ? ["id": "testID"] : ["identityToken": "testToken"]
@@ -218,7 +221,8 @@ final class AuthenticationTests: XCTestCase {
                 return ["id": "testID"]
             }
             guard case .session = result else { return XCTFail() }
-            XCTAssertEqual(backend.requests.filter { $0 == "/auth/mobile/start" }.count, 1)
+            XCTAssertEqual(backend.requests.filter { $0 == "/cloud/security/budget/apple/options" }.count, 1)
+            XCTAssertFalse(backend.requests.contains("/auth/mobile/start"))
         }
 
         @MainActor func testCancelledPromptNeverFinishesOrOpensAnotherLogin() async throws {

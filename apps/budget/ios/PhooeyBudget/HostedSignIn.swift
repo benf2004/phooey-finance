@@ -213,11 +213,7 @@ final class HostedSignIn {
     private(set) var allowsKey = false
 
     func provider(_ method: BudgetProvider, authorize: Authorize) async throws -> Result {
-        if method == .passkey {
-            try await begin()
-        } else {
-            try await beginBudget()
-        }
+        if method == .passkey { try await begin() }
         let reply = try await credential(method, second: false, authorize: authorize)
         return try await primaryResult(reply, next: reply.json["next"].string)
     }
@@ -232,8 +228,25 @@ final class HostedSignIn {
     private func credential(_ method: BudgetProvider, second: Bool, authorize: Authorize) async throws -> BudgetHTTP.Reply {
         let path = method == .passkey ? (second ? "second" : "login") : "budget/" + method.rawValue
         let url = portal + "/cloud/security/" + path
-        let cookie = second ? "__Host-phooey_pending=" + verification : (method == .passkey ? loginCookie : nonceCookie)
-        let options = try await http.request(url + "/options", method: "POST", body: Data("{}".utf8), cookie: cookie)
+        let options: BudgetHTTP.Reply
+        let cookie: String
+        if method == .passkey {
+            cookie = second ? "__Host-phooey_pending=" + verification : loginCookie
+            options = try await http.request(url + "/options", method: "POST", body: Data("{}".utf8), cookie: cookie)
+        } else {
+            // Start Budget and request the provider nonce in a single round trip.
+            let proof = try MobileAuthorization()
+            self.proof = proof
+            let payload = try JSONEncoder().encode(["challenge": proof.challenge, "state": proof.state])
+            options = try await http.request(url + "/options", method: "POST", body: payload)
+            if options.status == 200 {
+                nonce = try options.cookie("__Host-phooey_budget_nonce").value
+                guard nonce.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil else {
+                    throw interrupted
+                }
+            }
+            cookie = nonceCookie
+        }
         // Older gateways route unknown provider paths to the account settings login.
         if !second && (options.status == 401 || options.status == 404 || options.status == 503) {
             throw BudgetFailure("This sign-in method is temporarily unavailable. Try another method or try again later.")

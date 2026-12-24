@@ -90,8 +90,17 @@
                 let base = route == "login" ? "__Host-phooey_login=" + state
                     : (route == "second" ? "__Host-phooey_pending=" + ticket : "__Host-phooey_budget_nonce=" + nonce)
                 let ceremony = "__Host-phooey_ceremony=" + key
-                if path.hasSuffix("/options"), cookie == base, body == [:] {
+                if path.hasSuffix("/options") {
                     if unavailableProvider { return try response(["error": "Sign in again."], status: 401) }
+                    if route.hasPrefix("budget/") {
+                        mobileState = body["state"].string
+                        challenge = body["challenge"].string
+                        guard cookie.isEmpty, mobileState.count == 43, challenge.count == 43,
+                            body.object.count == 2 else { throw URLError(.badURL) }
+                        return try response(["challenge": "testChallenge"],
+                            set: ceremony + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=300, " + base)
+                    }
+                    guard cookie == base, body == [:] else { throw URLError(.badURL) }
                     return try response(["challenge": "testChallenge"], set: ceremony)
                 }
                 guard path.hasSuffix("/finish"), cookie == base + "; " + ceremony,

@@ -39,6 +39,7 @@ async function native() {
       .run(issuer + "|linked");
   const melody = vi.fn(async (req: Request) => {
     expect(req.url).toBe("https://finance-internal.invalid/account");
+    expect(req.redirect).toBe("manual");
     const info = (await req.json()) as { subject: string };
     expect(info).toEqual({
       action: "provider-login",
@@ -193,6 +194,33 @@ it("requires an app start, a matching attempt and a verified provider token", as
   expect((await (await provider("apple"))()).status).toBe(403);
   expect(sql.prepare("SELECT * FROM sessions").all()).toEqual([]);
 });
+it("never follows redirects or creates a session on a failed identity lookup", async () => {
+  const { provider, melody, sql } = await native();
+  melody.mockResolvedValueOnce(Response.redirect("https://other.example.test"));
+  const redirected = await provider("google");
+  expect((await redirected()).status).toBe(503);
+  melody.mockRejectedValueOnce(new Error("private service unavailable"));
+  const unavailable = await provider("google");
+  expect((await unavailable()).status).toBe(503);
+  expect(sql.prepare("SELECT * FROM sessions").all()).toEqual([]);
+});
+
+it("requires valid PKCE and state when starting directly at the provider", async () => {
+  const { post, sql } = await native();
+  const path = "budget/google/options";
+  const proof = { state: "s".repeat(43), challenge: "c".repeat(43) };
+  expect((await post(path, "", { ...proof, state: "bad" })).status).toBe(400);
+  expect((await post(path, "", { ...proof, challenge: "" })).status).toBe(400);
+  const start = await post(path, "", proof);
+  expect(start.status).toBe(200);
+  expect(start.headers.getSetCookie()).toHaveLength(2);
+  const finish = await post("budget/google/finish", cookie(start), {
+    identityToken: "unused",
+  });
+  expect(finish.status).toBe(403);
+  expect(sql.prepare("SELECT * FROM sessions").all()).toEqual([]);
+});
+
 it("finishes an existing passkey with the Budget destination", async () => {
   const { enroll, request, post, nonce, exchange } = await native();
   const key = await enroll("primary");
