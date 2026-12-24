@@ -31,7 +31,7 @@ describe("private transactional Budget mail",()=>{
  });
  it("normalizes provider failure without exposing response details",async()=>{
   const send=vi.fn(async()=>new Response("private provider detail",{status:422})) as any;
-  const result=await deliver(request(invite),env,send);expect(result.status).toBe(502);expect(await result.json()).toEqual({ok:false});
+  const result=await deliver(request(invite),env,send);expect(result.status).toBe(502);expect(await result.json()).toEqual({ok:false,reason:"provider-http-422"});
  });
 });
 
@@ -42,4 +42,12 @@ it("validates private delivery contract without sending, and supplies determinis
  await deliver(request(invite),env,send);await deliver(request(invite),env,send);
  expect(send.mock.calls[0][1].headers["Idempotency-Key"]).toMatch(/^phooey-budget\/[0-9a-f]{64}$/);
  expect(send.mock.calls[0][1].headers["Idempotency-Key"]).toBe(send.mock.calls[1][1].headers["Idempotency-Key"]);
+});
+
+it("checks the restricted provider connection without sending or reading provider data",async()=>{
+ const send=vi.fn(async()=>new Response("never exposed",{status:401})) as any;
+ const result=await deliver(new Request("https://budget-invite.internal.invalid/connectivity"),env,send);
+ expect(await result.json()).toEqual({ok:true,providerStatus:401});
+ expect(send.mock.calls[0][0]).toBe("https://api.resend.com/domains");
+ expect(send.mock.calls[0][1].method).toBe("GET");
 });

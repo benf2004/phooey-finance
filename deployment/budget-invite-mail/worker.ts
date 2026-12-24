@@ -3,6 +3,7 @@ import { z } from "zod";
 type Env = { RESEND_API_KEY?: string; RESEND_SENDER_ADDRESS?: string };
 const destination = "https://budget-invite.internal.invalid/send";
 const validation = "https://budget-invite.internal.invalid/validate";
+const connectivity = "https://budget-invite.internal.invalid/connectivity";
 const accountOrigin = "https://account.phooey.foo";
 const email = z.email().max(254);
 const inviteSubject = "Set up your Phooey Budget sign-in";
@@ -17,7 +18,16 @@ const payload = z.union([
 const result=(ok:boolean,status:number,reason?:string)=>Response.json({ok,...(reason?{reason}:{})},{status,headers:{"Cache-Control":"no-store"}});
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 
-export async function deliver(req:Request,env:Env,send:typeof fetch=fetch) {
+export async function deliver(req:Request,env:Env,send:typeof fetch=(input,init)=>fetch(input,init)) {
+  // A fixed non-sending probe proves the Worker can reach its provider. The
+  // domain-restricted sending-only key must receive 401/403 on domain listing.
+  if(req.url===connectivity&&req.method==="GET"){
+    if(!env.RESEND_API_KEY)return result(false,503,"sender-configuration");
+    try{
+      const probe=await send("https://api.resend.com/domains",{method:"GET",redirect:"error",headers:{Authorization:"Bearer "+env.RESEND_API_KEY}});
+      return Response.json({ok:probe.status===401||probe.status===403,providerStatus:probe.status},{status:probe.status===401||probe.status===403?200:502,headers:{"Cache-Control":"no-store"}});
+    }catch{return result(false,502,"provider-network")}
+  }
   // This Worker must be bound privately, with workers_dev and preview_urls off.
   // Exact internal URL, method, message schema, and known portal action only.
   const dry=req.url===validation;
@@ -51,7 +61,7 @@ export async function deliver(req:Request,env:Env,send:typeof fetch=fetch) {
     const response=await send("https://api.resend.com/emails",{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"phooey-budget/"+idempotency},body:JSON.stringify({from:"Phooey <"+env.RESEND_SENDER_ADDRESS+">",to:[message.to],subject:message.subject,text,html})});
     // Never log or return delivery body (which can contain external IDs),
     // recipient, invite token, or provider credentials.
-    return response.ok?result(true,200):result(false,502);
-  }catch{return result(false,502)}
+    return response.ok?result(true,200):result(false,502,"provider-http-"+response.status);
+  }catch{return result(false,502,"provider-network")}
 }
 export default {fetch:(req:Request,env:Env)=>deliver(req,env)};
