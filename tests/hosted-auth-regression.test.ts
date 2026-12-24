@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { app, gatewayFixture } from "./fixtures/hosted";
-import { issueSession } from "../src/hosted/control";
+import { issueSession, pkceChallenge } from "../src/hosted/control";
+import { handle as budgetHandle } from "../budget/src/worker";
+import type { Env as BudgetEnv } from "../budget/src/server/access";
 import { hash } from "../src/server/util";
 const account = "https://account.phooey.foo", budget = "https://budget.phooey.foo", invoice = "https://invoicer.phooey.foo";
 const session = (r:Response,n="session") => r.headers.getSetCookie().find(v=>v.startsWith("__Host-phooey_"+n+"="))?.split(";")[0] ?? "";
@@ -9,7 +11,7 @@ function mock() {
  const f=gatewayFixture("melody:"+app+"|owner");
  f.env.ACCOUNT_ORIGIN=account; f.env.BUDGET_ORIGIN=budget;f.env.INVOICER_ORIGIN=invoice;
  f.env.MELODY_CLIENT="phooey-finance";
- f.env.BUDGET={fetch:async()=>Response.json({ok:true})} as unknown as Fetcher;
+ f.env.BUDGET={fetch:(req:Request)=>budgetHandle(req,{CONTROL:f.db, BUDGET_ORIGIN:budget, BUDGET_SECRET:"b".repeat(48),PORTAL:account} as unknown as BudgetEnv)} as unknown as Fetcher;
  let profile:unknown;
  const calls:string[]=[];
  f.env.MELODY={fetch:async(req:Request)=>{
@@ -83,7 +85,7 @@ describe("browser and API sign-out",()=>{
   const f=mock();try{
    const Cookie=(await issueSession(f.env,"owner",account)).split(";")[0];
    const active: {origin:string;cookie:string;route:string}[]=[];
-   for(const [origin,route] of [[app,"/api/session"],[invoice,"/auth/session"]] as const){
+   for(const [origin,route] of [[app,"/api/session"],[invoice,"/auth/session"],[budget,"/api/session"]] as const){
     active.push({origin,cookie:(await issueSession(f.env,"owner",origin)).split(";")[0],route});
    }
    const pending=[];
@@ -97,12 +99,32 @@ describe("browser and API sign-out",()=>{
    pending.push({url:next(financeGrant),cookie:session(financeStart,"finance_enter")});
    const invalid=await f.request(account+"/cloud/logout",{method:"POST",headers:{Cookie,Origin:invoice,Accept:"text/html"}});
    expect(invalid.status).toBe(403);
-   expect(f.db.raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE customer='owner'").get()).toEqual({n:3});
+   expect(f.db.raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE customer='owner'").get()).toEqual({n:4});
    const valid=await f.request(account+"/cloud/logout",{method:"POST",headers:{Cookie,Origin:account,Accept:"text/html"}});
    expect(valid.status).toBe(200);
    for(const item of pending)expect((await f.request(item.url,{headers:{Cookie:item.cookie}})).status).toBeGreaterThanOrEqual(400);
    for(const item of active)expect((await f.request(item.origin+item.route,{headers:{Cookie:item.cookie}})).status).toBe(401);
    expect((await f.request(account+"/cloud/account",{headers:{Cookie}})).status).toBe(303);
+  }finally{f.db.raw.close();}
+ });
+ it("revokes native Finance tokens and legacy workspace tickets already issued before logout",async()=>{
+  const f=mock();try{
+   const Cookie=(await issueSession(f.env,"owner",account)).split(";")[0];
+   const verifier="q".repeat(43), state="s".repeat(43);
+   const browser=await f.request(account+"/cloud/mobile/start?challenge="+await pkceChallenge(verifier)+"&state="+state);
+   const authorization=await f.request(account+"/cloud/mobile/authorize",{method:"POST",headers:{Cookie:Cookie+"; "+session(browser,"mobile"),Origin:account}});
+   const code=new URL(authorization.headers.get("location")!).searchParams.get("code")!;
+   const exchange=await f.request(account+"/cloud/mobile/exchange",{method:"POST",headers:{Origin:account,"Content-Type":"application/json"},body:JSON.stringify({code,verifier})});
+   expect(exchange.status).toBe(200);
+   const grant=await exchange.json() as {origin:string;ticket:string};
+   const legacy=await f.request(account+"/cloud/authorize-workspace?slot=one&nonce="+"L".repeat(43),{headers:{Cookie}});
+   expect(legacy.status).toBe(303);
+   await f.request(account+"/cloud/logout",{method:"POST",headers:{Cookie,Origin:account}});
+   const accept=await f.request(grant.origin+"/cloud/mobile/accept",{method:"POST",headers:{Origin:grant.origin,"Content-Type":"application/json"},body:JSON.stringify({ticket:grant.ticket})});
+   expect(accept.status).toBeGreaterThanOrEqual(400);
+   f.env.CANONICAL_APP="false"; // Exercise the legacy workspace route, not its canonical entry redirect.
+   expect((await f.request(next(legacy),{headers:{Cookie:"__Host-phooey_enter="+"L".repeat(43)}})).status).toBeGreaterThanOrEqual(400);
+   expect(f.db.raw.prepare("SELECT COUNT(*) AS n FROM sessions WHERE customer='owner'").get()).toEqual({n:0});
   }finally{f.db.raw.close();}
  });
  it("cannot create a session with a handoff consumed just before global sign-out",async()=>{
