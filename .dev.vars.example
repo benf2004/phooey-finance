@@ -2,3 +2,6 @@ ADMIN_KEY="replace-with-at-least-32-random-characters"
 ENCRYPTION_KEY="replace-with-base64-encoded-32-random-bytes"
 # npm run setup:local generates both values. ADMIN_KEY is the only sign-in credential.
 # ENCRYPTION_KEY encrypts bank connection data; it is not another login.
+
+# Optional Logo.dev CDN publishable key (pk_ only)
+LOGO_DEV_PUBLISHABLE_KEY=

@@ -1,4 +1,4 @@
-import { brandResponse } from "../../../../packages/shared/brand-server";
+import { logoKey } from "../../../../packages/shared/logo-key";
 import { deleteAccount } from "./accounts";
 import { listAttachments, uploadAttachment, downloadAttachment, removeAttachment, cleanupAttachments } from "./attachments";
 import { readCompression, saveCompression } from "./attachment-settings";
@@ -138,7 +138,7 @@ app.get("/api/session", async (c) =>
   c.json({
     username: c.env.ADMIN_USERNAME || "Admin",
     keyAuth: !!c.env.ADMIN_KEY,
-    brandSearch: !!c.env.LOGO_DEV_SECRET_KEY,
+    logoDevKey: logoKey(c.env.LOGO_DEV_PUBLISHABLE_KEY),
     invoicerUrl: c.env.invoicerUrl,
     budgetUrl: c.env.budgetUrl,
     accountUrl: c.env.accountUrl,
@@ -236,18 +236,6 @@ app.get("/api/transactions/:id/attachments", async (c) => c.json(await listAttac
 app.post("/api/transactions/:id/attachments", async (c) => c.json(await uploadAttachment(c.env, c.req.param("id"), c.req.raw)));
 app.get("/api/transactions/:id/attachments/:attachmentId", async (c) => downloadAttachment(c.env, c.req.param("id"), c.req.param("attachmentId"), c.req.query("download") === "1"));
 app.delete("/api/transactions/:id/attachments/:attachmentId", async (c) => c.json(await removeAttachment(c.env, c.req.param("id"), c.req.param("attachmentId"))));
-app.post("/api/brand", async (c) => {
-  if (
-    !c.env.LOGO_DEV_SECRET_KEY ||
-    (await c.env.DB.prepare("SELECT 1 FROM settings WHERE key='demo'").first())
-  )
-    return c.json({ logo: null });
-  await rateLimit(c.env.DB, "brand:" + c.get("principal").actor, 200, 60);
-  return brandResponse(
-    await readJSON(c.req.raw, 1024),
-    c.env.LOGO_DEV_SECRET_KEY,
-  );
-});
 app.get("/api/payee-names", async (c) =>
   c.json(
     (

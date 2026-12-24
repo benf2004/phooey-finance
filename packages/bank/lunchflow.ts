@@ -136,7 +136,8 @@ export async function lunchFlow(key: Credential, params: URLSearchParams) {
             localDay: t.date,
             posted: Date.parse(t.date) / 1000,
             amount: amount(t.amount),
-            description: t.merchant || t.description || account.name,
+            description: t.description || t.merchant || account.name,
+            payee: t.merchant,
             pending: t.isPending ?? false,
           };
         }),

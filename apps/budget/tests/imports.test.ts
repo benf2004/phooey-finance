@@ -5,6 +5,8 @@ import { initial } from "../src/initial";
 import { calculate } from "../src/engine";
 import type { Role } from "../src/model";
 import { Context, type Workspace } from "../src/client/workspace";
+import { PayeeIcon } from "../src/client/LedgerIcons";
+import { registerPayee } from "../src/client/format";
 import { Bank, Imports } from "../src/client/Imports";
 import { readCSV, excludedRows } from "../src/client/jobs";
 import { previewCSV } from "../src/server/imports";
@@ -91,6 +93,63 @@ describe("CSV and bank controls", () => {
     });
     expect([...excludedRows(preview)]).toEqual([3, 4]);
     expect([...excludedRows(preview, true)]).toEqual([4]);
+  });
+  it("shows the statement separately on old imports without changing an edited payee", () => {
+    const data = fixture();
+    const old = {
+      id: "x",
+      date: today,
+      amount: -100,
+      accountId: "test",
+      source: "simplefin",
+      type: "expense",
+      payee: "Chili’s Orem UT",
+    } as const;
+    expect(registerPayee(data, old)).toMatchObject({
+      payee: "Chili's",
+      note: old.payee,
+    });
+    expect(registerPayee(data, { ...old, edited: true }).payee).toBe(old.payee);
+    const icon = (demo: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          Context.Provider,
+          {
+            value: {
+              demo,
+              household: { id: "test" },
+              session: { logoDevKey: "pk_example" },
+            } as Workspace,
+          },
+          createElement(PayeeIcon, { data, name: old.payee }),
+        ),
+      );
+    expect(icon(false)).toContain(
+      "https://img.logo.dev/chilis.com?token=pk_example",
+    );
+    expect(icon(false)).toContain('referrerPolicy="no-referrer"');
+    expect(icon(true)).not.toContain("img.logo.dev");
+  });
+  it("keeps CSV payees, bank descriptions and personal notes separate", () => {
+    const data = fixture();
+    const preview = (text: string) =>
+      previewCSV(data, { text, accountId: "test" }).rows[0].entry;
+    expect(
+      preview("Date,Description,Amount\n2026-03-26,Chili’s Orem UT,-1.50"),
+    ).toMatchObject({
+      payee: "Chili's",
+      rawPayee: "Chili’s Orem UT",
+      note: "Chili’s Orem UT",
+    });
+    expect(
+      preview(
+        "Date,Payee,Description,Note,Amount\n2026-03-26,Books,Branch #420,Gift,-1.50",
+      ),
+    ).toMatchObject({
+      payee: "Books",
+      rawPayee: "Branch #420",
+      note: "Gift",
+    });
   });
   it("rejects malformed statements before transfer", () => {
     expect(() => readCSV('Date,Payee,Amount\n2026-05-26,"Tea,-1.50')).toThrow(

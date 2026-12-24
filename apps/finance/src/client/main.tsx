@@ -304,7 +304,7 @@ function App() {
       displayName: string;
       transactionAppearance: TransactionAppearance;
       demo: boolean;
-      brandSearch?: boolean;
+      logoDevKey?: string;
       sourceUrl: string;
     } | null>(null),
     [ready, setReady] = useState(false),
@@ -570,7 +570,7 @@ function App() {
         navigate,
         notify: setToast,
         demo: session.demo,
-        brandSearch: session.brandSearch,
+        logoDevKey: session.logoDevKey,
         sourceUrl: session.sourceUrl,
         username: session.username,
         displayName: session.displayName ?? "",

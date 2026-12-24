@@ -5,7 +5,7 @@ import { verify } from "./storage";
 export type Maintenance = { kind: "maintenance"; householdId: string; token: string };
 export type Message = Maintenance | { householdId: string; jobId: string };
 export interface Env {
-  LOGO_DEV_SECRET_KEY?:string;
+  LOGO_DEV_PUBLISHABLE_KEY?:string;
   DB?: D1Database;
   CONTROL?: D1Database;
   FILES: R2Bucket;

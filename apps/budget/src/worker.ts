@@ -1,6 +1,6 @@
 import { dispatchDue, runDue } from "./server/scheduler";
-import { limit as limitRequests, transferScanReady } from "./server/jobs-common";
-import { brandResponse } from "../../../packages/shared/brand-server";
+import { transferScanReady } from "./server/jobs-common";
+import { logoKey } from "../../../packages/shared/logo-key";
 import { preferences, dispatch, note } from "./server/notify";
 import { updateRates } from "./server/rates";
 import { mcp } from "./server/mcp";
@@ -212,7 +212,7 @@ async function route(req: Request, env: Env, prefix: string) {
   if (read && path === "/session")
     return Response.json({
       ...(await session(env, actor)),
-      brandSearch: !!env.LOGO_DEV_SECRET_KEY,
+      logoDevKey: logoKey(env.LOGO_DEV_PUBLISHABLE_KEY),
     });
   const parts = /^\/households\/([a-zA-Z0-9_-]{1,64})(\/.*)?$/.exec(path);
   check(parts, 404, "Not found.");
@@ -220,11 +220,6 @@ async function route(req: Request, env: Env, prefix: string) {
   const [h] = await accessList(env, actor.id, id);
   check(h, 404, "Household unavailable.");
   const ctx = await context(env, h, actor.id);
-  if (method === "POST" && rest === "/brand") {
-    if (env.LOGO_DEV_SECRET_KEY)
-      await limitRequests(ctx, "brand-" + actor.id, 200, 60);
-    return brandResponse(await body(req, 1024), env.LOGO_DEV_SECRET_KEY);
-  }
   if (rest === "/notifications") return preferences(req, env, ctx);
   if (rest === "/connections") return connections(req, env, ctx, prefix);
   const owner = h.role === "owner";

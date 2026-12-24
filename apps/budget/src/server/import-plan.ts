@@ -5,6 +5,7 @@ import {
   parseCSV,
 } from "../../../../packages/shared/csv";
 import type { Data, Transaction } from "../model";
+import { statementPayee } from "./categorization";
 import { annotate, entrySchema, key } from "./ledger";
 import { check, digest, JobError } from "./jobs-common";
 import { supportedCurrency } from "../currency";
@@ -19,6 +20,7 @@ const col = z.number().int().min(0).max(100),
 const mappingSchema = z.object({
   date: col,
   payee: col,
+  description: optional,
   amount: col,
   category: optional,
   type: optional,
@@ -51,7 +53,13 @@ export function inferMapping(headers: string[]): Mapping {
     };
   return {
     date: auto.date,
-    payee: auto.description,
+    payee: auto.merchant ?? auto.description,
+    description:
+      auto.merchant != null &&
+      auto.merchant !== auto.description &&
+      /description|memo/i.test(headers[auto.description])
+        ? auto.description
+        : undefined,
     amount: auto.amount,
     category: auto.category,
     type: auto.type,
@@ -172,7 +180,7 @@ export function previewCSV(data: Data, input: unknown) {
     const row: Row = {
       row: i + 2,
       date: "",
-      payee: value(mapping.payee),
+      payee: value(mapping.payee) || value(mapping.description),
       amount: 0,
       accountId,
       currency: master.currency,
@@ -304,7 +312,14 @@ export function previewCSV(data: Data, input: unknown) {
           entry.splits.reduce((sum, s) => sum + s.amount, 0) !== entry.amount)
       )
         throw Error("Check split categories, signs and total.");
+      if (!own && entry.type !== "transfer") {
+        const description = value(mapping.description) || entry.payee;
+        if (description.length > 500)
+          throw Error("Use a description up to 500 characters.");
+        Object.assign(entry, statementPayee(data, entry.payee, description));
+      }
       annotate(data, entry);
+      if (!own) entry.note ??= entry.rawPayee;
       row.entry = entry;
       row.payee = entry.payee;
       row.categoryId = entry.categoryId;

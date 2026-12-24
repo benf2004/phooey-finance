@@ -1,11 +1,26 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PayeeIcon } from "../apps/finance/src/client/Payees";
+import {
+  WorkspaceContext,
+  type Workspace,
+} from "../apps/finance/src/client/context";
 import { detectCSVMapping } from "../packages/shared/csv";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { sqlite } from "./fixtures/hosted";
 import { Ledger } from "../apps/finance/src/server/ledger";
-import { readPayees, savePayee, undoCorrection } from "../apps/finance/src/server/payees";
-import { defaults, payeeFor, merchantName } from "../apps/finance/src/shared/payees";
-import { brandResponse, resolveBrand } from "../packages/shared/brand-server";
-import { brandQuery } from "../packages/shared/brands";
+import {
+  readPayees,
+  savePayee,
+  undoCorrection,
+} from "../apps/finance/src/server/payees";
+import {
+  defaults,
+  payeeFor,
+  merchantName,
+} from "../apps/finance/src/shared/payees";
+import { logoKey } from "../packages/shared/logo-key";
+import { brandQuery, brandUrl } from "../packages/shared/brands";
 import { backup } from "../apps/finance/src/server/files";
 
 const draft = {
@@ -201,18 +216,62 @@ describe("Finance payees", () => {
 });
 describe("logos", () => {
   afterEach(() => vi.unstubAllGlobals());
-  it("checks known names locally, ignores sensitive descriptors and makes conservative choices", async () => {
-    const provider = vi.fn().mockResolvedValueOnce(
-      Response.json({
-        data: [
-          { name: "Juniper Books", domain: "juniper.com" },
-          { name: "Juniper Books", domain: "juniper.net" },
-        ],
-      }),
-    );
-    vi.stubGlobal("fetch", provider);
+  it("recognizes locations without combining unrelated saved branches", () => {
     expect(merchantName(draft.description)).toBe("JUNIPER BOOKS");
-    expect(brandQuery(draft.description)).toEqual({ name: "JUNIPER BOOKS" });
+    expect(merchantName("South End Market Provo UT")).toBe("South End Market");
+    expect(
+      merchantName("POS PURCHASE TST* Baker #42 Salt Lake City, UT 84101"),
+    ).toBe("Baker");
+    expect(merchantName("Transfer from Jamie Austin TX")).toBe(
+      "Transfer from Jamie Austin TX",
+    );
+    expect(merchantName("7-Eleven")).toBe("7-Eleven");
+    const general = { ...payee, id: "general", revision: 1 };
+    const branch = {
+      ...general,
+      id: "branch",
+      name: "Uptown",
+      aliases: ["Juniper Books Denver CO"],
+    };
+    const rows = [general, branch];
+    expect(
+      payeeFor(rows, { merchant: "", description: "Juniper Books Denver CO" }),
+    ).toBe(branch);
+    expect(
+      payeeFor(rows, { merchant: "", description: "Juniper Books Boulder CO" }),
+    ).toBe(general);
+  });
+  it("renders a saved domain directly and keeps demos offline", () => {
+    const icon = (demo: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          WorkspaceContext.Provider,
+          {
+            value: {
+              demo,
+              logoDevKey: "pk_example",
+              payees: [
+                { ...payee, id: "one", revision: 1, domain: "books.test" },
+              ],
+            } as Workspace,
+          },
+          createElement(PayeeIcon, { name: payee.name }),
+        ),
+      );
+    expect(icon(false)).toContain(
+      "https://img.logo.dev/books.test?token=pk_example",
+    );
+    expect(icon(false)).toContain('referrerPolicy="no-referrer"');
+    expect(icon(true)).not.toContain("img.logo.dev");
+  });
+  it("builds stable domain or name CDN URLs locally and rejects secrets and private descriptors", () => {
+    const provider = vi.fn();
+    vi.stubGlobal("fetch", provider);
+    const key = "pk_test";
+    expect(logoKey("sk_private")).toBeUndefined();
+    expect(brandUrl(undefined, "Netflix")).toBeUndefined();
+    expect(brandUrl("sk_private", "Netflix")).toBeUndefined();
+    expect(brandUrl(key, "Netflix", "custom.test/?secret")).toBeUndefined();
     expect(brandQuery("ACH PAYMENT 012345")).toBeNull();
     expect(brandQuery("ben@example.com")).toBeNull();
     expect(brandQuery("Therapy for Jane Doe", undefined, false)).toBeNull();
@@ -220,40 +279,28 @@ describe("logos", () => {
       domain: "booking.com",
     });
     expect(brandQuery("1Password")).toEqual({ domain: "1password.com" });
-    expect(await resolveBrand({ name: "Netflix" }, "test")).toBe("netflix.com");
-    expect(await resolveBrand({ domain: "custom.test" }, "test")).toBe(
-      "custom.test",
+    for (const [raw, domain] of [
+      ["Chili’s Orem UT", "chilis.com"],
+      ["WENDY’S #1001 PROVO UT", "wendys.com"],
+      ["Jamba Juice Provo UT", "jamba.com"],
+      ["Cougar Express PROVO UT", "byu.edu"],
+      ["365 Retail Markets Vending", "365retailmarkets.com"],
+    ]) {
+      expect(brandUrl(key, raw, undefined, false)).toBe(
+        "https://img.logo.dev/" +
+          domain +
+          "?token=pk_test&size=96&format=webp&fallback=404",
+      );
+    }
+    expect(brandUrl(key, "Netflix", "custom.test")).toContain(
+      "img.logo.dev/custom.test?",
+    );
+    expect(brandUrl(key, draft.description)).toBe(
+      brandUrl(key, "Juniper Books"),
+    );
+    expect(brandUrl(key, "Oak & Ink")).toContain(
+      "img.logo.dev/name/oak%20%26%20ink?",
     );
     expect(provider).not.toHaveBeenCalled();
-    expect(
-      await resolveBrand({ name: "Juniper Books" }, "test"),
-    ).toBeUndefined();
-    expect(new URL(provider.mock.calls[0][0]).searchParams.get("q")).toBe(
-      "Juniper Books",
-    );
-  });
-  it("uses a server-only key and restricts download URLs", async () => {
-    const provider = vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json({ data: { url: "https://example.org/logo" } }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({ data: { url: "https://download.logo.dev/short" } }),
-      )
-      .mockResolvedValueOnce(
-        new Response("fake", { headers: { "Content-Type": "image/webp" } }),
-      );
-    vi.stubGlobal("fetch", provider);
-    expect(await (await brandResponse({ name: "Netflix" })).json()).toEqual({
-      logo: null,
-    });
-    expect(
-      await (await brandResponse({ name: "Netflix" }, "key")).json(),
-    ).toEqual({ logo: null });
-    expect(
-      await (await brandResponse({ name: "Netflix" }, "key")).json(),
-    ).toEqual({ logo: "data:image/webp;base64,ZmFrZQ==" });
-    expect(provider.mock.calls[2][1].headers).toBeUndefined();
   });
 });

@@ -1,3 +1,6 @@
 # Generate two independent random values with openssl rand -hex 32
 ADMIN_KEY=
 BUDGET_SECRET=
+
+# Optional Logo.dev CDN publishable key (pk_ only)
+LOGO_DEV_PUBLISHABLE_KEY=

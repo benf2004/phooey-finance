@@ -4,7 +4,7 @@ import { assert, hash, now, randomToken, id } from "./util";
 import { scopeSchema, type Scope } from "../shared/models";
 import { passwordChangeSchema } from "../shared/password";
 export type AppEnv = Env & {
-  LOGO_DEV_SECRET_KEY?: string;
+  LOGO_DEV_PUBLISHABLE_KEY?: string;
   hostedCustomer?: string;
   hostedDisplayName?: string;
   invoicerUrl?: string;

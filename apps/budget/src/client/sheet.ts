@@ -3,7 +3,7 @@ import { parseTags } from "../server/categorization";
 import { pathAt } from "../planning";
 import { parseCurrency, inputFor } from "../currency";
 import { entrySchema } from "../server/ledger";
-import { describeError } from "./format";
+import { describeError, registerPayee } from "./format";
 import { baseValue } from "./ledger-amount";
 
 export const headings = {
@@ -86,6 +86,9 @@ export function typeName(t: Transaction) {
 }
 export function cellText(data: Data, t: Transaction, key: Column) {
   switch (key) {
+    case "note":
+    case "payee":
+      return registerPayee(data, t)[key] ?? "";
     case "accountId":
       return data.accounts.find((a) => a.id === t.accountId)?.name ?? "";
     case "categoryId":

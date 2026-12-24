@@ -24,7 +24,7 @@ export type FinanceGroup = Group &
     | "BUDGET_ORIGIN"
     | "SOURCE_URL"
     | "OPS_ALERT_URL"
-    | "LOGO_DEV_SECRET_KEY"
+    | "LOGO_DEV_PUBLISHABLE_KEY"
   > & {
     LEGACY_ORIGIN?: string;
     INVOICER: Fetcher;
@@ -104,7 +104,7 @@ async function scope(env: FinanceGroup, id: string, generation?: string) {
     INVOICER_ORIGIN: env.INVOICER_ORIGIN,
     BUDGET_ORIGIN: env.BUDGET_ORIGIN,
     SOURCE_URL: env.SOURCE_URL,
-    LOGO_DEV_SECRET_KEY: env.LOGO_DEV_SECRET_KEY,
+    LOGO_DEV_PUBLISHABLE_KEY: env.LOGO_DEV_PUBLISHABLE_KEY,
     OPS_ALERT_URL: env.OPS_ALERT_URL,
     mcpRouting: { db: env.CONTROL, workspace: id, sharedClients: true },
     INVOICER: {

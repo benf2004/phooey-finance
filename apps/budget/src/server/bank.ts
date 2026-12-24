@@ -12,6 +12,7 @@ import {
 } from "../../../../packages/bank/simplefin";
 import { dateInZone } from "../engine-calendar";
 import type { Data, Transaction } from "../model";
+import { statementPayee } from "./categorization";
 import { day, key, annotate } from "./ledger";
 import {
   type JobContext,
@@ -94,6 +95,8 @@ const bankAccount = choice
           localDay: day.optional(),
           amount: money,
           description: z.string().max(500),
+          payee: z.string().trim().max(500).nullish().catch(undefined),
+          memo: z.string().trim().max(500).nullish().catch(undefined),
           pending: z.boolean().optional(),
           transacted_at: providerTime.optional(),
         }),
@@ -827,6 +830,8 @@ type Entry = {
   providerId: string;
   amount: number;
   payee: string;
+  rawPayee?: string;
+  payeeId?: string;
   pending: boolean;
 };
 function mergeBankRecord(data: Data, item: Entry) {
@@ -846,9 +851,17 @@ function mergeBankRecord(data: Data, item: Entry) {
       existing.review = true;
       return;
     }
-    Object.assign(existing, item, {
-      payee: existing.edited ? existing.payee : item.payee,
-    });
+    const { payee, payeeId, rawPayee, ...bankFields } = item;
+    Object.assign(existing, bankFields);
+    if (
+      !existing.edited &&
+      existing.type !== "transfer" &&
+      !existing.ruleFields?.payee
+    ) {
+      if (!existing.note || existing.note === existing.rawPayee)
+        existing.note = rawPayee;
+      Object.assign(existing, { payee, payeeId, rawPayee });
+    }
     return;
   }
   const possible = data.transactions.some(
@@ -866,6 +879,7 @@ function mergeBankRecord(data: Data, item: Entry) {
     review: possible || undefined,
   };
   annotate(data, entry);
+  entry.note ??= entry.rawPayee;
   data.transactions.push(entry);
 }
 
@@ -987,13 +1001,15 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       (c.singleton === 2 ? tx.localDay : undefined) ??
       local(tx.posted || tx.transacted_at || a["balance-date"]);
     if (date < payload.start) continue;
+    const description =
+      tx.description.trim() || tx.memo || tx.payee || a.name || "Bank purchase";
     mergeBankRecord(data, {
       accountId,
       date,
       source: c.singleton === 2 ? "lunchflow" : "simplefin",
       providerId: tx.id,
       amount: tx.amount,
-      payee: tx.description.trim() || a.name || "Bank purchase",
+      ...statementPayee(data, tx.payee || description, description),
       pending: tx.pending === true || !tx.posted,
     });
   }

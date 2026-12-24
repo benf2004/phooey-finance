@@ -1,3 +1,4 @@
+import { merchantName } from "../../../../packages/shared/merchants";
 import type { Data, Payee, Rule, Transaction } from "../model";
 
 export function cleanList(items: string[] = []) {
@@ -115,6 +116,24 @@ function apply(data: Data, t: Transaction, rule?: Rule, manual = false) {
       };
     }
   }
+}
+
+// Resolve the original label before stripping a branch or processor so
+// explicit aliases still win. Keep the statement for rules and search.
+export function statementPayee(
+  data: Pick<Data, "payees">,
+  label: string,
+  description = label,
+) {
+  const cleaned = merchantName(label);
+  const saved =
+    findPayee(data.payees, label) ?? findPayee(data.payees, cleaned);
+  const payee = saved?.name || (cleaned.length <= 500 ? cleaned : label);
+  return {
+    payee,
+    payeeId: saved?.id,
+    rawPayee: description !== payee ? description : undefined,
+  };
 }
 
 // Called only for new entries. Explicit fields win over automatic assignments.

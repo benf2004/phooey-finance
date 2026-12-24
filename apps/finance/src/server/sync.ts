@@ -178,6 +178,8 @@ const accountSetSchema = z.object({
             posted: z.number(),
             amount: z.string(),
             description: z.string(),
+            payee: z.string().trim().max(200).nullish().catch(undefined),
+            memo: z.string().max(500).nullish().catch(undefined),
             pending: z.boolean().optional(),
             transacted_at: z.number().optional(),
           }),
@@ -536,11 +538,13 @@ export async function syncWindow(
           : payload.transactionsTo
         : posted;
     }
+    const description = tx.description.trim() ? tx.description : tx.memo || tx.payee || "";
+    const merchant = tx.payee || "";
     const raw = {
       account_id: accountId,
       amount,
-      description: tx.description,
-      merchant: merchantName(tx.description),
+      description,
+      merchant: merchant || merchantName(description),
       posted,
     };
     const rule = rules.find((r) => ruleMatches(r, raw));
@@ -549,26 +553,27 @@ export async function syncWindow(
       (amount >= 0 ? "income" : "expense");
     const guessed = defaults(
       payees,
-      { ...raw, type, category_id: rule?.category_id },
+      { ...raw, merchant, type, category_id: rule?.category_id },
       categories,
     );
     // A provisional descriptor can be replaced when the bank posts a charge.
     // Learn from that new descriptor only on an untouched, unclassified hold.
     const settling = `transactions.pending=1 AND excluded.pending=0
-      AND transactions.description<>excluded.description AND transactions.user_edited=0
+      AND (transactions.description<>excluded.description OR transactions.merchant<>excluded.merchant) AND transactions.user_edited=0
       AND transactions.reviewed=0 AND transactions.category_id IS NULL
       AND transactions.type!='transfer' AND transactions.transfer_id IS NULL
       AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=transactions.id)`;
     statements.push(
       env.DB.prepare(
-        `INSERT INTO transactions(id,account_id,provider_id,posted,amount,description,type,category_id,pending,source,raw_json,rule_id,tags)
-         VALUES(?,?,?,?,?,?,?,?,?,'simplefin',?,?,?)
+        `INSERT INTO transactions(id,account_id,provider_id,posted,amount,description,merchant,type,category_id,pending,source,raw_json,rule_id,tags)
+         VALUES(?,?,?,?,?,?,?,?,?,?,'simplefin',?,?,?)
          ON CONFLICT(account_id,provider_id) DO UPDATE SET
            raw_json=excluded.raw_json,
            pending=CASE WHEN transactions.transfer_id IS NULL THEN excluded.pending ELSE MIN(transactions.pending,excluded.pending) END,
            posted=CASE WHEN transactions.user_edited=0 AND transactions.transfer_id IS NULL THEN excluded.posted ELSE transactions.posted END,
            amount=CASE WHEN transactions.user_edited=0 AND transactions.transfer_id IS NULL THEN excluded.amount ELSE transactions.amount END,
            description=CASE WHEN transactions.user_edited=0 THEN excluded.description ELSE transactions.description END,
+           merchant=CASE WHEN transactions.user_edited=0 THEN excluded.merchant ELSE transactions.merchant END,
            category_id=CASE WHEN ${settling} THEN excluded.category_id ELSE transactions.category_id END,
            type=CASE WHEN ${settling} THEN excluded.type ELSE transactions.type END,
            rule_id=CASE WHEN ${settling} THEN excluded.rule_id ELSE transactions.rule_id END,
@@ -580,7 +585,8 @@ export async function syncWindow(
         tx.id,
         posted,
         amount,
-        tx.description,
+        description,
+        merchant,
         type,
         rule?.category_id ?? guessed.category_id ?? null,
         +(tx.pending ?? false),

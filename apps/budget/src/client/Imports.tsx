@@ -714,6 +714,7 @@ function CSVForm({
             <div className="csv-columns">
               {column("date", "Date")}
               {column("payee", "Payee")}
+              {column("description", "Bank description")}
               {column("amount", "Amount")}
               {column("category", "Category")}
               {column("type", "Type")}

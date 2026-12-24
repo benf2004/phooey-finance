@@ -87,7 +87,7 @@ export async function prepareProducts({
   for (const product of ["invoicer", "finance"]) {
     for (const file of plan[product]) {
       const values = groupSecrets(product, await read(cfg(file)), keys);
-      if (product === "finance" && logo) values.LOGO_DEV_SECRET_KEY = logo;
+      if (product === "finance" && logo) values.LOGO_DEV_PUBLISHABLE_KEY = logo;
       await writePrivate(cfg(file + ".keys"), values);
     }
   }

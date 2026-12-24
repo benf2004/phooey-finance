@@ -54,34 +54,11 @@ beforeAll(async () => {
         ADMIN_PASSWORD_HASH: await passwordHash("test-password-only", 4),
         ENCRYPTION_KEY: randomBytes(32).toString("base64"),
         SOURCE_URL: "https://github.com/benf2004/phooey-finance",
-        LOGO_DEV_SECRET_KEY: "test-logo-key",
+        LOGO_DEV_PUBLISHABLE_KEY: "pk_test_logo",
       },
       outboundService(req) {
         const url = new URL(req.url);
         logoHosts.push(url.hostname);
-        if (
-          url.hostname === "api.logo.dev" &&
-          url.pathname === "/v2/brands/logo"
-        ) {
-          if (req.headers.get("Authorization") !== "Bearer test-logo-key")
-            return new Response(null, { status: 401 });
-          const domain = url.searchParams.get("domain");
-          if (domain === "redirect.test")
-            return Response.redirect("https://elsewhere.test/api");
-          return Response.json({
-            data: { url: "https://img.logo.dev/assets/" + domain },
-          });
-        }
-        if (
-          url.hostname === "img.logo.dev" &&
-          !req.headers.has("Authorization")
-        ) {
-          if (url.pathname === "/assets/moved.test")
-            return Response.redirect("https://elsewhere.test/image");
-          return new Response("fake", {
-            headers: { "Content-Type": "image/webp" },
-          });
-        }
         return new Response(null, { status: 403 });
       },
     }),
@@ -115,20 +92,10 @@ describe("real Worker and D1 integration", () => {
     ).toBe(403);
     expect((await mf.dispatchFetch("http://127.0.0.1/mcp")).status).toBe(401);
   });
-  it("loads payee images in workerd without following API or image redirects", async () => {
-    const lookup = (domain: string) => json("/api/brand", "POST", { domain });
-    expect(await lookup("netflix.com")).toEqual({
-      logo: "data:image/webp;base64,ZmFrZQ==",
-    });
-    expect(await lookup("redirect.test")).toEqual({ logo: null });
-    expect(await lookup("moved.test")).toEqual({ logo: null });
-    expect(logoHosts).toEqual([
-      "api.logo.dev",
-      "img.logo.dev",
-      "api.logo.dev",
-      "api.logo.dev",
-      "img.logo.dev",
-    ]);
+  it("provides a CDN key without a Worker logo proxy or outbound requests", async () => {
+    expect((await json("/api/session")).logoDevKey).toBe("pk_test_logo");
+    expect((await req("/api/brand", "POST", { domain: "netflix.com" })).status).toBe(404);
+    expect(logoHosts).toEqual([]);
   });
   it("creates accounts and preserves distinct currencies", async () => {
     account = (

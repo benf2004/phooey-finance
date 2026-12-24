@@ -1,6 +1,6 @@
 import { Context } from "./workspace";
-import { loadBrand, sampleBrand } from "../../../../packages/shared/brands";
-import { useContext, useEffect, useState } from "react";
+import { brandUrl, sampleBrand } from "../../../../packages/shared/brands";
+import { useContext, useState } from "react";
 import {
   ArrowLeftRight,
   Banknote,
@@ -50,33 +50,7 @@ export function PayeeIcon({
   const label = (payee?.name || name).trim();
   const initial = label.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase();
   const workspace = useContext(Context);
-  const household = workspace?.household?.id;
-  const search = lookup && workspace?.session?.brandSearch && !workspace?.demo;
   const manual = payee?.logo;
-  const [auto, setAuto] = useState<{
-    label: string;
-    household: string;
-    logo?: string;
-  }>();
-  useEffect(() => {
-    if (!search || !household || manual || !label) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      loadBrand(
-        import.meta.env.BASE_URL +
-          "api/households/" +
-          encodeURIComponent(household) +
-          "/brand",
-        label,
-      ).then((logo) => {
-        if (active) setAuto({ label, household, logo });
-      });
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [search, household, label, manual]);
   // An explicit logo takes priority. A remote editor link is never requested
   // directly by the register, including if the automatic provider is offline.
   const logo = manual
@@ -86,8 +60,8 @@ export function PayeeIcon({
       : undefined
     : workspace?.demo
       ? sampleBrand(label)
-      : search && auto && auto.label === label && auto.household === household
-        ? auto.logo
+      : lookup && workspace?.household
+        ? brandUrl(workspace.session?.logoDevKey, label)
         : undefined;
   const localLogo = logo && logo !== failed;
   return (

@@ -158,8 +158,8 @@ async function main() {
       throw Error("Invalid invoice service key for " + slot.id);
     await writePrivate(cfg(slot.id + "-workspace-secret"), {
       INVOICER_KEY: key,
-      ...(typeof saved.LOGO_DEV_SECRET_KEY === "string" && saved.LOGO_DEV_SECRET_KEY.trim()
-        ? { LOGO_DEV_SECRET_KEY: saved.LOGO_DEV_SECRET_KEY.trim() } : {}),
+      ...(typeof saved.LOGO_DEV_PUBLISHABLE_KEY === "string" && saved.LOGO_DEV_PUBLISHABLE_KEY.trim()
+        ? { LOGO_DEV_PUBLISHABLE_KEY: saved.LOGO_DEV_PUBLISHABLE_KEY.trim() } : {}),
     });
   }
   if (mode === "prepare") {
@@ -312,7 +312,7 @@ async function main() {
   }
   await writePrivate(resources, m);
   configure();
-  const products = await prepareProducts({m,dir,read,writePrivate,wrangler,logo:p.LOGO_DEV_SECRET_KEY});
+  const products = await prepareProducts({m,dir,read,writePrivate,wrangler,logo:p.LOGO_DEV_PUBLISHABLE_KEY});
   if (mode === "deploy") run(process.execPath, ["scripts/deploy-melody.mjs", "deploy"]);
   if (m.budgetOrigin) run("npm",["--prefix","apps/budget","run","build:hosted"]);
   process.env.VITE_BUDGET_URL = m.budgetOrigin ? m.budgetOrigin + "/auth/login" : "";

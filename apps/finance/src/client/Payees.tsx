@@ -26,7 +26,7 @@ import { Button, ErrorNotice, Field, PageHeading, useAsync } from "./ui";
 import { FinancePanel } from "./FinancePanel";
 import { FinancePicker } from "./FinancePicker";
 import { CategorySymbol } from "./CategorySymbol";
-import { useBrand } from "./useBrand";
+import { brandUrl, sampleBrand } from "../../../../packages/shared/brands";
 import { TagInput, TagPills } from "../../../../packages/shared/TagInput";
 import { useTagSuggestions } from "./TransactionTags";
 import "./payees.css";
@@ -52,10 +52,12 @@ export function PayeeIcon({
   name: string;
   search?: boolean;
 }) {
-  const { payees = [], demo } = useWorkspace();
+  const { payees = [], demo, logoDevKey } = useWorkspace();
   const payee = payeeFor(payees, { merchant: name, description: "" });
   const value = payee?.name || name;
-  const logo = useBrand(value, payee?.domain, demo, !!payee || search);
+  const logo = demo
+    ? sampleBrand(value)
+    : brandUrl(logoDevKey, value, payee?.domain, !!payee || search);
   const [failed, setFailed] = useState("");
   const initials = value
     .trim()
@@ -71,7 +73,13 @@ export function PayeeIcon({
       data-tone={value.charCodeAt(0) % 5}
     >
       {logo && failed !== logo ? (
-        <img src={logo} alt="" onError={() => setFailed(logo)} />
+        <img
+          src={logo}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          alt=""
+          onError={() => setFailed(logo)}
+        />
       ) : (
         initials || <Store size={15} />
       )}
@@ -306,7 +314,7 @@ type Candidate = {
   last: string;
 };
 export default function Payees() {
-  const { categories, payees = [], version, brandSearch } = useWorkspace();
+  const { categories, payees = [], version, logoDevKey } = useWorkspace();
   const { data, error, loading } = useAsync(
     () => api<Candidate[]>("/payee-names"),
     [version],
@@ -457,10 +465,10 @@ export default function Payees() {
           Show more payees
         </Button>
       )}
-      {brandSearch && (
+      {logoDevKey && (
         <p className="pf-note">
           <Globe size={15} aria-hidden="true" />
-          Logo search sends unmatched payee names to Logo.dev.
+          Logos load from Logo.dev using a domain or payee name.
         </p>
       )}
       {editing && (

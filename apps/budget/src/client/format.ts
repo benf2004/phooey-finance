@@ -1,3 +1,4 @@
+import { statementPayee } from "../server/categorization";
 import { parseMoney, amountInput } from "../../../../packages/shared/money";
 
 import { addDays } from "../engine-calendar";
@@ -170,6 +171,22 @@ export function selectedParts(t: Transaction, query: RegisterQuery) {
   );
 }
 
+// Present older, untouched imports without rewriting the saved ledger.
+export function registerPayee(data: Data, t: Transaction) {
+  if (
+    t.edited ||
+    t.payeeId ||
+    t.rawPayee ||
+    t.ruleFields?.payee ||
+    t.type === "transfer" ||
+    !t.source ||
+    t.source === "manual"
+  )
+    return t;
+  const { payee, rawPayee } = statementPayee(data, t.payee);
+  return { payee, note: t.note ?? rawPayee };
+}
+
 export function registerRows(data: Data, query: RegisterQuery) {
   const search = query.search?.trim().toLocaleLowerCase();
   const accounts = new Set(
@@ -199,9 +216,13 @@ export function registerRows(data: Data, query: RegisterQuery) {
         return false;
       return (
         !search ||
-        [t.payee, t.note, transactionLabel(t, data.categories)].some((s) =>
-          s?.toLocaleLowerCase().includes(search),
-        )
+        [
+          t.payee,
+          t.rawPayee,
+          registerPayee(data, t).payee,
+          t.note,
+          transactionLabel(t, data.categories),
+        ].some((s) => s?.toLocaleLowerCase().includes(search))
       );
     })
     .sort((a, b) => b.date.localeCompare(a.date));

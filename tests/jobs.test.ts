@@ -343,6 +343,21 @@ describe("durable jobs and recovery", () => {
     expect(text).toContain("Line 1200");
     expect(parseCSV(text)).toHaveLength(1202);
   });
+  it("retains the SimpleFIN payee alongside the original description", async () => {
+    await connection();
+    const data = providerData(1);
+    Object.assign(data.accounts[0].transactions[0], {
+      payee: "Juniper Books",
+      description: "POS JUNIPER 102 DENVER CO",
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(data)));
+    const job = await requestSync(env);
+    await run(job.jobId);
+    await run(job.jobId);
+    expect((await ledger.transactions()).items[0]).toMatchObject({
+      merchant: "Juniper Books", description: "POS JUNIPER 102 DENVER CO",
+    });
+  });
   it("imports staged provider data in bounded batches and preserves manual edits", async () => {
     await connection();
     vi.stubGlobal(

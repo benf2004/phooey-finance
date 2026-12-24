@@ -420,6 +420,23 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("preserves separate payees and bank text, including on settlement", async () => {
+    const f = await fixture();
+    const { raw } = bank();
+    const tx = raw.accounts[0].transactions[0];
+    Object.assign(tx, {description: "Wendy’s Orem UT", pending: true});
+    await connect(f);
+    await f.drain();
+    expect((await f.ctx.load()).transactions[0]).toMatchObject({
+      payee: "Wendy's", note: "Wendy’s Orem UT", rawPayee: "Wendy’s Orem UT",
+    });
+    Object.assign(tx, {payee: "Juniper Books", description: "JUNIPER 102 DENVER CO", pending: false});
+    await f.call("/connection/refresh", {});
+    await f.drain();
+    expect((await f.ctx.load()).transactions).toMatchObject([{
+      payee: "Juniper Books", note: "JUNIPER 102 DENVER CO", rawPayee: "JUNIPER 102 DENVER CO",
+    }]);
+  });
   it("matches a posted bank entry to a prior manual card payment after completing the feed", async () => {
     const f = await fixture();
     const { raw } = bank();
@@ -825,7 +842,8 @@ describe("Lunch Flow", () => {
                 id: "tx",
                 date,
                 accountId: 7,
-                description: "Grocer",
+                merchant: "Grocer",
+                description: "Debit at Grocer",
                 amount: -1.23,
                 isPending: false,
               },
@@ -882,7 +900,7 @@ describe("Lunch Flow", () => {
     ).toHaveLength(1);
     expect(
       data.transactions.filter((t) => t.source === "lunchflow"),
-    ).toMatchObject([{ amount: -123, date, providerId: "lf:tx" }]);
+    ).toMatchObject([{ amount: -123, date, providerId: "lf:tx", payee: "Grocer", note: "Debit at Grocer" }]);
     expect(data.assets).toMatchObject([{ symbol: "EX", units: "2" }]);
     expect(data.prices).toMatchObject([{ source: "lunchflow", amount: 1000 }]);
     expect((await f.call("/jobs?kind=sync&slot=1")).data.jobs).toHaveLength(1);

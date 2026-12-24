@@ -1003,7 +1003,7 @@ export function Spreadsheet({
                             {t && key === "payee" && (
                               <PayeeIcon
                                 data={data}
-                                name={t.payee}
+                                name={value}
                                 payeeId={t.payeeId}
                               />
                             )}

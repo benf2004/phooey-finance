@@ -1,5 +1,7 @@
+import { merchantName } from "./merchants";
+import { logoKey } from "./logo-key";
 import known from "./known-brands.json";
-export const brandKey = (s: string) =>
+const brandKey = (s: string) =>
   s
     .trim()
     .toLowerCase()
@@ -8,21 +10,15 @@ const domains = new Map(
   Object.entries(known).map(([name, domain]) => [brandKey(name), domain]),
 );
 
-// Send only an extracted merchant label or an explicit domain to our own API.
-// In particular never include account data, references, links or a raw
-// statement descriptor in a logo provider request.
+// Only eligible merchant labels or validated domains become image paths.
 export function brandQuery(raw: string, domain?: string, search = true) {
-  if (domain) return { domain };
-  const name = raw
-    .normalize("NFKC")
-    .trim()
-    .replace(
-      /^(?:POS (?:DEBIT|PURCHASE)|DEBIT CARD PURCHASE|CARD PURCHASE|CHECKCARD)\s+/i,
-      "",
-    )
-    .replace(/^(?:SQ|TST|PAYPAL|SP|PP|SQUARE)\s*\*+\s*/i, "")
+  if (domain)
+    return domain.length <= 253 &&
+      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)
+      ? { domain: domain.toLowerCase() }
+      : null;
+  const name = merchantName(raw)
     .replace(/\s+(?:#\s*)?\d{3,}$/, "")
-    .replace(/\s+/g, " ")
     .trim();
   const knownDomain = domains.get(brandKey(name));
   if (knownDomain) return { domain: knownDomain };
@@ -39,53 +35,28 @@ export function brandQuery(raw: string, domain?: string, search = true) {
     return null;
   return { name };
 }
-const cache = new Map<
-  string,
-  { until: number; result: Promise<string | undefined> }
->();
-let running = 0;
-const waiting: (() => void)[] = [];
-async function load(endpoint: string, body: string) {
-  if (running >= 4) await new Promise<void>((resolve) => waiting.push(resolve));
-  running++;
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body,
-    });
-    const data = res.ok ? ((await res.json()) as { logo?: string }) : null;
-    return data?.logo?.startsWith("data:image/") ? data.logo : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    running--;
-    waiting.shift()?.();
-  }
-}
-export function loadBrand(
-  endpoint: string,
+// Stable URLs let the browser reuse cached images across rows and reloads.
+// Unknown domains use the CDN's name route, never the paid Search API.
+export function brandUrl(
+  key: string | undefined,
   raw: string,
   domain?: string,
   search = true,
-  scope = "",
 ) {
+  const token = logoKey(key);
+  if (!token) return;
   const q = brandQuery(raw, domain, search);
-  if (!q) return Promise.resolve(undefined);
-  const body = JSON.stringify(q),
-    key = JSON.stringify([scope, endpoint, body.toLowerCase()]);
-  const old = cache.get(key);
-  if (old && old.until > Date.now()) return old.result;
-  if (cache.size >= 500) cache.delete(cache.keys().next().value!);
-  const result = load(endpoint, body);
-  // Allow a retry soon if indexing is still in progress or the provider is busy.
-  void result.then((logo) => {
-    const entry = cache.get(key);
-    if (!logo && entry?.result === result) entry.until = Date.now() + 60000;
+  if (!q) return;
+  const path = q.name
+    ? "name/" + encodeURIComponent(q.name.toLowerCase())
+    : q.domain;
+  const params = new URLSearchParams({
+    token,
+    size: "96",
+    format: "webp",
+    fallback: "404",
   });
-  cache.set(key, { until: Date.now() + 3600000, result });
-  return result;
+  return "https://img.logo.dev/" + path + "?" + params;
 }
 // These fictional demo marks are drawn locally. No search or image service is
 // contacted by a demo, even when the user types an actual business name.

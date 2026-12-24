@@ -397,7 +397,8 @@ export class Ledger {
           )
           .all<{ name: string }>();
         for (const { name } of names.results) {
-          const label = lookup.get(matchKey(name)) ?? merchantName(name);
+          const cleaned = merchantName(name);
+          const label = lookup.get(matchKey(name)) ?? lookup.get(matchKey(cleaned)) ?? cleaned;
           if (label !== name && (f.sort === "payee" || matches(label)))
             replacements.set(name, label);
         }

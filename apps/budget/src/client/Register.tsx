@@ -16,6 +16,7 @@ import {
 import type { Data, Transaction } from "../model";
 import { transferCandidates } from "../transfers";
 import {
+  registerPayee,
   ledgerDate,
   money,
   selectedParts,
@@ -253,7 +254,8 @@ export const Register = memo(function Register({
                 ...(t.splits ?? []).flatMap((s) => s.tags ?? []),
               ]),
             ];
-            const name = t.payee || typeName(t);
+            const { payee, note } = registerPayee(data, t);
+            const name = payee || typeName(t);
             const detail = () => open(<TransactionForm transaction={t} />);
             const partial = subtotal !== t.amount;
             const active = checked.has(t.id);
@@ -381,18 +383,14 @@ export const Register = memo(function Register({
                       title={name}
                       aria-label={name}
                     >
-                      <PayeeIcon
-                        data={data}
-                        payeeId={t.payeeId}
-                        name={t.payee}
-                      />
+                      <PayeeIcon data={data} payeeId={t.payeeId} name={name} />
                       <span className="payee-name">{name}</span>
                     </button>
                     <Status t={t} />
                   </div>
                 </td>
-                <td className="note" title={t.note}>
-                  {t.note}
+                <td className="note" title={note}>
+                  {note}
                 </td>
                 <td className="tags" title={tags.join(", ")}>
                   <TagPills value={tags} compact />

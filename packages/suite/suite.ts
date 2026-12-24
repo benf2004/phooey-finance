@@ -13,7 +13,7 @@ type SuiteEnv = SelfHostedEnv & {
 function budget(env: SuiteEnv): BudgetEnv {
   return {
     DB: env.BUDGET_DB,
-    LOGO_DEV_SECRET_KEY: env.LOGO_DEV_SECRET_KEY,
+    LOGO_DEV_PUBLISHABLE_KEY: env.LOGO_DEV_PUBLISHABLE_KEY,
     FILES: env.BUDGET_FILES,
     JOBS: env.BUDGET_JOBS,
     ASSETS: env.ASSETS,
