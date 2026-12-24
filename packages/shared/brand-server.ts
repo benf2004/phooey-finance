@@ -22,7 +22,8 @@ async function read(response: Response, limit: number) {
 }
 async function logoRequest(path: string, key: string) {
   const result = await fetch("https://api.logo.dev/v2/" + path, {
-    redirect: "error",
+    // Workers only support manual or follow. read() rejects every non-200.
+    redirect: "manual",
     signal: AbortSignal.timeout(4500),
     headers: { Authorization: "Bearer " + key },
   });
@@ -70,7 +71,7 @@ async function download(domain: string, key: string) {
   url.searchParams.set("size", "96");
   url.searchParams.set("format", "webp");
   const image = await fetch(url, {
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(4500),
   });
   const mime = image.headers.get("content-type")?.split(";")[0];
