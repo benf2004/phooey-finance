@@ -3,14 +3,14 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFile, readdir } from "node:fs/promises";
 import { hash } from "bcryptjs";
 import { randomBytes } from "node:crypto";
-import type { AppEnv } from "../src/server/auth";
+import type { AppEnv } from "../apps/finance/src/server/auth";
 import {
   cleanupAttachments,
   uploadAttachment,
   validateAttachment,
-} from "../src/server/attachments";
+} from "../apps/finance/src/server/attachments";
 import { twoPagePDF, tinyPNG } from "./attachment-fixtures";
-import { MAX_ATTACHMENT_BYTES } from "../src/shared/attachments";
+import { MAX_ATTACHMENT_BYTES } from "../apps/finance/src/shared/attachments";
 
 let mf: Miniflare, env: AppEnv, cookie: string, account: string;
 const pdf = twoPagePDF();
@@ -90,9 +90,9 @@ beforeAll(async () => {
     }),
   );
   env = await mf.getBindings<AppEnv>();
-  for (const file of (await readdir("migrations")).sort())
+  for (const file of (await readdir("apps/finance/migrations")).sort())
     await env.DB.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   const login = await json("/login", "POST", {
     username: "admin",

@@ -49,10 +49,10 @@ let browser;
 try {
   await mf.ready;
   const db = await mf.getD1Database("CONTROL");
-  for (const file of (await readdir("hosted/migrations"))
+  for (const file of (await readdir("apps/account/hosted/migrations"))
     .filter((f) => f.endsWith(".sql"))
     .sort()) {
-    const sql = await readFile("hosted/migrations/" + file, "utf8");
+    const sql = await readFile("apps/account/hosted/migrations/" + file, "utf8");
     await db.exec(sql.replace(/^\s*--.*$/gm, "").replaceAll("\n", " "));
   }
   await db.batch([

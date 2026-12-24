@@ -36,7 +36,7 @@ Start with `budget_accounts` to identify currencies and account IDs. The other r
 
 Use `budget_named_budgets` for period totals and member categories. The existing `budget_budgets` tool keeps its category view. Use `budget_envelopes` for current balances and `budget_funding_reviews` for pending decisions. A suggested contribution has no effect until approved. The targets permission cannot reserve cash. Approve, skip or adjust contributions in Plan.
 
-Use `budget_preview_rule` for before and after rows. For writes, call `budget_change` with the latest revision, a distinct request key and the actions in the [Budget model](../budget/src/model.ts). For example, this request previews a category change using fictional IDs.
+Use `budget_preview_rule` for before and after rows. For writes, call `budget_change` with the latest revision, a distinct request key and the actions in the [Budget model](../apps/budget/src/model.ts). For example, this request previews a category change using fictional IDs.
 
 ```json
 {

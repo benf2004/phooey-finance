@@ -4,10 +4,10 @@ import { context } from "esbuild";
 import { mkdir, writeFile, cp } from "node:fs/promises";
 const outdir = ".private/spreadsheet-preview";
 await mkdir(outdir, { recursive: true });
-await cp("public/business/fonts", outdir + "/business/fonts", {
+await cp("apps/finance/public/business/fonts", outdir + "/business/fonts", {
   recursive: true,
 });
-await cp("public/business/assets", outdir + "/business/assets", {
+await cp("apps/finance/public/business/assets", outdir + "/business/assets", {
   recursive: true,
 });
 await writeFile(

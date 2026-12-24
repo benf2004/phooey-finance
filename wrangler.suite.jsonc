@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "phooey-suite",
-  "main": "src/self-hosted/suite.ts",
+  "main": "packages/suite/suite.ts",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": [
     "nodejs_compat"
@@ -28,19 +28,19 @@
       "binding": "DB",
       "database_name": "phooey-finance",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
+      "migrations_dir": "apps/finance/migrations"
     },
     {
       "binding": "INVOICER_DB",
       "database_name": "invoicer",
       "database_id": "00000000-0000-0000-0000-000000000001",
-      "migrations_dir": "invoicer/migrations"
+      "migrations_dir": "apps/invoicer/migrations"
     },
     {
       "binding": "BUDGET_DB",
       "database_name": "phooey-budget",
       "database_id": "00000000-0000-0000-0000-000000000002",
-      "migrations_dir": "budget/migrations"
+      "migrations_dir": "apps/budget/migrations"
     }
   ],
   "r2_buckets": [

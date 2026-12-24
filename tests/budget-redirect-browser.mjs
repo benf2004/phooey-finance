@@ -29,7 +29,7 @@ try {
     }
     return route.fulfill({
       path:
-        "budget/dist-hosted" +
+        "apps/budget/dist-hosted" +
         (url.pathname === "/" ? "/index.html" : url.pathname),
     });
   });

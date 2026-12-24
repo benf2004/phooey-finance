@@ -2,10 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import worker from "../src/hosted/worker";
-import { issueSession, signInDestination, type HostedEnv } from "../src/hosted/control";
-import { issueToken } from "../src/server/auth";
-import { hash, now } from "../src/server/util";
+import worker from "../apps/account/src/worker";
+import { issueSession, signInDestination, type HostedEnv } from "../apps/account/src/control";
+import { issueToken } from "../apps/finance/src/server/auth";
+import { hash, now } from "../apps/finance/src/server/util";
 
 const app = "https://finance.phooey.foo";
 const market = "https://getfinance.phooey.foo";
@@ -27,7 +27,7 @@ function database(directory: string) {
   };
 }
 async function fixture() {
-  const control = database("hosted/migrations");
+  const control = database("apps/account/hosted/migrations");
   const env = { CONTROL: control, APP_ORIGIN: app, PORTAL_ORIGIN: market, CANONICAL_APP: "true",
     ASSETS: { fetch: () => new Response("Finance consent") },
   } as unknown as HostedEnv;
@@ -41,7 +41,7 @@ async function fixture() {
       .run(id, id + "@example.test", id, now() + 1000);
     control.raw.prepare("INSERT INTO workspaces(id,origin,owner) VALUES(?,?,?)")
       .run(id, `https://${id}.workers.dev`, id);
-    const db = ledgers[id] = database("migrations");
+    const db = ledgers[id] = database("apps/finance/migrations");
     const workspace = workspaces[id] = { ...env, DB: db as unknown as D1Database, WORKSPACE_ID: id,
       mcpRouting: { db: env.CONTROL, workspace: id, sharedClients: true } };
     const service = services[id] = vi.fn((req: Request) => worker.fetch(req, workspace, ctx));

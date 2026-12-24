@@ -11,7 +11,7 @@ Both editions use the same application components and server services. Updates t
 
 Finance and Invoicer keep separate databases. Combining their access does not copy invoice payments into the Finance ledger. The native iPhone app's hosted sign-in flow is separate; both self-hosted web apps work in mobile browsers.
 
-To add personal budgeting with its own ledger and household sign-in, follow the [optional three-app setup](budget.md). [Budget alone](../budget/README.md) also runs on Cloudflare. For either build, set `VITE_BUDGET_SOURCE_URL` to your public repository at the deployed revision, including the shared packages.
+To add personal budgeting with its own ledger and household sign-in, follow the [optional three-app setup](budget.md). [Budget alone](../apps/budget/README.md) also runs on Cloudflare. For either build, set `VITE_BUDGET_SOURCE_URL` to your public repository at the deployed revision, including the shared packages.
 
 ## Local setup
 
@@ -19,7 +19,7 @@ From the repository root, using Node 24.11 or newer:
 
 ```sh
 npm ci
-npm --prefix invoicer ci
+npm --prefix apps/invoicer ci
 npm run setup:local
 npm run migrate:self-hosted:local
 npm run dev:self-hosted

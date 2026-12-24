@@ -24,6 +24,7 @@ await mkdir(output, { recursive: true });
 // Explicit configs avoid Cloudflare, .dev.vars, and the normal build outputs.
 await build({
   root,
+  publicDir: resolve(root, "apps/finance/public"),
   configFile: false,
   envDir: false,
   plugins: [invoiceDemo(), react()],
@@ -31,7 +32,7 @@ await build({
   build: { outDir: assets, emptyOutDir: true },
 });
 await build({
-  root: resolve(root, "invoicer"),
+  root: resolve(root, "apps/invoicer"),
   configFile: false,
   envDir: false,
   plugins: [react()],
@@ -40,11 +41,11 @@ await build({
   build: { outDir: resolve(assets, "invoicer"), emptyOutDir: true },
 });
 await copyFile(
-  resolve(root, "invoicer/LICENSE"),
+  resolve(root, "apps/invoicer/LICENSE"),
   resolve(assets, "invoicer/LICENSE.txt"),
 );
 await build({
-  root: resolve(root, "budget"),
+  root: resolve(root, "apps/budget"),
   configFile: false,
   envDir: false,
   plugins: [react()],
@@ -55,7 +56,7 @@ await build({
 });
 await copyFile(resolve(root, "LICENSE"), resolve(assets, "budget/LICENSE.txt"));
 await bundle({
-  entryPoints: [resolve(root, "src/self-hosted/worker.ts")],
+  entryPoints: [resolve(root, "packages/suite/worker.ts")],
   outfile: resolve(output, "worker.mjs"),
   bundle: true,
   platform: "node",
@@ -197,8 +198,8 @@ async function asset(request) {
   }
 }
 const env = {
-  DB: await database("migrations"),
-  INVOICER_DB: await database("invoicer/migrations"),
+  DB: await database("apps/finance/migrations"),
+  INVOICER_DB: await database("apps/invoicer/migrations"),
   ADMIN_KEY: randomBytes(32).toString("hex"),
   ADMIN_USERNAME: "Demo workspace",
   ENCRYPTION_KEY: randomBytes(32).toString("base64"),

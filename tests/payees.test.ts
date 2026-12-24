@@ -1,12 +1,12 @@
 import { detectCSVMapping } from "../packages/shared/csv";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { sqlite } from "./fixtures/hosted";
-import { Ledger } from "../src/server/ledger";
-import { readPayees, savePayee, undoCorrection } from "../src/server/payees";
-import { defaults, payeeFor, merchantName } from "../src/shared/payees";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import { readPayees, savePayee, undoCorrection } from "../apps/finance/src/server/payees";
+import { defaults, payeeFor, merchantName } from "../apps/finance/src/shared/payees";
 import { brandResponse, resolveBrand } from "../packages/shared/brand-server";
 import { brandQuery } from "../packages/shared/brands";
-import { backup } from "../src/server/files";
+import { backup } from "../apps/finance/src/server/files";
 
 const draft = {
   account_id: "a",
@@ -23,7 +23,7 @@ const payee = {
   domain: "",
 };
 async function fixture() {
-  const db = sqlite("migrations");
+  const db = sqlite("apps/finance/migrations");
   const ledger = new Ledger(db as unknown as D1Database);
   await ledger.saveAccount({ name: "Checking" });
   db.raw.exec(

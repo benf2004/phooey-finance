@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCellAutosave } from "../src/client/cell-autosave";
-import { parseMoney } from "../src/shared/money";
+import { createCellAutosave } from "../apps/finance/src/client/cell-autosave";
+import { parseMoney } from "../apps/finance/src/shared/money";
 
 const events = () => ({ saved: vi.fn(), failed: vi.fn(), settled: vi.fn() });
 describe("spreadsheet cell autosave", () => {

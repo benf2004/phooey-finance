@@ -4,7 +4,7 @@ const base = fileURLToPath(new URL("../", import.meta.url));
 const { build } = await import("vite");
 await build({ configFile: false, build: {
   outDir: "dist/client", emptyOutDir: false, copyPublicDir: false,
-  lib: {entry: "src/client/hosted-security.ts", name: "FinanceSecurity", formats:["iife"], fileName:()=>"finance-security.js"}
+  lib: {entry: "apps/finance/src/client/hosted-security.ts", name: "FinanceSecurity", formats:["iife"], fileName:()=>"finance-security.js"}
 }});
 const run = spawnSync(
   process.execPath,
@@ -13,7 +13,7 @@ const run = spawnSync(
     "deploy",
     "--dry-run",
     "--config",
-    "hosted/worker.example.json",
+    "apps/account/hosted/worker.example.json",
     "--outdir",
     base + "dist/hosted",
   ],

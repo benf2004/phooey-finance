@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { AppEnv } from "../src/server/auth";
-import { rateLimit } from "../src/server/auth";
-import { fetchSimplefinAccounts } from "../src/server/sync";
-import { checkSyncHistory } from "../src/server/sync-history";
-import { historyFinding } from "../src/shared/sync-history";
-import { BankHistoryCheck } from "../src/client/pages/BankHistoryCheck";
+import type { AppEnv } from "../apps/finance/src/server/auth";
+import { rateLimit } from "../apps/finance/src/server/auth";
+import { fetchSimplefinAccounts } from "../apps/finance/src/server/sync";
+import { checkSyncHistory } from "../apps/finance/src/server/sync-history";
+import { historyFinding } from "../apps/finance/src/shared/sync-history";
+import { BankHistoryCheck } from "../apps/finance/src/client/pages/BankHistoryCheck";
 
-vi.mock("../src/server/auth", async (original) => ({
-  ...(await original<typeof import("../src/server/auth")>()),
+vi.mock("../apps/finance/src/server/auth", async (original) => ({
+  ...(await original<typeof import("../apps/finance/src/server/auth")>()),
   rateLimit: vi.fn(),
 }));
-vi.mock("../src/server/sync", async (original) => ({
-  ...(await original<typeof import("../src/server/sync")>()),
+vi.mock("../apps/finance/src/server/sync", async (original) => ({
+  ...(await original<typeof import("../apps/finance/src/server/sync")>()),
   fetchSimplefinAccounts: vi.fn(),
 }));
 

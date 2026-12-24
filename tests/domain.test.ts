@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { parseMoney } from "../src/shared/money";
-import { parseCSV, encodeCSV, normalizeDate } from "../src/shared/csv";
+import { parseMoney } from "../apps/finance/src/shared/money";
+import { parseCSV, encodeCSV, normalizeDate } from "../apps/finance/src/shared/csv";
 import {
   defaultTaxProfile as actualDefaultTaxProfile,
   estimateTax,
   progressiveTax,
   taxSchema,
-} from "../src/shared/tax";
-import { transactionSchema } from "../src/shared/models";
-import { ruleMatches } from "../src/server/ledger";
+} from "../apps/finance/src/shared/tax";
+import { transactionSchema } from "../apps/finance/src/shared/models";
+import { ruleMatches } from "../apps/finance/src/server/ledger";
 const defaultTaxProfile = () => ({
   ...actualDefaultTaxProfile(),
   mode: "manual" as const,

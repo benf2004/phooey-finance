@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   amountFilterQuery,
   amountFilterText,
-} from "../src/client/amount-filter";
+} from "../apps/finance/src/client/amount-filter";
 
 describe("transaction amount filter conversion", () => {
   it.each([

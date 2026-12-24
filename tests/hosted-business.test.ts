@@ -7,7 +7,7 @@ import {
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { tinyPNG } from "./attachment-fixtures";
-import { sampleTiller, tillerGroups } from "../src/shared/tiller";
+import { sampleTiller, tillerGroups } from "../apps/finance/src/shared/tiller";
 
 const portal = "https://finance.example.test",
   first = "https://a.books.example.test",
@@ -143,7 +143,7 @@ async function body(r: Awaited<ReturnType<typeof call>>) {
 }
 async function seed(mf: Miniflare) {
   const db = await mf.getD1Database("CONTROL");
-  await schema(db, "hosted/migrations");
+  await schema(db, "apps/account/hosted/migrations");
   await db.exec(
     "INSERT INTO customers(id,email,subject,paid_until) VALUES('a','a@example.test','https://identity.test|person-a'," +
       yearsEnd +
@@ -183,7 +183,7 @@ beforeAll(async () => {
   control = await seed(portalWorker);
   for (const name of ["a", "b"]) {
     const db = await a.getD1Database("DB", name);
-    await schema(db, "migrations");
+    await schema(db, "apps/finance/migrations");
 
   }
   ledger = await a.getD1Database("DB", "a");

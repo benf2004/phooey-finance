@@ -3,7 +3,7 @@
   "name": "phooey-finance",
   "workers_dev": true,
   "preview_urls": false,
-  "main": "src/server/index.ts",
+  "main": "apps/finance/src/server/index.ts",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "phooey-finance",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations",
+      "migrations_dir": "apps/finance/migrations",
     },
   ],
   "r2_buckets": [
@@ -70,7 +70,7 @@
           "binding": "DB",
           "database_name": "phooey-finance",
           "database_id": "a042ef56-cb1a-402a-b55b-375b31c08688",
-          "migrations_dir": "migrations",
+          "migrations_dir": "apps/finance/migrations",
         },
       ],
       "r2_buckets": [

@@ -11,11 +11,15 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/budget/package-lock.json
+            apps/invoicer/package-lock.json
       - run: npm ci
-      - run: npm --prefix invoicer ci
-      - run: npm --prefix budget ci
+      - run: npm --prefix apps/invoicer ci
+      - run: npm --prefix apps/budget ci
       - run: npm run check
       - run: npm audit --omit=dev --audit-level=high
-      - run: npm --prefix invoicer audit --omit=dev --audit-level=high
-      - run: npm --prefix budget audit --omit=dev --audit-level=high
+      - run: npm --prefix apps/invoicer audit --omit=dev --audit-level=high
+      - run: npm --prefix apps/budget audit --omit=dev --audit-level=high
       - run: npm run test:budget:integration

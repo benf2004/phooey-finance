@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { gatewayFixture, app } from "./fixtures/hosted";
-import { completeSignIn, issueSession, identityNamespace, portal } from "../src/hosted/control";
-import { hash } from "../src/server/util";
+import { completeSignIn, issueSession, identityNamespace, portal } from "../apps/account/src/control";
+import { hash } from "../apps/finance/src/server/util";
 import { authenticator } from "./finance-authenticator";
 const account = "https://account.phooey.foo";
 const cookie = (res: Response) => res.headers.getSetCookie()[0].split(";")[0];

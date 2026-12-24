@@ -223,8 +223,8 @@ let browser;
 try {
   const control = await mf.getD1Database("CONTROL", "portal");
   const db = await mf.getD1Database("DB", "workspace");
-  await migrate(control, "hosted/migrations");
-  await migrate(db, "migrations");
+  await migrate(control, "apps/account/hosted/migrations");
+  await migrate(db, "apps/finance/migrations");
   await control.exec(
     `
     INSERT INTO customers (id,subject,email,paid_until) VALUES

@@ -42,9 +42,9 @@ beforeEach(async () => {
     }),
   );
   db = await mf.getD1Database("DB");
-  for (const file of (await readdir("migrations")).sort()) {
+  for (const file of (await readdir("apps/finance/migrations")).sort()) {
     await db.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   }
   const response = await login();

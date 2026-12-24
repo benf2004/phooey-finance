@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { vi } from "vitest";
-import worker from "../../src/hosted/worker";
-import type { HostedEnv } from "../../src/hosted/control";
+import worker from "../../apps/account/src/worker";
+import type { HostedEnv } from "../../apps/account/src/control";
 
 export const market = "https://getfinance.phooey.foo";
 export const app = "https://finance.phooey.foo";
@@ -41,7 +41,7 @@ export function sqlite(directory: string) {
 }
 
 export function database(subject = "subject") {
-  const db = sqlite("hosted/migrations");
+  const db = sqlite("apps/account/hosted/migrations");
   const { raw } = db;
   raw
     .prepare(

@@ -14,7 +14,7 @@ const pin = "da208cd90545b7f5b42891d7e3dd83f91c5e984f";
 const name = "phooey-finance-melody";
 const legacyApp = "https://finance.phooey.foo";
 const config = join(server, "phooey.wrangler.json");
-const overlay = join(root, "hosted/melody");
+const overlay = join(root, "apps/account/hosted/melody");
 const run = (cmd, args, cwd, capture = false) => execFileSync(cmd, args, {
   cwd, encoding: "utf8", stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
 });
@@ -121,7 +121,7 @@ function deploy() {
   Object.assign(cfg.d1_databases[0], { database_name: name, database_id: db.uuid });
   writeFileSync(config, JSON.stringify(cfg, null, 2), { mode: 0o600 });
   wr(["d1", "migrations", "apply", "DB", "--remote"], config);
-  wr(["d1", "execute", "DB", "--remote", "--file", resolve(root, "hosted/melody/client.sql")], config);
+  wr(["d1", "execute", "DB", "--remote", "--file", resolve(root, "apps/account/hosted/melody/client.sql")], config);
   const temp = mkdtempSync(join(dir, "melody-release-"));
   try {
     {

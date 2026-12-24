@@ -3,8 +3,8 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFile, readdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { hash } from "bcryptjs";
-import { Ledger } from "../src/server/ledger";
-import type { AppEnv } from "../src/server/auth";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import type { AppEnv } from "../apps/finance/src/server/auth";
 
 let mf: Miniflare, ledger: Ledger, cookie: string;
 let accountId: string, categoryId: string, ruleId: string;
@@ -43,9 +43,9 @@ beforeEach(async () => {
   );
   const env = await mf.getBindings<AppEnv>();
   ledger = new Ledger(env.DB);
-  for (const file of (await readdir("migrations")).sort()) {
+  for (const file of (await readdir("apps/finance/migrations")).sort()) {
     await env.DB.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   }
   const login = await mf.dispatchFetch(`${origin}/api/login`, {

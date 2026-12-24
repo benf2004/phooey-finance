@@ -59,7 +59,7 @@ it("generates one private Budget service, verifies distinct DBs, and leaves exis
       ...slots.map((s) => s.budgetDatabaseId),
     ]);
     expect(file("west").d1_databases).toHaveLength(2);
-    const { raw } = sqlite("hosted/migrations");
+    const { raw } = sqlite("apps/account/hosted/migrations");
     const sql = readFileSync(join(dir, "register.sql"), "utf8");
     raw.exec(sql);
     raw.exec("UPDATE budget_households SET state='retired' WHERE id='west'");

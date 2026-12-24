@@ -79,9 +79,9 @@ const server = createServer(async (request, response) => {
 });
 try {
   const db = await mf.getD1Database("DB");
-  for (const file of (await readdir("migrations")).sort())
+  for (const file of (await readdir("apps/finance/migrations")).sort())
     await db.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const url = `http://127.0.0.1:${server.address().port}`;

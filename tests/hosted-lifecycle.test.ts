@@ -1,19 +1,19 @@
 import { it, describe, expect, vi, afterEach } from "vitest";
 import { createHmac } from "node:crypto";
 import { app, gatewayFixture, sqlite } from "./fixtures/hosted";
-import { issueSession, type Customer } from "../src/hosted/control";
-import { claimGift, reconcileGift } from "../src/hosted/gifts";
-import { processClosure, retryClosures } from "../src/hosted/closure";
-import { hash, now } from "../src/server/util";
-import worker from "../src/hosted/worker";
-import invoicer from "../invoicer/src/worker/index";
+import { issueSession, type Customer } from "../apps/account/src/control";
+import { claimGift, reconcileGift } from "../apps/account/src/gifts";
+import { processClosure, retryClosures } from "../apps/account/src/closure";
+import { hash, now } from "../apps/finance/src/server/util";
+import worker from "../apps/account/src/worker";
+import invoicer from "../apps/invoicer/src/worker/index";
 
 afterEach(() => vi.unstubAllGlobals());
 
 async function fixture() {
   const { db, env } = gatewayFixture("https://accounts.google.com|person");
-  const ledger = sqlite("migrations");
-  const invoices = sqlite("invoicer/migrations");
+  const ledger = sqlite("apps/finance/migrations");
+  const invoices = sqlite("apps/invoicer/migrations");
   const files = new Set(["attachments/private/one", "exports/generated/0"]);
   const apiKey = "local-".repeat(8);
   const customer = () =>

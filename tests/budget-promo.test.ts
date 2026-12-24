@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { fixture, app } from "./fixtures/hosted";
-import { issueSession } from "../src/hosted/control";
+import { issueSession } from "../apps/account/src/control";
 
 it("redirects signed-out Budget home requests without forwarding query data", async () => {
   const { env, request, db } = fixture();

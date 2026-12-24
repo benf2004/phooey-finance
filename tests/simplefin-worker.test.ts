@@ -1,4 +1,4 @@
-import type { AppEnv } from "../src/server/auth";
+import type { AppEnv } from "../apps/finance/src/server/auth";
 import { beforeEach, afterEach, it, expect } from "vitest";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFile, readdir } from "node:fs/promises";
@@ -105,9 +105,9 @@ beforeEach(async () => {
     }),
   );
   db = await mf.getD1Database("DB");
-  for (const file of (await readdir("migrations")).sort())
+  for (const file of (await readdir("apps/finance/migrations")).sort())
     await db.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   const login = await mf.dispatchFetch("http://localhost/api/login", {
     method: "POST",

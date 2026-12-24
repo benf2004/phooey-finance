@@ -13,7 +13,7 @@ const mime: Record<string, string> = {
 // Keep the public editor independent of the authenticated application bundle.
 // Its own base ensures PDF fonts and the viewer worker also resolve on the promo domain.
 async function demoFiles() {
-  const root = resolve(import.meta.dirname, "../invoicer");
+  const root = resolve(import.meta.dirname, "../apps/invoicer");
   const result = await build({
     root,
     base: "/" + folder,

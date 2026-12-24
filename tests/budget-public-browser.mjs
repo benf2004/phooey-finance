@@ -59,7 +59,7 @@ const browser = process.env.BUDGET_WEBKIT
 try {
   for (const [name, directory, summary] of pages) {
     const html = (
-      await readFile("public/business/" + directory + "index.html", "utf8")
+      await readFile("apps/finance/public/business/" + directory + "index.html", "utf8")
     ).replace(/\{\{(\w+)\}\}/g, (_, key) => origins[key]);
     const page = await browser.newPage({
       reducedMotion: "reduce",

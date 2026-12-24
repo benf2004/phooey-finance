@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { customer, startIdentity } from "../src/hosted/control";
+import { customer, startIdentity } from "../apps/account/src/control";
 import { app, fixture, market } from "./fixtures/hosted";
 
 const email = "new@example.test";

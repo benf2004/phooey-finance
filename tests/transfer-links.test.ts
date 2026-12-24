@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteAccount } from "../src/server/accounts";
-import type { AppEnv } from "../src/server/auth";
-import { Ledger } from "../src/server/ledger";
+import { deleteAccount } from "../apps/finance/src/server/accounts";
+import type { AppEnv } from "../apps/finance/src/server/auth";
+import { Ledger } from "../apps/finance/src/server/ledger";
 import { sqlite } from "./fixtures/hosted";
 
 let db: ReturnType<typeof sqlite>;
@@ -27,7 +27,7 @@ const credit = {
 const csv = { auto: true, source: "csv" };
 
 beforeEach(() => {
-  db = sqlite("migrations");
+  db = sqlite("apps/finance/migrations");
   ledger = new Ledger(db as unknown as D1Database);
   db.raw.exec(`
     INSERT INTO accounts(id,name,kind) VALUES('checking','Checking','checking'),('card','Visa','credit');

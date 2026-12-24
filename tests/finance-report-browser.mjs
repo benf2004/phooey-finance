@@ -108,7 +108,7 @@ try {
         await viewport(width, width === 390 ? 796 : 900);
         const suffix = width === 390 ? "-mobile" : "";
         await page.screenshot({
-          path: "public/business/assets/finance-" + key + suffix + ".png",
+          path: "apps/finance/public/business/assets/finance-" + key + suffix + ".png",
           animations: "disabled",
         });
       }
@@ -133,7 +133,7 @@ try {
   await page.mouse.move(0, 0);
   if (process.env.PHOOEY_PROMO_SHOTS === "1") {
     await page.screenshot({
-      path: "public/business/assets/office-supplies.png",
+      path: "apps/finance/public/business/assets/office-supplies.png",
     });
   }
   await review("breakdown");

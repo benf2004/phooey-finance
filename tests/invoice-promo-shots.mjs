@@ -85,7 +85,7 @@ export async function captureInvoicer(editor, origin, draft, settings) {
         const file = name + (width === 390 ? "-mobile" : "") + ".png";
         await tab.screenshot({
           path: fileURLToPath(
-            new URL("../public/business/assets/" + file, import.meta.url),
+            new URL("../apps/finance/public/business/assets/" + file, import.meta.url),
           ),
           animations: "disabled",
         });

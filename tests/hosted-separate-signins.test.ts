@@ -1,9 +1,9 @@
 import { expect, it, describe } from "vitest";
 import { fixture, sqlite, app as financeApp } from "./fixtures/hosted";
-import { issueSession, reserve, pkceChallenge } from "../src/hosted/control";
-import { handle } from "../budget/src/worker";
-import type { Env as BudgetEnv } from "../budget/src/server/access";
-import { hash, now, randomToken } from "../src/server/util";
+import { issueSession, reserve, pkceChallenge } from "../apps/account/src/control";
+import { handle } from "../apps/budget/src/worker";
+import type { Env as BudgetEnv } from "../apps/budget/src/server/access";
+import { hash, now, randomToken } from "../apps/finance/src/server/util";
 import { writeFileSync } from "node:fs";
 
 const app = process.env.PHOOEY_TEST_ACCOUNT_HOST === "1" ? "https://account.phooey.foo" : financeApp;
@@ -85,7 +85,7 @@ function hosting() {
       return Response.json({ ok: true });
     },
   } as Fetcher;
-  const budgetDB = sqlite("budget/migrations");
+  const budgetDB = sqlite("apps/budget/migrations");
   budgetDB.raw.exec("INSERT INTO budget_identity VALUES(1,'newslot',1)");
   const budgetEnv = {
     CONTROL: d1(f.db),

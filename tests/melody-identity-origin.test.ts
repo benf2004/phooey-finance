@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {financeIdentityEnvironment} from "../hosted/melody/FinanceOrigin";
+import {financeIdentityEnvironment} from "../apps/account/hosted/melody/FinanceOrigin";
 const finance="https://finance.phooey.foo",account="https://account.phooey.foo";
 describe("Melody first-party origin compatibility",()=>{
  const env={AUTH_SERVER_URL:finance,ACCOUNT_AUTH_ORIGIN:account,COMPANY_LOGO_URL:finance+"/business/assets/phooey.svg",DB:{test:true},KV:{test:true}};

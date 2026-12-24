@@ -13,7 +13,7 @@ const security = await build({
   build: {
     write: false,
     lib: {
-      entry: "src/client/hosted-security.ts",
+      entry: "apps/finance/src/client/hosted-security.ts",
       name: "FinanceSecurity",
       formats: ["iife"],
     },
@@ -78,8 +78,8 @@ for (const engine of [chromium, webkit]) {
         });
       }
       if (path === "/brand.svg")
-        return r.fulfill({ path: "public/business/assets/phooey.svg" });
-      if (path.endsWith(".woff2")) return r.fulfill({ path: "public" + path });
+        return r.fulfill({ path: "apps/finance/public/business/assets/phooey.svg" });
+      if (path.endsWith(".woff2")) return r.fulfill({ path: "apps/finance/public" + path });
       if (path === "/cloud/callback") return r.fulfill({ body: "done" });
       if (r.request().method() !== "POST") return r.abort();
       const data = r.request().postDataJSON();

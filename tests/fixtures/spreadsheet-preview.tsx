@@ -1,12 +1,12 @@
 import React, { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { type GridColumn } from "../../src/client/LedgerGrid";
-import { CreatableLedgerGrid } from "../../src/client/CreatableLedgerGrid";
-import { WorkspaceContext, type Workspace } from "../../src/client/context";
-import { defaultTransactionAppearance } from "../../src/shared/transaction-appearance";
-import { formatMoney, parseMoney } from "../../src/shared/money";
-import "../../src/client/styles.css";
-import "../../src/client/workspace.css";
+import { type GridColumn } from "../../apps/finance/src/client/LedgerGrid";
+import { CreatableLedgerGrid } from "../../apps/finance/src/client/CreatableLedgerGrid";
+import { WorkspaceContext, type Workspace } from "../../apps/finance/src/client/context";
+import { defaultTransactionAppearance } from "../../apps/finance/src/shared/transaction-appearance";
+import { formatMoney, parseMoney } from "../../apps/finance/src/shared/money";
+import "../../apps/finance/src/client/styles.css";
+import "../../apps/finance/src/client/workspace.css";
 
 // This preview is entirely synthetic. No application backend or credentials are used.
 window.fetch = async () =>

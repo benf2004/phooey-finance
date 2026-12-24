@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { defaultTaxProfile, estimateTax, taxPeriods } from "../src/shared/tax";
+import { defaultTaxProfile, estimateTax, taxPeriods } from "../apps/finance/src/shared/tax";
 
 const profile = () => ({
   ...defaultTaxProfile(2026),

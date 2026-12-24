@@ -16,11 +16,11 @@ const origin = (value) => {
   return u.origin;
 };
 const base = JSON.parse(
-  await readFile(resolve(root, "hosted/worker.example.json"), "utf8"),
+  await readFile(resolve(root, "apps/account/hosted/worker.example.json"), "utf8"),
 );
 const out = resolve(process.argv[3] ?? resolve(root, ".private/hosted"));
 await mkdir(out, { recursive: true, mode: 0o700 });
-base.main = resolve(root, "src/hosted/worker.ts");
+base.main = resolve(root, "apps/account/src/worker.ts");
 base.assets.directory = resolve(root, "dist/client");
 delete base.$schema;
 const seen = new Set(),
@@ -56,7 +56,7 @@ Object.assign(base.vars, {
 base.vars.STRIPE_AUTOMATIC_TAX = m.automaticTax === true ? "true" : "false";
 Object.assign(base.d1_databases[0], {
   database_id: m.controlDatabaseId,
-  migrations_dir: resolve(root, "hosted/migrations"),
+  migrations_dir: resolve(root, "apps/account/hosted/migrations"),
 });
 if (!m.slots?.length) throw Error("Configure at least one beta workspace.");
 const configs = [];
@@ -137,10 +137,10 @@ if (m.budgetOrigin) {
   (gateway.services??=[]).push({binding:'BUDGET',service:'phooey-hosted-budget'});
   const queue='phooey-hosted-budget-jobs';
   budget={
-    name:'phooey-hosted-budget',main:resolve(root,'budget/src/worker.ts'),
+    name:'phooey-hosted-budget',main:resolve(root,'apps/budget/src/worker.ts'),
     compatibility_date:base.compatibility_date,compatibility_flags:base.compatibility_flags,
     workers_dev:false,preview_urls:false,
-    assets:{...base.assets,run_worker_first:['/api/*','/mcp','/oauth/*','/.well-known/*'],directory:resolve(root,'budget/dist-hosted')},
+    assets:{...base.assets,run_worker_first:['/api/*','/mcp','/oauth/*','/.well-known/*'],directory:resolve(root,'apps/budget/dist-hosted')},
     vars: {
       BUDGET_ORIGIN: host,
       BUDGET_PROMO_ORIGIN: gateway.vars.BUDGET_PROMO_ORIGIN,
@@ -184,7 +184,7 @@ for (const slot of m.slots) {
     checkId(slot.budgetDatabaseId);
     config.vars.BUDGET_ORIGIN = origin(m.budgetOrigin);
     const binding='BUDGET_DB_'+slot.id.replaceAll('-','_');
-    budget.d1_databases.push({binding,database_name:prefix+'-budget',database_id:slot.budgetDatabaseId,migrations_dir:resolve(root,'budget/migrations')});
+    budget.d1_databases.push({binding,database_name:prefix+'-budget',database_id:slot.budgetDatabaseId,migrations_dir:resolve(root,'apps/budget/migrations')});
     registry.push(`INSERT INTO budget_households(id,binding,state) VALUES('${slot.id}','${binding}','ready') ON CONFLICT(id) DO NOTHING;`);
   }
   config.vars.WORKSPACE_ID = slot.id;
@@ -199,7 +199,7 @@ for (const slot of m.slots) {
     binding: "DB",
     database_name: prefix + "-ledger",
     database_id: slot.databaseId,
-    migrations_dir: resolve(root, "migrations"),
+    migrations_dir: resolve(root, "apps/finance/migrations"),
   });
   config.triggers.crons.push("47 6,18 * * *");
   config.r2_buckets = [{ binding: "FILES", bucket_name: prefix + "-files" }];
@@ -217,12 +217,12 @@ for (const slot of m.slots) {
     config.services = [{ binding: "INVOICER", service: invoiceName }];
     if (!(configs[0][1].services || []).some(s => s.binding === "INVOICER_ASSETS")) (configs[0][1].services ??= []).push({binding:"INVOICER_ASSETS",service:invoiceName});
     configs.push([slot.id + "-invoicer", {
-      name: invoiceName, main: resolve(root, "invoicer/src/worker/index.ts"),
+      name: invoiceName, main: resolve(root, "apps/invoicer/src/worker/index.ts"),
       compatibility_date: base.compatibility_date, compatibility_flags: base.compatibility_flags,
       workers_dev: false, preview_urls: false,
       vars: { BUNDLE_PREFIX: m.invoicerOrigin ? `/w/${slot.id}` : "/invoicer", KEY_NAMESPACE: slot.id, PUBLIC_ORIGIN: m.invoicerOrigin || "" },
-      assets: { ...base.assets, directory: resolve(root, "invoicer/dist-hosted") },
-      d1_databases: [{ binding: "DB", database_name: invoiceName, database_id: slot.invoiceDatabaseId, migrations_dir: resolve(root, "invoicer/migrations") }]
+      assets: { ...base.assets, directory: resolve(root, "apps/invoicer/dist-hosted") },
+      d1_databases: [{ binding: "DB", database_name: invoiceName, database_id: slot.invoiceDatabaseId, migrations_dir: resolve(root, "apps/invoicer/migrations") }]
     }]);
   }
   register(slot.id, origin(slot.origin), config);

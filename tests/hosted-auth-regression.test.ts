@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { app, gatewayFixture } from "./fixtures/hosted";
-import { issueSession, pkceChallenge } from "../src/hosted/control";
-import { handle as budgetHandle } from "../budget/src/worker";
-import type { Env as BudgetEnv } from "../budget/src/server/access";
-import { hash } from "../src/server/util";
+import { issueSession, pkceChallenge } from "../apps/account/src/control";
+import { handle as budgetHandle } from "../apps/budget/src/worker";
+import type { Env as BudgetEnv } from "../apps/budget/src/server/access";
+import { hash } from "../apps/finance/src/server/util";
 const account = "https://account.phooey.foo", budget = "https://budget.phooey.foo", invoice = "https://invoicer.phooey.foo";
 const session = (r:Response,n="session") => r.headers.getSetCookie().find(v=>v.startsWith("__Host-phooey_"+n+"="))?.split(";")[0] ?? "";
 const next = (r:Response,origin=account)=> new URL(r.headers.get("Location")!,origin).href;
@@ -128,7 +128,7 @@ describe("browser and API sign-out",()=>{
   }finally{f.db.raw.close();}
  });
  it("cannot create a session with a handoff consumed just before global sign-out",async()=>{
-  const { issueHandoffSession } = await import("../src/hosted/control");
+  const { issueHandoffSession } = await import("../apps/account/src/control");
   const f=mock();try{
    const Cookie=(await issueSession(f.env,"owner",account)).split(";")[0];
    const grant={customer:"owner",session:await hash(Cookie.split("=")[1])};

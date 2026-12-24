@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { post } from "../src/client/api";
-import { issueSession, signInDestination } from "../src/hosted/control";
+import { post } from "../apps/finance/src/client/api";
+import { issueSession, signInDestination } from "../apps/account/src/control";
 import { app, gatewayFixture } from "./fixtures/hosted";
 
 afterEach(() => vi.unstubAllGlobals());

@@ -1,11 +1,11 @@
-import { resetData, cleanupFiles } from "../src/server/reset";
+import { resetData, cleanupFiles } from "../apps/finance/src/server/reset";
 import { categoryFixtures } from "./fixtures";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFile, readdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
-import { Ledger } from "../src/server/ledger";
-import { encrypt, type AppEnv } from "../src/server/auth";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import { encrypt, type AppEnv } from "../apps/finance/src/server/auth";
 import {
   queueImport,
   importChunk,
@@ -14,7 +14,7 @@ import {
   queueExport,
   exportChunk,
   exportDownload,
-} from "../src/server/files";
+} from "../apps/finance/src/server/files";
 import {
   connectSimplefin,
   selectSimplefinAccounts,
@@ -22,9 +22,9 @@ import {
   requestSync,
   syncWindow,
   syncJobProgress,
-} from "../src/server/sync";
-import { parseCSV } from "../src/shared/csv";
-import { addPayment, taxLedger } from "../src/server/taxes";
+} from "../apps/finance/src/server/sync";
+import { parseCSV } from "../apps/finance/src/shared/csv";
+import { addPayment, taxLedger } from "../apps/finance/src/server/taxes";
 let mf: Miniflare, env: AppEnv, ledger: Ledger;
 const sent: string[] = [];
 beforeEach(async () => {
@@ -50,9 +50,9 @@ beforeEach(async () => {
     }),
     metrics: async () => ({ backlogCount: sent.length, backlogBytes: 0 }),
   };
-  for (const file of (await readdir("migrations")).sort())
+  for (const file of (await readdir("apps/finance/migrations")).sort())
     await env.DB.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   await env.DB.exec(categoryFixtures.replaceAll("\n", " "));
   ledger = new Ledger(env.DB);
@@ -232,7 +232,7 @@ describe("durable jobs and recovery", () => {
     );
     await env.DB.exec(
       (
-        await readFile("migrations/0004_remove_default_categories.sql", "utf8")
+        await readFile("apps/finance/migrations/0004_remove_default_categories.sql", "utf8")
       ).replaceAll("\n", " "),
     );
     expect((await ledger.categories()).map((c) => c.id).sort()).toEqual([

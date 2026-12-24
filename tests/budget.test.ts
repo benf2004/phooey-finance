@@ -5,12 +5,12 @@ import {
   issueSession,
   reserve,
   pkceChallenge,
-} from "../src/hosted/control";
-import { handle, scheduled } from "../budget/src/worker";
-import { storage } from "../budget/src/server/storage";
-import type { Env as BudgetEnv } from "../budget/src/server/access";
-import suite from "../src/self-hosted/suite";
-import type { Action, Data } from "../budget/src/model";
+} from "../apps/account/src/control";
+import { handle, scheduled } from "../apps/budget/src/worker";
+import { storage } from "../apps/budget/src/server/storage";
+import type { Env as BudgetEnv } from "../apps/budget/src/server/access";
+import suite from "../packages/suite/suite";
+import type { Action, Data } from "../apps/budget/src/model";
 const origin = "https://budget.example.test";
 const secret = "s".repeat(48);
 function d1(source: ReturnType<typeof sqlite>) {
@@ -40,8 +40,8 @@ function d1(source: ReturnType<typeof sqlite>) {
 }
 function hosting() {
   const { env, db, request } = fixture();
-  const a = sqlite("budget/migrations"),
-    b = sqlite("budget/migrations");
+  const a = sqlite("apps/budget/migrations"),
+    b = sqlite("apps/budget/migrations");
   a.raw.exec("INSERT INTO budget_identity VALUES(1,'one',1)");
   b.raw.exec("INSERT INTO budget_identity VALUES(1,'two',1)");
   db.raw
@@ -761,8 +761,8 @@ describe("Budget product boundaries", () => {
     expect(await db.prepare("SELECT * FROM budget_limits").first()).toBeNull();
   });
   it("serves the mounted app with its own cookie and no business authority", async () => {
-    const standalone = sqlite("budget/migrations"),
-      other = sqlite("migrations");
+    const standalone = sqlite("apps/budget/migrations"),
+      other = sqlite("apps/finance/migrations");
     const key = "x".repeat(48);
     const env = {
       BUDGET_DB: d1(standalone),
@@ -854,7 +854,7 @@ describe("Budget product boundaries", () => {
     const owner = await cookie("owner");
     await call(owner, "/session");
     await call(owner, "/households/one/actions", write);
-    const copy = sqlite("budget/migrations");
+    const copy = sqlite("apps/budget/migrations");
     for (const t of [
       "budget_identity",
       "budget_settings",

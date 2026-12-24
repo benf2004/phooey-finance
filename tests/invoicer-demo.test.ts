@@ -14,7 +14,7 @@ it("serves the standalone demo on the marketing host without an app session", as
     return new Response(
       req.method === "HEAD"
         ? null
-        : readFileSync("public/business/invoicer/demo/index.html", "utf8"),
+        : readFileSync("apps/finance/public/business/invoicer/demo/index.html", "utf8"),
     );
   });
   env.ASSETS = { fetch: load } as unknown as Fetcher;
@@ -52,7 +52,7 @@ it("preserves the approved standalone demo after the account host is enabled", a
   env.ASSETS = { fetch: async (req: Request) => {
     expect(new URL(req.url).pathname).toBe("/business/invoicer/demo/");
     expect(req.headers.has("cookie")).toBe(false);
-    return new Response(readFileSync("public/business/invoicer/demo/index.html", "utf8"));
+    return new Response(readFileSync("apps/finance/public/business/invoicer/demo/index.html", "utf8"));
   }} as unknown as Fetcher;
   try {
     for (const host of [env.APP_ORIGIN, env.ACCOUNT_ORIGIN, origin, env.PORTAL_ORIGIN]) {

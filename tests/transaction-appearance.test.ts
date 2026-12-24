@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import { amountInput, formatMoney } from "../src/shared/money";
+import { amountInput, formatMoney } from "../apps/finance/src/shared/money";
 import {
   presentTransactionAmount,
   storedTransactionAppearanceSchema,
-} from "../src/shared/transaction-appearance";
+} from "../apps/finance/src/shared/transaction-appearance";
 
 it.each([
   ["normal", true, "-$123.45"],

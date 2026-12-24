@@ -1,8 +1,10 @@
-# phooey! finance
+# Phooey monorepo
+
+See [AGENTS.md](AGENTS.md) for the shared repository map and app-specific build/test commands. The canonical checkout contains Finance, Budget, Invoicer, Account, homepage and help center.
 
 Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Self-host Finance + Invoicer with one admin key, or use the [hosted edition](https://getfinance.phooey.foo).
 
-[phooey! budget](budget/README.md) runs on its own or alongside Finance and Invoicer at `/budget/`. Its ledger, bank connection and household members are separate. See the [suite upgrade and recovery guide](docs/budget.md) before enabling the third app.
+[phooey! budget](apps/budget/README.md) runs on its own or alongside Finance and Invoicer at `/budget/`. Its ledger, bank connection and household members are separate. See the [suite upgrade and recovery guide](docs/budget.md) before enabling the third app.
 
 ## 1. Install
 
@@ -12,8 +14,8 @@ Install Node.js 24.11 or newer (`.nvmrc` is included), then clone the repository
 git clone https://github.com/benf2004/phooey-finance.git
 cd phooey-finance
 npm ci
-npm --prefix invoicer ci
-npm --prefix budget ci
+npm --prefix apps/invoicer ci
+npm --prefix apps/budget ci
 ```
 
 ## 2. Try the demo
@@ -117,8 +119,8 @@ npm run cf:types          # regenerate bindings after Cloudflare config changes
 npm run preview:demo -- --check # verify demo APIs and PDF rendering
 ```
 
-See [architecture](docs/architecture.md) for the project structure and [Invoicer's README](invoicer/README.md) for standalone Invoicer development.
+See [architecture](docs/architecture.md) for the project structure and [Invoicer's README](apps/invoicer/README.md) for standalone Invoicer development.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). Finance serves its source at `/source.tar.gz`, excluding secrets and data. [phooey! budget](budget/README.md) links to the corresponding release on GitHub. See [standalone and bundled deployment](docs/budget.md) and [statement import and recovery](docs/budget-files.md).
+[AGPL-3.0-only](LICENSE). Finance serves its source at `/source.tar.gz`, excluding secrets and data. [phooey! budget](apps/budget/README.md) links to the corresponding release on GitHub. See [standalone and bundled deployment](docs/budget.md) and [statement import and recovery](docs/budget-files.md).

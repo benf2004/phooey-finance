@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { completeSignIn, issueSession } from "../src/hosted/control";
+import { completeSignIn, issueSession } from "../apps/account/src/control";
 import { app, gatewayFixture, market, slot, sqlite } from "./fixtures/hosted";
 
 const email = "owner@example.test";
@@ -15,7 +15,7 @@ const resetHeader = "X-Finance-Reset-Auth-Id";
 
 async function setup(subject = prefix + authId) {
   const { request, db, env } = gatewayFixture(subject);
-  const ledger = sqlite("migrations");
+  const ledger = sqlite("apps/finance/migrations");
   env.DB = ledger as unknown as D1Database;
   // Stub only the private identity service. Sessions, challenges, migrations,
   // and requests through the portal and the workspace use the real handlers.

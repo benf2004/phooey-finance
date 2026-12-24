@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createAppearanceAutosave } from "../src/client/appearance-autosave";
+import { createAppearanceAutosave } from "../apps/finance/src/client/appearance-autosave";
 
 const normal = {
   negativeAmountColor: "normal" as const,

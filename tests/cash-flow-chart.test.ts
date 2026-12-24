@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowRows } from "../src/client/pages/CashFlowChart";
+import { flowRows } from "../apps/finance/src/client/pages/CashFlowChart";
 
 describe("cash-flow chart and table", () => {
   const months = {

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
-import worker, { type SelfHostedEnv } from "../src/self-hosted/worker";
+import worker, { type SelfHostedEnv } from "../packages/suite/worker";
 import { readFile, readdir } from "node:fs/promises";
 import { createHash, randomBytes } from "node:crypto";
 
@@ -56,7 +56,7 @@ async function signIn() {
 }
 beforeAll(async () => {
   env = {
-    DB: await database("migrations"), INVOICER_DB: await database("invoicer/migrations"),
+    DB: await database("apps/finance/migrations"), INVOICER_DB: await database("apps/invoicer/migrations"),
     ADMIN_KEY: key, ENCRYPTION_KEY: randomBytes(32).toString("base64"), SOURCE_URL: "https://example.test/source",
     ASSETS: { async fetch(req: Request) {
       let path = new URL(req.url).pathname;

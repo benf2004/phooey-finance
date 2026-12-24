@@ -5,8 +5,8 @@ import {
   moveCalendarMonth,
   normalizeSheetDate,
   readSheetDate,
-} from "../src/client/sheet-calendar";
-import { localDateString } from "../src/shared/money";
+} from "../apps/finance/src/client/sheet-calendar";
+import { localDateString } from "../apps/finance/src/shared/money";
 
 describe("spreadsheet date picker", () => {
   it("accepts ISO and US dates without shifting the day across timezones", () => {

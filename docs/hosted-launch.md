@@ -4,7 +4,7 @@ For the existing Phooey Cloudflare account, start with the [three-step productio
 
 ## Updating production
 
-Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
+Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix apps/invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
 
 Record the commit SHA in each deployment message. Check that `origin/main` still points to that SHA, that each Worker serves the intended version, and that Finance’s published `/source.tar.gz` matches its hosted build. For Budget, [configure the promo domain and public GitHub release](budget.md#promo-and-release-source). Test both source links and the demo without a signed-in session before announcing a release.
 
@@ -75,7 +75,7 @@ Install STRIPE_SECRET and STRIPE_WEBHOOK_SECRET on the portal. Install a separat
 
 For self-hosted Finance, set ADMIN_KEY to a random secret of at least 32 characters. It takes precedence over the legacy password settings. Rotating the key invalidates existing Finance browser sessions. Set ENCRYPTION_KEY separately for bank credentials. Invoicer uses the same ADMIN_KEY convention when deployed independently.
 
-The iPhone target is ios/PhooeyFinance.xcodeproj. Its system-browser sign-in uses a one-use code bound to the app's verifier and the subscriber's workspace. Choose an Apple development team and provision the bundle identifier before archiving. The app has no App Store listing until it is signed, submitted and released.
+The iPhone target is apps/finance/ios/PhooeyFinance.xcodeproj. Its system-browser sign-in uses a one-use code bound to the app's verifier and the subscriber's workspace. Choose an Apple development team and provision the bundle identifier before archiving. The app has no App Store listing until it is signed, submitted and released.
 
 Point the Stripe webhook at `https://finance.phooey.foo/cloud/webhook` for checkout.session.completed, customer.subscription.created/updated/deleted, invoice.paid, and invoice.payment_failed. Use a separate signing secret per environment. Handlers verify the signed body and read the current subscription at Stripe. Repeated and out-of-order deliveries can be retried safely. Monitor failed webhook deliveries in Stripe.
 

@@ -97,7 +97,7 @@ const common = {
 };
 const origins = { BUDGET_ORIGIN: budget, BUDGET_PROMO_ORIGIN: promo };
 const worker = await build({
-  entryPoints: ["budget/src/worker.ts"],
+  entryPoints: ["apps/budget/src/worker.ts"],
   bundle: true,
   write: false,
   platform: "browser",
@@ -143,7 +143,7 @@ const mf = new Miniflare(
         d1Databases: { CONTROL: "control", BUDGET_DB_one: "budget" },
         r2Buckets: ["FILES"],
         queueProducers: { JOBS: "jobs" },
-        assets: assets("budget/dist-hosted"),
+        assets: assets("apps/budget/dist-hosted"),
       },
     ],
   }),
@@ -163,8 +163,8 @@ let browser;
 try {
   const control = await mf.getD1Database("CONTROL", "portal");
   const db = await mf.getD1Database("BUDGET_DB_one", "budget");
-  await migrate(control, "hosted/migrations");
-  await migrate(db, "budget/migrations");
+  await migrate(control, "apps/account/hosted/migrations");
+  await migrate(db, "apps/budget/migrations");
   await control.exec(
     `INSERT INTO customers(id,email,subject,paid_until) VALUES('member','member@example.test','https://accounts.google.com|member',unixepoch()+3600);
  INSERT INTO workspaces VALUES ('one','https://workspace.example.test','member');

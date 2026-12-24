@@ -1,0 +1,45 @@
+{
+  "name": "phooey-budget",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "setup:local": "node scripts/setup-local.mjs",
+    "dev": "npm run build && wrangler dev --config wrangler.jsonc --env=\"\"",
+    "dev:ui": "vite",
+    "build": "vite build && node scripts/source.mjs dist",
+    "build:bundled": "vite build --base=/budget/ --outDir=../../dist/client/budget --emptyOutDir && node scripts/source.mjs ../../dist/client/budget",
+    "build:hosted": "vite build --outDir=dist-hosted && node scripts/source.mjs dist-hosted",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "node scripts/integration.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc --env=\"\"",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc --env=\"\"",
+    "check:deploy": "npm run build && wrangler deploy --dry-run --config wrangler.jsonc --env=\"\"",
+    "deploy": "npm run build && npm run db:migrate:remote && wrangler deploy --config wrangler.jsonc --env=\"\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "chart.js": "^4.6.1",
+    "fflate": "^0.8.2",
+    "lucide-react": "^1.72.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.161.0"
+  }
+}

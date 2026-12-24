@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
-import { Ledger } from "../src/server/ledger";
-import { reportQuery } from "../src/client/report-selection";
-import { createPreviewApi } from "../src/client/preview-api";
-import { flowDetails } from "../src/client/pages/CashFlowChart";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import { reportQuery } from "../apps/finance/src/client/report-selection";
+import { createPreviewApi } from "../apps/finance/src/client/preview-api";
+import { flowDetails } from "../apps/finance/src/client/pages/CashFlowChart";
 
 function fixture() {
   const db = new DatabaseSync(":memory:");
-  for (const migration of readdirSync("migrations")
+  for (const migration of readdirSync("apps/finance/migrations")
     .filter((name) => name.endsWith(".sql"))
     .sort())
-    db.exec(readFileSync("migrations/" + migration, "utf8"));
+    db.exec(readFileSync("apps/finance/migrations/" + migration, "utf8"));
   db.exec(`
     INSERT INTO accounts(id,name,currency) VALUES('a','Checking','USD'),('b','Travel','EUR');
     INSERT INTO categories(id,name,type,tax_treatment) VALUES

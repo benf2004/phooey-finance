@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPreviewApi } from "../src/client/preview-api";
-import type { Transaction } from "../src/shared/models";
-import type { Ledger } from "../src/server/ledger";
+import { createPreviewApi } from "../apps/finance/src/client/preview-api";
+import type { Transaction } from "../apps/finance/src/shared/models";
+import type { Ledger } from "../apps/finance/src/server/ledger";
 
 type Report = Awaited<ReturnType<Ledger["report"]>>;
 const period = "from=2026-01-01&to=2026-06-30";
@@ -22,8 +22,8 @@ describe("dashboard preview", () => {
     vi.stubGlobal("fetch", fetch);
     vi.stubGlobal("window", window);
     const { workspaceHref, workspaceLocation, signInEvent, privateLink } =
-      await import("../src/client/preview");
-    const { api, post } = await import("../src/client/api");
+      await import("../apps/finance/src/client/preview");
+    const { api, post } = await import("../apps/finance/src/client/api");
     window.addEventListener(signInEvent, signIn);
     location.href = new URL(
       workspaceHref("/transactions?q=Print&reviewed=0"),
@@ -48,7 +48,7 @@ describe("dashboard preview", () => {
     );
     const fetch = vi.fn().mockResolvedValue(Response.json({ demo: true }));
     vi.stubGlobal("fetch", fetch);
-    const { api } = await import("../src/client/api");
+    const { api } = await import("../apps/finance/src/client/api");
     await api("/session");
     expect(fetch).toHaveBeenCalledWith("/api/session", expect.anything());
   });

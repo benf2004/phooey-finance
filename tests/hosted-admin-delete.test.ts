@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { issueSession } from "../src/hosted/control";
-import worker from "../src/hosted/worker";
+import { issueSession } from "../apps/account/src/control";
+import worker from "../apps/account/src/worker";
 import { app, gatewayFixture } from "./fixtures/hosted";
 
 const account = "https://account.phooey.foo";

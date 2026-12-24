@@ -6,7 +6,7 @@ import {
   missingRowFields,
   ruleFromGrid,
   transactionFromGrid,
-} from "../src/client/grid-row-creation";
+} from "../apps/finance/src/client/grid-row-creation";
 
 const transaction = {
   account: "account-1",

@@ -1,10 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { AppEnv } from "../src/server/auth";
-import { backup, restore } from "../src/server/files";
-import { Ledger } from "../src/server/ledger";
-import { resetData } from "../src/server/reset";
+import type { AppEnv } from "../apps/finance/src/server/auth";
+import { backup, restore } from "../apps/finance/src/server/files";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import { resetData } from "../apps/finance/src/server/reset";
 
 let mf: Miniflare, env: AppEnv, ledger: Ledger;
 beforeEach(async () => {
@@ -17,9 +17,9 @@ beforeEach(async () => {
   );
   env = await mf.getBindings<AppEnv>();
   ledger = new Ledger(env.DB);
-  for (const file of (await readdir("migrations")).sort())
+  for (const file of (await readdir("apps/finance/migrations")).sort())
     await env.DB.exec(
-      (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
     );
   await env.DB.exec(
     `INSERT INTO accounts(id,name,kind) VALUES ('bank','Checking','checking'),('cc','Card','credit');

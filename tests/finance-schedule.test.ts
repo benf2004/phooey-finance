@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { quarterRows } from "../src/client/tax-schedule";
-import { createPreviewApi } from "../src/client/preview-api";
-import { defaultTaxProfile, estimateTax, taxPeriods } from "../src/shared/tax";
-import type { Transaction } from "../src/shared/models";
+import { quarterRows } from "../apps/finance/src/client/tax-schedule";
+import { createPreviewApi } from "../apps/finance/src/client/preview-api";
+import { defaultTaxProfile, estimateTax, taxPeriods } from "../apps/finance/src/shared/tax";
+import type { Transaction } from "../apps/finance/src/shared/models";
 
 it("keeps the quarter change separate from paid and carried estimates in both views", () => {
   const p = { ...defaultTaxProfile(2026), asOf: "2026-12-23" };

@@ -1,9 +1,9 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import worker from "../src/hosted/worker";
+import worker from "../apps/account/src/worker";
 import { authenticator } from "./finance-authenticator";
-import { verifyTotp } from "../src/hosted/totp";
-import { encrypt } from "../src/server/auth";
+import { verifyTotp } from "../apps/account/src/totp";
+import { encrypt } from "../apps/finance/src/server/auth";
 import {
   afterPrimary,
   completeSignIn,
@@ -11,8 +11,8 @@ import {
   issueSession,
   type Customer,
   type HostedEnv,
-} from "../src/hosted/control";
-import { authenticate, credentialVersion, login } from "../src/server/auth";
+} from "../apps/account/src/control";
+import { authenticate, credentialVersion, login } from "../apps/finance/src/server/auth";
 import { app, market, slot, database, fixture, gatewayFixture } from "./fixtures/hosted";
 
 describe("subscriber workspace", () => {
@@ -682,7 +682,7 @@ describe("subscriber workspace", () => {
           .get()!.n;
       expect(paid()).toBe(0);
       status = "active";
-      const { refreshCheckout } = await import("../src/hosted/billing");
+      const { refreshCheckout } = await import("../apps/account/src/billing");
       await refreshCheckout(env, owner());
       expect(owner().paid_until).toBe(trialEnd);
       invoiceStatus = "paid";

@@ -1,19 +1,19 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AppEnv } from "../src/server/auth";
-import worker from "../src/server/index";
-import { Ledger } from "../src/server/ledger";
+import type { AppEnv } from "../apps/finance/src/server/auth";
+import worker from "../apps/finance/src/server/index";
+import { Ledger } from "../apps/finance/src/server/ledger";
 import {
   runTransferScan,
   transferMessage,
   transferProgress,
-} from "../src/server/transfer-scan";
+} from "../apps/finance/src/server/transfer-scan";
 import {
   dismissTransfer,
   transferCandidates,
   transferMatches,
-} from "../src/server/transfers";
+} from "../apps/finance/src/server/transfers";
 import { sqlite } from "./fixtures/hosted";
 
 let db: ReturnType<typeof sqlite>, ledger: Ledger, env: AppEnv;
@@ -22,7 +22,7 @@ const accounts = `INSERT INTO accounts(id,name,currency) VALUES
   ('bank','Checking','USD'), ('card','Rewards Visa','USD'),
   ('other','Savings','USD'), ('euro','Travel','EUR');`;
 beforeEach(() => {
-  db = sqlite("migrations");
+  db = sqlite("apps/finance/migrations");
   db.raw.exec(accounts);
   send.mockReset();
   env = { DB: db, JOBS: { send } } as unknown as AppEnv;
@@ -49,11 +49,11 @@ function entry(id: string, account: string, amount: number, day = 10) {
 it("queues history once and respects manual unlinks recorded before the migration", () => {
   const raw = new DatabaseSync(":memory:");
   try {
-    const files = readdirSync("migrations")
+    const files = readdirSync("apps/finance/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
     for (const f of files.filter((f) => f < "0011"))
-      raw.exec(readFileSync("migrations/" + f, "utf8"));
+      raw.exec(readFileSync("apps/finance/migrations/" + f, "utf8"));
     raw.exec(
       accounts +
         `
@@ -65,7 +65,7 @@ it("queues history once and respects manual unlinks recorded before the migratio
         ('2','user','transfer.link','b',NULL,'{"transfer_id":"p","other":"a"}'),
         ('3','user','transfer.unlink','b','{"transfer_id":"p"}',NULL);`,
     );
-    raw.exec(readFileSync("migrations/0011_transfer_matching.sql", "utf8"));
+    raw.exec(readFileSync("apps/finance/migrations/0011_transfer_matching.sql", "utf8"));
     expect(raw.prepare("SELECT count(*) n FROM transfer_queue").get()).toEqual({
       n: 4,
     });

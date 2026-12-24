@@ -7,15 +7,15 @@ import {
   encodeCSV,
   mapCSV,
   parseCSV,
-} from "../src/shared/csv";
+} from "../apps/finance/src/shared/csv";
 import {
   exportCSV,
   importChunk,
   previewImport,
   queueImport,
-} from "../src/server/files";
-import { Ledger } from "../src/server/ledger";
-import type { AppEnv } from "../src/server/auth";
+} from "../apps/finance/src/server/files";
+import { Ledger } from "../apps/finance/src/server/ledger";
+import type { AppEnv } from "../apps/finance/src/server/auth";
 import { categoryFixtures } from "./fixtures";
 
 const basicMapping = {
@@ -229,9 +229,9 @@ describe("CSV preview, staging and commit with local D1/R2", () => {
       sendBatch: async () => ({ metadata: { metrics } }),
       metrics: async () => metrics,
     };
-    for (const file of (await readdir("migrations")).sort())
+    for (const file of (await readdir("apps/finance/migrations")).sort())
       await env.DB.exec(
-        (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+        (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
       );
     await env.DB.exec(categoryFixtures.replaceAll("\n", " "));
     ledger = new Ledger(env.DB);
@@ -253,7 +253,7 @@ describe("CSV preview, staging and commit with local D1/R2", () => {
   it("imports the downloadable template with no category setup and explicit empty tags", async () => {
     await env.DB.exec("DELETE FROM categories");
     const text = await readFile(
-      "public/phooey-transactions-template.csv",
+      "apps/finance/public/phooey-transactions-template.csv",
       "utf8",
     );
     const data = input(text, detectCSVMapping(parseCSV(text)[0]));

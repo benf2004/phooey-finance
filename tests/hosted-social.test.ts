@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { customer, issueSession } from "../src/hosted/control";
-import { hash } from "../src/server/util";
+import { customer, issueSession } from "../apps/account/src/control";
+import { hash } from "../apps/finance/src/server/util";
 import { app, fixture, market } from "./fixtures/hosted";
 
 const email = "owner@example.test";

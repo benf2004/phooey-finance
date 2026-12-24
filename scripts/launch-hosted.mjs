@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { annualPriceUsd, isAnnualPrice } from "../src/hosted/pricing.ts";
+import { annualPriceUsd, isAnnualPrice } from "../apps/account/src/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = join(root, ".private/launch");
@@ -68,9 +68,9 @@ async function verifyBudgetSource(source) {
   if(!match)throw Error("Configure the public GitHub tree at the Budget release commit.");
   const [,repo,sha]=match;
   const head=run("git",["rev-parse","HEAD"],true).trim();
-  if(head!==sha||run("git",["status","--porcelain","--","budget","packages","src/hosted","public/business/budget","scripts"],true).trim())
+  if(head!==sha||run("git",["status","--porcelain","--","apps/budget","packages","apps/account/src","apps/finance/public/business/budget","scripts"],true).trim())
     throw Error("Release from a clean Budget checkout matching the configured source commit.");
-  for(const path of ["budget/src/worker.ts","budget/package-lock.json","packages/bank/lunchflow.ts","packages/shared/csv.ts","LICENSE"]){
+  for(const path of ["apps/budget/src/worker.ts","apps/budget/package-lock.json","packages/bank/lunchflow.ts","packages/shared/csv.ts","LICENSE"]){
     const url="https://raw.githubusercontent.com/"+repo+"/"+sha+"/"+path;
     const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000)});
     if(!res.ok||await res.text()!==await readFile(join(root,path),"utf8"))throw Error("Publish matching public release source for "+path+" before launch.");
@@ -308,9 +308,9 @@ async function main() {
   if (mode === "deploy") run(process.execPath, ["scripts/deploy-melody.mjs", "deploy"]);
   await writePrivate(resources, m);
   configure();
-  if (m.budgetOrigin) run("npm",["--prefix","budget","run","build:hosted"]);
+  if (m.budgetOrigin) run("npm",["--prefix","apps/budget","run","build:hosted"]);
   process.env.VITE_BUDGET_URL = m.budgetOrigin ? m.budgetOrigin + "/auth/login" : "";
-  run("npm", ["--prefix", "invoicer", "run", "build:hosted"]);
+  run("npm", ["--prefix", "apps/invoicer", "run", "build:hosted"]);
   run("npm", ["run", "build"]);
   if (mode === "deploy") {
     migrate("portal", "CONTROL");

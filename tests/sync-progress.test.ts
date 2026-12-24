@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { syncJobProgress } from "../src/server/sync";
-import { BankSyncQueue, type SyncJob } from "../src/client/pages/BankSyncQueue";
+import { syncJobProgress } from "../apps/finance/src/server/sync";
+import { BankSyncQueue, type SyncJob } from "../apps/finance/src/client/pages/BankSyncQueue";
 
 const start = Date.parse("2026-01-01") / 1000;
 const day = 86400;

@@ -24,7 +24,7 @@ export MONEY_JARS="$HOME/.phooey-money"
 curl -fsSL https://repo.maven.apache.org/maven2/com/healthmarketscience/jackcess/jackcess/4.0.7/jackcess-4.0.7.jar -o "$MONEY_JARS/jackcess-4.0.7.jar"
 curl -fsSL https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar -o "$MONEY_JARS/commons-lang3-3.18.0.jar"
 curl -fsSL https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.3.5/commons-logging-1.3.5.jar -o "$MONEY_JARS/commons-logging-1.3.5.jar"
-npm --prefix budget test -- tests/portable.test.ts
+npm --prefix apps/budget test -- tests/portable.test.ts
 umask 077
 java --class-path "$MONEY_JARS/*" budget/scripts/MoneyCsv.java "$HOME/Documents/Copy.mny" "$HOME/Documents/Money-export"
 ```

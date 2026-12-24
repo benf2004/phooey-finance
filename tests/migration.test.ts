@@ -11,18 +11,18 @@ it("upgrades existing bank connections without deleting ledger data or selecting
   );
   try {
     const db = await mf.getD1Database("DB");
-    for (const file of (await readdir("migrations"))
+    for (const file of (await readdir("apps/finance/migrations"))
       .sort()
       .filter((f) => f < "0005"))
       await db.exec(
-        (await readFile("migrations/" + file, "utf8")).replaceAll("\n", " "),
+        (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
       );
     await db.exec(
       "INSERT INTO connections(id,secret,generation) VALUES('simplefin','encrypted','old'); INSERT INTO accounts(id,name,provider_id,source) VALUES('sf:business','Business','business','simplefin'); INSERT INTO transactions(id,account_id,posted,amount,description,type) VALUES('tx','sf:business','2026-10-01',100,'Existing','income'); INSERT INTO jobs(id,kind,status) VALUES('old-job','sync','queued');",
     );
     await db.exec(
       (
-        await readFile("migrations/0005_account_selection.sql", "utf8")
+        await readFile("apps/finance/migrations/0005_account_selection.sql", "utf8")
       ).replaceAll("\n", " "),
     );
     const connection = await db
@@ -53,7 +53,7 @@ it("upgrades existing bank connections without deleting ledger data or selecting
     await db.exec(
       (
         await readFile(
-          "migrations/0006_selected_account_visibility.sql",
+          "apps/finance/migrations/0006_selected_account_visibility.sql",
           "utf8",
         )
       ).replaceAll("\n", " "),
@@ -70,7 +70,7 @@ it("upgrades existing bank connections without deleting ledger data or selecting
     );
     await db.exec(
       (
-        await readFile("migrations/0007_transaction_tags.sql", "utf8")
+        await readFile("apps/finance/migrations/0007_transaction_tags.sql", "utf8")
       ).replaceAll("\n", " "),
     );
     expect(

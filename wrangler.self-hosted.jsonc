@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "phooey-suite",
-  "main": "src/self-hosted/worker.ts",
+  "main": "packages/suite/worker.ts",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -13,8 +13,8 @@
     "run_worker_first": ["/api/*", "/mcp", "/oauth/*", "/.well-known/*", "/invoicer", "/invoicer/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "phooey-finance", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" },
-    { "binding": "INVOICER_DB", "database_name": "invoicer", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "invoicer/migrations" }
+    { "binding": "DB", "database_name": "phooey-finance", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "apps/finance/migrations" },
+    { "binding": "INVOICER_DB", "database_name": "invoicer", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "apps/invoicer/migrations" }
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "phooey-finance-files" }],
   "queues": {

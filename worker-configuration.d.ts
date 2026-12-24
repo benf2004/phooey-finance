@@ -14,7 +14,7 @@ interface __BaseEnv_Env {
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		mainModule: typeof import("./src/server/index");
+		mainModule: typeof import("./apps/finance/src/server/index");
 	}
 	interface ProductionEnv {
 		FILES: R2Bucket;

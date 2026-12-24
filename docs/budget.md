@@ -4,7 +4,7 @@ Budget is a separate app in this repository. It shares parsers, a few bank trans
 
 | Deployment | Address | Identity | Storage |
 | --- | --- | --- | --- |
-| [Standalone](../budget/README.md) | Worker root | Local Owner and member keys | One household D1, private R2 and queue |
+| [Standalone](../apps/budget/README.md) | Worker root | Local Owner and member keys | One household D1, private R2 and queue |
 | Optional self-hosted suite | `/budget/` | Local Owner and member keys, separate Budget cookie | Dedicated Budget bindings in the suite Worker |
 | Hosted | Configured Budget domain | Portal handoff and a Budget-only session | Shared private Budget Worker, one bound D1 per household, shared private R2 and queue |
 
@@ -14,8 +14,8 @@ Use Node 24.11 or newer and run the following from the repository root.
 
 ```sh
 npm ci
-npm --prefix invoicer ci
-npm --prefix budget ci
+npm --prefix apps/invoicer ci
+npm --prefix apps/budget ci
 npm run setup:suite
 npm run migrate:suite:local
 npm run dev:suite
@@ -32,7 +32,7 @@ Open the printed local address at `/budget/`. For a disposable example, use `/bu
 5. Import a small CSV first. Check dates, amount direction, invalid records and possible duplicates. If wanted, the Owner connects SimpleFIN separately, chooses which accounts to share, and checks the last successful refresh. Disconnecting keeps imported history. SimpleFIN has its own billing.
 6. Under Settings → Household & sharing create a link for a Viewer or Editor and share it privately. Hosted links require the invited email. Local links can be redeemed by anyone who gets the link before expiry. They expire after 24 hours and work once. The recipient must save the new personal key. Revoke unused links and remove former members promptly.
 
-For envelope funding, follow the [Budget walkthrough](../budget/README.md#plan-a-household-budget). Review the [upgrade and recovery checks](../budget/docs/planning-upgrade.md) before changing a live Worker.
+For envelope funding, follow the [Budget walkthrough](../apps/budget/README.md#plan-a-household-budget). Review the [upgrade and recovery checks](../apps/budget/docs/planning-upgrade.md) before changing a live Worker.
 
 ## Upgrade a self-hosted suite
 
@@ -79,7 +79,7 @@ Use the [existing launch guide](hosted-launch.md) and a private manifest. Leave 
 ```
 
 * Create `phooey-hosted-budget-files` with public access disabled and `phooey-hosted-budget-jobs` in the correct Cloudflare account. The launch helper expects these to exist. Make sure there is one consumer and no active test route. Use a separate account and isolated names for staging.
-* Generate configs using `npm run hosted:configure -- <private-manifest> <output-directory>` with all IDs present. Check the Budget service, available Worker binding capacity, control migrations, portal origin and resource IDs. Build with `npm --prefix budget run build:hosted`. Use `npx wrangler deploy --dry-run --config <output-directory>/budget.json` and the corresponding portal config to check packaging.
+* Generate configs using `npm run hosted:configure -- <private-manifest> <output-directory>` with all IDs present. Check the Budget service, available Worker binding capacity, control migrations, portal origin and resource IDs. Build with `npm --prefix apps/budget run build:hosted`. Use `npx wrangler deploy --dry-run --config <output-directory>/budget.json` and the corresponding portal config to check packaging.
 * For the existing production launch process, `npm run hosted:launch -- prepare` reads `.private/launch/resources.json`. If all Budget IDs are absent it prepares an independent key. Back up `.private/launch/budget-secret.json` separately. With preassigned IDs supply the original BUDGET_SECRET file before deployment. Do not generate a replacement over a live connection. The production deploy command requires the existing live provider configuration. Never use it to run a test pilot.
 * After approval for production, `npm run hosted:launch -- deploy` can create missing D1 databases named `phooey-hosted-<slot>-budget`. It applies migrations, seeds the immutable ID, checks the result, deploys the private service and registers slots. Registration preserves existing and retired assignments. Check Budget through the portal using synthetic staging accounts before opening enrollment. A failed readiness check blocks checkout. Existing eligible subscribers get Budget on first open. Guests can join without a trial or an available business slot.
 * The hosted offer remains one $19 annual subscription. Check the 14-day trial, renewal, replayed payment events, cancellation, recovery after expiry and existing subscriber access with test billing. Keep the pricing and privacy pages consistent with the enabled products.
@@ -126,12 +126,12 @@ Run the checks on a clean checkout, then test standalone Budget from the public 
 npm run check
 npm run test:budget:integration
 npm run test:budget:browser
-npm --prefix budget run check:deploy
-npm --prefix invoicer run check:deploy
-npm --prefix invoicer run test:integration
+npm --prefix apps/budget run check:deploy
+npm --prefix apps/invoicer run check:deploy
+npm --prefix apps/invoicer run test:integration
 npm audit --omit=dev --audit-level=high
-npm --prefix invoicer audit --omit=dev --audit-level=high
-npm --prefix budget audit --omit=dev --audit-level=high
+npm --prefix apps/invoicer audit --omit=dev --audit-level=high
+npm --prefix apps/budget audit --omit=dev --audit-level=high
 ```
 
 Check UI responsiveness and keyboard access on phone and desktop. Before public release, run an isolated Cloudflare pilot with an existing subscriber, a new subscriber, an Editor and a Viewer. Include a real period boundary, corrections, account selection and a refresh. Measure Worker CPU, D1 rows read and written, queue retries, file usage and request volume for small and large households. Recheck capacity and annualized cost against the $19 gross price. The current client loads the household ledger and recalculates from the source records. Benchmark larger histories before assuming the same performance at scale.

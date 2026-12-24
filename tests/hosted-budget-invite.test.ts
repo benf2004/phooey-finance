@@ -1,6 +1,6 @@
 import { expect, it, describe } from "vitest";
 import { fixture, app as financeApp } from "./fixtures/hosted";
-import { hash, now } from "../src/server/util";
+import { hash, now } from "../apps/finance/src/server/util";
 import { writeFileSync } from "node:fs";
 const app = process.env.PHOOEY_TEST_ACCOUNT_HOST === "1" ? "https://account.phooey.foo" : financeApp;
 
