@@ -17,3 +17,7 @@
 ## Creating invoices
 
 Use [Phooey Invoicer](../invoicer/index.md) to prepare and download client invoices. Record incoming payments in your ledger as appropriate; creating an invoice does not move money.
+
+## Connect an AI assistant
+
+[Use the Finance MCP server](mcp.md) to let a compatible assistant work with your records.

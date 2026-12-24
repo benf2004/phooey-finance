@@ -15,5 +15,6 @@ Get set up, connect your accounts, and make the most of Phooey.
 - [Link matching transfers](budget/link-transactions.md)
 - [Import business transactions from CSV](finance/import-csv.md)
 - [Create an invoice](invoicer/create-invoice.md)
+- [Connect an AI assistant with MCP](mcp.md)
 
 [Troubleshooting](troubleshooting.md)

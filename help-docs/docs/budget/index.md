@@ -15,3 +15,7 @@
 5. Open **Budget** to [set spending limits](create-a-budget.md).
 
 For a shared household, only invite people who are meant to see its financial data. Owners control bank connections; editing and viewing depend on each member's permissions.
+
+## Connect an AI assistant
+
+[Use the Budget MCP server](mcp.md) to let a compatible assistant work with your records.

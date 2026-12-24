@@ -8,10 +8,10 @@ from urllib.parse import urlsplit,unquote
 
 ROOT=Path(__file__).resolve().parents[1]; DOC=ROOT/'docs'; OUT=ROOT/'site'
 NAV=[
-('Start here',[('Home','index.md'),('SimpleFIN setup','simplefin.md'),('Troubleshooting','troubleshooting.md')]),
-('Budget',[('Getting started','budget/index.md'),('Create a budget','budget/create-a-budget.md'),('Connect a bank','budget/bank-sync.md'),('Link transactions','budget/link-transactions.md'),('Import a CSV','budget/import-csv.md')]),
-('Finance',[('Getting started','finance/index.md'),('Connect a bank','finance/bank-sync.md'),('Link transactions','finance/link-transactions.md'),('Import a CSV','finance/import-csv.md')]),
-('Invoicer',[('Getting started','invoicer/index.md'),('Create an invoice','invoicer/create-invoice.md'),('Preview and download','invoicer/preview-download.md')])]
+('Start here',[('Home','index.md'),('SimpleFIN setup','simplefin.md'),('Connect an AI assistant','mcp.md'),('Troubleshooting','troubleshooting.md')]),
+('Budget',[('Getting started','budget/index.md'),('Create a budget','budget/create-a-budget.md'),('Connect a bank','budget/bank-sync.md'),('Link transactions','budget/link-transactions.md'),('Import a CSV','budget/import-csv.md'),('Use MCP','budget/mcp.md')]),
+('Finance',[('Getting started','finance/index.md'),('Connect a bank','finance/bank-sync.md'),('Link transactions','finance/link-transactions.md'),('Import a CSV','finance/import-csv.md'),('Use MCP','finance/mcp.md')]),
+('Invoicer',[('Getting started','invoicer/index.md'),('Create an invoice','invoicer/create-invoice.md'),('Preview and download','invoicer/preview-download.md'),('Use MCP','invoicer/mcp.md')])]
 URLS={p:('/'+p[:-8] if p.endswith('index.md') else '/'+p[:-3]+'/') for g,items in NAV for _,p in items}
 assert URLS['index.md']=='/' and URLS['budget/index.md']=='/budget/'
 PAGES={str(p.relative_to(DOC)):p.read_text() for p in DOC.rglob('*.md')}
