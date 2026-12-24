@@ -34,3 +34,12 @@ describe("private transactional Budget mail",()=>{
   const result=await deliver(request(invite),env,send);expect(result.status).toBe(502);expect(await result.json()).toEqual({ok:false});
  });
 });
+
+it("validates private delivery contract without sending, and supplies deterministic idempotency",async()=>{
+ const send=vi.fn(async()=>new Response(null,{status:200})) as any;
+ const validation=await deliver(request(invite,"https://budget-invite.internal.invalid/validate"),env,send);
+ expect(validation.status).toBe(200);expect(send).not.toHaveBeenCalled();
+ await deliver(request(invite),env,send);await deliver(request(invite),env,send);
+ expect(send.mock.calls[0][1].headers["Idempotency-Key"]).toMatch(/^phooey-budget\/[0-9a-f]{64}$/);
+ expect(send.mock.calls[0][1].headers["Idempotency-Key"]).toBe(send.mock.calls[1][1].headers["Idempotency-Key"]);
+});
