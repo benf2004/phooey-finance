@@ -26,6 +26,8 @@ final class HostedSignIn {
     private let invalidPassword = BudgetFailure(
         "Include upper and lowercase letters, a number and a symbol.")
     private var proof: MobileAuthorization?
+    private typealias ProviderStart = (proof: MobileAuthorization, options: BudgetHTTP.Reply)
+    private var googleStart: (created: ContinuousClock.Instant, task: Task<ProviderStart, Error>)?
     private var nonce = ""
     private var parameters: [String: String] = [:]
     private var email = ""
@@ -212,6 +214,44 @@ final class HostedSignIn {
     private(set) var allowsCode = true
     private(set) var allowsKey = false
 
+    // Only contact Phooey Account. Keep the one-use challenge in memory for
+    // less than half its lifetime so the user has time to finish the prompt.
+    func prepareGoogle(now: ContinuousClock.Instant = .now) {
+        guard googleStart == nil else { return }
+        googleStart = (now, Task { try await startProvider(.google) })
+    }
+
+    func discardGoogle() {
+        googleStart?.task.cancel()
+        googleStart = nil
+    }
+
+    private func startProvider(_ method: BudgetProvider) async throws -> ProviderStart {
+        let proof = try MobileAuthorization()
+        let payload = try JSONEncoder().encode(["challenge": proof.challenge, "state": proof.state])
+        let reply = try await http.request(
+            portal + "/cloud/security/budget/" + method.rawValue + "/options", method: "POST", body: payload)
+        return (proof, reply)
+    }
+
+    private func providerStart(_ method: BudgetProvider) async throws -> ProviderStart {
+        if method == .google, let pending = googleStart {
+            googleStart = nil
+            if pending.created.duration(to: .now) < .seconds(120) {
+                let prepared = await withTaskCancellationHandler {
+                    try? await pending.task.value
+                } onCancel: { pending.task.cancel() }
+                try Task.checkCancellation()
+                if let prepared, prepared.options.status == 200 || prepared.options.status == 429 {
+                    return prepared
+                }
+            } else {
+                pending.task.cancel()
+            }
+        }
+        return try await startProvider(method)
+    }
+
     func provider(_ method: BudgetProvider, authorize: Authorize) async throws -> Result {
         if method == .passkey { try await begin() }
         let reply = try await credential(method, second: false, authorize: authorize)
@@ -235,10 +275,9 @@ final class HostedSignIn {
             options = try await http.request(url + "/options", method: "POST", body: Data("{}".utf8), cookie: cookie)
         } else {
             // Start Budget and request the provider nonce in a single round trip.
-            let proof = try MobileAuthorization()
-            self.proof = proof
-            let payload = try JSONEncoder().encode(["challenge": proof.challenge, "state": proof.state])
-            options = try await http.request(url + "/options", method: "POST", body: payload)
+            let start = try await providerStart(method)
+            proof = start.proof
+            options = start.options
             if options.status == 200 {
                 nonce = try options.cookie("__Host-phooey_budget_nonce").value
                 guard nonce.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil else {

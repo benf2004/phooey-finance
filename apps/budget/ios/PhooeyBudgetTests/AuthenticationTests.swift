@@ -206,6 +206,29 @@ final class AuthenticationTests: XCTestCase {
             }
         }
 
+        @MainActor func testGooglePreparationIsSingleUseAndExpires() async throws {
+            for expired in [false, true] {
+                let backend = AuthenticationFixture()
+                backend.requireCode = false
+                let ready = expectation(description: "Google challenge prepared")
+                let client = HostedSignIn(http: BudgetHTTP { request in
+                    let result = try await backend.client.fetch(request)
+                    if backend.requests.count == 1 { ready.fulfill() }
+                    return result
+                })
+                client.prepareGoogle(now: .now.advanced(by: .seconds(expired ? -121 : 0)))
+                await fulfillment(of: [ready], timeout: 3)
+                XCTAssertEqual(backend.requests, ["/cloud/security/budget/google/options"])
+                client.prepareGoogle()
+                for _ in 0..<2 {
+                    let result = try await client.provider(.google) { _, _, _ in ["identityToken": "testToken"] }
+                    guard case .session = result else { return XCTFail() }
+                }
+                let requests = backend.requests.filter { $0 == "/cloud/security/budget/google/options" }
+                XCTAssertEqual(requests.count, expired ? 3 : 2)
+            }
+        }
+
         @MainActor func testSecurityKeyCompletesPendingSignIn() async throws {
             let backend = AuthenticationFixture()
             backend.factors = "key"

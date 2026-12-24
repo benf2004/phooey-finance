@@ -31,6 +31,7 @@ struct Welcome: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(BudgetStore.self) private var store
     @State private var activeProvider: BudgetProvider?
+    @State private var preparedGoogle: HostedSignIn?
     @State private var providerIssue: ProviderIssue?
     private struct ProviderIssue: Identifiable {
         let id: BudgetProvider
@@ -59,7 +60,17 @@ struct Welcome: View {
             Alert(title: Text(issue.id.failureTitle), message: Text(issue.message), dismissButton: .default(Text("OK")))
         }
         .sheet(isPresented: $serverSheet) { ServerSignIn() }
-        .onDisappear { if !store.authenticated { cancel() } }
+        .onAppear {
+            guard store.server.isHosted, preparedGoogle == nil, !busy else { return }
+            let client = HostedSignIn(http: store.http)
+            client.prepareGoogle()
+            preparedGoogle = client
+        }
+        .onDisappear {
+            preparedGoogle?.discardGoogle()
+            preparedGoogle = nil
+            if !store.authenticated { cancel() }
+        }
     }
 
     private func welcome(compact: Bool) -> some View {
@@ -284,7 +295,13 @@ struct Welcome: View {
 
     private func provider(_ method: BudgetProvider) {
         guard !busy else { return }
-        let client = HostedSignIn(http: store.http)
+        let client: HostedSignIn
+        if method == .google, let preparedGoogle {
+            client = preparedGoogle
+            self.preparedGoogle = nil
+        } else {
+            client = HostedSignIn(http: store.http)
+        }
         auth = client
         run(provider: method) { try await apply(client.provider(method, authorize: authorize)) }
     }
