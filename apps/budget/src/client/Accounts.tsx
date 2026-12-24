@@ -467,6 +467,16 @@ export function Accounts() {
                           </td>
                           {edit && (
                             <td role="cell" className="account-actions">
+                              {!account.archived && !account.providerId && (
+                                <button
+                                  className="quiet"
+                                  onClick={() =>
+                                    open(<Reconcile account={account} />)
+                                  }
+                                >
+                                  Reconcile
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="quiet account-action-icon"
@@ -478,16 +488,6 @@ export function Accounts() {
                               >
                                 <Pencil aria-hidden="true" />
                               </button>
-                              {!account.archived && !account.providerId && (
-                                <button
-                                  className="quiet"
-                                  onClick={() =>
-                                    open(<Reconcile account={account} />)
-                                  }
-                                >
-                                  Reconcile
-                                </button>
-                              )}
                               {owner && (
                                 <button
                                   type="button"
