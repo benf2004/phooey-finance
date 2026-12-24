@@ -4,7 +4,7 @@ Use a compatible assistant to look up invoices, create drafts and record payment
 
 ## Connect to Invoicer
 
-1. Open [Invoicer](https://invoicer.phooey.foo/) and choose the business you want to connect.
+1. Open [Invoicer](https://invoicer.phooey.foo/) and, if prompted, sign in through `account.phooey.foo` for hosted Invoicer. Choose the business you want to connect.
 2. Open **API & MCP → MCP setup**.
 3. Copy the server address: `https://invoicer.phooey.foo/mcp`.
 4. Choose **Create key**.

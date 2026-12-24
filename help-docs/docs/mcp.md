@@ -14,7 +14,7 @@ MCP (Model Context Protocol) lets a compatible AI assistant read records and, if
 
 1. Open your assistant’s MCP settings and add a remote server using Streamable HTTP.
 2. Copy the server address from your Phooey app.
-3. For Budget or Finance, choose OAuth if available. Sign in to Phooey when prompted and review the permissions before allowing access.
+3. For Budget or Finance, choose OAuth if available. If you are prompted to sign in to the hosted service, use your shared Phooey account at `account.phooey.foo`. Return to the app’s consent screen and review permissions before allowing access.
 4. For a client that supports private Bearer credentials, use the token or key instructions in the guide for your app.
 5. Test with a read-only request first. Ask the assistant to list accounts or invoices without changing anything.
 
@@ -28,7 +28,7 @@ Budget and Finance support OAuth discovery. On ChatGPT web, eligible Business, E
 2. Name the connection, such as Phooey Budget, and enter its HTTPS MCP URL under Connection.
 3. Choose OAuth. If registration is offered, select dynamic registration.
 4. Review the risk warning, acknowledge it, and choose **Create as a plugin**. Review the discovered tools.
-5. Install the plugin and authorize your Phooey account when prompted. Verify the intended household or workspace and grant only the permissions you need.
+5. Install the plugin and authorize your Phooey account when prompted. Hosted account sign-in is at `account.phooey.foo`; the MCP server addresses above remain unchanged. Verify the intended household or workspace and grant only the permissions you need.
 6. Open a new conversation and select the plugin with an @ mention.
 
 In the legacy web interface, eligible users can instead open Settings → Apps → Create, configure the endpoint and authentication, scan tools and create the connection. Budget and Finance do not advertise refresh-token support; you may need to authorize again when access expires.

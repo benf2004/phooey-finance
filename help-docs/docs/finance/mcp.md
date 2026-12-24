@@ -12,7 +12,7 @@ Connect an AI assistant to search your business ledger, summarize transactions o
 
 **Where to click:** ① Copy server URL. For manual authentication, select ② Create access token.
 
-Choose OAuth in a compatible MCP client, or follow the [ChatGPT custom connection steps](../mcp.md#connect-from-chatgpt). Sign in and review access before approving.
+Choose OAuth in a compatible MCP client, or follow the [ChatGPT custom connection steps](../mcp.md#connect-from-chatgpt). If prompted, sign in through `account.phooey.foo` for hosted Finance. Review access in Finance before approving.
 
 ## Create a personal access token
 

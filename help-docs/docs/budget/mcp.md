@@ -12,7 +12,7 @@ Ask an AI assistant to summarize spending, find transactions, review a budget, o
 
 **Where to click:** ① Connections → ② Copy URL. For manual authentication, choose ③ New token.
 
-Use OAuth in a compatible remote MCP client, or follow the [ChatGPT custom connection steps](../mcp.md#connect-from-chatgpt). Sign in and verify the household and permissions before allowing access.
+Use OAuth in a compatible remote MCP client, or follow the [ChatGPT custom connection steps](../mcp.md#connect-from-chatgpt). If prompted, sign in through `account.phooey.foo` for hosted Budget. Verify the household and permissions in Budget before allowing access.
 
 ## Create a private token
 
