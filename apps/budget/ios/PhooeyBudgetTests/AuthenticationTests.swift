@@ -160,6 +160,30 @@ final class AuthenticationTests: XCTestCase {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+        @MainActor func testUnavailableProviderDoesNotAskForAnotherLogin() async throws {
+            let backend = AuthenticationFixture()
+            backend.unavailableProvider = true
+            do {
+                _ = try await HostedSignIn(http: backend.client).provider(.google) { _, _, _ in
+                    XCTFail("No provider prompt without a challenge")
+                    return [:]
+                }
+                XCTFail("Unexpected sign-in")
+            } catch let failure as BudgetFailure {
+                XCTAssertTrue(failure.message.contains("temporarily unavailable"))
+            }
+            XCTAssertEqual(backend.requests.last, "/cloud/security/budget/google/options")
+        }
+
+        func testPasskeyFailureHidesPlatformDiagnostics() {
+            let error = NSError(domain: "Authorization", code: 1004, userInfo: [
+                NSLocalizedDescriptionKey: "Unable to verify webcredentials association of BCU8ZR2922.foo.phooey.budget"
+            ])
+            let message = BudgetProvider.passkey.failureMessage(error)
+            XCTAssertTrue(message.contains("Passkey"))
+            XCTAssertFalse(message.contains("BCU8ZR2922"))
+        }
+
         @MainActor func testNativeProvidersExchangeOnlyWithOriginalBudgetProof() async throws {
             for method in BudgetProvider.allCases {
                 let backend = AuthenticationFixture()

@@ -35,6 +35,7 @@
         var wrongState = false
         var wrongCallback = false
         var requireCode = true
+        var unavailableProvider = false
         var factors: String?
         var verifyEmail = false
         var wrongSession = false
@@ -90,6 +91,7 @@
                     : (route == "second" ? "__Host-phooey_pending=" + ticket : "__Host-phooey_budget_nonce=" + nonce)
                 let ceremony = "__Host-phooey_ceremony=" + key
                 if path.hasSuffix("/options"), cookie == base, body == [:] {
+                    if unavailableProvider { return try response(["error": "Sign in again."], status: 401) }
                     return try response(["challenge": "testChallenge"], set: ceremony)
                 }
                 guard path.hasSuffix("/finish"), cookie == base + "; " + ceremony,

@@ -234,6 +234,10 @@ final class HostedSignIn {
         let url = portal + "/cloud/security/" + path
         let cookie = second ? "__Host-phooey_pending=" + verification : (method == .passkey ? loginCookie : nonceCookie)
         let options = try await http.request(url + "/options", method: "POST", body: Data("{}".utf8), cookie: cookie)
+        // Older gateways route unknown provider paths to the account settings login.
+        if !second && (options.status == 401 || options.status == 404 || options.status == 503) {
+            throw BudgetFailure("This sign-in method is temporarily unavailable. Try another method or try again later.")
+        }
         guard options.status == 200 else { throw providerError(options) }
         let ceremony = try options.cookie("__Host-phooey_ceremony").value
         try Task.checkCancellation()

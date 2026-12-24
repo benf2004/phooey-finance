@@ -30,6 +30,12 @@ struct Welcome: View {
     private var keyOnly: Bool { stage == .authenticator && auth?.allowsCode == false }
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(BudgetStore.self) private var store
+    @State private var activeProvider: BudgetProvider?
+    @State private var providerIssue: ProviderIssue?
+    private struct ProviderIssue: Identifiable {
+        let id: BudgetProvider
+        let message: String
+    }
     @State private var stage = HostedSignIn.Step.signIn
     @State private var email = ""
     @State private var password = ""
@@ -49,6 +55,9 @@ struct Welcome: View {
             welcome(compact: geometry.size.width < 390 || geometry.size.height < 730)
         }
         .background(Color.budgetCanvas)
+        .alert(item: $providerIssue) { issue in
+            Alert(title: Text(issue.id.failureTitle), message: Text(issue.message), dismissButton: .default(Text("OK")))
+        }
         .sheet(isPresented: $serverSheet) { ServerSignIn() }
         .onDisappear { if !store.authenticated { cancel() } }
     }
@@ -57,7 +66,7 @@ struct Welcome: View {
         ScrollView {
             VStack(spacing: compact ? 10 : 20) {
                 header
-                if stage == .signIn && !busy {
+                if stage == .signIn {
                     VStack(spacing: compact ? 8 : 10) {
                         ForEach(BudgetProvider.allCases, id: \.self) { method in
                             providerButton(method, compact: compact)
@@ -84,7 +93,7 @@ struct Welcome: View {
                         )
                         .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if busy {
+                    if busy && activeProvider == nil {
                         HStack {
                             ProgressView()
                             Button("Cancel") { cancel() }.frame(minHeight: 44)
@@ -104,7 +113,8 @@ struct Welcome: View {
                         secondaryActions
                     }
                 }
-                if stage == .signIn && !busy {
+                .disabled(activeProvider != nil)
+                if stage == .signIn {
                     Button {
                         field = nil
                         password = ""
@@ -113,6 +123,7 @@ struct Welcome: View {
                         Text("Connect to your server").font(.subheadline).foregroundStyle(Color.budgetMuted)
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
+                    .disabled(busy)
                     .accessibilityIdentifier("connectServer")
                 }
             }
@@ -256,11 +267,15 @@ struct Welcome: View {
     private func cancel() {
         request?.cancel()
         request = nil
+        activeProvider = nil
         reset(to: .signIn)
     }
 
     private func authorize(_ method: BudgetProvider, _ options: JSON, _ second: Bool) async throws -> JSON {
         #if BUDGET_UI_TESTS
+            if ProcessInfo.processInfo.arguments.contains("-holdProvider") {
+                try await Task.sleep(for: .seconds(30))
+            }
             throw CancellationError()
         #else
             return try await NativeAuthorization.authorize(method, options, second, controller: controller)
@@ -269,10 +284,9 @@ struct Welcome: View {
 
     private func provider(_ method: BudgetProvider) {
         guard !busy else { return }
-        reset(to: .signIn)
         let client = HostedSignIn(http: store.http)
         auth = client
-        run { try await apply(client.provider(method, authorize: authorize)) }
+        run(provider: method) { try await apply(client.provider(method, authorize: authorize)) }
     }
 
     private func submit(_ step: HostedSignIn.Step) {
@@ -299,16 +313,32 @@ struct Welcome: View {
         }
     }
 
-    private func run(_ operation: @escaping @MainActor () async throws -> Void) {
+    private func run(provider: BudgetProvider? = nil, _ operation: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         field = nil
         issue = nil
         notice = nil
+        activeProvider = provider
         request = Task {
-            defer { if !Task.isCancelled { request = nil } }
-            do { try await operation() } catch is CancellationError {} catch let error
-                as ASAuthorizationError where error.code == .canceled
-            {} catch { if !Task.isCancelled { issue = error.localizedDescription } }
+            defer {
+                if !Task.isCancelled {
+                    activeProvider = nil
+                    request = nil
+                }
+            }
+            do { try await operation() }
+            catch is CancellationError {}
+            catch let error as ASAuthorizationError where error.code == .canceled {}
+            catch {
+                guard !Task.isCancelled else { return }
+                if let provider {
+                    providerIssue = ProviderIssue(id: provider, message: provider.failureMessage(error))
+                } else if stage == .authenticator, error is ASAuthorizationError {
+                    issue = "Couldn’t verify the security key. Try again."
+                } else {
+                    issue = error.localizedDescription
+                }
+            }
         }
     }
 }
@@ -470,8 +500,9 @@ extension Welcome {
 
     private func providerButton(_ method: BudgetProvider, compact: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: textSize.isAccessibilitySize ? 24 : 32, style: .continuous)
+        let working = activeProvider == method
         return Button {
-            provider(method)
+            if working { cancel() } else { provider(method) }
         } label: {
             HStack(spacing: 9) {
                 Group {
@@ -486,6 +517,16 @@ extension Welcome {
                 Text(method.title).font(.headline).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // Measure the normal label even while waiting so the form stays in place.
+            .opacity(working ? 0 : 1)
+            .overlay {
+                if working {
+                    HStack(spacing: 10) {
+                        ProgressView().tint(method == .apple ? Color(uiColor: .systemBackground) : .primary)
+                        Text("Cancel").font(.headline)
+                    }
+                }
+            }
             .padding(.horizontal, 16).padding(.vertical, textSize.isAccessibilitySize ? 12 : 6)
             .frame(maxWidth: .infinity, minHeight: compact ? 46 : 52)
             .foregroundStyle(method == .apple ? Color(uiColor: .systemBackground) : Color.budgetInk)
@@ -494,6 +535,8 @@ extension Welcome {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .disabled(busy && (!working || store.busy))
+        .accessibilityLabel(working ? "Cancel sign-in" : method.title)
         .accessibilityIdentifier("signIn." + method.rawValue)
     }
 }

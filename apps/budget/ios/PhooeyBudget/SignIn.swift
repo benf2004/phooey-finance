@@ -87,6 +87,23 @@ final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
 
 enum BudgetProvider: String, CaseIterable {
     case apple, google, passkey
+    var failureTitle: String {
+        switch self {
+        case .apple: "Couldn’t sign in with Apple"
+        case .google: "Couldn’t sign in with Google"
+        case .passkey: "Couldn’t use this passkey"
+        }
+    }
+
+    func failureMessage(_ error: Error) -> String {
+        if let failure = error as? BudgetFailure { return failure.message }
+        if error is URLError { return "Check your internet connection and try again." }
+        if self == .passkey {
+            return "Passkey sign-in is unavailable on this device right now. Try again later or use another sign-in method."
+        }
+        return "Try again or use another sign-in method."
+    }
+
     var title: String {
         switch self {
         case .apple: "Continue with Apple"

@@ -19,6 +19,30 @@
             add(image)
         }
 
+        @MainActor func testProviderButtonsKeepFormInPlaceUntilCancelled() {
+            continueAfterFailure = false
+            let app = XCUIApplication()
+            app.launchArguments = ["-signedOut", "-holdProvider"]
+            app.launch()
+            let email = app.textFields["signInEmail"]
+            XCTAssertTrue(email.waitForExistence(timeout: 12))
+            let controls = [app.buttons["signIn.apple"], app.buttons["signIn.google"], app.buttons["signIn.passkey"],
+                            email, app.buttons["signInSubmit"], app.buttons["connectServer"]]
+            let frames = controls.map { $0.frame }
+            for button in controls.prefix(3) {
+                let originalLabel = button.label
+                button.tap()
+                XCTAssertTrue(button.wait(for: \.label, toEqual: "Cancel sign-in", timeout: 5))
+                XCTAssertFalse(app.buttons["signInSubmit"].isEnabled)
+                XCTAssertEqual(controls.map { $0.frame }, frames)
+                if button.identifier == "signIn.google" { capture(app, "Waiting for Google") }
+                button.tap()
+                XCTAssertTrue(button.wait(for: \.label, toEqual: originalLabel, timeout: 5))
+                XCTAssertEqual(controls.map { $0.frame }, frames)
+                XCTAssertTrue(app.buttons["signInSubmit"].isEnabled)
+            }
+        }
+
         @MainActor func testWelcomeAndSignUp() {
             let app = launch()
             for method in ["apple", "google", "passkey"] {
