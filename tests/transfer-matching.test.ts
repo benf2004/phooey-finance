@@ -659,6 +659,15 @@ it("leaves the owner's share of a bill as spending and restores it after account
     ),
   ).toEqual(["bill"]);
   expect((await ledger.transactions({ flow: "income" })).total).toBe(0);
+  expect(
+    (await ledger.report("2026-12-01", "2026-12-31")).groups.USD,
+  ).toMatchObject({ income: 0, expenses: 3000 });
+  db.raw.exec("UPDATE accounts SET archived=1 WHERE id='card'");
+  const hidden = (
+    await transferMatches(env.DB, { transaction_id: "bill" })
+  ).items[0].members!.find((m) => m.id === "friend1");
+  expect(hidden?.hidden).toBeTruthy();
+  expect(hidden).not.toHaveProperty("description");
   const { deleteAccount } = await import("../apps/finance/src/server/accounts");
   await deleteAccount(env, "card", { confirmation: "DELETE ACCOUNT" });
   expect(await ledger.transaction("bill")).toMatchObject({
@@ -694,4 +703,26 @@ it("refuses unbalanced, duplicate, stale and ineligible allocations without writ
     );
   expect((await ledger.transactions()).total).toBe(4);
   expect((await ledger.transaction("credit")).transfer_id).toBeNull();
+});
+
+it("rolls back the entire group if one allocation changes during the save", async () => {
+  entry("a", "bank", 2000);
+  entry("b", "other", 3500);
+  db.raw.exec(`CREATE TRIGGER concurrent_edit AFTER INSERT ON transactions BEGIN
+    UPDATE transactions SET revision=revision+1 WHERE id='b';
+  END;`);
+  const response = await saveWithMatch({
+    ...draftTransfer,
+    match: { amount: 4500, parts: [portion("a", 2000), portion("b", 2500)] },
+  });
+  expect(response.status).toBe(409);
+  expect((await ledger.transactions()).total).toBe(2);
+  for (const id of ["a", "b"])
+    expect(await ledger.transaction(id)).toMatchObject({
+      revision: 1,
+      transfer_id: null,
+      splits: [],
+      history: [],
+    });
+  expect(db.raw.prepare("SELECT * FROM transfer_links").all()).toHaveLength(0);
 });
