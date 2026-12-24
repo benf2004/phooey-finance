@@ -1,0 +1,38 @@
+# Connect your bank to Budget
+
+Before starting, [set up SimpleFIN Bridge](../simplefin.md) and copy a new setup token. Only the household Owner can configure bank syncing.
+
+## Connect the account
+
+Open **Settings** from the sidebar. You can also find Bank sync on the Accounts page.
+
+![Budget Accounts page with Settings highlighted](../assets/budget-bank-nav.png)
+
+**Where to click:** ① Settings.
+
+Select **Connections**, then **SimpleFIN** under Bank sync. Paste your setup token and connect.
+
+![Budget Connections tab with the setup token field and Connect SimpleFIN button highlighted](../assets/budget-bank-token.png)
+
+**Where to click:** ① Connections → ② SimpleFIN → ③ Paste setup token → ④ Connect SimpleFIN.
+
+## Choose and map accounts
+
+![Budget account selection with example bank accounts, account mapping, start date and Save and sync](../assets/budget-bank-select.png)
+
+**Where to click:** ①–② Select accounts → ③ Import into → ④ Start importing on → ⑤ Save and sync.
+
+For each selected account, choose its destination in **Import into**. Match it to an existing Budget account in the same currency, or select **New account**. Don't map two bank accounts to the same destination.
+
+Choose **Start importing on**. Budget defaults to approximately 90 days ago; how far back the transactions go depends on your bank.
+
+Select **Save and sync**, then check your accounts and recent transactions. All household members can see the imported records, subject to their access.
+
+## Manage the connection
+
+- **Manage accounts** to change the selected accounts or **Find accounts again** after adding an institution in SimpleFIN.
+- **Refresh now** to request another sync. Check the last successful sync and job history.
+- **Pause bank sync** to stop future imports without deleting existing transactions.
+- **Disconnect**, then **Confirm disconnect**, to remove the connection. Your existing imported records remain. Revoke the app's access in SimpleFIN Bridge when appropriate.
+
+Don't share setup tokens. See [troubleshooting](../troubleshooting.md#bank-sync) if the connection fails.
