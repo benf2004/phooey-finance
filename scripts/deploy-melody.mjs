@@ -123,10 +123,12 @@ function deploy() {
   const temp = mkdtempSync(join(dir, "melody-release-"));
   try {
     {
-      // Preserve the same public client ID and existing identities, not a new app/client.
-      // Apply the actual manifest on every authorized deploy, including an explicit rollback.
+      // Preserve the existing public client ID, identities, and every previously
+      // registered callback. Adding the new host is intentional; a rollback
+      // must not remove the still-working legacy or staged callback.
       const redirectSql = join(temp, "account-redirect.sql");
-      writeFileSync(redirectSql, `UPDATE app SET "redirectUris"='${app}/cloud/callback' WHERE "clientId"='phooey-finance' AND "deletedAt" IS NULL;`, { mode: 0o600 });
+      const callback = app + "/cloud/callback";
+      writeFileSync(redirectSql, `UPDATE app SET "redirectUris"=CASE WHEN "redirectUris"='' THEN '${callback}' ELSE "redirectUris"||','||'${callback}' END WHERE "clientId"='phooey-finance' AND "deletedAt" IS NULL AND instr(','||"redirectUris"||',',',${callback},')=0;`, { mode: 0o600 });
       wr(["d1", "execute", "DB", "--remote", "--file", redirectSql], config);
     }
     const keys = ["sessionSecret", "jwtPrivateSecret", "jwtPublicSecret"];
