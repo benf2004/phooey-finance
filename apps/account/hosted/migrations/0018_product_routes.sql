@@ -14,6 +14,11 @@ CREATE TABLE product_routes (
 INSERT INTO product_routes(workspace,product,state)
  SELECT id,'finance','dedicated' FROM workspaces
  UNION ALL SELECT id,'invoicer','dedicated' FROM workspaces;
+/* Completed closures drop their workspace reference. The original owner
+   remains permanently attached to the retired slot. */
+UPDATE product_routes SET state='quarantined' WHERE workspace IN (
+ SELECT w.id FROM workspaces w JOIN suite_closures c ON c.customer=w.owner WHERE c.stage='complete'
+);
 CREATE TRIGGER initialize_product_routes AFTER INSERT ON workspaces BEGIN
  INSERT INTO product_routes(workspace,product,state)
  VALUES(NEW.id,'finance','dedicated'),(NEW.id,'invoicer','dedicated');

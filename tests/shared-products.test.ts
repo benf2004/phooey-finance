@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync } from "node:fs";
 import { expect, it, vi, afterEach } from "vitest";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
@@ -566,4 +568,45 @@ it("preserves the compatibility fence through a drain and blocks activation duri
   raw.exec("UPDATE product_schedule SET lease=0 WHERE workspace='west'");
   raw.exec(read("west.activate.sql"));
   expect((await request()).status).toBe(503);
+});
+
+it("upgrades existing assignments without reopening a previously closed workspace", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const dir = "apps/account/hosted/migrations";
+    const upgrade = "0018_product_routes.sql";
+    for (const file of readdirSync(dir)
+      .filter((f) => f.endsWith(".sql") && f < upgrade)
+      .sort())
+      db.exec(readFileSync(join(dir, file), "utf8"));
+    db.exec(`
+     INSERT INTO customers(id,email,subject) VALUES ('current','active@example.test','active'),('former','old@example.test','former');
+     INSERT INTO workspaces VALUES ('live','https://live.example.test','current'),('closed','https://old.example.test','former'),('spare','https://spare.example.test',NULL);
+     INSERT INTO suite_closures(customer,workspace) VALUES('former','closed');
+     UPDATE suite_closures SET stage='complete', workspace=NULL WHERE customer='former';
+   `);
+    db.exec(readFileSync(join(dir, upgrade), "utf8"));
+    expect(
+      db
+        .prepare("SELECT workspace FROM routable_workspaces ORDER BY workspace")
+        .all(),
+    ).toEqual([{ workspace: "live" }, { workspace: "spare" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) n FROM product_routes WHERE workspace='closed' AND state='quarantined'",
+        )
+        .get(),
+    ).toEqual({ n: 2 });
+    expect(
+      db.prepare("SELECT owner FROM workspaces WHERE id='live'").get(),
+    ).toEqual({ owner: "current" });
+    expect(
+      db
+        .prepare("SELECT count(*) n FROM product_routes WHERE generation=0")
+        .get(),
+    ).toEqual({ n: 6 });
+  } finally {
+    db.close();
+  }
 });
