@@ -272,6 +272,7 @@ export function TransactionEditor({
   }
   return (
     <FinancePanel
+      childModalOpen={attachmentPreviewOpen}
       back={back}
       title={transactionId ? "Transaction details" : "Add a transaction"}
       onClose={dismiss}

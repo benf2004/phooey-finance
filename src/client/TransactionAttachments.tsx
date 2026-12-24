@@ -243,30 +243,7 @@ export function AttachmentPreview({
       onClose();
     };
     dialog?.addEventListener("cancel", cancel);
-    // The transaction editor moves into the native modal top layer when
-    // crossing its compact breakpoint. Reassert this child dialog afterward
-    // so the editor cannot cover the receipt controls during orientation or
-    // window changes.
-    const compact = window.matchMedia("(max-width: 800px)");
-    let frame = 0;
-    const present = () => {
-      frame = requestAnimationFrame(() => {
-        if (!dialog?.open) return;
-        const focus = document.activeElement;
-        const scroll = dialog.scrollTop;
-        dialog.close();
-        dialog.showModal();
-        dialog.scrollTop = scroll;
-        if (focus instanceof HTMLElement && dialog.contains(focus))
-          focus.focus({ preventScroll: true });
-      });
-    };
-    compact.addEventListener("change", present);
-    return () => {
-      compact.removeEventListener("change", present);
-      cancelAnimationFrame(frame);
-      dialog?.removeEventListener("cancel", cancel);
-    };
+    return () => dialog?.removeEventListener("cancel", cancel);
   }, [onClose]);
   useEffect(() => {
     if (!pdf) return;

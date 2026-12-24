@@ -34,19 +34,31 @@ export function FinancePanel({
   onClose,
   children,
   back,
+  childModalOpen = false,
 }: {
   title: string;
   className?: string;
   onClose: () => void;
   children: ReactNode;
   back?: string;
+  childModalOpen?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const dismiss = useRef(onClose);
   useLayoutEffect(() => {
     dismiss.current = onClose;
   });
-  useLayoutEffect(() => bindPanel(ref.current!, () => dismiss.current()), []);
+  const child = useRef(childModalOpen);
+  child.current = childModalOpen;
+  const binding = useRef<ReturnType<typeof bindPanel> | null>(null);
+  useLayoutEffect(() => {
+    const bound = bindPanel(ref.current!, () => dismiss.current(), () => !child.current);
+    binding.current = bound;
+    return () => { binding.current = null; bound(); };
+  }, []);
+  useLayoutEffect(() => {
+    if (!childModalOpen) binding.current?.resume();
+  }, [childModalOpen]);
   return (
     <dialog
       className={"suite-panel finance-panel " + className}
