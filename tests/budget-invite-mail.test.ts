@@ -10,7 +10,7 @@ describe("private transactional Budget mail",()=>{
   const send=vi.fn(async()=>new Response("not logged",{status:200})) as any;
   const result=await deliver(request(invite),env,send);
   expect(result.status).toBe(200);expect(await result.json()).toEqual({ok:true});
-  const [destination,params]=send.mock.calls[0];expect(destination).toBe("https://api.resend.com/emails");expect(params.redirect).toBe("error");
+  const [destination,params]=send.mock.calls[0];expect(destination).toBe("https://api.resend.com/emails");expect(params.redirect).toBe("manual");
   const data=JSON.parse(params.body);expect(data.to).toEqual(["fiction@example.test"]);expect(data.text).toContain(invite.url);expect(data.html).toContain(invite.url);expect(data.from).toBe("Phooey <noreply@example.test>");
  });
  it("supports exact change proof and previous address notices without links",async()=>{

@@ -16,6 +16,10 @@ const payload = z.union([
   z.object({ to: email, subject: z.literal(noticeSubject), notice: z.literal(notice) }).strict(),
 ]);
 const result=(ok:boolean,status:number,reason?:string)=>Response.json({ok,...(reason?{reason}:{})},{status,headers:{"Cache-Control":"no-store"}});
+function networkReason(error:unknown) {
+  const message=error instanceof Error?error.message:"";
+  return /redirect/i.test(message)?"provider-redirect-mode":/illegal invocation/i.test(message)?"provider-invocation":/dns|resolve|hostname/i.test(message)?"provider-dns":/connect|network|fetch/i.test(message)?"provider-network":"provider-runtime";
+}
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 
 export async function deliver(req:Request,env:Env,send:typeof fetch=(input,init)=>fetch(input,init)) {
@@ -24,9 +28,9 @@ export async function deliver(req:Request,env:Env,send:typeof fetch=(input,init)
   if(req.url===connectivity&&req.method==="GET"){
     if(!env.RESEND_API_KEY)return result(false,503,"sender-configuration");
     try{
-      const probe=await send("https://api.resend.com/domains",{method:"GET",redirect:"error",headers:{Authorization:"Bearer "+env.RESEND_API_KEY}});
+      const probe=await send("https://api.resend.com/domains",{method:"GET",redirect:"manual",headers:{Authorization:"Bearer "+env.RESEND_API_KEY}});
       return Response.json({ok:probe.status===401||probe.status===403,providerStatus:probe.status},{status:probe.status===401||probe.status===403?200:502,headers:{"Cache-Control":"no-store"}});
-    }catch{return result(false,502,"provider-network")}
+    }catch(error){return result(false,502,networkReason(error))}
   }
   // This Worker must be bound privately, with workers_dev and preview_urls off.
   // Exact internal URL, method, message schema, and known portal action only.
@@ -58,10 +62,10 @@ export async function deliver(req:Request,env:Env,send:typeof fetch=(input,init)
   const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(message.to+"\n"+message.subject+"\n"+text)));
   const idempotency=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
   try{
-    const response=await send("https://api.resend.com/emails",{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"phooey-budget/"+idempotency},body:JSON.stringify({from:"Phooey <"+env.RESEND_SENDER_ADDRESS+">",to:[message.to],subject:message.subject,text,html})});
+    const response=await send("https://api.resend.com/emails",{method:"POST",redirect:"manual",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"phooey-budget/"+idempotency},body:JSON.stringify({from:"Phooey <"+env.RESEND_SENDER_ADDRESS+">",to:[message.to],subject:message.subject,text,html})});
     // Never log or return delivery body (which can contain external IDs),
     // recipient, invite token, or provider credentials.
     return response.ok?result(true,200):result(false,502,"provider-http-"+response.status);
-  }catch{return result(false,502,"provider-network")}
+  }catch(error){return result(false,502,networkReason(error))}
 }
 export default {fetch:(req:Request,env:Env)=>deliver(req,env)};
