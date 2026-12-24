@@ -19,7 +19,10 @@ beforeEach(async () => {
   ledger = new Ledger(env.DB);
   for (const file of (await readdir("apps/finance/migrations")).sort())
     await env.DB.exec(
-      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll(
+        "\n",
+        " ",
+      ),
     );
   await env.DB.exec(
     `INSERT INTO accounts(id,name,kind) VALUES ('bank','Checking','checking'),('cc','Card','credit');
@@ -143,3 +146,29 @@ it.each([
       expect(await env.DB.prepare(`SELECT 1 FROM ${table}`).first()).toBeNull();
   },
 );
+
+it("round trips partial reimbursements and rejects an imbalanced group", async () => {
+  await ledger.saveTransaction(
+    {
+      account_id: "bank",
+      posted: "2026-05-10",
+      amount: 500,
+      type: "income",
+      description: "Reimbursement",
+    },
+    { match: { amount: 500, parts: [{ id: "c", revision: 1, amount: 500 }] } },
+  );
+  const snapshot = await backup(ledger);
+  const invalid = structuredClone(snapshot);
+  const rows = invalid.tables.transfer_links as { allocated: number }[];
+  rows.find((l) => l.allocated === 500)!.allocated = 499;
+  await env.DB.exec("DELETE FROM transactions");
+  await expect(restore(ledger, invalid)).rejects.toThrow("Invalid transfer");
+  await restore(ledger, snapshot);
+  expect((await ledger.transaction("c")).splits).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: "expense", amount: -200 }),
+      expect.objectContaining({ type: "transfer", amount: -500 }),
+    ]),
+  );
+});

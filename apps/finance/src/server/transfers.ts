@@ -6,6 +6,7 @@ import type {
   TransferMatches,
   TransferPair,
 } from "../shared/transfers";
+import { maxTransferParts } from "../shared/transfers";
 import type { Ledger } from "./ledger";
 import { assert, id } from "./util";
 
@@ -19,6 +20,7 @@ const matchesQuery = pagination.extend({
   q: z.string().trim().max(500).default(""),
 });
 const candidateFilters = pagination.extend({
+  mode: z.literal("allocate").optional(),
   account_id: z.string().min(1).optional(),
   q: z.string().trim().max(500).default(""),
 });
@@ -34,7 +36,19 @@ const candidateQuery = z.union([
     .strict(),
 ]);
 const revision = z.number().int().positive();
-export const matchSchema = z.object({ id: z.string().min(1), revision });
+export const memberSchema = z.object({ id: z.string().min(1), revision });
+const portion = moneySchema.positive();
+export const allocationSchema = z.object({
+  amount: portion,
+  parts: z
+    .array(memberSchema.extend({ amount: portion }))
+    .min(1)
+    .max(maxTransferParts),
+});
+export const matchSchema = z.union([
+  memberSchema.strict(),
+  allocationSchema.strict(),
+]);
 export const pairSchema = z.object({
   first: z.string().min(1),
   second: z.string().min(1),
@@ -42,12 +56,12 @@ export const pairSchema = z.object({
 });
 
 // Keep raw provider data, notes and the audit trail out of both review surfaces.
-function entry(tx: string, account: string) {
+function entry(tx: string, account: string, extra = "") {
   return `json_object('id',${tx}.id,'account_id',${tx}.account_id,
     'account_name',${account}.name,'currency',${account}.currency,
     'description',${tx}.description,'merchant',${tx}.merchant,'posted',${tx}.posted,
     'amount',${tx}.amount,'source',${tx}.source,'revision',${tx}.revision,
-    'transfer_id',${tx}.transfer_id)`;
+    'transfer_id',${tx}.transfer_id${extra})`;
 }
 
 type MatchesQuery = z.infer<typeof matchesQuery>;
@@ -124,15 +138,37 @@ function reviewPairs(
       0 tax_payment,a.posted,1 priority FROM transactions a
       JOIN transactions b ON b.transfer_id=a.transfer_id AND a.id<>b.id
       LEFT JOIN transfer_links l ON l.transaction_id=a.id AND l.transfer_id=a.transfer_id
-      WHERE a.transfer_id IS NOT NULL AND a.deleted=0 AND b.deleted=0
+      WHERE a.transfer_id IS NOT NULL AND l.allocated IS NULL AND a.deleted=0 AND b.deleted=0
         AND ${transaction_id ? "a.id=?" : "a.amount<0"}`);
+    if (transaction_id) args.push(transaction_id);
+    // Page by group, then collect its allocations only for visible results.
+    parts.push(`SELECT a.id source_id,a.id other_id,'group' kind,0 tax_payment,a.posted,1 priority
+      FROM transactions a JOIN transfer_links l ON l.transaction_id=a.id
+      JOIN accounts acc ON acc.id=a.account_id
+      WHERE l.allocated IS NOT NULL AND a.deleted=0 AND acc.archived=0
+        AND ${
+          transaction_id
+            ? "a.id=?"
+            : `a.id=(SELECT min(x.id) FROM transactions x JOIN accounts y ON y.id=x.account_id
+          WHERE x.transfer_id=a.transfer_id AND y.archived=0)`
+        }`);
     if (transaction_id) args.push(transaction_id);
   }
   return db
     .prepare(
       `
     WITH pairs AS (${parts.join(" UNION ALL ")})
-    SELECT ${entry("t", "a")} first_entry,${entry("u", "b")} second_entry,p.kind,p.tax_payment
+    SELECT ${entry("t", "a")} first_entry,${entry("u", "b")} second_entry,p.kind,p.tax_payment,
+      CASE WHEN p.kind='group' THEN (
+        SELECT json_group_array(CASE WHEN acc.archived=1 THEN
+          json_object('hidden',1,'id',m.id,'revision',m.revision,'allocated',l.allocated,
+            'transfer_id',m.transfer_id,'currency',acc.currency)
+          ELSE ${entry("m", "acc", ", 'allocated',l.allocated,'remainder_category',c.name")} END)
+        FROM transactions m JOIN accounts acc ON acc.id=m.account_id
+        JOIN transfer_links l ON l.transaction_id=m.id
+        LEFT JOIN categories c ON c.id=l.original_category_id AND l.original_type<>'transfer'
+        WHERE m.transfer_id=t.transfer_id AND m.deleted=0
+      ) END members
     FROM pairs p JOIN transactions t ON t.id=p.source_id JOIN accounts a ON a.id=t.account_id
     JOIN transactions u ON u.id=p.other_id JOIN accounts b ON b.id=u.account_id
     WHERE a.archived=0 AND b.archived=0
@@ -151,13 +187,26 @@ export async function transferMatches(
   const { results } = await pairs.all<{
     first_entry: string;
     second_entry: string;
-    kind: TransferPair["kind"];
+    kind: TransferPair["kind"] | "group";
+    members?: string;
     tax_payment: number;
     dismissed?: number;
   }>();
   return {
     more: results.length > limit,
     items: results.slice(0, limit).map((row) => {
+      if (row.kind === "group") {
+        const members: NonNullable<TransferPair["members"]> = JSON.parse(
+          row.members!,
+        );
+        return {
+          outgoing: members.find((m) => m.allocated < 0)!,
+          incoming: members.find((m) => m.allocated > 0)!,
+          members,
+          kind: "manual" as const,
+          tax_payment: false,
+        };
+      }
       const a: TransferEntry = JSON.parse(row.first_entry);
       const b: TransferEntry = JSON.parse(row.second_entry);
       return {
@@ -207,8 +256,13 @@ export async function transferCandidates(
     JOIN transactions t ON t.id=o.id JOIN accounts a ON a.id=t.account_id
     LEFT JOIN categories c ON c.id=t.category_id
     LEFT JOIN transfer_dismissals d ON d.first_id=min(s.id,o.id) AND d.second_id=max(s.id,o.id)
-    WHERE o.account_id<>s.account_id AND o.currency=s.currency
-      ${saved || query.draft_amount ? "AND o.amount=-s.amount" : ""}
+    WHERE o.currency=s.currency
+      ${
+        query.mode === "allocate"
+          ? "AND ((s.amount<0 AND o.amount>0) OR (s.amount>0 AND o.amount<0))"
+          : "AND o.account_id<>s.account_id" +
+            (saved || query.draft_amount ? " AND o.amount=-s.amount" : "")
+      }
       ${
         !saved && query.exclude_id
           ? `AND o.id<>s.id AND EXISTS (

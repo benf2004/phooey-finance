@@ -1,3 +1,4 @@
+import { maxTransferParts } from "../shared/transfers";
 import { catalogSchema } from "./payees";
 import { z } from "zod";
 import { type AppEnv } from "./auth";
@@ -453,7 +454,7 @@ function validateTransfers(rows: z.infer<typeof backupSchema>["tables"]) {
         t.transfer_id &&
         t.type === "transfer" &&
         !t.deleted &&
-        !split.has(t.id),
+        (!split.has(t.id) || links.get(t.id)?.allocated != null),
       400,
       "Invalid linked transaction in backup",
     );
@@ -464,6 +465,66 @@ function validateTransfers(rows: z.infer<typeof backupSchema>["tables"]) {
   // Older links rely on the audit trail and have no saved metadata on either side.
   for (const pair of pairs.values()) {
     const [a, b] = pair;
+    if (pair.some((t) => links.get(t.id)?.allocated != null)) {
+      let positive = 0,
+        balance = 0;
+      for (const t of pair) {
+        const link = links.get(t.id),
+          amount = Number(t.amount);
+        const allocated = link?.allocated;
+        assert(
+          link &&
+            link.automatic === 0 &&
+            !t.pending &&
+            t.category_id === null &&
+            currencies.get(a.account_id) === currencies.get(t.account_id) &&
+            typeof allocated === "number" &&
+            Number.isSafeInteger(allocated) &&
+            allocated !== 0 &&
+            Math.sign(allocated) === Math.sign(amount) &&
+            Math.abs(allocated) <= Math.abs(amount),
+          400,
+          "Invalid transfer allocation in backup",
+        );
+        balance += allocated;
+        if (allocated > 0) positive++;
+        const parts = rows.splits.filter((s) => s.transaction_id === t.id);
+        const original = link.original_type !== "transfer";
+        assert(
+          allocated === amount
+            ? !parts.length
+            : parts.length === 2 &&
+                parts.some(
+                  (s) =>
+                    s.type === "transfer" &&
+                    s.amount === allocated &&
+                    s.category_id === null,
+                ) &&
+                parts.some(
+                  (s) =>
+                    s.amount === amount - allocated &&
+                    s.type ===
+                      (original
+                        ? link.original_type
+                        : amount < 0
+                          ? "expense"
+                          : "income") &&
+                    s.category_id ===
+                      (original ? link.original_category_id : null),
+                ),
+          400,
+          "Invalid transfer splits in backup",
+        );
+      }
+      assert(
+        pair.length <= maxTransferParts + 1 &&
+          balance === 0 &&
+          (positive === 1 || positive === pair.length - 1),
+        400,
+        "Invalid transfer group in backup",
+      );
+      continue;
+    }
     assert(
       pair.length === 2 &&
         a.account_id !== b.account_id &&
@@ -591,7 +652,9 @@ export async function restore(ledger: Ledger, input: unknown) {
         "INSERT INTO write_guards VALUES(?,(SELECT COUNT(*)=0 FROM transactions) AND (SELECT COUNT(*)=0 FROM connections) AND (SELECT COUNT(*)=0 FROM jobs WHERE status IN ('queued','running')))",
       )
       .bind(restoreGuard),
-    ledger.db.prepare("UPDATE transfer_scan SET version=version+1,lease_until=0 WHERE id=1"),
+    ledger.db.prepare(
+      "UPDATE transfer_scan SET version=version+1,lease_until=0 WHERE id=1",
+    ),
   ];
   for (const table of [...tables].reverse())
     statements.push(ledger.db.prepare(`DELETE FROM ${table}`));

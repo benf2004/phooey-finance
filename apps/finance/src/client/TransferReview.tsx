@@ -15,6 +15,7 @@ import type {
   TransferMatches,
   TransferPair,
 } from "../shared/transfers";
+import { formatMoney } from "../shared/money";
 import { api, post } from "./api";
 import { useWorkspace } from "./context";
 import { requestSignIn, workspaceLocation } from "./preview";
@@ -32,7 +33,7 @@ import "./transfers.css";
 type Side = Pick<TransferEntry, "id" | "revision">;
 type Change =
   | [action: "link" | "dismiss", first: Side, second: Side]
-  | [action: "unlink", first: Side, second?: Side];
+  | [action: "unlink", first: Side, second?: Side, members?: Side[]];
 const success = {
   link: "Transfer linked",
   dismiss: "Match dismissed",
@@ -44,13 +45,14 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-export function changeTransfer(...[action, first, second]: Change) {
+export function changeTransfer(...[action, first, second, members]: Change) {
   if (action === "unlink") {
     return post(
       "/transfers/" + encodeURIComponent(first.id),
       {
         revision: first.revision,
         otherRevision: second?.revision,
+        members: members?.map(({ id, revision }) => ({ id, revision })),
       },
       "DELETE",
     );
@@ -164,6 +166,7 @@ type TransferContext = {
   startFinding?: boolean;
   onBusyChange: (busy: boolean) => void;
   onConfirming: (confirming: boolean) => void;
+  onAllocate?: () => void;
   onLinkChange: () => void;
 };
 type View = "all" | "suggestions" | "linked" | "find";
@@ -329,6 +332,62 @@ function Review({
 
   function pairRow(pair: TransferPair) {
     const { outgoing, incoming, kind } = pair;
+    if (pair.members) {
+      const members = pair.members;
+      const total = members.reduce(
+        (sum, m) => sum + Math.max(m.allocated, 0),
+        0,
+      );
+      return (
+        <li key={outgoing.transfer_id} className="linked-allocation">
+          <div className="transfer-heading">
+            <strong>
+              {members.length} linked transactions ·{" "}
+              {formatMoney(total, outgoing.currency)}
+            </strong>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={disabled}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Unlink all " +
+                      members.length +
+                      " transactions and restore their original categories?",
+                  )
+                )
+                  void apply(
+                    "unlink",
+                    current ?? members.find((m) => !m.hidden)!,
+                    undefined,
+                    members,
+                  );
+              }}
+            >
+              <Unlink2 size={15} /> Unlink all
+            </Button>
+          </div>
+          {members.map((m) =>
+            m.hidden ? (
+              <p key={m.id} className="muted">
+                Transaction in a hidden account
+              </p>
+            ) : (
+              <div key={m.id} className="allocation-member">
+                <Entry entry={{ ...m, amount: m.allocated }} open={open} />
+                {m.amount !== m.allocated && (
+                  <small className="muted">
+                    {formatMoney(Math.abs(m.amount - m.allocated), m.currency)}{" "}
+                    remaining · {m.remainder_category || "Uncategorized"}
+                  </small>
+                )}
+              </div>
+            ),
+          )}
+        </li>
+      );
+    }
     const first = current ?? outgoing;
     const other = first.id === outgoing.id ? incoming : outgoing;
     const linked = kind !== "suggestion";
@@ -490,26 +549,47 @@ function Review({
       {current && (
         <div className="transfer-heading">
           <h3>
-            {manual ? "Find matching transaction" : "Matching transaction"}
+            {manual
+              ? "Find matching transaction"
+              : pairs[0]?.members
+                ? "Split transfer"
+                : "Matching transaction"}
           </h3>
           {!current.linked && (
-            <Button
-              type="button"
-              className={manual ? "transfer-close" : "transfer-link"}
-              variant={
-                manual ? "ghost" : context?.isTransfer ? "primary" : "secondary"
-              }
-              disabled={busy || context?.disabled}
-              onClick={() => find(manual ? null : "")}
-            >
-              {manual ? (
-                "Close search"
-              ) : (
-                <>
-                  <Link2 size={16} /> Link the other side
-                </>
+            <div className="transfer-actions">
+              <Button
+                type="button"
+                className={manual ? "transfer-close" : "transfer-link"}
+                variant={
+                  manual
+                    ? "ghost"
+                    : context?.isTransfer
+                      ? "primary"
+                      : "secondary"
+                }
+                disabled={busy || context?.disabled}
+                onClick={() => find(manual ? null : "")}
+              >
+                {manual ? (
+                  "Close search"
+                ) : (
+                  <>
+                    <Link2 size={16} /> Link the other side
+                  </>
+                )}
+              </Button>
+              {context?.onAllocate && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy || context.disabled}
+                  onClick={context.onAllocate}
+                >
+                  <Link2 size={16} />
+                  Split and link
+                </Button>
               )}
-            </Button>
+            </div>
           )}
         </div>
       )}
@@ -765,7 +845,7 @@ export function TransferMatchesView({
       <p className="transfer-caption muted">
         {view === "find"
           ? "Compare equal and opposite amounts across all dates. Choose Link transfer only if both entries are the same transfer."
-          : "Suggestions cover three days either side of the posting date. Use Find a match to link entries farther apart."}
+          : "Suggestions cover three days either side of the posting date. For multiple or partial matches, open a transaction and choose Split and link."}
       </p>
       <Review key={view} view={view} open={onOpen} />
     </>

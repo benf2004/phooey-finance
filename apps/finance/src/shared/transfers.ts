@@ -16,6 +16,7 @@ export type TransferEntry = {
 export type TransferPair = {
   outgoing: TransferEntry;
   incoming: TransferEntry;
+  members?: AllocatedEntry[];
   kind: "automatic" | "manual" | "suggestion";
   tax_payment: boolean;
   dismissed?: boolean;
@@ -31,4 +32,16 @@ export type TransferProgress = {
   remaining: number;
   waiting: boolean;
   version: number;
+};
+
+export const maxTransferParts = 30;
+export type TransferPart = Pick<TransferEntry, "id" | "revision" | "amount">;
+export type TransferAllocation = {
+  amount: number;
+  parts: TransferPart[];
+};
+export type AllocatedEntry = TransferEntry & {
+  allocated: number;
+  hidden?: boolean;
+  remainder_category?: string | null;
 };

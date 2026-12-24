@@ -123,7 +123,7 @@ export function TransactionGrid({
       title: "Category",
       value: (r) => r.category_id ?? "",
       display: (r) => {
-        if (r.split_count) return "Split";
+        if (r.split_count) return r.transfer_id ? "Split transfer" : "Split";
         if (!r.transfer_id && r.type !== "transfer")
           return r.category_name ?? "Uncategorized";
         const label = r.transfer_id ? "Linked transfer" : "Transfer";

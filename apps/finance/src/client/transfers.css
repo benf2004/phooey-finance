@@ -36,8 +36,7 @@
   justify-content: space-between;
 }
 .transfer-detail .transfer-link {
-  width: 100%;
-  min-height: 44px;
+  min-height: 40px;
 }
 .transfer-detail .transfer-close {
   padding-inline: 0;
@@ -224,5 +223,111 @@ button.transfer-entry:hover .transfer-account {
   }
   .transfer-finder .transfer-search button {
     display: none;
+  }
+}
+
+.allocation-picker,
+.allocation-picker fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.allocation-picker .muted,
+.allocation-picker small,
+.allocation-member small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.allocation-total,
+.allocation-row,
+.allocation-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.allocation-total {
+  background: var(--surface-soft);
+  border-radius: var(--suite-control);
+  padding: 12px;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.allocation-total > div:last-child {
+  text-align: right;
+}
+.allocation-total > div,
+.allocation-row > span {
+  overflow-wrap: anywhere;
+}
+.allocation-picker small {
+  display: block;
+  color: var(--muted);
+}
+.allocation-picker .negative,
+.allocation-row input[aria-invalid="true"] {
+  color: var(--red);
+}
+.allocation-filters .search-box,
+.allocation-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.allocation-filters select {
+  max-width: 44%;
+}
+.allocation-results {
+  overflow-y: auto;
+  max-height: min(27dvh, 255px);
+  border-block: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+.allocation-results p {
+  padding: 12px;
+}
+label.allocation-row {
+  padding: 9px 6px;
+  cursor: pointer;
+}
+label.allocation-row:hover {
+  background: var(--surface-soft);
+}
+label.allocation-row:has(:checked) {
+  background: var(--green-soft);
+}
+.allocation-row input[inputmode] {
+  width: clamp(86px, 24%, 142px);
+  text-align: right;
+}
+.linked-allocation,
+.allocation-member {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+}
+.transfer-list .linked-allocation {
+  padding-inline: 16px;
+}
+.allocation-member,
+.transfer-list li + .linked-allocation,
+.transfer-list .linked-allocation + li {
+  border-top: 1px solid var(--line);
+}
+.allocation-member > small {
+  text-align: right;
+}
+@media (max-width: 560px) {
+  .allocation-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .allocation-filters select {
+    max-width: 100%;
+  }
+  .allocation-total {
+    font-size: 14px;
   }
 }

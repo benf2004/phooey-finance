@@ -666,68 +666,94 @@ body {
   gap: 14px;
   min-width: 0;
 }
-.finance-panel .transaction-fields .field-row {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+.app .modal.transaction-editor {
+  --editor-pad: clamp(14px, 2.2vw, 24px);
+  padding: 0 var(--editor-pad);
+  overscroll-behavior: contain;
 }
-.finance-panel .transaction-fields .transaction-annotations {
-  grid-template-columns: minmax(0, 1fr);
+.transaction-editor > header,
+.transaction-editor .form-footer {
+  position: sticky;
+  z-index: 3;
+  background: var(--surface);
+  padding-block: 14px;
 }
-.finance-panel .transaction-fields .actions {
+.transaction-editor > header {
+  top: 0;
+}
+.transaction-editor .form-footer {
+  bottom: 0;
+}
+.transaction-editor .form-footer .danger {
+  margin-right: auto;
+}
+.transaction-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.transaction-options {
+  display: grid;
+  gap: 14px;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+  min-width: 0;
+}
+.transaction-editor .field-row {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.transaction-editor .transaction-annotations {
+  grid-template-columns: minmax(0,1fr);
+}
+.transaction-fields:empty {
+  display: none;
+}
+.transaction-fields .actions {
   flex-wrap: wrap;
 }
-.finance-panel .transaction-fields select {
-  padding-inline: 8px 38px;
-  text-overflow: ellipsis;
+.transaction-editor :is(input, select, textarea, summary, button) {
+  scroll-margin-block: 80px;
 }
-.finance-panel .split-row {
+.transaction-editor .transaction-fields > *,
+.transaction-editor .attachment-list {
+  min-width: 0;
+}
+@media(max-width: 760px) {
+  .transaction-columns {
+    display: contents;
+  }
+  .transaction-options {
+    order: 1;
+    border-left: 0;
+    padding-left: 0;
+  }
+  .transaction-editor .form-footer {
+    order: 2;
+    gap: 6px;
+    padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .transaction-editor .form-footer .button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+.transaction-editor .split-row {
   grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.4fr) auto;
   background: var(--surface-soft);
   padding: 10px;
   gap: 6px;
   border-radius: 12px;
 }
-.finance-panel .split-row input:nth-of-type(2) {
+.transaction-editor .split-row input:nth-of-type(2) {
   grid-column: 1/-1;
 }
-.finance-panel .split-row .icon-button {
+.transaction-editor .split-row .icon-button {
   grid-area: 1/3;
 }
-.finance-panel .form-footer {
-  order: 2;
-  position: sticky;
-  bottom: -20px;
-  background: var(--surface);
-  gap: 6px;
-  padding-block: 12px;
-  z-index: 2;
-  margin-top: 6px;
 }
-.finance-panel .form-footer .button {
-  flex: 1 1 auto;
-  padding-inline: 7px;
-  font-size: 12px;
-}
-.finance-panel .form-stack,
-.finance-panel .transaction-fields > *,
-.finance-panel .attachment-list {
-  min-width: 0;
-}
-.finance-panel :is(input, select, textarea, summary, button) {
-  scroll-margin-block: 72px;
-}
-@media (max-width: 800px) {
-  .finance-panel .form-footer {
-    bottom: calc(-20px - env(safe-area-inset-bottom));
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  }
-  .finance-panel .detail-title {
-    top: -16px;
-  }
-}
-@media (max-width: 360px) {
-  .finance-panel .transaction-fields .field-row {
-    grid-template-columns: minmax(0, 1fr);
+@media(max-width: 370px) {
+  .transaction-editor .field-row {
+    grid-template-columns: minmax(0,1fr);
   }
 }
 .finance-symbol {

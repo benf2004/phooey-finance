@@ -1,5 +1,5 @@
 import { readPayees } from "./payees";
-import { defaults,matchKey,merchantName } from "../shared/payees";
+import { defaults, matchKey, merchantName } from "../shared/payees";
 import { contributionQuery } from "./report-entries";
 import { summarizeReport, type ReportEntry } from "../shared/report";
 import {
@@ -18,7 +18,13 @@ import {
   type Filters,
 } from "../shared/models";
 import { assert, id, hash, AppError } from "./util";
-import { linkTransfer, prepareTransfer, unlinkTransfer } from "./transfer-links";
+import type { TransferAllocation, TransferPart } from "../shared/transfers";
+import {
+  linkTransfer,
+  prepareAllocation,
+  prepareTransfer,
+  unlinkTransfer,
+} from "./transfer-links";
 type StoredTransaction = Omit<Transaction, "tags"> & { tags: string };
 const withTags = (tx: StoredTransaction): Transaction => ({
   ...tx,
@@ -398,7 +404,10 @@ export class Ledger {
           .all<{ name: string }>();
         for (const { name } of names.results) {
           const cleaned = merchantName(name);
-          const label = lookup.get(matchKey(name)) ?? lookup.get(matchKey(cleaned)) ?? cleaned;
+          const label =
+            lookup.get(matchKey(name)) ??
+            lookup.get(matchKey(cleaned)) ??
+            cleaned;
           if (label !== name && (f.sort === "payee" || matches(label)))
             replacements.set(name, label);
         }
@@ -448,7 +457,7 @@ export class Ledger {
       args.push(...contribution.args);
     } else if (f.category === "uncategorized")
       clauses.push(
-        `${alias}.transfer_id IS NULL AND (${alias}.category_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND category_id IS NULL))`,
+        `((${alias}.transfer_id IS NULL AND ${alias}.category_id IS NULL AND NOT EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id)) OR EXISTS(SELECT 1 FROM splits WHERE transaction_id=${alias}.id AND category_id IS NULL AND (${alias}.transfer_id IS NULL OR type<>'transfer')))`,
       );
     else if (f.category) {
       clauses.push(
@@ -556,7 +565,7 @@ export class Ledger {
       source?: string;
       importId?: string;
       auto?: boolean;
-      match?: { id: string; revision: number };
+      match?: { id: string; revision: number } | TransferAllocation;
     } = {},
   ) {
     const data = transactionSchema.parse(input);
@@ -616,7 +625,7 @@ export class Ledger {
     if (options.match) {
       assert(!existing?.transfer_id, 409, "This transfer is already linked.");
       assert(
-        data.type === "transfer" &&
+        (data.type === "transfer" || "parts" in options.match) &&
           !data.pending &&
           !data.splits.length &&
           data.amount !== 0,
@@ -632,7 +641,9 @@ export class Ledger {
       );
       // Selecting Transfer is the link operation. Keep the saved classification
       // in its snapshot so unlinking an edited transaction can restore it.
-      if (existing && !existing.splits.length) {
+      if ("parts" in options.match)
+        assert(!existing?.splits.length, 400, "Choose an unsplit transaction.");
+      if (existing && !existing.splits.length && data.type === "transfer") {
         data.type = existing.type;
         data.category_id = existing.category_id;
       }
@@ -644,7 +655,16 @@ export class Ledger {
           data.type === "transfer" &&
           data.category_id === existing.category_id &&
           data.pending === !!existing.pending &&
-          data.splits.length === 0,
+          data.splits.length === existing.splits.length &&
+          data.splits.every((part, i) => {
+            const saved = existing.splits[i];
+            return (
+              part.type === saved.type &&
+              part.amount === saved.amount &&
+              part.category_id === saved.category_id &&
+              part.notes === saved.notes
+            );
+          }),
         409,
         "Unlink the transfer before changing its amount, account, type, category, posting status, or splits.",
       );
@@ -704,17 +724,19 @@ export class Ledger {
           JSON.stringify(data.tags),
         ),
     );
-    statements.push(
-      this.db.prepare("DELETE FROM splits WHERE transaction_id=?").bind(key),
-    );
-    for (const s of data.splits)
+    if (!existing?.transfer_id) {
       statements.push(
-        this.db
-          .prepare(
-            "INSERT INTO splits(id,transaction_id,amount,category_id,type,notes) VALUES(?,?,?,?,?,?)",
-          )
-          .bind(id(), key, s.amount, s.category_id, s.type, s.notes),
+        this.db.prepare("DELETE FROM splits WHERE transaction_id=?").bind(key),
       );
+      for (const s of data.splits)
+        statements.push(
+          this.db
+            .prepare(
+              "INSERT INTO splits(id,transaction_id,amount,category_id,type,notes) VALUES(?,?,?,?,?,?)",
+            )
+            .bind(id(), key, s.amount, s.category_id, s.type, s.notes),
+        );
+    }
     statements.push(
       this.auditStatement(
         existing ? "transaction.update" : "transaction.create",
@@ -728,25 +750,29 @@ export class Ledger {
         this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
       );
     if (options.match) {
-      const link = await prepareTransfer(
-        this,
-        key,
-        options.match.id,
-        [revision, options.match.revision],
-        false,
-        {
-          id: key,
-          revision,
-          account_id: data.account_id,
-          currency: account.currency,
-          amount: data.amount,
-          category_id: data.category_id,
-          type: data.type,
-          pending: +data.pending,
-          has_splits: data.splits.length,
-          transfer_id: null,
-        },
-      );
+      const source = {
+        id: key,
+        revision,
+        account_id: data.account_id,
+        currency: account.currency,
+        amount: data.amount,
+        category_id: data.category_id,
+        type: data.type,
+        pending: +data.pending,
+        has_splits: data.splits.length,
+        transfer_id: null,
+      };
+      const link =
+        "parts" in options.match
+          ? await prepareAllocation(this, source, options.match)
+          : await prepareTransfer(
+              this,
+              key,
+              options.match.id,
+              [revision, options.match.revision],
+              false,
+              source,
+            );
       statements.push(...link.statements);
     }
     const result = { id: key, revision: revision + (options.match ? 1 : 0) };
@@ -920,11 +946,21 @@ export class Ledger {
     ]);
     return { deleted: true };
   }
-  linkTransfer(a: string, b: string, expected?: [number, number], automatic = false) {
+  linkTransfer(
+    a: string,
+    b: string,
+    expected?: [number, number],
+    automatic = false,
+  ) {
     return linkTransfer(this, a, b, expected, automatic);
   }
-  unlinkTransfer(key: string, revision?: number, otherRevision?: number) {
-    return unlinkTransfer(this, key, revision, otherRevision);
+  unlinkTransfer(
+    key: string,
+    revision?: number,
+    otherRevision?: number,
+    members?: Pick<TransferPart, "id" | "revision">[],
+  ) {
+    return unlinkTransfer(this, key, revision, otherRevision, members);
   }
   async saveRule(input: unknown, key?: string, requestKey?: string) {
     const data = ruleSchema.parse(input);

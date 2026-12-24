@@ -272,6 +272,7 @@ try {
   const period = page.getByRole("combobox", { name: "Date range" });
   await page.goto(url + "/transactions?reviewed=1&page=2");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("tab", { name: "Date & amount" }).click();
   await period.selectOption("last-quarter");
   const exportLink = page.getByRole("link", { name: "Export" });
   const exportParams = async () =>

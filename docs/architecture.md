@@ -20,6 +20,8 @@ Each side must be the other's only eligible match within three calendar days. Pe
 
 The server rechecks the pair before writing both rows, their prior classifications and the audit entries in one transaction. Undo restores the saved classifications or consults the audit history for older links. Missing categories need review. Portable backups retain original classifications and pair dismissals. Manual linking can cross the three-day window.
 
+Migration `0013_transfer_allocations.sql` adds a signed amount to each member of a manual transfer group. A null amount marks a traditional pair. Each group has one payment or deposit opposite up to 30 entries in the same currency. Explicit allocations may include the same account and must sum to zero. Partial matches create two ledger splits, one for the transfer and one for the remainder. Clearing the link removes these generated splits before the original classification is restored. The matcher never selects groups automatically.
+
 ## Sync and jobs
 
 SimpleFIN setup tokens are claimed once on the server. The access URL is encrypted with AES-GCM using a Worker secret. Only the official Bridge hosts are accepted; redirects are rejected. No bank credentials pass through the app. Limits: 20 account fetches per day, four sync requests per hour, 45-day request windows. Connection setup fetches account names with `balances-only=1` and waits for an explicit selection. Sync requests include only selected account IDs; responses are filtered again before staging and ingestion. New accounts are never added automatically. Changing the selection cancels previous-generation jobs. Scheduled sync overlaps five days to refresh recent transactions; explicit historical backfill uses consecutive windows.

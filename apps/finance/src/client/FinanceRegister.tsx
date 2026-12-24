@@ -168,7 +168,9 @@ export function Register({
                 { month: "short", day: "numeric", year: "numeric" },
               );
               const type = t.split_count
-                ? "Split transaction"
+                ? t.transfer_id
+                  ? "Split transfer"
+                  : "Split transaction"
                 : t.transfer_id
                   ? "Linked transfer"
                   : t.type === "transfer"

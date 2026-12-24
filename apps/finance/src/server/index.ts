@@ -34,7 +34,7 @@ import {readPayees, savePayee, undoCorrection} from "./payees";
 
 import { checkSyncHistory } from "./sync-history";
 import { Ledger } from "./ledger";
-import { dismissTransfer, matchSchema, pairSchema, transferCandidates, transferMatches } from "./transfers";
+import { dismissTransfer, matchSchema, memberSchema, pairSchema, transferCandidates, transferMatches } from "./transfers";
 import { checkTransfers, runTransferScan, transferMessage, transferProgress } from "./transfer-scan";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
 import { taxState, taxLedger, saveTax, addPayment, updatePayment } from "./taxes";
@@ -379,11 +379,12 @@ app.post("/api/transfers", async (c) => {
   return c.json(await c.get("ledger").linkTransfer(data.first, data.second, data.revisions));
 });
 app.delete("/api/transfers/:id", async (c) => {
-  const { revision, otherRevision } = z.object({
+  const { revision, otherRevision, members } = z.object({
+    members: z.array(memberSchema).min(2).max(31).optional(),
     revision: z.number().int().positive().optional(),
     otherRevision: z.number().int().positive().optional(),
   }).parse(c.req.raw.body ? await readJSON(c.req.raw) : {});
-  return c.json(await c.get("ledger").unlinkTransfer(c.req.param("id"), revision, otherRevision));
+  return c.json(await c.get("ledger").unlinkTransfer(c.req.param("id"), revision, otherRevision, members));
 });
 app.get("/api/rules", async (c) => c.json(await c.get("ledger").rules()));
 app.post("/api/rules", async (c) =>

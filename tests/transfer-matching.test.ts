@@ -65,7 +65,12 @@ it("queues history once and respects manual unlinks recorded before the migratio
         ('2','user','transfer.link','b',NULL,'{"transfer_id":"p","other":"a"}'),
         ('3','user','transfer.unlink','b','{"transfer_id":"p"}',NULL);`,
     );
-    raw.exec(readFileSync("apps/finance/migrations/0011_transfer_matching.sql", "utf8"));
+    raw.exec(
+      readFileSync(
+        "apps/finance/migrations/0011_transfer_matching.sql",
+        "utf8",
+      ),
+    );
     expect(raw.prepare("SELECT count(*) n FROM transfer_queue").get()).toEqual({
       n: 4,
     });
@@ -538,4 +543,155 @@ it("waits for incomplete files and rechecks the first chunk once a failed import
   db.raw.exec("UPDATE jobs SET status='complete'");
   await runTransferScan(env);
   expect((await ledger.transaction("debit")).transfer_id).toBeTruthy();
+});
+
+const portion = (id: string, amount: number) => ({ id, amount, revision: 1 });
+
+it("matches a grant across expenses, including part of a larger payment in the same account", async () => {
+  entry("train", "bank", -6543);
+  entry("hotel", "card", -10000);
+  entry("otherCurrency", "euro", -1000);
+  entry("otherDeposit", "bank", 6000);
+  db.raw
+    .exec(`INSERT INTO categories(id,name,type) VALUES ('travel','Travel','expense');
+    UPDATE transactions SET category_id='travel' WHERE id IN ('train','hotel')`);
+  const grant = {
+    ...draftTransfer,
+    description: "Grant reimbursement",
+    amount: 10000,
+    type: "income",
+    match: {
+      amount: 10000,
+      parts: [portion("train", 6543), portion("hotel", 3457)],
+    },
+  };
+  const response = await saveWithMatch(grant);
+  expect(response.status).toBe(200);
+  const saved = (await response.json()) as { id: string };
+  expect(await (await saveWithMatch(grant)).json()).toEqual(saved);
+  const groups = await transferMatches(env.DB, { view: "linked" });
+  expect(groups.items).toHaveLength(1);
+  const members = groups.items[0].members!;
+  expect(members).toHaveLength(3);
+  expect(members.reduce((sum, m) => sum + m.allocated, 0)).toBe(0);
+  for (const member of members)
+    expect(
+      (await transferMatches(env.DB, { transaction_id: member.id })).items[0]
+        .members,
+    ).toHaveLength(3);
+  const hotel = await ledger.transaction("hotel");
+  expect(hotel.amount).toBe(-10000);
+  expect(hotel.splits).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: "transfer",
+        amount: -3457,
+        category_id: null,
+      }),
+      expect.objectContaining({
+        type: "expense",
+        amount: -6543,
+        category_id: "travel",
+      }),
+    ]),
+  );
+  expect(
+    (await ledger.transactions({ flow: "expense", category: "travel" }))
+      .contributionTotal,
+  ).toBe(-6543);
+  await expect(
+    ledger.saveTransaction(
+      { ...hotel, reviewed: true, pending: false, splits: [] },
+      hotel,
+    ),
+  ).rejects.toThrow("Unlink");
+  await ledger.saveTransaction(
+    { ...hotel, reviewed: true, pending: false, notes: "Retain" },
+    hotel,
+  );
+  await expect(
+    ledger.unlinkTransfer("train", undefined, undefined, members),
+  ).rejects.toThrow("changed");
+  const refreshed = (await transferMatches(env.DB, { transaction_id: "hotel" }))
+    .items[0].members;
+  await ledger.unlinkTransfer("train", undefined, undefined, refreshed);
+  expect(await ledger.transaction("hotel")).toMatchObject({
+    type: "expense",
+    category_id: "travel",
+    notes: "Retain",
+    splits: [],
+    transfer_id: null,
+  });
+  expect(await ledger.transaction(saved.id)).toMatchObject({
+    type: "income",
+    transfer_id: null,
+  });
+  const options = await transferCandidates(env.DB, {
+    mode: "allocate",
+    transaction_id: saved.id,
+  });
+  expect(options.items.map((t) => t.id).sort()).toEqual(["hotel", "train"]);
+});
+
+it("leaves the owner's share of a bill as spending and restores it after account removal", async () => {
+  entry("bill", "bank", -9000);
+  entry("friend1", "card", 3000);
+  entry("friend2", "bank", 3000);
+  const match = {
+    amount: 6000,
+    parts: [portion("friend1", 3000), portion("friend2", 3000)],
+  };
+  const response = await saveWithMatch(
+    {
+      transaction: { ...draftTransfer, amount: -9000 },
+      revision: 1,
+      match,
+    },
+    "bill",
+  );
+  expect(response.status).toBe(200);
+  expect(
+    (await ledger.transactions({ flow: "expense" })).contributionTotal,
+  ).toBe(-3000);
+  expect(
+    (await ledger.transactions({ category: "uncategorized" })).items.map(
+      (t) => t.id,
+    ),
+  ).toEqual(["bill"]);
+  expect((await ledger.transactions({ flow: "income" })).total).toBe(0);
+  const { deleteAccount } = await import("../apps/finance/src/server/accounts");
+  await deleteAccount(env, "card", { confirmation: "DELETE ACCOUNT" });
+  expect(await ledger.transaction("bill")).toMatchObject({
+    type: "expense",
+    amount: -9000,
+    splits: [],
+    transfer_id: null,
+  });
+  expect(await ledger.transaction("friend2")).toMatchObject({
+    type: "income",
+    transfer_id: null,
+  });
+});
+
+it("refuses unbalanced, duplicate, stale and ineligible allocations without writing a draft", async () => {
+  entry("credit", "card", 2000);
+  entry("foreign", "euro", 2000);
+  entry("pending", "bank", 2000);
+  db.raw.exec("UPDATE transactions SET pending=1 WHERE id='pending'");
+  entry("debit", "bank", -1000);
+  for (const match of [
+    { amount: 1000, parts: [portion("credit", 999)] },
+    { amount: 1000, parts: [portion("credit", 500), portion("credit", 500)] },
+    { amount: 2001, parts: [portion("credit", 2001)] },
+    { amount: 1000, parts: [{ ...portion("credit", 1000), revision: 2 }] },
+    ...["foreign", "debit", "pending"].map((id) => ({
+      amount: 1000,
+      parts: [portion(id, 1000)],
+    })),
+  ])
+    expect([400, 409]).toContain(
+      (await saveWithMatch({ ...draftTransfer, match })).status,
+    );
+  expect((await ledger.transactions()).total).toBe(4);
+  expect((await ledger.transaction("credit")).transfer_id).toBeNull();
 });

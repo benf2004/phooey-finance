@@ -5,11 +5,7 @@ import {
   recordFilterLabel,
 } from "../../../../../packages/shared/TransactionFilters";
 import { amountFilterText } from "../amount-filter";
-import {
-  FinancePanel,
-  canLeaveTransaction,
-  useTransactionGuard,
-} from "../FinancePanel";
+import { canLeaveTransaction, useTransactionGuard } from "../FinancePanel";
 import { dateRangeLabel, flowNames, type Flow } from "../report-selection";
 import { privateLink, requestSignIn, workspaceLocation } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
@@ -38,6 +34,7 @@ import {
   Button,
   Field,
   MoneyInput,
+  Modal,
   Empty,
   PageHeading,
   ErrorNotice,
@@ -50,7 +47,12 @@ import type {
   TransactionFieldEdit,
   TransactionInput,
 } from "../../shared/models";
-import type { TransferCandidate } from "../../shared/transfers";
+import { TransferAllocationPicker } from "../TransferAllocationPicker";
+import {
+  maxTransferParts,
+  type TransferAllocation,
+  type TransferCandidate,
+} from "../../shared/transfers";
 import ImportDialog from "./ImportDialog";
 import TransactionTags from "../TransactionTags";
 import {
@@ -92,6 +94,7 @@ export function TransactionEditor({
   startFinding = false,
   onMatchSaved,
   back,
+  preselected,
 }: {
   transactionId?: string;
   onClose: () => void;
@@ -99,6 +102,7 @@ export function TransactionEditor({
   startFinding?: boolean;
   onMatchSaved?: (id: string) => void;
   back?: string;
+  preselected?: Transaction[];
 }) {
   const {
     accounts,
@@ -118,6 +122,7 @@ export function TransactionEditor({
     [busy, setBusy] = useState(false),
     [attachmentBusy, setAttachmentBusy] = useState(false),
     [attachmentPreviewOpen, setAttachmentPreviewOpen] = useState(false);
+  const [allocating, setAllocating] = useState(!!preselected);
   const [tagsChanged, setTagsChanged] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [attempt, retry] = useState(0);
@@ -166,13 +171,13 @@ export function TransactionEditor({
     : data.pending
       ? "You can link this transaction once it posts."
       : data.splits.length
-        ? "Remove the split to link a transfer."
+        ? "Only unsplit transactions can be linked."
         : !data.account_id || !data.posted
           ? "Choose an account and date first."
           : directionChanged
             ? "Save the change in payment direction before linking a transfer."
             : !isTransfer && (needsSave || !data.amount)
-              ? "Save your changes before matching."
+              ? "Save your changes before matching an exact amount."
               : null;
   const canFindAfterSave =
     !!(transactionId || onMatchSaved) &&
@@ -226,20 +231,22 @@ export function TransactionEditor({
   const account = accounts.find((a) => a.id === data.account_id);
   const currency = account?.currency ?? "USD";
   useTransactionGuard(
-    dirty,
+    dirty || allocating,
     attachmentBusy || attachmentPreviewOpen || busy || transferBusy,
   );
   function dismiss() {
     if (canLeaveTransaction()) onClose();
   }
   const submission = useRef<{ json: string; key: string } | null>(null);
-  async function save() {
+  async function save(allocation?: TransferAllocation) {
     if (busy || attachmentBusy || locked || confirmingLink) return;
     setBusy(true);
     setError(null);
-    const match = candidate
-      ? { id: candidate.id, revision: candidate.revision }
-      : undefined;
+    const match =
+      allocation ??
+      (candidate
+        ? { id: candidate.id, revision: candidate.revision }
+        : undefined);
     const json = JSON.stringify({ data, revision, match });
     if (submission.current?.json !== json)
       submission.current = { json, key: crypto.randomUUID() };
@@ -254,7 +261,7 @@ export function TransactionEditor({
       );
       refresh();
       notify(match ? "Transfer linked" : "Transaction saved");
-      if (canFindAfterSave) {
+      if (canFindAfterSave && !allocation) {
         setDraft({});
         setCandidate(null);
         setDirty(false);
@@ -270,11 +277,53 @@ export function TransactionEditor({
       setBusy(false);
     }
   }
+  const source = {
+    id: saved?.id ?? "",
+    account_id: data.account_id,
+    account_name: account?.name ?? "",
+    currency,
+    amount: data.amount,
+    description: data.description,
+    merchant: data.merchant,
+    posted: data.posted,
+    source: saved?.source ?? "manual",
+    revision,
+    transfer_id: saved?.transfer_id ?? null,
+    linked,
+  };
+  const canAllocate =
+    !requestSignIn &&
+    !linked &&
+    !data.pending &&
+    !data.splits.length &&
+    !saved?.splits.length &&
+    !directionChanged &&
+    !!data.amount &&
+    !!data.account_id &&
+    !!data.posted;
+  const form = useRef<HTMLFormElement>(null);
+  function beginAllocation() {
+    if (busy || attachmentBusy || locked || !form.current?.reportValidity())
+      return;
+    setError(null);
+    setAllocating(true);
+  }
+  const originalType = data.type === "transfer" ? saved?.type : data.type;
+  const remainderType =
+    !originalType || originalType === "transfer"
+      ? data.amount < 0
+        ? "expense"
+        : "income"
+      : originalType;
   return (
-    <FinancePanel
-      childModalOpen={attachmentPreviewOpen}
-      back={back}
-      title={transactionId ? "Transaction details" : "Add a transaction"}
+    <Modal
+      title={
+        allocating
+          ? "Split and link transfer"
+          : transactionId
+            ? "Transaction details"
+            : "Add a transaction"
+      }
       onClose={dismiss}
       className="transaction-editor"
     >
@@ -285,8 +334,29 @@ export function TransactionEditor({
           <ErrorNotice error={details.error} />
           <Button onClick={() => retry((n) => n + 1)}>Retry</Button>
         </>
+      ) : allocating ? (
+        <TransferAllocationPicker
+          source={source}
+          initial={preselected ?? []}
+          remainderType={remainderType === "expense" ? "an expense" : "income"}
+          busy={busy}
+          disabled={locked || !canAllocate}
+          error={
+            error ??
+            details.error ??
+            (!canAllocate
+              ? "This transaction is no longer available to link."
+              : null)
+          }
+          onCancel={() => {
+            setAllocating(false);
+            setError(null);
+          }}
+          onSave={save}
+        />
       ) : (
         <form
+          ref={form}
           onSubmit={(e) => {
             e.preventDefault();
             // Enter in an input must never confirm a selected match.
@@ -294,6 +364,12 @@ export function TransactionEditor({
           }}
           className="form-stack"
         >
+          {back && (
+            <button type="button" className="text-link" onClick={dismiss}>
+              <ChevronLeft size={17} />
+              {back}
+            </button>
+          )}
           {transactionId && (
             <div className="transaction-summary">
               <strong>{data.description}</strong>
@@ -305,197 +381,201 @@ export function TransactionEditor({
               </small>
             </div>
           )}
-          <fieldset
-            className="transaction-fields"
-            disabled={busy || transferBusy || confirmingLink}
-            onInput={() => setDirty(true)}
-          >
-            <div className="field-row">
-              <Field label="Description">
-                <input
-                  required
-                  value={data.description}
-                  onChange={(e) => set("description", e.target.value)}
-                />
-              </Field>
-              <Field label="Payee">
-                <PayeePicker
-                  value={data.merchant}
-                  onChange={(value) => set("merchant", value)}
-                />
-              </Field>
-            </div>
-            <div className="field-row">
-              <Field label="Account">
-                <AccountPicker
-                  disabled={linked || saved?.source === "simplefin"}
-                  label="Account"
-                  empty=""
-                  value={data.account_id}
-                  onChange={(id) => set("account_id", id)}
-                />
-              </Field>
-              <Field label="Date">
-                <input
-                  type="date"
-                  value={data.posted}
-                  required
-                  onChange={(e) => set("posted", e.target.value)}
-                />
-              </Field>
-            </div>
-            <div className="field-row transaction-classification">
-              <Field label="Amount" hint="Use a minus sign for money out.">
-                <MoneyInput
-                  disabled={linked}
-                  value={data.amount}
-                  onChange={(v) => set("amount", v)}
-                  required
-                />
-              </Field>
-              <Field label="Type">
-                <select
-                  disabled={linked}
-                  value={data.type}
-                  onChange={(e) =>
-                    set("type", e.target.value as TransactionInput["type"])
-                  }
-                >
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                  <option value="transfer">Transfer</option>
-                </select>
-              </Field>
-            </div>
-          </fieldset>
-          {(isTransfer || (saved && !requestSignIn)) &&
-            (!requestSignIn && (linked || !matchUnavailable) ? (
-              <TransactionTransfer
-                key={draftTransfer ? "draft" : "saved"}
-                transaction={{
-                  id: saved?.id ?? "",
-                  account_id: data.account_id,
-                  account_name: account?.name ?? "",
-                  currency,
-                  amount: data.amount,
-                  description: data.description,
-                  merchant: data.merchant,
-                  posted: data.posted,
-                  source: saved?.source ?? "manual",
-                  revision,
-                  transfer_id: saved?.transfer_id ?? null,
-                  linked,
-                }}
-                isTransfer={isTransfer}
-                draft={
-                  draftTransfer
-                    ? {
-                        candidate,
-                        error,
-                        choose: (other) => {
-                          setError(null);
-                          if (other && !data.amount)
-                            set("amount", -other.amount);
-                          setCandidate(other);
+          <div className="transaction-columns">
+            <fieldset
+              className="transaction-fields"
+              disabled={busy || transferBusy || confirmingLink}
+              onInput={() => setDirty(true)}
+            >
+              <div className="field-row transaction-classification">
+                <Field label="Amount" hint="Use a minus sign for money out.">
+                  <MoneyInput
+                    disabled={linked}
+                    value={data.amount}
+                    onChange={(v) => set("amount", v)}
+                    required
+                  />
+                </Field>
+                <Field label="Type">
+                  <select
+                    disabled={linked}
+                    value={data.type}
+                    onChange={(e) =>
+                      set("type", e.target.value as TransactionInput["type"])
+                    }
+                  >
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                    <option value="transfer">Transfer</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="field-row">
+                <Field label="Description">
+                  <input
+                    required
+                    value={data.description}
+                    onChange={(e) => set("description", e.target.value)}
+                  />
+                </Field>
+                <Field label="Payee">
+                  <PayeePicker
+                    value={data.merchant}
+                    onChange={(value) => set("merchant", value)}
+                  />
+                </Field>
+              </div>
+              <div className="field-row">
+                <Field label="Account">
+                  <AccountPicker
+                    disabled={linked || saved?.source === "simplefin"}
+                    label="Account"
+                    empty=""
+                    value={data.account_id}
+                    onChange={(id) => set("account_id", id)}
+                  />
+                </Field>
+                <Field label="Date">
+                  <input
+                    type="date"
+                    value={data.posted}
+                    required
+                    onChange={(e) => set("posted", e.target.value)}
+                  />
+                </Field>
+              </div>
+              {data.splits.length === 0 && (
+                <Field label="Category">
+                  <CategoryPicker
+                    value={data.category_id ?? ""}
+                    disabled={linked}
+                    empty={
+                      linked
+                        ? "Linked transfer"
+                        : data.type === "transfer"
+                          ? "Transfer"
+                          : "Uncategorized"
+                    }
+                    label="Category"
+                    onChange={(value) => {
+                      const cat = categories.find((c) => c.id === value);
+                      setDirty(true);
+                      update({
+                        category_id: cat?.id ?? null,
+                        type: cat?.type ?? data.type,
+                      });
+                    }}
+                  />
+                </Field>
+              )}
+              <div className="actions">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={data.reviewed}
+                    onChange={(e) => set("reviewed", e.target.checked)}
+                  />
+                  Reviewed
+                </label>
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    disabled={linked}
+                    checked={data.pending}
+                    onChange={(e) => set("pending", e.target.checked)}
+                  />
+                  Pending
+                </label>
+                {!linked && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      set("splits", [
+                        ...data.splits,
+                        {
+                          amount:
+                            data.amount -
+                            data.splits.reduce((s, x) => s + x.amount, 0),
+                          category_id: null,
+                          type: data.type,
+                          notes: "",
                         },
-                        confirm: save,
-                      }
-                    : undefined
-                }
-                startFinding={(startFinding || findAfterSave) && !linked}
-                disabled={busy || attachmentBusy || locked}
-                onBusyChange={setTransferBusy}
-                onConfirming={setConfirmingLink}
-                onLinkChange={() => {
-                  // Linking replaces the transfer classification on both entries.
-                  setDraft(({ type, category_id, ...edits }) => edits);
-                  if (
-                    fields.every(
-                      (key) => key === "type" || key === "category_id",
-                    )
-                  )
-                    setDirty(false);
-                }}
+                      ])
+                    }
+                  >
+                    <Split size={15} />
+                    {data.splits.length ? "Add split" : "Split transaction"}
+                  </Button>
+                )}
+              </div>
+            </fieldset>
+            <div className="transaction-options">
+              <fieldset
+                className="transaction-fields"
+                disabled={busy || transferBusy || confirmingLink}
+                onInput={() => setDirty(true)}
+              >
+                <div className="field-row transaction-annotations">
+                  <TransactionTags
+                    hint="Tags select which transactions count toward a quarterly tax estimate. New transactions start with Business."
+                    value={
+                      transactionId || tagsChanged
+                        ? data.tags
+                        : (defaults(
+                            payees,
+                            { ...data, tags: undefined },
+                            categories,
+                          ).tags ?? data.tags)
+                    }
+                    onChange={(tags) => {
+                      setTagsChanged(true);
+                      set("tags", tags);
+                    }}
+                  />
+                  <Field label="Notes">
+                    <textarea
+                      rows={3}
+                      value={data.notes}
+                      onChange={(e) => set("notes", e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </fieldset>
+              <TransactionAttachments
+                transactionId={transactionId}
+                disabled={busy || transferBusy || confirmingLink}
+                onBusyChange={setAttachmentBusy}
+                onPreviewChange={setAttachmentPreviewOpen}
+                autoFocus={focusAttachments}
               />
-            ) : (
-              <section className="transfer-detail" aria-label="Transfer">
-                <h3>Matching transaction</h3>
-                <Button type="button" disabled>
-                  <Link2 size={16} /> Link the other side
-                </Button>
-                <p className="muted">{matchUnavailable}</p>
-              </section>
-            ))}
+              {saved?.source === "simplefin" && (
+                <p className="notice">
+                  Your changes are preserved during bank sync. Original provider
+                  details remain in the audit data.
+                </p>
+              )}
+              {history.length > 0 && (
+                <details className="details">
+                  <summary>Edit history</summary>
+                  <div>
+                    {history.map((h, i) => (
+                      <div className="audit-entry" key={i}>
+                        {h.action} · {h.actor}
+                        <small> · {h.created_at}</small>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          </div>
           <fieldset
             className="transaction-fields"
             disabled={busy || transferBusy || confirmingLink}
             onInput={() => setDirty(true)}
           >
-            {data.splits.length === 0 && (
-              <Field label="Category">
-                <CategoryPicker
-                  value={data.category_id ?? ""}
-                  disabled={linked}
-                  empty={
-                    linked
-                      ? "Linked transfer"
-                      : data.type === "transfer"
-                        ? "Transfer"
-                        : "Uncategorized"
-                  }
-                  label="Category"
-                  onChange={(value) => {
-                    const cat = categories.find((c) => c.id === value);
-                    setDirty(true);
-                    update({
-                      category_id: cat?.id ?? null,
-                      type: cat?.type ?? data.type,
-                    });
-                  }}
-                />
-              </Field>
-            )}
-            <div className="actions">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={data.reviewed}
-                  onChange={(e) => set("reviewed", e.target.checked)}
-                />
-                Reviewed
-              </label>
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  disabled={linked}
-                  checked={data.pending}
-                  onChange={(e) => set("pending", e.target.checked)}
-                />
-                Pending
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={linked}
-                onClick={() =>
-                  set("splits", [
-                    ...data.splits,
-                    {
-                      amount:
-                        data.amount -
-                        data.splits.reduce((s, x) => s + x.amount, 0),
-                      category_id: null,
-                      type: data.type,
-                      notes: "",
-                    },
-                  ])
-                }
-              >
-                <Split size={15} />
-                {data.splits.length ? "Add split" : "Split transaction"}
-              </Button>
-            </div>
-            {data.splits.length > 0 && (
+            {!linked && data.splits.length > 0 && (
               <section>
                 <h3>
                   <Split size={16} /> Split allocation
@@ -570,44 +650,67 @@ export function TransactionEditor({
                 </p>
               </section>
             )}
-            <div className="field-row transaction-annotations">
-              <TransactionTags
-                hint="Tags select which transactions count toward a quarterly tax estimate. New transactions start with Business."
-                value={
-                  transactionId || tagsChanged
-                    ? data.tags
-                    : (defaults(
-                        payees,
-                        { ...data, tags: undefined },
-                        categories,
-                      ).tags ?? data.tags)
+          </fieldset>
+          {(isTransfer || (saved && !requestSignIn)) &&
+            (!requestSignIn && (linked || !matchUnavailable) ? (
+              <TransactionTransfer
+                key={draftTransfer ? "draft" : "saved"}
+                transaction={source}
+                onAllocate={canAllocate ? beginAllocation : undefined}
+                isTransfer={isTransfer}
+                draft={
+                  draftTransfer
+                    ? {
+                        candidate,
+                        error,
+                        choose: (other) => {
+                          setError(null);
+                          if (other && !data.amount)
+                            set("amount", -other.amount);
+                          setCandidate(other);
+                        },
+                        confirm: save,
+                      }
+                    : undefined
                 }
-                onChange={(tags) => {
-                  setTagsChanged(true);
-                  set("tags", tags);
+                startFinding={(startFinding || findAfterSave) && !linked}
+                disabled={busy || attachmentBusy || locked}
+                onBusyChange={setTransferBusy}
+                onConfirming={setConfirmingLink}
+                onLinkChange={() => {
+                  // Linking replaces the transfer classification on both entries.
+                  setDraft(({ type, category_id, ...edits }) => edits);
+                  if (
+                    fields.every(
+                      (key) => key === "type" || key === "category_id",
+                    )
+                  )
+                    setDirty(false);
                 }}
               />
-              <Field label="Notes">
-                <textarea
-                  rows={3}
-                  value={data.notes}
-                  onChange={(e) => set("notes", e.target.value)}
-                />
-              </Field>
-            </div>
-          </fieldset>
-          <TransactionAttachments
-            transactionId={transactionId}
-            disabled={busy || transferBusy || confirmingLink}
-            onBusyChange={setAttachmentBusy}
-            onPreviewChange={setAttachmentPreviewOpen}
-            autoFocus={focusAttachments}
-          />
-          {saved?.source === "simplefin" && (
-            <p className="notice">
-              Your changes are preserved during bank sync. Original provider
-              details remain in the audit data.
-            </p>
+            ) : (
+              <section className="transfer-detail" aria-label="Transfer">
+                <h3>Matching transaction</h3>
+                <Button type="button" disabled>
+                  <Link2 size={16} /> Link the other side
+                </Button>
+                {canAllocate && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={beginAllocation}
+                  >
+                    Split and link
+                  </Button>
+                )}
+                <p className="muted">{matchUnavailable}</p>
+              </section>
+            ))}
+          {!isTransfer && !saved && canAllocate && (
+            <Button type="button" variant="secondary" onClick={beginAllocation}>
+              <Link2 size={16} />
+              Split and link
+            </Button>
           )}
           <ErrorNotice
             error={
@@ -673,22 +776,9 @@ export function TransactionEditor({
               </Button>
             </div>
           )}
-          {history.length > 0 && (
-            <details className="details">
-              <summary>Edit history</summary>
-              <div>
-                {history.map((h, i) => (
-                  <div className="audit-entry" key={i}>
-                    {h.action} · {h.actor}
-                    <small> · {h.created_at}</small>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
         </form>
       )}
-    </FinancePanel>
+    </Modal>
   );
 }
 export default function Transactions() {
@@ -747,6 +837,7 @@ function TransactionLedger() {
     [focusAttachments, setFocusAttachments] = useState(false),
     [focusMatch, setFocusMatch] = useState(params.get("focus") === "match"),
     [importing, setImporting] = useState(false),
+    [preselected, setPreselected] = useState<Transaction[]>(),
     [linking, setLinking] = useState(false),
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [bulk, setBulk] = useState(""),
@@ -797,6 +888,7 @@ function TransactionLedger() {
   useEffect(() => {
     setFocusAttachments(false);
     setFocusMatch(params.get("focus") === "match");
+    setPreselected(undefined);
     setEditor(params.has("new") ? "new" : params.get("edit"));
     if (params.get("focus") === "search")
       document.querySelector<HTMLInputElement>("#transaction-search")?.focus();
@@ -840,6 +932,7 @@ function TransactionLedger() {
   }
   function closeEditor() {
     setEditor(null);
+    setPreselected(undefined);
     setFocusAttachments(false);
     setFocusMatch(false);
     if (params.has("new") || params.has("edit")) {
@@ -915,6 +1008,18 @@ function TransactionLedger() {
   }
   const items = data.data?.items ?? [];
   const selectedItems = items.filter((item) => selected.has(item.id));
+  const positive = selectedItems.filter((t) => t.amount > 0);
+  const negative = selectedItems.filter((t) => t.amount < 0);
+  const groupSource =
+    positive.length === 1 && negative.length
+      ? positive[0]
+      : negative.length === 1 && positive.length
+        ? negative[0]
+        : undefined;
+  const exactPair =
+    selectedItems.length === 2 &&
+    selectedItems[0].amount === -selectedItems[1].amount &&
+    selectedItems[0].account_id !== selectedItems[1].account_id;
   const bulkDisabled =
     linking || selectedItems.some((item) => !!item.transfer_id);
   const sort = params.get("sort") ?? "posted";
@@ -1414,7 +1519,31 @@ function TransactionLedger() {
                   <Search size={15} /> Find a match
                 </Button>
               )}
-            {!requestSignIn && selectedItems.length === 2 && (
+            {!requestSignIn && groupSource && !exactPair && (
+              <Button
+                variant="secondary"
+                disabled={
+                  selectedItems.length > maxTransferParts + 1 ||
+                  selectedItems.some(
+                    (t) =>
+                      t.currency !== groupSource.currency ||
+                      !t.amount ||
+                      !!(t.transfer_id || t.pending || t.split_count),
+                  )
+                }
+                onClick={() => {
+                  setPreselected(
+                    selectedItems.filter((t) => t.id !== groupSource.id),
+                  );
+                  openEditor(groupSource.id);
+                  setSelected(new Set());
+                }}
+              >
+                <Link2 size={15} />
+                Split and link
+              </Button>
+            )}
+            {!requestSignIn && exactPair && (
               <Button
                 variant="secondary"
                 busy={linking}
@@ -1537,6 +1666,7 @@ function TransactionLedger() {
       {editor && (
         <TransactionEditor
           key={JSON.stringify([editor, focusMatch])}
+          preselected={preselected}
           startFinding={focusMatch}
           onMatchSaved={openMatch}
           transactionId={editor === "new" ? undefined : editor}

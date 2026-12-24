@@ -30,7 +30,10 @@ try {
   const db = await mf.getD1Database("DB");
   for (const file of (await readdir("apps/finance/migrations")).sort())
     await db.exec(
-      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll("\n", " "),
+      (await readFile("apps/finance/migrations/" + file, "utf8")).replaceAll(
+        "\n",
+        " ",
+      ),
     );
   await db.exec(
     `
@@ -662,6 +665,61 @@ try {
   await button(page, "Spreadsheet").click();
   await button(page.getByRole("grid"), manualAction).click();
   await expect(row(details, "Card account credit")).toBeVisible();
+  await page.goto(origin + "/transactions");
+  await db.exec(
+    `INSERT INTO transactions(id,account_id,posted,amount,description,type,category_id) VALUES
+    ('bill','bank','2026-12-24',-9000,'Dinner bill','expense','office'),
+    ('friend-a','bank','2026-12-24',3000,'Venmo Alex','income',NULL),
+    ('friend-b','card','2026-12-24',3500,'Venmo Ben','income',NULL);`.replaceAll(
+      "\n",
+      " ",
+    ),
+  );
+  await page.reload();
+  await button(page, "List").click();
+  await button(register, "Dinner bill").click();
+  await expect(page.locator("dialog:modal.transaction-editor")).toBeVisible();
+  await capture("bill");
+  await button(details, "Split and link").click();
+  const picker = page.getByRole("dialog", { name: "Split and link transfer" });
+  await picker.getByLabel("Include Venmo Alex").check();
+  await picker.getByRole("searchbox").fill("Venmo Ben");
+  await picker.getByLabel("Include Venmo Ben").check();
+  await picker.getByLabel("Amount to link for Venmo Ben").fill("30");
+  const confirmGroup = button(picker, "Save and link $60.00");
+  await expect(confirmGroup).toBeDisabled();
+  await picker.getByLabel("Keep $30.00 as an expense").check();
+  await expect(confirmGroup).toBeEnabled();
+  await capture("allocation");
+  await page.setViewportSize({ width: 390, height: 820 });
+  await capture("allocation");
+  expect(await picker.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(
+    true,
+  );
+  await confirmGroup.click();
+  await expect(picker).toHaveCount(0);
+  await button(register, "Split transfer for Dinner bill").click();
+  await expect(details).toContainText("3 linked transactions");
+  await expect(details).toContainText("Venmo Ben");
+  await capture("group");
+  await button(editor, "Close dialog").click();
+  await button(register, "Venmo Alex").click();
+  page.once("dialog", (d) => d.accept());
+  await button(details, "Unlink all").click();
+  await expect(button(details, "Split and link")).toBeVisible();
+  await button(editor, "Close dialog").click();
+  expect(await read("transactions/bill")).toMatchObject({
+    type: "expense",
+    category_id: "office",
+    splits: [],
+  });
+  await page.setViewportSize({ width: 1200, height: 900 });
+  for (const desc of ["Dinner bill", "Venmo Alex", "Venmo Ben"])
+    await register.getByLabel("Select " + desc).check();
+  await button(page, "Split and link").click();
+  await expect(picker).toContainText("Selected (2)");
+  await button(picker, "Back").click();
+  await button(editor, "Close dialog").click();
   expect(errors).toEqual([]);
   console.log("Transfer UI checks passed.");
 } finally {

@@ -1,3 +1,5 @@
+import type { TransferAllocation, TransferPart } from "../shared/transfers";
+import { allocationSchema } from "./transfers";
 import type { Transaction } from "../shared/models";
 import type { Ledger } from "./ledger";
 import { AppError, assert, id } from "./util";
@@ -11,6 +13,7 @@ type Candidate = Entry &
     has_splits: number;
   };
 type LinkedEntry = Entry & {
+  allocated: number | null;
   original_type: Transaction["type"] | null;
   original_category_id: string | null;
   archived: number;
@@ -148,6 +151,114 @@ export async function prepareTransfer(
   return { transfer_id: transfer, statements };
 }
 
+// Amounts in the request are positive. The ledger determines the sign of
+// every allocation and checks the full set again inside the write batch.
+export async function prepareAllocation(
+  ledger: Ledger,
+  source: Candidate,
+  input: TransferAllocation,
+) {
+  const { amount, parts } = allocationSchema.parse(input);
+  const { db } = ledger;
+  assert(
+    new Set([source.id, ...parts.map((p) => p.id)]).size === parts.length + 1,
+    400,
+    "Choose each transaction only once.",
+  );
+  assert(
+    amount <= Math.abs(source.amount) &&
+      parts.reduce((sum, p) => sum + p.amount, 0) === amount,
+    400,
+    "The selected amounts must add up to the transfer amount.",
+  );
+  const { results } = await db
+    .prepare(
+      `SELECT e.id,e.revision,e.amount,e.currency,t.type,t.category_id
+     FROM transfer_eligible e JOIN transactions t ON t.id=e.id
+     WHERE e.id IN (SELECT json_extract(value,'$.id') FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(parts))
+    .all<Entry & { currency: string }>();
+  const sign = Math.sign(source.amount);
+  const rows = [
+    { ...source, allocated: sign * amount },
+    ...parts.map((part) => {
+      const row = results.find((r) => r.id === part.id);
+      assert(row && row.revision === part.revision, 409, changed);
+      assert(
+        row.currency === source.currency &&
+          Math.sign(row.amount) === -sign &&
+          part.amount <= Math.abs(row.amount),
+        400,
+        "Choose opposite payments in the same currency and stay within each amount.",
+      );
+      return { ...row, allocated: -sign * part.amount };
+    }),
+  ];
+  const guard = id(),
+    transfer = id();
+  const entries = JSON.stringify(
+    rows.map(({ id, revision, amount, allocated }) => ({
+      id,
+      revision,
+      amount,
+      allocated,
+    })),
+  );
+  const statements = [
+    db
+      .prepare(
+        `INSERT INTO write_guards VALUES(?,(
+      SELECT count(*)=? FROM json_each(?) j JOIN transfer_eligible e
+        ON e.id=json_extract(j.value,'$.id') AND e.revision=json_extract(j.value,'$.revision')
+        AND e.amount=json_extract(j.value,'$.amount') AND e.currency=?))`,
+      )
+      .bind(guard, rows.length, entries, source.currency),
+    db
+      .prepare(
+        `INSERT INTO transfer_links(transaction_id,transfer_id,original_type,original_category_id,allocated)
+      SELECT t.id,?,t.type,t.category_id,json_extract(j.value,'$.allocated')
+      FROM json_each(?) j JOIN transactions t ON t.id=json_extract(j.value,'$.id')`,
+      )
+      .bind(transfer, entries),
+    db
+      .prepare(
+        `INSERT INTO splits(id,transaction_id,amount,type,category_id)
+      SELECT lower(hex(randomblob(16))),t.id,l.allocated,'transfer',NULL
+      FROM transfer_links l JOIN transactions t ON t.id=l.transaction_id
+      WHERE l.transfer_id=? AND t.amount<>l.allocated
+      UNION ALL
+      SELECT lower(hex(randomblob(16))),t.id,t.amount-l.allocated,
+        CASE WHEN t.type<>'transfer' THEN t.type WHEN t.amount<0 THEN 'expense' ELSE 'income' END,
+        CASE WHEN t.type<>'transfer' THEN t.category_id END
+      FROM transfer_links l JOIN transactions t ON t.id=l.transaction_id
+      WHERE l.transfer_id=? AND t.amount<>l.allocated`,
+      )
+      .bind(transfer, transfer),
+    db
+      .prepare(
+        `UPDATE transactions SET transfer_id=?,type='transfer',category_id=NULL,revision=revision+1
+      WHERE id IN (SELECT transaction_id FROM transfer_links WHERE transfer_id=?)`,
+      )
+      .bind(transfer, transfer),
+    db
+      .prepare(
+        `DELETE FROM transfer_dismissals WHERE (first_id,second_id) IN
+      (SELECT min(?,transaction_id),max(?,transaction_id) FROM transfer_links WHERE transfer_id=?)`,
+      )
+      .bind(source.id, source.id, transfer),
+    ...rows.map(({ allocated, ...row }) =>
+      ledger.auditStatement("transfer.link", row.id, row, {
+        transfer_id: transfer,
+        allocated,
+        automatic: false,
+      }),
+    ),
+    db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
+  ];
+  return { transfer_id: transfer, statements };
+}
+
 export async function linkTransfer(
   ledger: Ledger,
   a: string,
@@ -218,13 +329,14 @@ export async function unlinkTransfer(
   key: string,
   revision?: number,
   otherRevision?: number,
+  members?: Pick<TransferPart, "id" | "revision">[],
 ) {
   const { db } = ledger;
   // A temporarily hidden bank account may still be the other half of a visible link.
   const { results } = await db
     .prepare(
       `SELECT t.id,t.revision,t.type,t.category_id,t.amount,t.transfer_id,a.archived,
-       l.original_type,l.original_category_id
+       l.original_type,l.original_category_id,l.allocated
      FROM transactions t JOIN accounts a ON a.id=t.account_id
      LEFT JOIN transfer_links l ON l.transaction_id=t.id AND l.transfer_id=t.transfer_id
      WHERE (t.id=? OR t.transfer_id=(SELECT transfer_id FROM transactions WHERE id=?)) AND t.deleted=0`,
@@ -239,6 +351,61 @@ export async function unlinkTransfer(
     revision === undefined ? 400 : 409,
     "Transaction is not linked",
   );
+  if (tx.allocated != null) {
+    assert(
+      (revision === undefined || revision === tx.revision) &&
+        members &&
+        members.length === results.length &&
+        results.every(
+          (row) =>
+            row.allocated != null &&
+            members.some((m) => m.id === row.id && m.revision === row.revision),
+        ),
+      409,
+      changed,
+    );
+    const guard = id();
+    // Clearing the group also removes its generated splits and restores all
+    // original categories via the same triggers used by account removal.
+    await commit(ledger, [
+      db
+        .prepare(
+          `INSERT INTO write_guards VALUES(?,(
+        SELECT count(*)=? AND count(j.value)=? FROM transactions t
+        LEFT JOIN json_each(?) j ON t.id=json_extract(j.value,'$.id')
+          AND t.revision=json_extract(j.value,'$.revision')
+        WHERE t.transfer_id=? AND t.deleted=0))`,
+        )
+        .bind(
+          guard,
+          results.length,
+          results.length,
+          JSON.stringify(members),
+          tx.transfer_id,
+        ),
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO transfer_dismissals(first_id,second_id)
+        SELECT min(a.transaction_id,b.transaction_id),max(a.transaction_id,b.transaction_id)
+        FROM transfer_links a JOIN transfer_links b ON a.transfer_id=b.transfer_id
+        WHERE a.transfer_id=? AND a.allocated<0 AND b.allocated>0`,
+        )
+        .bind(tx.transfer_id),
+      db
+        .prepare(
+          "UPDATE transactions SET transfer_id=NULL,revision=revision+1 WHERE transfer_id=?",
+        )
+        .bind(tx.transfer_id),
+      ...results.map((row) =>
+        ledger.auditStatement("transfer.unlink", row.id, row, {
+          transfer_id: tx.transfer_id,
+        }),
+      ),
+      db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
+    ]);
+    return { unlinked: true };
+  }
+  assert(!members, 409, changed);
   assert(
     other && results.length === 2,
     409,
