@@ -21,6 +21,8 @@ export type HostedEnv = AppEnv & {
   MELODY_CLIENT?: string;
   BUDGET?: Fetcher;
   BUDGET_ORIGIN?: string;
+  BUDGET_GOOGLE_SERVER_CLIENT?: string;
+  BUDGET_GOOGLE_IOS_CLIENT?: string;
   BUDGET_PROMO_ORIGIN?: string;
   BUDGET_SOURCE_URL?: string;
   INVOICER?: Fetcher;
@@ -738,6 +740,10 @@ export async function afterPrimary(
       cookie("pending", pending, 300),
     );
     res.headers.append("Set-Cookie", cookie("login", "", 0));
+    if (destination === "/cloud/budget") {
+      const methods = [policy.otp && "code", policy.security_key && !primaryKey && "key"];
+      res.headers.set("X-Phooey-Factors", methods.filter(Boolean).join(","));
+    }
     // A Budget identity's additional factor must not clear a different
     // signed-in work identity's portal session.
     res.headers.append("Set-Cookie", cookie(separate ? "budget_portal" : "session", "", 0));

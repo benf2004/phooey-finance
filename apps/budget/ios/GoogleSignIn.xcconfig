@@ -1,0 +1,4 @@
+#include "Signing.xcconfig"
+// Public iOS OAuth client for foo.phooey.budget, without .apps.googleusercontent.com.
+// The hosted gateway reads the same setting to verify Google's authorized party.
+BUDGET_GOOGLE_CLIENT_PREFIX = unconfigured

@@ -27,6 +27,7 @@ import {
   type HostedEnv,
   type Customer,
 } from "./control";
+import { budgetProvider } from "./budget-native";
 import { reviewLink } from "./link-review";
 import { escape, page } from "./html";
 import { freshSession, socialLogins } from "./identities";
@@ -82,6 +83,8 @@ async function pendingLogin(env: HostedEnv, req: Request): Promise<Pending | nul
 }
 function browserResult(res: Response) {
   const response = json({ next: res.headers.get("location") });
+  const factors = res.headers.get("X-Phooey-Factors");
+  if (factors) response.headers.set("X-Phooey-Factors", factors);
   for (const value of res.headers.getSetCookie())
     response.headers.append("Set-Cookie", value);
   return response;
@@ -115,6 +118,13 @@ export async function securityRoute(req: Request, env: HostedEnv) {
   const isPost = req.method === "POST";
   assert(isPost || req.method === "GET", 405, "Use GET or POST.");
   if (isPost) checkOrigin(req);
+  const native = /^\/budget\/(apple|google)\/(options|finish)$/.exec(path);
+  if (native && isPost && env.BUDGET_ORIGIN) {
+    const provider = native[1] === "apple" ? "apple" : "google";
+    const start = native[2] === "options";
+    const result = await budgetProvider(env, req, provider, start);
+    return start ? result : browserResult(result);
+  }
   if (path === "/review") return reviewLink(req, env);
   if (path === "/cancel-link" && !isPost)
     return redirect("/cloud/account#social-accounts", cookie("login", "", 0));

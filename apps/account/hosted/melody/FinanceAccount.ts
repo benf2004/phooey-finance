@@ -58,6 +58,18 @@ export async function financeAccount(c: Context<typeConfig.Context>) {
     const { action, authId, purpose, password } = body
     const email = address(body.email)
     const { DB, KV } = c.env
+    // The private gateway has verified the provider signature, audience and nonce.
+    // Login checks never provision a profile or search by email.
+    if (action === 'provider-login') {
+      const { subject, provider } = body
+      if (typeof subject !== 'string' || !subject || subject.length > 255 ||
+          (provider !== 'apple' && provider !== 'google')) return stale()
+      const profile = provider === 'apple'
+        ? await userModel.getAppleUserByAppleId(DB, subject)
+        : await userModel.getGoogleUserByGoogleId(DB, subject)
+      if (!profile?.isActive || !profile.emailVerified || !profile.email || profile.socialAccountId !== subject) return stale()
+      return c.json({ subject })
+    }
     if (action === 'notify') {
       if (!email || (body.provider !== 'google' && body.provider !== 'apple') ||
           (body.change !== 'linked' && body.change !== 'unlinked')) return stale()

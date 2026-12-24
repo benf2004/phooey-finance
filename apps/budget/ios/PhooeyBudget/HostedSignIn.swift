@@ -99,6 +99,7 @@ final class HostedSignIn {
                 error: invalidCode)
             return try await authorized(reply)
         case .authenticator:
+            guard allowsCode else { throw interrupted }
             let reply = try await http.request(
                 portal + "/cloud/security/verify-code", method: "POST",
                 body: try JSONEncoder().encode(["code": code]), cookie: "__Host-phooey_pending=" + verification)
@@ -150,7 +151,7 @@ final class HostedSignIn {
         return values
     }
 
-    private func begin() async throws {
+    private func beginBudget() async throws {
         let proof = try MobileAuthorization()
         self.proof = proof
         let start = try await http.request(proof.url.absoluteString)
@@ -164,6 +165,10 @@ final class HostedSignIn {
             enter.http.value(forHTTPHeaderField: "Location") == "/cloud/start?next=/cloud/budget",
             try enter.cookie("__Host-phooey_budget_nonce").value == nonce
         else { throw interrupted }
+    }
+
+    private func begin() async throws {
+        try await beginBudget()
         let login = try await http.request(portal + "/cloud/start?next=/cloud/budget", cookie: nonceCookie)
         let fields = try location(login, portal + "/oauth2/v1/authorize")
         guard let state = fields["state"], state.count == 43,
@@ -200,11 +205,63 @@ final class HostedSignIn {
             url.absoluteString.replacingOccurrences(of: "+", with: "%2B"),
             cookie: loginCookie + "; " + nonceCookie)
         guard reply.status == 303 else { throw interrupted }
-        if reply.http.value(forHTTPHeaderField: "Location") == "/cloud/security/verify" {
+        return try await primaryResult(reply, next: reply.http.value(forHTTPHeaderField: "Location"))
+    }
+
+    typealias Authorize = @MainActor (BudgetProvider, JSON, Bool) async throws -> JSON
+    private(set) var allowsCode = true
+    private(set) var allowsKey = false
+
+    func provider(_ method: BudgetProvider, authorize: Authorize) async throws -> Result {
+        if method == .passkey {
+            try await begin()
+        } else {
+            try await beginBudget()
+        }
+        let reply = try await credential(method, second: false, authorize: authorize)
+        return try await primaryResult(reply, next: reply.json["next"].string)
+    }
+
+    func verifyKey(authorize: Authorize) async throws -> Result {
+        guard allowsKey, !verification.isEmpty else { throw interrupted }
+        let reply = try await credential(.passkey, second: true, authorize: authorize)
+        guard reply.json["next"].string == portal + "/cloud/budget" else { throw interrupted }
+        return try await handoff(reply)
+    }
+
+    private func credential(_ method: BudgetProvider, second: Bool, authorize: Authorize) async throws -> BudgetHTTP.Reply {
+        let path = method == .passkey ? (second ? "second" : "login") : "budget/" + method.rawValue
+        let url = portal + "/cloud/security/" + path
+        let cookie = second ? "__Host-phooey_pending=" + verification : (method == .passkey ? loginCookie : nonceCookie)
+        let options = try await http.request(url + "/options", method: "POST", body: Data("{}".utf8), cookie: cookie)
+        guard options.status == 200 else { throw providerError(options) }
+        let ceremony = try options.cookie("__Host-phooey_ceremony").value
+        try Task.checkCancellation()
+        let assertion = try await authorize(method, options.json, second)
+        try Task.checkCancellation()
+        let reply = try await http.request(
+            url + "/finish", method: "POST", body: try assertion.encoded(),
+            cookie: cookie + "; __Host-phooey_ceremony=" + ceremony)
+        guard reply.status == 200 else { throw providerError(reply) }
+        return reply
+    }
+
+    private func providerError(_ reply: BudgetHTTP.Reply) -> BudgetFailure {
+        let message = reply.json["error"].string
+        return BudgetFailure((1...180).contains(message.count) ? message : "Couldn’t sign in. Try another method.")
+    }
+
+    private func primaryResult(_ reply: BudgetHTTP.Reply, next: String?) async throws -> Result {
+        if next == "/cloud/security/verify" {
+            let factors = (reply.http.value(forHTTPHeaderField: "X-Phooey-Factors") ?? "code,key")
+                .components(separatedBy: ",")
+            allowsCode = factors.contains("code")
+            allowsKey = factors.contains("key")
+            guard allowsCode || allowsKey else { throw interrupted }
             verification = try reply.cookie("__Host-phooey_pending").value
             return .next(.authenticator)
         }
-        guard reply.http.value(forHTTPHeaderField: "Location") == portal + "/cloud/budget" else { throw interrupted }
+        guard next == portal + "/cloud/budget" else { throw interrupted }
         return try await handoff(reply)
     }
 

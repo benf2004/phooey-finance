@@ -4,15 +4,15 @@ import XCTest
 @testable import PhooeyBudget
 
 final class AuthenticationTests: XCTestCase {
-    func testProviderLaunchesUseDistinctHostedEndpointsAndFreshProofs() throws {
+    func testMobileAuthorizationUsesFreshProofs() throws {
         var states = Set<String>()
         var challenges = Set<String>()
-        for method in BudgetProvider.allCases {
-            let request = try MobileAuthorization(provider: method)
+        for _ in 0..<3 {
+            let request = try MobileAuthorization()
             let url = try XCTUnwrap(URLComponents(url: request.url, resolvingAgainstBaseURL: false))
             XCTAssertEqual(url.scheme, "https")
             XCTAssertEqual(url.host, "budget.phooey.foo")
-            XCTAssertEqual(url.path, "/auth/mobile/start/" + method.rawValue)
+            XCTAssertEqual(url.path, "/auth/mobile/start")
             let items = try XCTUnwrap(url.queryItems)
             XCTAssertEqual(items.map(\.name).sorted(), ["challenge", "state"])
             XCTAssertEqual(items.first { $0.name == "state" }?.value, request.state)
@@ -23,31 +23,6 @@ final class AuthenticationTests: XCTestCase {
         }
         XCTAssertEqual(states.count, 3)
         XCTAssertEqual(try MobileAuthorization().url.path, "/auth/mobile/start")
-    }
-
-    func testProviderRouteFallsBackOnlyWhenUnsupported() async throws {
-        for provider in BudgetProvider.allCases {
-            let proof = try MobileAuthorization(provider: provider)
-            for status in [303, 404, 405, 403, 503] {
-                let client = BudgetHTTP { request in
-                    XCTAssertEqual(request.url, proof.url)
-                    XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
-                    let response = try XCTUnwrap(HTTPURLResponse(
-                        url: proof.url, statusCode: status, httpVersion: nil,
-                        headerFields: ["Location": "https://account.phooey.foo/cloud/budget?nonce=fixture"]))
-                    return (Data(), response)
-                }
-                do {
-                    let address = try await proof.browserURL(http: client)
-                    XCTAssertTrue([303, 404, 405].contains(status))
-                    XCTAssertEqual(address.path, status == 303 ? proof.url.path : "/auth/mobile/start")
-                    XCTAssertEqual(URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems,
-                        URLComponents(url: proof.url, resolvingAgainstBaseURL: false)?.queryItems)
-                } catch {
-                    XCTAssertTrue([403, 503].contains(status))
-                }
-            }
-        }
     }
 
     func testAppDoesNotBundleOrGenerateTestHouseholds() {
@@ -185,6 +160,55 @@ final class AuthenticationTests: XCTestCase {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+        @MainActor func testNativeProvidersExchangeOnlyWithOriginalBudgetProof() async throws {
+            for method in BudgetProvider.allCases {
+                let backend = AuthenticationFixture()
+                backend.requireCode = false
+                backend.separateBudget = method == .google
+                let client = HostedSignIn(http: backend.client)
+                let result = try await client.provider(method) { provider, options, second in
+                    XCTAssertEqual(method, provider)
+                    XCTAssertFalse(second)
+                    XCTAssertEqual(options["challenge"], "testChallenge")
+                    return method == .passkey ? ["id": "testID"] : ["identityToken": "testToken"]
+                }
+                guard case .session(let credential) = result else { return XCTFail() }
+                XCTAssertTrue(credential.validToken)
+                XCTAssertEqual(backend.requests.contains("/cloud/start"), method == .passkey)
+                XCTAssertEqual(backend.requests.last, "/auth/mobile/exchange")
+            }
+        }
+
+        @MainActor func testSecurityKeyCompletesPendingSignIn() async throws {
+            let backend = AuthenticationFixture()
+            backend.factors = "key"
+            let client = HostedSignIn(http: backend.client)
+            let step = try await client.provider(.apple) { _, _, _ in ["identityToken": "testToken"] }
+            guard case .next(.authenticator) = step else { return XCTFail() }
+            XCTAssertFalse(client.allowsCode)
+            XCTAssertTrue(client.allowsKey)
+            XCTAssertFalse(backend.requests.contains("/auth/mobile/exchange"))
+            let result = try await client.verifyKey { provider, _, second in
+                XCTAssertEqual(provider, .passkey)
+                XCTAssertTrue(second)
+                return ["id": "testID"]
+            }
+            guard case .session = result else { return XCTFail() }
+            XCTAssertEqual(backend.requests.filter { $0 == "/auth/mobile/start" }.count, 1)
+        }
+
+        @MainActor func testCancelledPromptNeverFinishesOrOpensAnotherLogin() async throws {
+            for method in BudgetProvider.allCases {
+                let backend = AuthenticationFixture()
+                let client = HostedSignIn(http: backend.client)
+                do {
+                    _ = try await client.provider(method) { _, _, _ in throw CancellationError() }
+                    XCTFail()
+                } catch is CancellationError {}
+                XCTAssertTrue(backend.requests.last?.hasSuffix("/options") == true)
+            }
+        }
+
         @MainActor func testHostedPasswordAndSecondFactorRequireCorrectStateAndProof() async throws {
             let backend = AuthenticationFixture()
             let client = HostedSignIn(http: backend.client)

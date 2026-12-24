@@ -2,7 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleDisplayName</key><string>phooey! budget</string>
-<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>foo.phooey.budget</string><key>CFBundleURLSchemes</key><array><string>phooeybudget</string></array></dict></array>
+<key>GIDClientID</key><string>$(BUDGET_GOOGLE_CLIENT_PREFIX).apps.googleusercontent.com</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>foo.phooey.budget</string><key>CFBundleURLSchemes</key><array><string>phooeybudget</string></array></dict>
+<dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.$(BUDGET_GOOGLE_CLIENT_PREFIX)</string></array></dict></array>
 <key>UILaunchScreen</key><dict/>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 <key>UISupportedInterfaceOrientations</key><array>

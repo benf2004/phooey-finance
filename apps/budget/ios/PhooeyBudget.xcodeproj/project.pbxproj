@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		BB1000000000000000000001 /* BudgetWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BB1000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		BA1000000000000000000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = BA1000000000000000000002 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,6 +49,7 @@
 		B00100000000000000000018 /* PhooeyBudgetUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhooeyBudgetUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00100000000000000000023 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB1000000000000000000002 /* BudgetWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BudgetWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA1000000000000000000003 /* GoogleSignIn.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = GoogleSignIn.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -85,6 +87,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA1000000000000000000001 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -136,6 +139,7 @@
 				B00100000000000000000022 /* Engine */,
 				BB1000000000000000000007 /* BudgetWidgets */,
 				B00100000000000000000023 /* Info.plist */,
+				BA1000000000000000000003 /* GoogleSignIn.xcconfig */,
 				B00100000000000000000024 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -163,6 +167,7 @@
 				BB1000000000000000000006 /* WidgetShared */,
 			);
 			name = PhooeyBudget;
+			packageProductDependencies = (BA1000000000000000000002 /* GoogleSignIn */, );
 			productName = PhooeyBudget;
 			productReference = B00100000000000000000002 /* PhooeyBudget.app */;
 			productType = "com.apple.product-type.application";
@@ -262,6 +267,7 @@
 				Base,
 			);
 			mainGroup = B00100000000000000000025;
+			packageReferences = (BA1000000000000000000004 /* GoogleSignIn-iOS */, );
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B00100000000000000000024 /* Products */;
 			projectDirPath = "";
@@ -389,10 +395,22 @@
 		BB1000000000000000000005 = {isa = PBXTargetDependency; target = BB100000000000000000000A; targetProxy = BB1000000000000000000004; };
 /* End PBXTargetDependency section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		BA1000000000000000000004 /* GoogleSignIn-iOS */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {kind = upToNextMajorVersion; minimumVersion = 10.1.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BA1000000000000000000002 /* GoogleSignIn */ = {isa = XCSwiftPackageProductDependency; package = BA1000000000000000000004 /* GoogleSignIn-iOS */; productName = GoogleSignIn; };
+/* End XCSwiftPackageProductDependency section */
+
 /* Begin XCBuildConfiguration section */
 		B00100000000000000000007 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
+			baseConfigurationReference = BA1000000000000000000003 /* GoogleSignIn.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -437,7 +455,7 @@
 		};
 		B00100000000000000000008 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
+			baseConfigurationReference = BA1000000000000000000003 /* GoogleSignIn.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

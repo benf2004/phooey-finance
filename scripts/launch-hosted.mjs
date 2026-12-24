@@ -231,6 +231,7 @@ async function main() {
   Object.assign(m, {
     melodyClient: "phooey-finance",
     factorEncryptionConfigured: true,
+    budgetGoogleServerClient: p.googleLoginClient,
     googleLoginClient: "",
     appleLoginClient: "",
     stripePrice: p.stripePrice,

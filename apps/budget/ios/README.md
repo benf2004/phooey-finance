@@ -60,15 +60,18 @@ See sign-in on [iPhone SE](Previews/iPhoneSE-Welcome.png) and [iPhone in Dark Mo
 
 ## Hosted sign-in
 
-Choose **Continue with Apple**, **Continue with Google** or **Use a passkey** directly on the welcome screen. The native buttons open a dedicated system authentication session for the selected provider or the portal’s WebAuthn flow. Apple uses the hosted Services ID. No credentials are entered in an embedded browser.
+Use the email and password form, **Continue with Apple**, **Continue with Google** or **Use a passkey**. Apple and passkeys use AuthenticationServices directly. [Google Sign-In for iOS](https://developers.google.com/identity/sign-in/ios/sign-in) can display Google's system account or consent sheet. No method opens the Phooey login page. Canceling a prompt leaves you on the form.
 
-Email and password, **Sign up**, **Forgot Password?** and authenticator codes use native controls. For a second-factor security key, choose **Use a security key** and finish the check in the system session.
+Apple and Google sign in to an existing linked identity. To add a provider, sign in another way and connect it in Phooey Account. New users can choose **Sign up**. Email verification, password recovery, authenticator codes and second-factor security keys stay in the app. Open a Budget invitation directly or use **Sign up → Use an invitation link**. Sign in with the invited address to accept or decline.
 
-Open a Budget invitation directly, or go to **Sign up → Use an invitation link** to paste it. Sign in with the invited address to accept or decline.
+Each attempt starts at `/auth/mobile/start`. Budget validates the callback destination and state, then exchanges a short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is retained. The system browser used to connect Lunch Flow is independent of sign-in.
 
-### Deployment dependency
+### Configure a hosted release
 
-Apple, Google and passkey prefer their own route under `/auth/mobile/start/` when the hosted release supports it. Older hosted releases open the shared account sign-in screen instead; choose the desired provider there. Email starts at `/auth/mobile/start` and sends credentials only to the first-party identity service on `account.phooey.foo`. The app checks sign-in state and callback destination and exchanges the short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is saved in Keychain.
+1. In Apple Developer, enable **Sign in with Apple** and **Associated Domains** for `foo.phooey.budget`. Use [the same primary App ID group](https://developer.apple.com/help/account/capabilities/group-apps-for-sign-in-with-apple/) as Melody’s web Services ID so existing Apple subjects match. Refresh provisioning profiles. The signed application identifier must match `BCU8ZR2922.foo.phooey.budget` in the gateway’s association file.
+2. In [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients?project=504523836478), select the same project as Melody’s web client. Choose **Create client → iOS**, name it **Phooey Budget**, set bundle ID `foo.phooey.budget` and team ID `BCU8ZR2922`, then create the client. Follow [Google’s iOS setup](https://developers.google.com/identity/sign-in/ios/start-integrating). Copy the public client ID up to, but excluding, `.apps.googleusercontent.com` into [GoogleSignIn.xcconfig](GoogleSignIn.xcconfig). Xcode generates the app’s client ID and reversed callback scheme. Keep all secrets out of the app.
+3. Release the updated Melody overlay and account gateway before distributing the app. The launch script uses the existing web client as `budgetGoogleServerClient`. The gateway config reads the iOS prefix above and supplies both IDs for [Google token verification](https://developers.google.com/identity/sign-in/ios/backend-auth). Google sign-in remains unavailable if either is missing. The gateway verifies provider tokens and one-time nonces, checks the active Melody profile and existing subject link, and applies the same second-factor and household checks as email sign-in.
+4. Check that [the association file](https://account.phooey.foo/.well-known/apple-app-site-association) returns JSON without a redirect. The [passkey domain](https://developer.apple.com/documentation/authenticationservices/supporting-passkeys) is `account.phooey.foo`. On a signed device, test an existing passkey, both linked providers, prompt cancellation, second-factor verification and logout.
 
 ## Self-hosted sign-in
 

@@ -1,4 +1,7 @@
 import SwiftUI
+#if !BUDGET_UI_TESTS
+    import GoogleSignIn
+#endif
 
 @main
 struct PhooeyBudgetApp: App {
@@ -101,6 +104,9 @@ private struct BudgetRoot: View {
             }
         }
         .onOpenURL { url in
+            #if !BUDGET_UI_TESTS
+                if GIDSignIn.sharedInstance.handle(url) { return }
+            #endif
             if let route = WidgetRoute(url: url) {
                 store.checkExpiry()
                 if store.authenticated || !store.restored { widgetRoute = route }
