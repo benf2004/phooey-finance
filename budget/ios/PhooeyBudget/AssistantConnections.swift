@@ -22,7 +22,7 @@ struct AssistantConnections: View {
             if !store.online {
                 ContentUnavailableView(
                     "You’re Offline", systemImage: "wifi.slash",
-                    description: Text("Reconnect to check assistant access."))
+                    description: Text("Reconnect to check access."))
             } else {
                 if let message {
                     Section {
@@ -52,17 +52,17 @@ struct AssistantConnections: View {
                     Text("Connections")
                 } footer: {
                     Text(
-                        "Access applies only to \(store.data["settings"]["name"].string). Revoking a token stops future requests."
+                        "Access is limited to \(store.data["settings"]["name"].string)."
                     )
                 }
                 .disabled(busy)
                 Section {
-                    Text("https://budget.phooey.foo/mcp").textSelection(.enabled)
+                    Text(store.server.base + "/mcp").textSelection(.enabled)
                 } header: {
                     Text("MCP Server")
                 } footer: {
                     Text(
-                        "Add this address in your assistant. For OAuth, approve the connection in the browser window opened by your assistant."
+                        "Add this address to your assistant. For OAuth, approve access in the browser."
                     )
                 }
                 if !status["audit"].array.isEmpty {
@@ -92,12 +92,12 @@ struct AssistantConnections: View {
             Button("Revoke", role: .destructive) { Task { await reload(removing: item.id) } }
             Button("Cancel", role: .cancel) {}
         } message: { item in
-            Text("\(item["label"].string) will lose access to this household immediately.")
+            Text("\(item["label"].string) loses access to this household immediately.")
         }
     }
 
     private func reload(removing id: String? = nil) async {
-        guard !busy && !store.isDemo && store.online else { return }
+        guard !busy && store.online else { return }
         busy = true
         message = nil
         defer { busy = false }
@@ -145,7 +145,7 @@ private struct NewAssistantToken: View {
                         }
                     } footer: {
                         Text(
-                            "This token can read every financial record in \(store.data["settings"]["name"].string). Give it only to an assistant you trust."
+                            "This token can read all financial records in \(store.data["settings"]["name"].string). Share only with a trusted assistant."
                         )
                     }
                     if store.canEdit {
@@ -162,9 +162,9 @@ private struct NewAssistantToken: View {
                                         }))
                             }
                         } header: {
-                            Text("Allow additional actions")
+                            Text("Editing permissions")
                         } footer: {
-                            Text("These permissions allow bulk edits without further confirmation. Editing transactions includes moving them to the trash.")
+                            Text("Bulk edits need no confirmation. Transaction edits include moving items to Trash.")
                         }
                     }
                     Section {
@@ -188,7 +188,7 @@ private struct NewAssistantToken: View {
                         }
                     } footer: {
                         Text(
-                            "Save this private token now. It won’t appear again. The Copy Token button keeps it on this device’s clipboard for two minutes."
+                            "Save this private token now. It appears only once. Copy Token uses this device’s clipboard for two minutes."
                         )
                     }
                 }
@@ -207,7 +207,7 @@ private struct NewAssistantToken: View {
                 Button("Create Token") { Task { await create() } }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Access lasts for \(duration) days unless you revoke it earlier.")
+                Text("You can revoke this \(duration)-day token anytime.")
             }
         }
     }
@@ -224,7 +224,7 @@ private struct NewAssistantToken: View {
                     "scopes": .array(store.canEdit ? scopes.sorted().map(JSON.string) : []),
                 ])
             guard !response["token"].string.isEmpty else {
-                throw BudgetFailure("No token was returned. Review your connections before retrying.")
+                throw BudgetFailure("No token received. Check connections before retrying.")
             }
             secret = response["token"].string
         } catch { self.error = error.localizedDescription }

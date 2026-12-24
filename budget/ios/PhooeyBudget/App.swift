@@ -2,7 +2,11 @@ import SwiftUI
 
 @main
 struct PhooeyBudgetApp: App {
-    @State private var store = BudgetStore()
+    #if BUDGET_UI_TESTS
+        @State private var store = AuthenticationFixture.makeStore()
+    #else
+        @State private var store = BudgetStore(widgets: WidgetPublisher.live())
+    #endif
     @AppStorage("budgetAppearance") private var appearance = "system"
     var body: some Scene {
         WindowGroup {
@@ -16,7 +20,15 @@ private struct BudgetRoot: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var join = false
+    @State private var widgetRoute: WidgetRoute?
     @State private var invitationText = ""
+
+    @ViewBuilder private var accountActions: some View {
+        if store.server.isHosted, let url = hostedAccountURL(store) {
+            Link(store.session["budgetOnly"].bool ? "Manage Budget Sign-In" : "Manage Phooey Account", destination: url)
+        }
+        Button("Sign Out") { Task { await store.signOut() } }
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -27,30 +39,43 @@ private struct BudgetRoot: View {
                 Welcome(join: $join)
             } else if store.data.isNull {
                 NavigationStack {
-                    if store.busy {
-                        ProgressView("Opening Budget…")
-                    } else {
-                        ContentUnavailableView {
-                            Label("Open a Household", systemImage: "person.2")
-                        } description: {
-                            Text(
-                                store.session["ownUnavailable"].bool
-                                    ? "Check your Budget subscription or accept a household invitation."
-                                    : "Sign in with an active household or paste an invitation link.")
-                        } actions: {
-                            Button("Enter Invitation") { join = true }.buttonStyle(.borderedProminent)
-                            Button("Refresh") { Task { await store.refresh() } }
-                            if let url = hostedAccountURL(store),
-                                url.scheme == "https"
-                            {
-                                Link(store.session["budgetOnly"].bool ? "Manage Budget Sign-In" : "Manage Phooey Account", destination: url)
+                    Group {
+                        if store.busy {
+                            ProgressView("Opening Budget…").foregroundStyle(Color.budgetMuted)
+                        } else if !store.online {
+                            ContentUnavailableView {
+                                Label("Can’t Reach Budget", systemImage: "wifi.slash")
+                            } description: {
+                                Text("Connect to load this household on this device.")
+                            } actions: {
+                                Button("Try Again") { Task { await store.refresh() } }
+                                    .buttonStyle(.borderedProminent).controlSize(.large)
+                                if store.server.isHosted {
+                                    Button("Use Invite Link") { join = true }.controlSize(.large)
+                                }
+                                accountActions
                             }
-                            Button("Sign Out") { Task { await store.signOut() } }
+                        } else {
+                            ContentUnavailableView {
+                                Label("Open a Household", systemImage: "person.2")
+                            } description: {
+                                if store.session["ownUnavailable"].bool {
+                                    Text("Check your subscription or accept an invitation.")
+                                }
+                            } actions: {
+                                if store.server.isHosted {
+                                    Button("Use Invite Link") { join = true }.buttonStyle(.borderedProminent)
+                                }
+                                Button("Refresh") { Task { await store.refresh() } }
+                                accountActions
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.budgetCanvas)
                 }
             } else {
-                MainTabs(join: $join).id(store.scope)
+                MainTabs(join: $join, widgetRoute: $widgetRoute).id(store.scope)
             }
         }
         .overlay {
@@ -61,16 +86,27 @@ private struct BudgetRoot: View {
                 }
             }
         }
-        .task { await store.start() }
+        .task {
+            await store.start()
+            if !store.authenticated { widgetRoute = nil }
+        }
+        .onChange(of: store.authenticated) { if !store.authenticated { widgetRoute = nil } }
         .task(id: phase) {
             guard phase == .active else { return }
+            store.checkExpiry()
+            store.updateWidgets()
             while !Task.isCancelled {
                 if store.authenticated { await store.refresh() }
                 do { try await Task.sleep(for: .seconds(45)) } catch { break }
             }
         }
         .onOpenURL { url in
-            if url.host == "invite" || url.host == "budget.phooey.foo" { store.receive(url.absoluteString) }
+            if let route = WidgetRoute(url: url) {
+                store.checkExpiry()
+                if store.authenticated || !store.restored { widgetRoute = route }
+            } else if store.server.isHosted && (url.host == "invite" || url.host == "budget.phooey.foo") {
+                store.receive(url.absoluteString)
+            }
         }
         .sheet(isPresented: $join) {
             NavigationStack {
@@ -79,7 +115,7 @@ private struct BudgetRoot: View {
                         TextField("Invitation link", text: $invitationText, axis: .vertical)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     } footer: {
-                        Text("Paste the private link from the household owner. Sign in with the email they invited.")
+                        Text("Sign in with the invited email.")
                     }
                 }
                 .navigationTitle("Join a Household").navigationBarTitleDisplayMode(.inline)
@@ -112,7 +148,7 @@ private struct BudgetRoot: View {
             }
             Button("Later", role: .cancel) { store.invitation = nil }
         } message: {
-            Text("Everyone in this household can see its financial history. Only join if you recognize the invitation.")
+            Text("All members can see the household’s financial history. Only join if you know the sender.")
         }
         .alert("Budget", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("OK") { store.error = nil }
@@ -122,105 +158,11 @@ private struct BudgetRoot: View {
     }
 }
 
-private struct Welcome: View {
-    @Environment(BudgetStore.self) private var store
-    @Binding var join: Bool
-    var body: some View {
-        GeometryReader { geo in
-            ScrollView {
-                VStack(spacing: 24) {
-                    Spacer(minLength: 16)
-                    VStack(spacing: 2) {
-                        Image("PhooeyMark").resizable().scaledToFit().frame(maxWidth: 184).accessibilityHidden(true)
-                        Text("budget").font(.system(.largeTitle, design: .rounded, weight: .bold)).foregroundStyle(
-                            .tint)
-                    }.accessibilityElement(children: .ignore).accessibilityLabel("phooey! budget")
-                    Spacer(minLength: 8)
-                    BudgetIllustration().frame(maxWidth: 330)
-                    Spacer(minLength: 12)
-                    VStack(spacing: 10) {
-                        Button {
-                            Task { await store.signIn() }
-                        } label: {
-                            HStack {
-                                if store.busy { ProgressView() }
-                                Text(store.invitation == nil ? "Sign In with Phooey" : "Sign In to Join").fontWeight(
-                                    .semibold)
-                            }.frame(maxWidth: .infinity)
-                        }.buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule)
-                        Button {
-                            store.sample()
-                        } label: {
-                            Text("Try a Sample Budget").fontWeight(.semibold).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered).controlSize(.large).buttonBorderShape(.capsule)
-                        Button("Use an Invitation Link") { join = true }.frame(minHeight: 44)
-                    }.disabled(store.busy)
-                    Spacer(minLength: 6)
-                }
-                .frame(maxWidth: 390).padding(.horizontal, 26)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height)
-            }
-        }
-    }
-}
-
-// A small, illustrative stack of spending limits. Real figures first appear
-// after choosing either the hosted ledger or the resettable sample.
-private struct BudgetIllustration: View {
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @State private var revealed = false
-    var body: some View {
-        VStack(spacing: 16) {
-            ForEach(0..<3, id: \.self) { i in
-                let tint: [Color] = [.teal, .orange, .accentColor]
-                HStack(spacing: 14) {
-                    Image(systemName: ["basket.fill", "cup.and.saucer.fill", "tram.fill"][i])
-                        .font(.title3).frame(width: 42, height: 42)
-                        .background(tint[i].opacity(0.13), in: Circle())
-                    GeometryReader { box in
-                        Capsule().fill(tint[i].opacity(0.13)).overlay(alignment: .leading) {
-                            Capsule().fill(tint[i]).frame(
-                                width: box.size.width * (revealed || reduceMotion ? [0.62, 0.39, 0.83][i] : 0))
-                        }
-                    }.frame(height: 12)
-                }.foregroundStyle(tint[i])
-            }
-        }.padding(22).background(
-            Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 27)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 27).stroke(.quaternary))
-        .shadow(color: .indigo.opacity(0.09), radius: 20, y: 9)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.58)) { revealed = true } }
-        .accessibilityHidden(true)
-    }
-}
-
 enum SectionTab: String, Hashable {
     case home, accounts, budget, insights
-    static var initial: Self {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-sample"),
-                let tab = UserDefaults.standard.string(forKey: "sampleTab")
-            {
-                return Self(rawValue: tab) ?? .home
-            }
-        #endif
-        return .home
-    }
 }
 private enum AppSheet: String, Identifiable {
-    case record, profile, queue, account
-    static var initial: Self? {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-sample"),
-                let destination = UserDefaults.standard.string(forKey: "sampleSheet")
-            {
-                return Self(rawValue: destination)
-            }
-        #endif
-        return nil
-    }
+    case record, profile, queue, account, widgets
     var id: String { rawValue }
 }
 
@@ -228,8 +170,10 @@ private struct MainTabs: View {
     @Environment(BudgetStore.self) private var store
     @AppStorage("budgetPreferenceRevision") private var revision = 0
     @Binding var join: Bool
-    @State private var tab = SectionTab.initial
-    @State private var sheet = AppSheet.initial
+    @Binding var widgetRoute: WidgetRoute?
+    @State private var widgetVisits: [SectionTab: Int] = [:]
+    @State private var tab = SectionTab.home
+    @State private var sheet: AppSheet?
     @State private var leaving = false
 
     var body: some View {
@@ -238,14 +182,34 @@ private struct MainTabs: View {
                 stack { HomeScreen(tab: $tab) }
             }
             Tab("Accounts", systemImage: "wallet.bifold.fill", value: SectionTab.accounts) {
-                stack { AccountsScreen() }
+                stack { AccountsScreen() }.id(widgetVisits[.accounts])
             }
             Tab("Budget", systemImage: "list.bullet.rectangle.fill", value: SectionTab.budget) {
-                stack { BudgetScreen() }
+                stack { BudgetScreen() }.id(widgetVisits[.budget])
             }
-            Tab("Insights", systemImage: "chart.bar.fill", value: SectionTab.insights) { stack { InsightsScreen() } }
+            Tab("Insights", systemImage: "chart.bar.fill", value: SectionTab.insights) {
+                stack { InsightsScreen(monthToDate: widgetVisits[.insights] == nil ? nil : store.today) }
+                    .id(widgetVisits[.insights])
+            }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onChange(of: widgetRoute, initial: true) {
+            guard let route = widgetRoute else { return }
+            widgetRoute = nil
+            // A deep link must never replace an editor with unsaved changes.
+            guard store.authenticated, !store.data.isNull, sheet == nil, !join,
+                !UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                    .contains(where: { $0.keyWindow?.rootViewController?.presentedViewController != nil })
+            else { return }
+            switch route {
+            case .settings: sheet = .widgets; return
+            case .balances: tab = .accounts
+            case .available: tab = .budget
+            case .spending: tab = .insights
+            }
+            store.day = store.today
+            widgetVisits[tab, default: 0] += 1
+        }
         .environment(\.budgetPreferenceRevision, revision)
         .environment(\.defaultMinListRowHeight, preferenceValue(store, "density") == "compact" ? 44 : 50)
         .sheet(item: $sheet) { item in
@@ -253,19 +217,18 @@ private struct MainTabs: View {
             case .account: AccountEditor()
             case .record: TransactionEditor()
             case .profile: modal { HouseholdSettings() }
+            case .widgets: modal { WidgetSettings() }
             case .queue: modal { PendingPurchases() }
             }
         }
         .confirmationDialog(
-            store.isDemo
-                ? "Leave the sample? Your sample edits will reset."
-                : "Sign out and remove the saved data on this device?", isPresented: $leaving, titleVisibility: .visible
+            "Sign out and clear local data?", isPresented: $leaving, titleVisibility: .visible
         ) {
-            Button(store.isDemo ? "Leave Sample" : "Sign Out", role: .destructive) { Task { await store.signOut() } }
+            Button("Sign Out", role: .destructive) { Task { await store.signOut() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             if leaving, store.queuedCount > 0 {
-                Text("Signing out removes all unsynced entries for your account across households. Review them first.")
+                Text("Unsynced entries in all your households will be lost.")
             }
         }
     }
@@ -274,6 +237,16 @@ private struct MainTabs: View {
             content().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
         }
     }
+    private var addAction: some View {
+        let account = store.data["accounts"].array.isEmpty
+        return Button {
+            sheet = account ? .account : .record
+        } label: {
+            Label(account ? "Add Account" : "Add Transaction", systemImage: "plus")
+                .labelStyle(.iconOnly).font(.title3.weight(.semibold))
+        }.tint(Color.budgetAction).keyboardShortcut("n").disabled(store.busy || (account && !store.online))
+    }
+
     private func stack<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         NavigationStack {
             content().toolbar {
@@ -282,7 +255,7 @@ private struct MainTabs: View {
                         Section(store.data["settings"]["name"].string) {
                             Button("Household Settings", systemImage: "gearshape") { sheet = .profile }
                             Button("Sync Queue", systemImage: "arrow.triangle.2.circlepath") { sheet = .queue }
-                            if !store.isDemo {
+                            if store.server.isHosted {
                                 Button("Join a Household", systemImage: "person.badge.plus") { join = true }
                             }
                         }
@@ -298,26 +271,28 @@ private struct MainTabs: View {
                                 }
                             }
                         }
+                        if !store.server.isHosted {
+                            Label(store.server.base, systemImage: "server.rack")
+                        }
                         Button(
-                            store.isDemo ? "Leave Sample" : "Sign Out",
+                            "Sign Out",
                             systemImage: "rectangle.portrait.and.arrow.right", role: .destructive
                         ) { leaving = true }
                         .disabled(store.busy)
                     } label: {
                         Label(
-                            "Household", systemImage: store.isDemo ? "person.crop.circle.dashed" : "person.crop.circle")
+                            "Household", systemImage: "person.crop.circle")
                     }
                 }
                 if store.canEdit {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            sheet = store.data["accounts"].array.isEmpty ? .account : .record
-                        } label: {
-                            Label(
-                                store.data["accounts"].array.isEmpty ? "Add Account" : "Add Transaction",
-                                systemImage: "plus")
+                    if #available(iOS 26, *) {
+                        ToolbarItem(placement: .primaryAction) {
+                            addAction.buttonStyle(.glassProminent).buttonBorderShape(.circle)
                         }
-                        .keyboardShortcut("n").disabled(store.busy)
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            addAction.buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+                        }
                     }
                 }
             }
@@ -354,9 +329,9 @@ private struct PendingPurchases: View {
             Section {
                 LabeledContent("Last sync", value: store.updated.formatted(date: .abbreviated, time: .shortened))
                 Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") { Task { await store.refresh() } }
-                    .disabled(store.busy || store.isDemo)
+                    .disabled(store.busy)
             } footer: {
-                Text("New entries are kept on this device and count toward totals once confirmed.")
+                Text("Pending entries count toward totals after sync.")
             }
             if store.entries.isEmpty { ContentUnavailableView("Nothing Waiting", systemImage: "checkmark.circle") }
             ForEach(store.entries) { item in

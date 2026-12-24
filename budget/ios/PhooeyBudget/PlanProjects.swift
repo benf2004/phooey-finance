@@ -26,9 +26,9 @@ struct PlanProjects: View {
                     Button("New Project", systemImage: "plus.circle") { add = true }.disabled(!store.planWritable)
                 }
             } footer: {
-                Text(
-                    "Follow spending across periods, from a home renovation to a trip. A project can include specific transactions and purchases that match a phrase."
-                )
+                if store.data["projects"].array.isEmpty {
+                    Text("Track related purchases across budget periods.")
+                }
             }
         }
         .navigationTitle("Projects")
@@ -130,7 +130,7 @@ struct GoalDetail: View {
                         }
                     }
                 } else {
-                    Text("A current balance is needed to calculate progress.")
+                    Text("Progress requires a current balance.")
                 }
                 if store.canEdit {
                     Button("Edit Goal", systemImage: "pencil") { edit = true }.disabled(!store.planWritable)
@@ -225,7 +225,7 @@ struct TrackerEditor: View {
                 TextField("Name", text: $name)
                 PlanMoney(goal ? "Goal" : "Limit", $limit)
                 if !goal { PlanDate("Start", $start) }
-                Toggle("Set an end date", isOn: $bounded)
+                Toggle("Set end date", isOn: $bounded)
                 if bounded { PlanDate(goal ? "Due" : "Through", $end) }
             }
             if goal {
@@ -248,7 +248,7 @@ struct TrackerEditor: View {
                         }.navigationTitle("Category Limits")
                     }
                 } footer: {
-                    Text("Match a phrase in a payee, note or tag. Leave it blank to select purchases individually.")
+                    Text("Match payees, notes or tags. Leave blank to select purchases manually.")
                 }
             }
             if !goal || account.isEmpty {

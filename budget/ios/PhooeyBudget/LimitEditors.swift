@@ -99,7 +99,7 @@ struct LimitEditor: View {
             let action = try draft.actions(settings: settings, evaluate: store.evaluate)
             let ids = Set(action.array.filter { $0["kind"] == "budget" }.map { $0["value"].id })
             let rows = try store.previewPlan(action)["plan"]["budgets"].array.filter { ids.contains($0.planLimitID) }
-            guard rows.count == ids.count else { throw BudgetFailure("Review the selected categories before saving.") }
+            guard rows.count == ids.count else { throw BudgetFailure("Check the selected categories.") }
             preview = Preview(key: request, action: action, rows: rows)
         } catch is CancellationError {} catch { issue = error.localizedDescription }
     }
@@ -109,7 +109,7 @@ struct LimitEditor: View {
             draft.editing ? "Edit Limit" : "New Limit",
             saveLabel: draft.count > 1 ? "Save Limits" : "Save Limit", saveDisabled: current == nil,
             action: {
-                guard let current else { throw BudgetFailure("Review your amounts before saving.") }
+                guard let current else { throw BudgetFailure("Check the amounts.") }
                 return current.action
             }
         ) {
@@ -136,7 +136,7 @@ struct LimitEditor: View {
             }
             if !draft.shared && !draft.selectedChoices.isEmpty { amounts }
             if draft.row["override"].bool {
-                Text("Saving replaces the temporary limit of \(store.money(draft.row["target"].int)) for this period.")
+                Text("Saving replaces this period’s temporary \(store.money(draft.row["target"].int)) limit.")
                     .foregroundStyle(Color("SupportingText"))
             }
             if let current { summary(current) }
@@ -162,10 +162,10 @@ struct LimitEditor: View {
             Text("Limits · \(store.currency)")
         } footer: {
             if !draft.absorbed.isEmpty {
-                Text("Existing limits move under their parent this period.")
+                Text("Existing limits become sublimits this period.")
             }
             if draft.reusing {
-                Text("Existing limits keep their schedules and rules.")
+                Text("Existing schedules and rules still apply.")
             }
         }
     }
@@ -233,12 +233,12 @@ struct LimitEditor: View {
     private func summary(_ value: Preview) -> some View {
         Section {
             DisclosureGroup {
-                PlanValue("Planned", value.total("target"))
+                PlanValue("Assigned", value.total("target"))
                 if value.total("carry") != 0 { PlanValue("Rollover", value.total("carry")) }
                 PlanValue("Spent", value.total("spent"))
             } label: {
                 let remaining = value.total("remaining")
-                PlanValue(remaining < 0 ? "Over this period" : "Left this period", abs(remaining))
+                PlanValue(remaining < 0 ? "Over budget" : "Available", abs(remaining))
                     .fontWeight(.semibold)
                     .foregroundStyle(remaining < 0 ? Color("OverBudget") : Color.primary)
             }
@@ -256,8 +256,8 @@ struct LimitEditor: View {
             if recurring == "period" {
                 Picker("Limit rule", selection: $strategy) {
                     Text("Fixed amount").tag("fixed")
-                    Text("Refill to this limit").tag("refill")
-                    Text("Reach a balance by date").tag("balance")
+                    Text("Refill to limit").tag("refill")
+                    Text("Target by date").tag("balance")
                 }.onChange(of: strategy) { if strategy != "fixed" { rollover = true } }
                 if strategy == "balance" { datePicker("Deadline", $by) }
             }
@@ -269,11 +269,11 @@ struct LimitEditor: View {
             Text(draft.reusing ? "Schedule for New Limits" : "Schedule")
         } footer: {
             if strategy != "fixed" && !draft.selection["within"].object.isEmpty {
-                Text("Targets apply to parents. Sublimits set spending for each period.")
+                Text("Targets apply to parent categories. Sublimits apply per period.")
             }
         }
         Section {
-            Toggle("Limit to specific accounts", isOn: $specific)
+            Toggle("Use specific accounts", isOn: $specific)
                 .onChange(of: specific) { if specific && accounts.isEmpty { accounts = Set(eligible.map(\.id)) } }
             if specific {
                 ForEach(eligible) { PlanSetChoice(title: $0.planName, id: $0.id, selected: $accounts) }
@@ -366,7 +366,7 @@ struct AmountException: View {
                 } header: {
                     Text("Subcategory limits")
                 } footer: {
-                    Text("Sublimits stay in place within the new limit.")
+                    Text("Sublimits stay unchanged.")
                 }
             }
         }
@@ -422,7 +422,7 @@ struct MoveLimit: View {
                 }
                 PlanMoney("Amount", $amount)
             } footer: {
-                Text("Moves exclude bill reserves and affect only this period’s budget. Bank balances stay the same.")
+                Text("Only this period changes. Bill reserves and bank balances stay intact.")
             }
             if let from = store.planRows.first(where: { $0.planLimitID == source }),
                 let to = store.planRows.first(where: { $0.planLimitID == destination }),
@@ -487,7 +487,7 @@ struct PlanConfiguration: View {
         if section == 2 {
             let preview = try PeriodPreview(store: store, schedule: schedule)
             guard preview.conflicts.isEmpty || removeConflicts else {
-                throw BudgetFailure("Review future limits that fall between the new start dates before saving.")
+                throw BudgetFailure("Review limits between the new start dates.")
             }
             var settings = store.data["settings"]
             settings["schedule"] = schedule.value()
@@ -527,7 +527,7 @@ struct PlanConfiguration: View {
                     }
                 } footer: {
                     Text(
-                        "From \(dayLabel(store.planStart)), count spending on the selected accounts in \(store.currency)."
+                        "Count \(store.currency) spending on these accounts from \(dayLabel(store.planStart))."
                     )
                 }
             } else if section == 1 {
@@ -537,9 +537,7 @@ struct PlanConfiguration: View {
                     }
                     Stepper("Protect \(days) days", value: $days, in: 1...366)
                 } footer: {
-                    Text(
-                        "Use selected cash accounts to fund envelopes. Keep enough for payments due within the next \(days) days."
-                    )
+                    Text("These accounts fund envelopes. Payments due within \(days) days take priority.")
                 }
                 if let candidate = try? action() { FundingEstimate(candidate: candidate) }
             } else {
@@ -547,10 +545,9 @@ struct PlanConfiguration: View {
                     if locked { LabeledContent("Starts", value: dayLabel(schedule.date)) }
                     PlanCadenceFields(schedule: $schedule, showDate: !locked)
                 } footer: {
-                    Text(
-                        locked
-                            ? "The new calendar starts at the next reset so earlier periods stay intact."
-                            : "Choose when each new budget period begins.")
+                    if locked {
+                        Text("Changes start at the next reset. Earlier periods stay unchanged.")
+                    }
                 }
                 PeriodReview(schedule: schedule, removeConflicts: $removeConflicts)
                     .onChange(of: schedule.value()) { removeConflicts = false }
@@ -591,7 +588,7 @@ struct PlanOrder: View {
                     "kind": "plan",
                     "value": ["type": "trash", "period": .string(store.planStart), "id": .string(newID())],
                 ],
-                message: "You can restore limits and rollover later. Accounts and transactions stay in place.",
+                message: "You can restore limits and rollover. Accounts and transactions stay unchanged.",
                 destructive: true, close: true)
         }
     }
@@ -644,7 +641,7 @@ struct BranchLimits: View {
         PlanForm(merge ? "Combine Limits" : "Split Limit", saveDisabled: hasNestedLimits, action: action) {
             if hasNestedLimits {
                 Label(
-                    "Edit the affected limits and remove subcategory limits before splitting or combining them.",
+                    "Remove sublimits before splitting or combining limits.",
                     systemImage: "exclamationmark.triangle")
             } else if merge {
                 PlanMoney("Combined limit", $amount)
@@ -660,9 +657,12 @@ struct BranchLimits: View {
                     }
                 }
             }
-            Text(
-                "This replaces limits on \(store.planCategoryLabel(category)) and its subcategories from \(dayLabel(store.planStart)). Rollover shares divide the previous balance. To change this later, start in another period."
-            ).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("This replaces limits for \(store.planCategoryLabel(category)) and its subcategories from \(dayLabel(store.planStart)).")
+                if !merge { Text("Rollover shares divide the prior balance.") }
+                Text("Make later changes in another period.")
+            }
+            .foregroundStyle(.secondary)
         }
     }
 }
@@ -755,7 +755,7 @@ private struct PeriodReview: View {
                 Section {
                     Label("These limits fall between the new start dates.", systemImage: "exclamationmark.triangle")
                     adjustments(preview.conflicts)
-                    Toggle("Remove these changes when saving", isOn: $removeConflicts)
+                    Toggle("Remove these changes on save", isOn: $removeConflicts)
                 } header: {
                     Text("Review Changes")
                 }

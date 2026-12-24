@@ -48,7 +48,7 @@ private final class MemoryVault: CredentialStorage {
     func seedUnmatchedHistory() {
         ledger["transactions"] = .array(ledger["transactions"].array + paymentRows)
     }
-    init() throws { ledger = try engine.call("demo", []) }
+    init() throws { ledger = try TestHousehold.load() }
     func open() async -> BudgetStore {
         let app = BudgetStore(local: local, vault: vault, monitor: nil, perform: send)
         await app.start()
@@ -166,10 +166,11 @@ final class SyncTests: XCTestCase {
         XCTAssertNil(app.entries.first?.submitted)
 
         // Another device imports both sides while this expense is still queued.
-        let imported = try service.engine.call(
-            "demoImport", [service.ledger, .array(service.paymentRows), "statement"])
+        service.seedUnmatchedHistory()
+        let imported = try service.engine.call("preview", [
+            service.ledger, ["kind":"matchTransfers"], service.day, service.day
+        ])["data"]
         service.ledger = imported
-        service.ledger["revision"] = .int(imported["revision"].int + 1)
         let debit = try XCTUnwrap(imported["transactions"].array.first { $0.id == "statement-debit" })
         XCTAssertEqual(debit["type"], "transfer")
         XCTAssertEqual(debit["transferOrigin"]["type"], "expense")
@@ -312,5 +313,42 @@ final class SyncTests: XCTestCase {
         let locked = await service.open()
         XCTAssertTrue(locked.data.isNull)
         XCTAssertFalse(locked.signedIn)
+    }
+}
+
+extension SyncTests {
+    @MainActor func testWidgetHouseholdIsolationAndPending() async throws {
+        let service = try HouseholdService()
+        let file = WidgetFile(url: URL.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let name = UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer {
+            try? file.replace(with: nil)
+            prefs.removePersistentDomain(forName: name)
+        }
+        let publisher = WidgetPublisher(file: file, preferences: prefs) {}
+        let store = BudgetStore(local: service.local, vault: service.vault, monitor: nil,
+            widgets: publisher, perform: service.send)
+        await store.start()
+        store.enableWidgets(true)
+        let first = try XCTUnwrap(file.read()?.totals)
+        service.reachable = false
+        await store.refresh()
+        XCTAssertTrue(try XCTUnwrap(file.read()).offline)
+        try await store.save(service.purchase)
+        XCTAssertTrue(try XCTUnwrap(file.read()).pending)
+        XCTAssertEqual(file.read()?.totals, first)
+        service.reachable = true
+        await store.refresh("two")
+        XCTAssertNil(file.read())
+        store.enableWidgets(true)
+        XCTAssertNil(try XCTUnwrap(file.read()).totals)
+        await store.refresh("one")
+        let next = try XCTUnwrap(file.read())
+        XCTAssertFalse(next.pending)
+        XCTAssertEqual(next.totals?.spending, first.spending + 1447)
+        service.unauthorized = true
+        await store.refresh()
+        XCTAssertNil(file.read())
     }
 }

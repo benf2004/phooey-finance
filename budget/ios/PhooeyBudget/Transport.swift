@@ -6,6 +6,13 @@ struct Credential: Codable {
     let expires: Date
     var user = ""
     var household = ""
+    // Existing build 2 sessions have no connection field and are always hosted.
+    var connection: BudgetServer?
+    var server: BudgetServer { connection ?? .hosted }
+    var validToken: Bool {
+        let pattern = server.isHosted ? "^[A-Za-z0-9_-]{43}$" : "^[0-9a-f]{64}$"
+        return token.range(of: pattern, options: .regularExpression) != nil && expires > .now
+    }
 }
 
 protocol CredentialStorage {
@@ -15,23 +22,52 @@ protocol CredentialStorage {
 }
 
 struct SessionVault: CredentialStorage {
-    private let key: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "foo.phooey.budget.session",
-        kSecAttrAccount as String: "hosted",
-    ]
-    func load() -> Credential? {
-        var query = key
+    private let service: String
+    init(service: String = "foo.phooey.budget.session") { self.service = service }
+
+    private func key(_ account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+
+    private func read(_ account: String) -> Data? {
+        var query = key(account)
         query[kSecReturnData as String] = true
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let bytes = item as? Data else {
-            return nil
-        }
-        return try? JSONDecoder().decode(Credential.self, from: bytes)
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
+        return item as? Data
+    }
+    private var active: String {
+        read("active").flatMap { String(data: $0, encoding: .utf8) } ?? "hosted"
+    }
+    func load() -> Credential? {
+        let account = active
+        guard let bytes = read(account), let value = try? JSONDecoder().decode(Credential.self, from: bytes),
+            value.server.namespace == account, value.validToken else { return nil }
+        return value
     }
     func save(_ value: Credential) throws {
+        let account = value.server.namespace
+        let previous = active
+        try write(JSONEncoder().encode(value), account: account)
+        if previous != account {
+            do {
+                try write(Data(account.utf8), account: "active")
+                SecItemDelete(key(previous) as CFDictionary)
+            }
+            catch {
+                SecItemDelete(key(account) as CFDictionary)
+                throw error
+            }
+        }
+    }
+    private func write(_ bytes: Data, account: String) throws {
+        let key = key(account)
         let update: [String: Any] = [
-            kSecValueData as String: try JSONEncoder().encode(value),
+            kSecValueData as String: bytes,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
         var result = SecItemUpdate(key as CFDictionary, update as CFDictionary)
@@ -40,60 +76,16 @@ struct SessionVault: CredentialStorage {
         }
         guard result == errSecSuccess else { throw BudgetFailure("Unlock this device to save your Budget session.") }
     }
-    func clear() { SecItemDelete(key as CFDictionary) }
+    func clear() {
+        SecItemDelete(key(active) as CFDictionary)
+        SecItemDelete(key("active") as CFDictionary)
+    }
 }
 
 struct ServiceError: LocalizedError {
     var status: Int
     var message: String
     var errorDescription: String? { message }
-}
-
-private final class SameOrigin: NSObject, URLSessionTaskDelegate {
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) { completionHandler(nil) }
-}
-
-enum Hosted {
-    static let origin = "https://budget.phooey.foo"
-    private static let session: URLSession = {
-        let c = URLSessionConfiguration.ephemeral
-        c.httpShouldSetCookies = false
-        c.httpCookieStorage = nil
-        c.urlCache = nil
-        c.timeoutIntervalForRequest = 25
-        return URLSession(configuration: c, delegate: SameOrigin(), delegateQueue: nil)
-    }()
-
-    static func send(_ path: String, token: String, method: String, body: Data?) async throws -> JSON {
-        guard path.hasPrefix("/api/"), let url = URL(string: origin + path),
-            url.host == "budget.phooey.foo", !token.isEmpty
-        else { throw BudgetFailure("Invalid Budget request.") }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.setValue(origin, forHTTPHeaderField: "Origin")
-        request.setValue("__Host-phooey_session=" + token, forHTTPHeaderField: "Cookie")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = body
-        }
-        let (bytes, res) = try await session.data(for: request)
-        let code = (res as? HTTPURLResponse)?.statusCode ?? 0
-        let json = try? JSONDecoder().decode(JSON.self, from: bytes)
-        guard (200..<300).contains(code) else {
-            let reason = [json?["error"].string, json?["error"]["message"].string].compactMap { $0 }.first {
-                !$0.isEmpty
-            }
-            throw ServiceError(status: code, message: reason ?? "Budget returned an error (\(code)). Try again.")
-        }
-        if code == 204 { return .null }
-        guard let json else { throw BudgetFailure("Budget returned an unreadable response. Refresh and try again.") }
-        return json
-    }
 }
 
 struct QueuedEntry: Codable, Identifiable, Equatable {
@@ -156,6 +148,10 @@ struct LocalLedger {
     let folder: URL
     init(folder: URL = URL.applicationSupportDirectory.appending(path: "HostedBudget", directoryHint: .isDirectory)) {
         self.folder = folder
+    }
+    func scoped(to server: BudgetServer) -> LocalLedger {
+        if server.isHosted { return self }
+        return LocalLedger(folder: folder.appending(path: server.namespace, directoryHint: .isDirectory))
     }
     private func file(_ user: String, _ house: String) -> URL {
         func key(_ value: String) -> String {

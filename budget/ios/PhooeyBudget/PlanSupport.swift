@@ -60,8 +60,8 @@ func planAmount(_ text: String, _ currency: String, zero: Bool = false) throws -
     guard let n = minorUnits(text, currency), n <= 1_000_000_000_000, zero ? n >= 0 : n > 0 else {
         throw BudgetFailure(
             zero
-                ? "Enter a valid amount of zero or more in \(currency)."
-                : "Enter an amount greater than zero in \(currency).")
+                ? "Enter zero or more in \(currency)."
+                : "Enter a positive amount in \(currency).")
     }
     return n
 }
@@ -169,15 +169,18 @@ struct PlanForm<Fields: View>: View {
             Form {
                 if original != nil && original != context && !saving {
                     Text(
-                        "The household or budget changed. Close this form and review the new figures before editing again."
+                        "The household or budget changed. Close this form and review the latest amounts."
                     )
                     .foregroundStyle(.secondary)
                 } else if !store.online {
-                    Label("Connect to save these changes.", systemImage: "wifi.slash")
+                    Label("Reconnect to save.", systemImage: "wifi.slash")
                 }
                 fields
             }
             .disabled(saving)
+            .scrollContentBackground(.hidden)
+            .background(Color.budgetCanvas)
+            .listSectionSpacing(16)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -315,7 +318,7 @@ struct PlanCategories: View {
                         }
                     } footer: {
                         Text(
-                            "A parent category includes all its subcategories. Each purchase can count toward only one budget or envelope."
+                            "Parent categories include subcategories. Each purchase can use only one budget or envelope."
                         )
                     }
                     Section("New category") {

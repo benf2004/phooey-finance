@@ -14,7 +14,7 @@ struct PriceBook: View {
     private var records: [JSON] { store.data["assets"].array.filter { $0.assetKind != "loan" } }
 
     private func updateRates() {
-        guard store.planWritable, !refreshing, !store.isDemo else { return }
+        guard store.planWritable, !refreshing else { return }
         refreshing = true
         notice = ""
         Task {
@@ -72,22 +72,20 @@ struct PriceBook: View {
                     } label: {
                         Label("Add Exchange Rate", systemImage: "plus.circle")
                     }
-                    if !store.isDemo {
-                        Button(action: updateRates) {
-                            if refreshing {
-                                ProgressView()
-                            } else {
-                                Label("Refresh ECB Rates", systemImage: "arrow.clockwise")
-                            }
-                        }.disabled(!store.planWritable || refreshing)
-                    }
+                    Button(action: updateRates) {
+                        if refreshing {
+                            ProgressView()
+                        } else {
+                            Label("Refresh ECB Rates", systemImage: "arrow.clockwise")
+                        }
+                    }.disabled(!store.planWritable || refreshing)
                 }
                 if !notice.isEmpty { Text(notice).foregroundStyle(.secondary) }
                 ExchangeRateList(day: day)
             } header: {
                 Text("Exchange Rates")
             } footer: {
-                Text("Manual exchange rates take priority over ECB reference rates until removed.")
+                Text("Manual rates override ECB rates until removed.")
             }
         }
         .navigationTitle("Prices & Rates")

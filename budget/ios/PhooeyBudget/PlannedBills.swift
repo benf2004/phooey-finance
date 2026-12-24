@@ -51,7 +51,7 @@ struct PlannedBills: View {
                 if store.data["accounts"].array.isEmpty {
                     Text("Add an account before scheduling a payment.")
                 } else {
-                    Text("Automatic posting records an entry in Budget. You still need to pay the bill.")
+                    Text("Automatic posting only records transactions. Pay bills separately.")
                 }
             }
             if store.canEdit && !store.result["suggestions"].array.isEmpty {
@@ -125,7 +125,7 @@ private struct BillEditor: View {
         }
         guard !account.isEmpty else { throw BudgetFailure("Choose an account.") }
         if type == "transfer" && (destination.isEmpty || account == destination) {
-            throw BudgetFailure("Choose a different destination account.")
+            throw BudgetFailure("Choose another destination account.")
         }
         if repeated && ends && endDate <= due { throw BudgetFailure("Set the end date after the first payment.") }
         var value = original
@@ -194,7 +194,7 @@ private struct BillEditor: View {
                 if reminder { Stepper("\(days) days before", value: $days, in: 0...365) }
                 Toggle("Post automatically", isOn: $automatic)
             } footer: {
-                if automatic { Text("An entry will appear in Budget. No money will be sent.") }
+                if automatic { Text("Budget records the entry without sending money.") }
             }
             if canPlan {
                 Section("Budget") {
@@ -261,11 +261,11 @@ private struct BillDetails: View {
                         let paused = bill["paused"].bool
                         PlanCommand(
                             paused ? "Resume Schedule" : "Pause Schedule", paused ? "play" : "pause", togglePause(bill),
-                            message: "Past entries remain. Paused payments won’t post when you resume.")
+                            message: "Past entries remain. Missed payments won’t post on resume.")
                         PlanCommand(
                             "Delete Schedule", "trash", ["kind": "delete", "entity": "bill", "id": bill["id"]],
                             message:
-                                "Remove \(bill.planName) and recalculate limits? Recorded transactions stay in the register.",
+                                "Delete \(bill.planName) and recalculate limits? Recorded transactions remain.",
                             destructive: true, close: true)
                     }.disabled(!store.planWritable)
                 }
@@ -302,7 +302,7 @@ private struct BillDetails: View {
                         "Reverse Match", "arrow.uturn.backward",
                         ["kind": "revertOccurrence", "billId": bill["id"], "date": .string(day)],
                         message:
-                            "This removes an untouched automatic entry or unlinks a recorded payment. Automatic posting stays off for this occurrence.",
+                            "This deletes an unedited automatic entry or unlinks the payment. Automatic posting stays off for this date.",
                         destructive: true)
                 }
             } else if store.canEdit {

@@ -100,7 +100,8 @@ private struct HomePart: Identifiable, Codable, Hashable {
     var size = 4
     var label: String {
         [
-            "balances": "Balances", "review": "Needs Review", "upcoming": "Upcoming", "recent": "Recent Activity",
+            "balances": "Balances", "review": "Needs Review", "upcoming": "Upcoming payments",
+            "recent": "Recent Activity", "spending": "Spending by category",
             "watch": "Watchlist", "goals": "Savings Envelopes", "reminders": "Reminders",
         ][id] ?? id
     }
@@ -108,7 +109,8 @@ private struct HomePart: Identifiable, Codable, Hashable {
 private struct HomeLayout: Codable {
     var widgets = [
         HomePart(id: "recent", visible: true), HomePart(id: "upcoming", visible: true),
-        HomePart(id: "balances", visible: true), HomePart(id: "watch", visible: true),
+        HomePart(id: "spending", visible: true), HomePart(id: "watch", visible: true),
+        HomePart(id: "balances", visible: true),
         HomePart(id: "review", visible: false), HomePart(id: "goals", visible: false),
         HomePart(id: "reminders", visible: false),
     ]
@@ -133,45 +135,45 @@ struct HomeScreen: View {
         }
         .sorted { $0["date"].string > $1["date"].string }
     }
-    private var currentLabel: String {
-        let name = store.data["settings"]["name"].string
-        return store.isDemo ? "Sample Budget" : (name.isEmpty ? "Home" : name)
-    }
     var body: some View {
         let panels = layout.widgets.filter(\.visible)
-        // The summary and cash chart already occupy two slots on the left.
-        let split = min(panels.count, (panels.count + 3) / 2)
+        let columns = dashboardColumns(panels)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if wide {
-                    HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 16) {
-                            snapshot
-                            cashFlow
-                            dashboard(Array(panels.dropFirst(split)))
-                        }
-                        .frame(maxWidth: .infinity)
-                        dashboard(Array(panels.prefix(split))).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 18) {
+                if store.data["accounts"].array.isEmpty {
+                    setup
+                } else if wide {
+                    HStack(alignment: .top, spacing: 20) {
+                        VStack(spacing: 18) {
+                            balance
+                            dashboard(columns.left)
+                        }.frame(maxWidth: .infinity)
+                        dashboard(columns.right).frame(maxWidth: .infinity)
                     }
                 } else {
-                    snapshot
-                    cashFlow
+                    balance
                     dashboard(panels)
                 }
-                Button("Customize Home", systemImage: "slider.horizontal.3") { editing = true }
-                    .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
+                Button {
+                    editing = true
+                } label: {
+                    Label("Customize Home", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
             }
-            .frame(maxWidth: 1100).padding(.horizontal, wide ? 28 : 18).padding(.bottom, 24)
+            .frame(maxWidth: 1100).padding(.horizontal, wide ? 26 : 16).padding(.top, 6).padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Color.budgetCanvas)
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= 750 && !typeSize.isAccessibilitySize
         } action: {
             wide = $0
         }
-        .navigationTitle(currentLabel)
-        .navigationBarTitleDisplayMode(wide ? .large : .inline)
+        .navigationTitle("Home")
+        .navigationBarTitleDisplayMode(.large)
+        .modifier(HouseholdSubtitle(name: store.data["settings"]["name"].string))
         .sheet(isPresented: $addingAccount) { AccountEditor() }
         .sheet(isPresented: $addingLimit) { LimitEditor(store: store) }
         .refreshable { await store.refresh() }
@@ -180,6 +182,9 @@ struct HomeScreen: View {
                 let decoded = try? JSONDecoder().decode(HomeLayout.self, from: bytes)
             {
                 layout = decoded
+                if !layout.widgets.contains(where: { $0.id == "spending" }) {
+                    layout.widgets.insert(HomePart(id: "spending", visible: true), at: min(2, layout.widgets.count))
+                }
             }
         }
         .task(id: "\(store.data["revision"].int)-\(preferences)-\(store.today)") { reminders = deviceReminders(store) }
@@ -190,67 +195,37 @@ struct HomeScreen: View {
             }
         }
     }
-    @ViewBuilder private var cashFlow: some View {
-        if !store.data["accounts"].array.isEmpty { CashSummary(result: store.result) }
-    }
-    private var snapshot: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PeriodPicker()
-            if store.planRows.isEmpty {
-                let needsAccount = store.planAccounts.isEmpty
-                let inTrash = store.data["plans"].array.contains { $0["type"] == "trash" }
-                if store.canEdit && !inTrash {
-                    if needsAccount {
-                        Button("Add Account", systemImage: "plus.circle") { addingAccount = true }
-                            .buttonStyle(.borderedProminent).controlSize(.large).disabled(!store.planWritable)
-                    } else if store.data["categories"].array.isEmpty {
-                        Button("Set Up Budget", systemImage: "list.bullet") { tab = .budget }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
-                    } else {
-                        Button("New Limit", systemImage: "plus.circle") { addingLimit = true }
-                            .buttonStyle(.borderedProminent).controlSize(.large).disabled(!store.planWritable)
-                    }
+    private var balance: some View {
+        VStack(spacing: 12) {
+            HomeBalance { tab = .budget }
+            if store.planRows.isEmpty && store.canEdit {
+                let trash = store.data["plans"].array.contains { $0["type"] == "trash" }
+                if trash {
+                    Button("Budget in Trash", systemImage: "trash") { tab = .budget }.frame(minHeight: 44)
+                } else if store.planAccounts.isEmpty {
+                    addAccount
+                } else if store.data["categories"].array.isEmpty {
+                    Button("Set Up Budget", systemImage: "list.bullet") { tab = .budget }.frame(minHeight: 44)
                 } else {
-                    Button(
-                        inTrash ? "Budget in Trash" : "No Limits This Period",
-                        systemImage: inTrash ? "trash" : "calendar"
-                    ) {
-                        tab = .budget
-                    }.frame(minHeight: 44)
+                    Button("New Limit", systemImage: "plus.circle") { addingLimit = true }
+                        .buttonStyle(.bordered).controlSize(.large).disabled(!store.planWritable)
                 }
-            } else {
-                Button {
-                    tab = .budget
-                } label: {
-                    let total = store.result["planned"]
-                    let left = total["remaining"].int
-                    let layout =
-                        typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-                        : AnyLayout(HStackLayout(spacing: 12))
-                    layout {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 5) {
-                                Text(left < 0 ? "Over budget" : "Left to spend").font(.subheadline.weight(.medium))
-                                Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
-                            }.foregroundStyle(Color("SupportingText"))
-                            Text(store.money(abs(left))).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                                .foregroundStyle(left < 0 ? Color("OverBudget") : Color("PrimaryAmount"))
-                                .minimumScaleFactor(0.75).monospacedDigit().lineLimit(2)
-                            spendingCaption(store, total)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                        if total["available"].int > 0 {
-                            BudgetDial(rows: store.planRows, amount: total["spent"].int, limit: total["available"].int)
-                        }
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityHint("Open spending limits")
             }
-        }.budgetSurface()
+        }
+    }
+
+    private var addAccount: some View {
+        Button("Add Account", systemImage: "plus.circle") { addingAccount = true }
+            .buttonStyle(.borderedProminent).controlSize(.large).disabled(!store.planWritable)
+    }
+
+    private var setup: some View {
+        FirstAccountPrompt { addingAccount = true }.budgetSurface()
     }
 
     private func heading(_ name: String) -> some View {
         HStack {
-            Text(name).font(.headline).foregroundStyle(.primary)
+            Text(name).font(.title3.bold()).foregroundStyle(.primary)
             Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Spacer()
@@ -258,6 +233,12 @@ struct HomeScreen: View {
     }
     @ViewBuilder private func destination(_ part: HomePart) -> some View {
         switch part.id {
+        case "spending":
+            Button {
+                tab = .insights
+            } label: {
+                heading(part.label)
+            }
         case "recent":
             NavigationLink {
                 TransactionRegister()
@@ -291,8 +272,26 @@ struct HomeScreen: View {
         default: Text(part.label).font(.headline).frame(minHeight: 44)
         }
     }
+    // Approximate heights in rows so the default columns stay balanced
+    // without measuring every transaction on each scroll.
+    private func dashboardColumns(_ panels: [HomePart]) -> (left: [HomePart], right: [HomePart]) {
+        var left = [HomePart](), right = [HomePart]()
+        var difference = 6 // Opening chart on the left
+        for panel in panels {
+            let rows = panel.id == "balances" ? 3 : panel.size + (panel.id == "spending" ? 5 : 1)
+            if difference >= 0 {
+                right.append(panel)
+                difference -= rows
+            } else {
+                left.append(panel)
+                difference += rows
+            }
+        }
+        return (left, right)
+    }
+
     private func dashboard(_ panels: [HomePart]) -> some View {
-        VStack(spacing: 15) {
+        VStack(spacing: 18) {
             ForEach(panels) { part in
                 VStack(alignment: .leading, spacing: 10) {
                     destination(part).buttonStyle(.plain).padding(.top, -9)
@@ -303,6 +302,7 @@ struct HomeScreen: View {
     }
     @ViewBuilder private func widget(_ part: HomePart) -> some View {
         switch part.id {
+        case "spending": HomeSpending(count: part.size)
         case "balances":
             LabeledContent("Cash", value: store.money(store.result["cash"].int))
             LabeledContent(
@@ -310,7 +310,7 @@ struct HomeScreen: View {
                 value: store.result["netWorth"].isNull ? "Unavailable" : store.money(store.result["netWorth"].int))
         case "review":
             let rows = recent.filter { $0["review"].bool || $0["pending"].bool }
-            if rows.isEmpty { Text("No pending entries this period.").foregroundStyle(Color("SupportingText")) }
+            if rows.isEmpty { Text("Nothing pending").foregroundStyle(Color("SupportingText")) }
             ForEach(Array(rows.prefix(part.size))) { row in
                 NavigationLink {
                     TransactionDetail(entry: row)
@@ -322,13 +322,13 @@ struct HomeScreen: View {
             NavigationLink("Pending & Duplicates") { MatchReview() }.frame(minHeight: 44)
         case "recent":
             let rows = Array(recent.prefix(part.size))
-            if rows.isEmpty { Text("No transactions this period.").foregroundStyle(Color("SupportingText")) }
+            if rows.isEmpty { Text("No transactions this period").foregroundStyle(Color("SupportingText")) }
             ForEach(rows) { row in
                 if row.id != rows.first?.id { Divider() }
                 NavigationLink {
                     TransactionDetail(entry: row)
                 } label: {
-                    TransactionRow(entry: row, showDate: false)
+                    TransactionRow(entry: row, showDate: true)
                 }.buttonStyle(.plain)
             }
         case "watch":
@@ -355,17 +355,27 @@ struct HomeScreen: View {
             let events = Array(
                 store.result["forecast"]["events"].array.sorted { $0["date"].string < $1["date"].string }.prefix(
                     part.size))
-            if events.isEmpty { Text("No payments due in the next 30 days.").foregroundStyle(Color("SupportingText")) }
+            if events.isEmpty {
+                NavigationLink {
+                    PlannedBills()
+                } label: {
+                    Label("No payments in the next 30 days", systemImage: "calendar.badge.checkmark")
+                        .font(.subheadline).foregroundStyle(Color.budgetMuted).frame(minHeight: 44)
+                }.buttonStyle(.plain)
+            }
             ForEach(events, id: \.self) { row in
                 NavigationLink {
                     PlannedBills()
                 } label: {
                     LabeledContent {
-                        Text(store.money(row["amount"].int)).monospacedDigit().foregroundStyle(Color("PrimaryAmount"))
+                        let amount = row["amount"].int
+                        Text((amount > 0 ? "+" : "") + store.money(amount)).monospacedDigit().fontWeight(.semibold)
+                            .foregroundStyle(amount < 0 ? Color.budgetNegative : Color.budgetPositive)
                     } label: {
                         Text(row["name"].string)
                         Text(dayLabel(row["date"].string))
                     }
+                    .frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         case "goals":
@@ -373,7 +383,7 @@ struct HomeScreen: View {
                 LabeledContent(row["name"].string, value: store.money(row["balance"].int))
             }
         default:
-            if reminders.isEmpty { Text("No reminders today.").foregroundStyle(Color("SupportingText")) }
+            if reminders.isEmpty { Text("No reminders today").foregroundStyle(Color("SupportingText")) }
             ForEach(Array(reminders.prefix(part.size))) { row in Label(row["text"].string, systemImage: "bell") }
         }
     }
@@ -384,37 +394,10 @@ struct HomeScreen: View {
         .font(.subheadline).foregroundStyle(Color("SupportingText")).fixedSize(horizontal: false, vertical: true)
 }
 
-private struct BudgetDial: View {
-    @Environment(BudgetStore.self) var store
-    var rows: [JSON]
-    var amount: Int
-    var limit: Int
-    var body: some View {
-        let percent = (Double(amount) / Double(max(1, limit))).formatted(.percent.precision(.fractionLength(0)))
-        ZStack {
-            Canvas { context, size in
-                let total = rows.reduce(0.0) { $0 + max(0, $1["available"].double) }
-                guard total > 0 else { return }
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let radius = size.width / 2 - 6
-                var start = -90.0
-                for row in rows where row["available"].int > 0 {
-                    let delta = row["available"].double / total * 360
-                    let fraction = min(1, max(0, row["spent"].double / row["available"].double))
-                    let color = categoryColor(store.category(row["categories"][0].string))
-                    let sweep = delta - min(2, delta * 0.1)
-                    for (end, opacity) in [(1.0, 0.18), (fraction, 1.0)] where end > 0 {
-                        var path = Path()
-                        path.addArc(
-                            center: center, radius: radius, startAngle: .degrees(start),
-                            endAngle: .degrees(start + sweep * end), clockwise: false)
-                        context.stroke(path, with: .color(color.opacity(opacity)), lineWidth: 11)
-                    }
-                    start += delta
-                }
-            }
-            Text(percent).font(.system(.headline, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1).padding(15)
-        }.frame(width: 88, height: 88).accessibilityElement(children: .ignore).accessibilityLabel("\(percent) spent")
+private struct HouseholdSubtitle: ViewModifier {
+    let name: String
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.navigationSubtitle(name) } else { content }
     }
 }
 
@@ -501,13 +484,6 @@ struct CashSummary: View {
                 .accessibilityElement(children: .combine)
             if horizontal && key != "net" { Spacer(minLength: 0) }
         }
-    }
-}
-extension View {
-    func budgetSurface() -> some View {
-        padding(18).background(
-            Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 private struct LayoutEditor: View {

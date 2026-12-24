@@ -1,5 +1,35 @@
 import SwiftUI
 
+struct FirstAccountPrompt: View {
+    @Environment(BudgetStore.self) private var store
+    let add: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "wallet.bifold.fill")
+                .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+            if store.canEdit {
+                if !store.online {
+                    Text("Reconnect to add an account.").foregroundStyle(Color.budgetMuted)
+                }
+                Button(action: add) {
+                    Label("Add Account", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                        .font(.headline).frame(minHeight: 24)
+                }
+                .controlSize(.large).buttonStyle(.borderedProminent)
+                .disabled(!store.planWritable)
+                .accessibilityIdentifier("account.first")
+            } else {
+                Text("No Accounts").font(.headline)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 20)
+    }
+}
+
 struct AccountsScreen: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.budgetPreferenceRevision) private var preferences
@@ -30,6 +60,7 @@ struct AccountsScreen: View {
                 recentActivity
             }
         }
+        .background(Color.budgetCanvas)
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= 750 && !typeSize.isAccessibilitySize
         } action: {
@@ -45,11 +76,16 @@ struct AccountsScreen: View {
         }.sorted { $0["date"].string > $1["date"].string }
         return List {
             Section {
-                Picker("Recent Activity", selection: $recentAccount) {
+                Picker(selection: $recentAccount) {
                     Text("All Accounts").tag("")
                     ForEach(accounts) { Text($0["name"].string).tag($0.id) }
+                } label: {
+                    Text("Recent Activity").font(.title3.bold()).foregroundStyle(Color.budgetInk)
                 }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
             }
+            .listRowBackground(Color.budgetCard)
             Section {
                 if records.isEmpty {
                     ContentUnavailableView {
@@ -73,11 +109,15 @@ struct AccountsScreen: View {
                     }
                 }
                 if !records.isEmpty {
-                    NavigationLink("View All Transactions") { TransactionRegister(accountID: recentAccount) }
+                    NavigationLink("All Transactions") { TransactionRegister(accountID: recentAccount) }
                 }
             }
+            .listRowBackground(Color.budgetCard)
         }
         .listSectionSpacing(16)
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .onChange(of: accounts) {
             if !recentAccount.isEmpty && store.account(recentAccount).isNull { recentAccount = "" }
         }
@@ -85,31 +125,66 @@ struct AccountsScreen: View {
 
     private var accountsList: some View {
         let units = currencies
+        let hideArchived = preferenceValue(store, "archive") == "hide"
+        let shown = Dictionary(grouping: accounts.filter { !$0["archived"].bool || !hideArchived }) {
+            $0["currency"].string
+        }
+        let visibleUnits = shown.keys.sorted()
         return List {
             if accounts.isEmpty {
-                ContentUnavailableView {
-                    Label("No Accounts", systemImage: "wallet.bifold")
-                } actions: {
-                    if store.canEdit {
-                        Button("Add Account", systemImage: "plus") { addAccount = true }
-                            .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canChange)
-                    }
-                }
-            } else if units.count == 1, let unit = units.first, let total = totals[unit] {
-                Section { balanceSummary(total, unit) }
+                FirstAccountPrompt { addAccount = true }
+                    .listRowBackground(Color.budgetCard)
             }
             Section {
+                if units.count == 1, let unit = units.first, !shown.isEmpty {
+                    balanceSummary(totals[unit] ?? .null, unit)
+                }
                 NavigationLink {
                     TransactionRegister()
                 } label: {
                     Label("Transactions", systemImage: "list.bullet.rectangle")
+                        .font(.headline).foregroundStyle(Color.accentColor)
                 }
+                .accessibilityIdentifier("accounts.transactions")
+            }
+            .listRowBackground(Color.budgetCard)
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.budgetNegative)
+                    .listRowBackground(Color.budgetCard)
+            }
+            if !accounts.isEmpty && shown.isEmpty {
+                Section {
+                    Text("All accounts are archived. Show them in Preferences.")
+                        .foregroundStyle(Color.budgetMuted)
+                } header: {
+                    balanceHeader
+                }
+                .listRowBackground(Color.budgetCard)
+            }
+            ForEach(visibleUnits, id: \.self) { unit in
+                Section {
+                    if units.count > 1 { balanceSummary(totals[unit] ?? .null, unit) }
+                    let list = (shown[unit] ?? []).sorted { $0["groupId"].string < $1["groupId"].string }
+                    ForEach(list) { account in
+                        NavigationLink {
+                            AccountDetails(id: account.id, balance: balances[account.id] ?? .null)
+                        } label: {
+                            AccountLine(account: account, balance: balances[account.id] ?? .null)
+                        }
+                    }
+                } header: {
+                    if unit == visibleUnits.first { balanceHeader }
+                }
+                .listRowBackground(Color.budgetCard)
+            }
+            Section {
                 NavigationLink {
                     TransferMatchesScreen()
                 } label: {
                     Label("Transfer Matches", systemImage: "arrow.left.arrow.right")
                 }
                 .badge(matchBadge)
+                .accessibilityHint("Review suggested transfers and linked entries.")
                 .accessibilityIdentifier("accounts.transferMatches")
                 NavigationLink {
                     MatchReview()
@@ -118,37 +193,9 @@ struct AccountsScreen: View {
                 }
                 .badge(store.data["transactions"].array.filter { $0["pending"].bool && $0["transferId"].isNull }.count)
             }
-            if let error { Text(error).foregroundStyle(Color("SupportingText")) }
-            ForEach(units, id: \.self) { unit in
-                let list = accounts.filter {
-                    $0["currency"].string == unit
-                        && (!$0["archived"].bool || preferenceValue(store, "archive") != "hide")
-                }.sorted { $0["groupId"].string < $1["groupId"].string }
-                if !list.isEmpty {
-                    Section {
-                        if units.count > 1, let total = totals[unit] { balanceSummary(total, unit) }
-                        ForEach(list) { account in
-                            NavigationLink {
-                                AccountDetails(id: account.id, balance: balances[account.id] ?? .null)
-                            } label: {
-                                AccountLine(account: account, balance: balances[account.id] ?? .null)
-                            }
-                        }
-                    } header: {
-                        if units.count > 1 || unit != store.currency { Text(unit) }
-                    }
-                }
-            }
+            .listRowBackground(Color.budgetCard)
             Section {
-                if store.canEdit && !accounts.isEmpty {
-                    Button {
-                        addAccount = true
-                    } label: {
-                        Label("Add Account", systemImage: "plus.circle.fill")
-                    }
-                    .disabled(!canChange)
-                }
-                if store.isOwner && !store.isDemo {
+                if store.isOwner {
                     NavigationLink {
                         BankConnections()
                     } label: {
@@ -166,8 +213,12 @@ struct AccountsScreen: View {
                     Label("Import & Export", systemImage: "square.and.arrow.up")
                 }
             }
+            .listRowBackground(Color.budgetCard)
         }
         .listSectionSpacing(16)
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .refreshable { await store.refresh() }
         .sheet(isPresented: $addAccount) { AccountEditor() }
         .task(id: [store.household.id, String(store.data["revision"].int), store.today, String(preferences)]) {
@@ -175,26 +226,61 @@ struct AccountsScreen: View {
         }
     }
 
-    private func balanceSummary(_ total: JSON, _ unit: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                summary(total, unit)
+    private var balanceHeader: some View {
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+        return layout {
+            Text("Balances").font(.title3.bold()).foregroundStyle(Color.budgetInk)
+            if store.canEdit {
+                if !stacked { Spacer(minLength: 0) }
+                Button {
+                    addAccount = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus.circle.fill").accessibilityHidden(true)
+                        Text("Add Account")
+                    }
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(!canChange)
             }
-            VStack(alignment: .leading, spacing: 12) { summary(total, unit) }
         }
-        .padding(.vertical, 6)
+        .textCase(nil).listRowInsets(EdgeInsets())
     }
 
-    @ViewBuilder private func summary(_ total: JSON, _ unit: String) -> some View {
-        ForEach(["cash", "netWorth"], id: \.self) { key in
-            VStack(alignment: .leading, spacing: 4) {
-                Text(key == "cash" ? "Cash" : "Net worth").font(.subheadline).foregroundStyle(Color("SupportingText"))
-                Text(total[key].isNull ? "—" : store.money(total[key].int, unit))
-                    .font(.system(.title2, design: .rounded, weight: .semibold)).monospacedDigit()
+    private func balanceSummary(_ total: JSON, _ unit: String) -> some View {
+        let cash = total["cash"]
+        let netWorth = total["netWorth"]
+        let worth = netWorth.isNull ? "Unavailable" : store.money(netWorth.int, unit)
+        return VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Cash balance")
+                    Spacer(minLength: 8)
+                    Text(unit)
+                }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Color.budgetMuted)
+                Text(cash.isNull ? "Unavailable" : store.money(cash.int, unit))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .monospacedDigit().minimumScaleFactor(0.7).allowsTightening(true).lineLimit(2)
+                    .foregroundStyle(cash.int < 0 ? Color.budgetNegative : Color.budgetInk)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            LabeledContent {
+                Text(worth)
+                    .font(.headline).monospacedDigit()
+                    .lineLimit(worth.count <= 12 ? 1 : nil)
+                    .minimumScaleFactor(0.65).allowsTightening(true)
+                    .foregroundStyle(netWorth.int < 0 ? Color.budgetNegative : Color.budgetInk)
+            } label: {
+                Text("Net worth").foregroundStyle(Color.budgetMuted)
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .redacted(reason: total.isNull && error == nil ? .placeholder : [])
+        .padding(.vertical, 9)
     }
 
     private func refreshBalances() {
@@ -217,48 +303,68 @@ struct AccountsScreen: View {
 private struct AccountLine: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.budgetPreferenceRevision) private var preferences
     let account: JSON
     let balance: JSON
     var isDetail = false
-    var body: some View {
-        let kind = account["kind"].string
-        let unit = account["currency"].string
-        let amount = balance.isNull ? "—" : store.money(balance.int, unit)
-        let detail = [
+
+    private var kind: String { account["kind"].string }
+    private var unit: String { account["currency"].string }
+    private var amount: String { balance.isNull ? "—" : store.money(balance.int, unit) }
+    private var detail: String {
+        [
             account["archived"].bool ? "Archived" : "", account["groupId"].string,
-            account["providerId"].isNull ? "" : "Connected",
+            account["providerId"].string.isEmpty ? "" : "Connected",
             Ledger.kinds[kind] ?? kind, account["excluded"].bool ? "Excluded" : "",
         ]
         .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let _ = preferences
+        let compact = preferenceValue(store, "density") == "compact"
+        let stacked = typeSize >= .xxLarge || amount.count > 15
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 LedgerSymbol(
-                    icon: Ledger.accountSymbols[kind] ?? "wallet.bifold",
-                    color: Ledger.accountColors[kind] ?? .accentColor,
+                    icon: Ledger.accountSymbols[kind] ?? "wallet.bifold", color: .accentColor,
                     initials: account["logo"].string)
             }
-            let layout =
-                typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-            layout {
-                VStack(alignment: .leading, spacing: 3) {
-                    if isDetail {
-                        Text(amount).font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit()
-                            .accessibilityLabel("Balance, \(amount)")
-                    } else {
-                        Text(account["name"].string).font(.body.weight(.medium))
-                    }
-                    Text(detail).font(.caption).foregroundStyle(Color("SupportingText"))
-                    if account["includeCredit"].bool && !account["creditLimit"].isNull && !balance.isNull {
-                        Text("\(store.money(account["creditLimit"].int + balance.int, unit)) credit available")
-                            .font(.caption).foregroundStyle(Color("SupportingText"))
+            VStack(alignment: .leading, spacing: 3) {
+                if isDetail {
+                    balanceText
+                } else {
+                    layout {
+                        Text(account["name"].string)
+                            .font(.body.weight(.medium)).foregroundStyle(Color.budgetInk)
+                            .allowsTightening(true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        balanceText.layoutPriority(1)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !isDetail {
-                    Text(amount).monospacedDigit().fontWeight(.medium).layoutPriority(1)
+                Text(detail).font(.subheadline).foregroundStyle(Color.budgetMuted)
+                if account["includeCredit"].bool && !account["creditLimit"].isNull && !balance.isNull {
+                    Text("\(store.money(account["creditLimit"].int + balance.int, unit)) credit available")
+                        .font(.footnote).foregroundStyle(Color.budgetMuted)
                 }
             }
-        }.padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 44)
+        .padding(.vertical, compact ? 0 : 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var balanceText: some View {
+        Text(amount)
+            .font(isDetail ? .title.bold() : .callout.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(balance.int < 0 ? Color.budgetNegative : Color.budgetInk)
+            .minimumScaleFactor(0.75)
+            .accessibilityLabel(balance.isNull ? "Balance unavailable" : "Balance, \(amount)")
     }
 }
 
@@ -289,6 +395,7 @@ private struct AccountDetails: View {
                     LabeledContent("Bank balance as of", value: dayLabel(account["date"].string))
                 }
             }
+            .listRowBackground(Color.budgetCard)
             Section {
                 NavigationLink {
                     TransactionRegister(accountID: id)
@@ -310,6 +417,7 @@ private struct AccountDetails: View {
                     }
                 }
             }
+            .listRowBackground(Color.budgetCard)
             let history = store.data["observations"].array.filter { $0["accountId"].string == id }.sorted {
                 $0["date"].string > $1["date"].string
             }
@@ -321,6 +429,7 @@ private struct AccountDetails: View {
                             value: store.money(row["balance"].int, account["currency"].string))
                     }
                 }
+                .listRowBackground(Color.budgetCard)
             }
             if store.canEdit {
                 Section {
@@ -333,9 +442,14 @@ private struct AccountDetails: View {
                             } catch { store.error = error.localizedDescription }
                         }
                     }
-                }.disabled(!store.online)
+                }
+                .listRowBackground(Color.budgetCard)
+                .disabled(!store.online)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .navigationTitle(account["name"].string)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) { AccountEditor(account: account) }
@@ -357,14 +471,13 @@ struct AccountEditor: View {
     var body: some View {
         LedgerForm(
             title: account == nil ? "Add Account" : "Edit Account", disabled: item["name"].string.ledgerTrim.isEmpty,
-            action: save
+            keyboardDone: true, action: save
         ) {
             Section {
-                TextField("Account name", text: $item.ledgerString("name"))
+                LedgerField("Account name", $item.ledgerString("name"), hint: "Required")
                 Picker("Type", selection: $item.ledgerString("kind")) {
                     ForEach(["cash", "credit", "asset", "loan"], id: \.self) { key in
-                        Label(Ledger.kinds[key] ?? key, systemImage: Ledger.accountSymbols[key] ?? "wallet.bifold").tag(
-                            key)
+                        Text(Ledger.kinds[key] ?? key).tag(key)
                     }
                 }
                 LedgerChooser(
@@ -374,8 +487,8 @@ struct AccountEditor: View {
                 .disabled(account != nil)
             }
             if bank {
-                Label("Balance synced with bank", systemImage: "building.columns")
-                    .foregroundStyle(Color("SupportingText"))
+                Label("Bank balance synced", systemImage: "building.columns")
+                    .foregroundStyle(Color.budgetMuted)
             } else {
                 Section {
                     LedgerField("Opening balance", $opening, hint: "0", keyboard: .numbersAndPunctuation)
@@ -383,7 +496,7 @@ struct AccountEditor: View {
                         "Opening date", selection: $item.ledgerDate("date", fallback: store.today),
                         displayedComponents: .date)
                 } footer: {
-                    Text("Enter the balance before the first transaction. Use a minus sign for debt.")
+                    Text("Balance before your first entry. Use a minus sign for debt.")
                 }
             }
             if item["kind"].string == "credit" {
@@ -420,7 +533,7 @@ struct AccountEditor: View {
                     && (!$0["repeat"].isNull || $0["due"].string >= store.today)
             })
         {
-            throw BudgetFailure("Move upcoming scheduled payments to another account first.")
+            throw BudgetFailure("Move upcoming payments to another account first.")
         }
         value["precision"] = try store.evaluate("currencyDigits", [.string(currency)])
         if !bank { value["balance"] = .int(try Ledger.amount(opening, currency: currency, signed: true)) }
@@ -451,7 +564,7 @@ private struct ReconcileAccount: View {
         LedgerForm(
             title: "Reconcile", label: "Reconcile",
             disabled: statement.isEmpty || isoDay(date) < account["date"].string,
-            action: {
+            keyboardDone: true, action: {
                 let amount = try Ledger.amount(statement, currency: unit, signed: true)
                 try await store.save([
                     "kind": "reconcile", "accountId": .string(account.id), "balance": .int(amount),
@@ -469,9 +582,7 @@ private struct ReconcileAccount: View {
                     LabeledContent("Adjustment", value: store.money(amount - actual, unit))
                 }
             } footer: {
-                Text(
-                    "Budget records any difference as a balance adjustment. Pending transactions stay out of the total."
-                )
+                Text("Budget records the difference as an adjustment. Pending entries are excluded.")
             }
         }
         .onAppear { date = dayDate(store.today) }
@@ -499,7 +610,7 @@ private struct DeleteAccount: View {
                 LabeledContent("Assets", value: String(impact["assets"].int))
             }
             if blocked {
-                Text("Resolve the account’s linked records first, or archive the account to keep its history.")
+                Text("Resolve linked records or archive this account to keep its history.")
             } else {
                 Section {
                     Text(

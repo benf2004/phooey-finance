@@ -29,7 +29,6 @@ struct FileCenter: View {
     @State private var undo: JSON?
     @State private var watch = 0
     @State private var historyIssue: String?
-    @State private var previousSample: JSON?
     @State private var notice = ""
     @State private var loading = false
     @State private var issue: String?
@@ -74,20 +73,9 @@ struct FileCenter: View {
             } header: {
                 Text("Export")
             } footer: {
-                Text("Exports include transaction details, notes and account names. Save them somewhere private.")
+                Text("Exports include transactions, notes and accounts. Keep them private.")
             }
-            if let previousSample, store.isDemo, previousSample["revision"].int + 1 == store.data["revision"].int {
-                Section {
-                    Button("Undo Sample Import") {
-                        do {
-                            try store.replaceDemo(previousSample)
-                            self.previousSample = nil
-                            notice = "Sample import undone."
-                        } catch { issue = error.localizedDescription }
-                    }
-                }
-            }
-            if store.canEdit && !store.isDemo && store.online { historySections }
+            if store.canEdit && store.online { historySections }
         }
         .disabled(loading)
         .overlay {
@@ -96,11 +84,8 @@ struct FileCenter: View {
         .navigationTitle("Import & Export")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $importing) {
-            StatementImport { count, previous in
-                previousSample = previous
-                notice =
-                    previous == nil
-                    ? "Import submitted. Check progress below." : "Imported \(count) sample transactions."
+            StatementImport {
+                notice = "Import submitted. Check progress below."
                 watch += 1
             }
         }
@@ -212,7 +197,7 @@ struct FileCenter: View {
             } header: {
                 Text("Undo an Import")
             } footer: {
-                Text("Choose a batch to review which changes can be undone. Later edits are kept.")
+                Text("Choose an import to review. Undo keeps later edits.")
             }
         }
     }
@@ -235,7 +220,7 @@ struct FileCenter: View {
     }
 
     private func monitor() async {
-        guard store.online, store.canEdit, !store.isDemo else { return }
+        guard store.online, store.canEdit else { return }
         historyIssue = nil
         do {
             repeat {
@@ -516,7 +501,7 @@ private final class SpreadsheetXML: NSObject, XMLParserDelegate {
 private struct StatementImport: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    var completed: (Int, JSON?) -> Void
+    var completed: () -> Void
     @State private var account = ""
     @State private var picking = false
     @State private var source: StatementSource?
@@ -612,9 +597,9 @@ private struct StatementImport: View {
                 Text(
                     "Choose up to 5,000 rows or 1.5 MB of data. Use a single header row and values without formulas. YNAB Register and Wallet CSV exports are supported."
                 )
-            } else if !store.isDemo {
+            } else {
                 Text(
-                    "Preview sends this worksheet to your hosted household to find matches. Only a confirmed import changes transactions."
+                    "Preview sends the worksheet to your server. Confirm to import."
                 )
             }
         }
@@ -647,12 +632,10 @@ private struct StatementImport: View {
                     "If expenses are positive, reverse the signs. An account column overrides the default account on rows where it has a value."
                 )
             }
-            if !store.isDemo {
-                Section {
-                    Toggle("Remember Columns", isOn: $remember)
-                } footer: {
-                    Text("Only the column positions and formatting choices are saved on this device.")
-                }
+            Section {
+                Toggle("Remember Columns", isOn: $remember)
+            } footer: {
+                Text("Only columns and formats are saved here.")
             }
         }
     }
@@ -704,7 +687,7 @@ private struct StatementImport: View {
                 let digest = SHA256.hash(data: try parsed["headers"].encoded())
                 profile = preferenceKey(store, "columns." + Data(digest).base64EncodedString())
                 remember = false
-                if !store.isDemo, let saved = UserDefaults.standard.data(forKey: profile),
+                if let saved = UserDefaults.standard.data(forKey: profile),
                     let previous = try? JSONDecoder().decode(JSON.self, from: saved)
                 {
                     mapping = previous
@@ -722,20 +705,12 @@ private struct StatementImport: View {
         Task {
             defer { work = "" }
             do {
-                let data = store.data
                 let payload = input
-                let result: JSON
-                if store.isDemo {
-                    result = try await Task.detached(priority: .userInitiated) {
-                        try LedgerEngine().call("previewCSV", [data, payload])
-                    }.value
+                let result = try await store.request("/imports/preview", method: "POST", body: payload)
+                if remember {
+                    UserDefaults.standard.set(try mapping.encoded(), forKey: profile)
                 } else {
-                    result = try await store.request("/imports/preview", method: "POST", body: payload)
-                    if remember {
-                        UserDefaults.standard.set(try mapping.encoded(), forKey: profile)
-                    } else {
-                        UserDefaults.standard.removeObject(forKey: profile)
-                    }
+                    UserDefaults.standard.removeObject(forKey: profile)
                 }
                 guard !result["rows"].array.isEmpty, !result["revision"].isNull else {
                     throw BudgetFailure("The file has no transactions to review.")
@@ -751,22 +726,12 @@ private struct StatementImport: View {
         Task {
             defer { work = "" }
             do {
-                if store.isDemo {
-                    let previous = store.data
-                    let next = try await Task.detached(priority: .userInitiated) { try preview.sample(previous) }.value
-                    guard store.data["revision"] == preview.revision else {
-                        throw BudgetFailure("Review this statement again. The sample has changed.")
-                    }
-                    try store.replaceDemo(next)
-                    completed(preview.count, previous)
-                } else {
-                    var body = input
-                    body["revision"] = preview.revision
-                    body["skipRows"] = .array(preview.skipped.sorted().map(JSON.int))
-                    body["decisions"] = .object(preview.decisions.mapValues(JSON.string))
-                    _ = try await store.request("/imports", method: "POST", body: body)
-                    completed(preview.count, nil)
-                }
+                var body = input
+                body["revision"] = preview.revision
+                body["skipRows"] = .array(preview.skipped.sorted().map(JSON.int))
+                body["decisions"] = .object(preview.decisions.mapValues(JSON.string))
+                _ = try await store.request("/imports", method: "POST", body: body)
+                completed()
                 dismiss()
             } catch { issue = error.localizedDescription }
         }
@@ -810,45 +775,6 @@ private struct ImportSelection: Sendable {
         return sums
     }
 
-    // The sample has no job queue. Use the same validated entries and linked-row
-    // checks as the server, then replace the ephemeral sample in one operation.
-    func sample(_ data: JSON) throws -> JSON {
-        var ids = Set<String>()
-        var staged = [JSON]()
-        for row in rows {
-            let decision = choice(row["row"].int)
-            if decision == "skip" { continue }
-            let match = row["match"]
-            var entry = row["entry"]
-            if decision == "merge" {
-                var merged = match
-                if match["categoryId"].isNull && match["splits"].array.isEmpty && !entry["categoryId"].isNull {
-                    merged["categoryId"] = entry["categoryId"]
-                }
-                for key in ["note", "reference"] where match[key].isNull && !entry[key].isNull {
-                    merged[key] = entry[key]
-                }
-                var tags = match["tags"].array
-                for tag in entry["tags"].array where !tags.contains(tag) { tags.append(tag) }
-                merged["tags"] = .array(tags)
-                merged["edited"] = true
-                entry = merged
-            }
-            if decision == "both" {
-                if entry.id.isEmpty || match.id == entry.id { entry["id"] = .string(newID()) }
-                if row["duplicate"].bool { entry["review"] = true }
-            } else {
-                entry["replace"] = true
-                entry["id"] = .string(match.id)
-            }
-            guard ids.insert(entry.id).inserted else {
-                throw BudgetFailure("Several selected rows share a transaction ID. Choose only one.")
-            }
-            entry["currency"] = row["currency"]
-            staged.append(entry)
-        }
-        return try LedgerEngine().call("demoImport", [data, .array(staged), .string(newID())])
-    }
 }
 
 private struct ImportReview: View {

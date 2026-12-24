@@ -12,7 +12,8 @@ import { collisions, compareAssignments } from "../../src/client/limit-review";
 import {
   transferMatches,
   transferCandidates,
-  autoMatchTransfers,
+  canLinkTransfer,
+  unlinkPair,
 } from "../../src/transfers";
 import { moneyFlow } from "../../src/client/flow";
 import { pathAt } from "../../src/planning";
@@ -20,10 +21,14 @@ import { allocations } from "../../src/engine-reports";
 // The same pure ledger calculations and validation used by Budget on the web.
 // No network, DOM, or user-provided scripts enter this context.
 import { applyActions } from "../../src/actions";
-import { demo } from "../../src/demo";
 import { initial, starterCategories } from "../../src/initial";
 import { calculate } from "../../src/engine";
-import { addDays, periodAt, dateInZone } from "../../src/engine-calendar";
+import {
+  addDays,
+  periodAt,
+  dateInZone,
+  daysBetween,
+} from "../../src/engine-calendar";
 import {
   spendingPlan,
   planQuery,
@@ -59,7 +64,6 @@ import {
 } from "../../src/client/wealth-view";
 import { reminders } from "../../src/reminders";
 import {
-  applyImport,
   previewCSV,
   inferMapping,
 } from "../../src/server/import-plan";
@@ -74,6 +78,75 @@ import {
 } from "../../src/client/portable";
 import { parseCSV, encodeCSV } from "../../../packages/shared/csv";
 import { unzipSync, strFromU8 } from "fflate";
+
+// Cash follows the same opening-vs-closing snapshot rules as balancesAt.
+// Fold each day's activity once. A bank snapshot already includes that day's entries.
+function cashHistory(data, period, today) {
+  const accounts = data.accounts.filter(
+    (a) =>
+      !a.excluded &&
+      !a.archived &&
+      a.kind === "cash" &&
+      a.currency === data.settings.currency,
+  );
+  const before = addDays(period.start, -1);
+  const until = today < period.end ? today : addDays(period.end, -1);
+  if (!accounts.length || until <= before) return [];
+  const ids = new Set(accounts.map((a) => a.id));
+  const posted = data.transactions.filter(
+    (t) => !t.pending && ids.has(t.accountId),
+  );
+  const opening = balancesAt({ ...data, assets: [] }, accounts, posted, before);
+  const current = new Map(
+    opening.balances.map((b) => [b.accountId, b.balance]),
+  );
+  const events = new Map();
+  function bucket(day) {
+    if (!events.has(day)) events.set(day, { open: [], close: [], posted: [] });
+    return events.get(day);
+  }
+  for (const a of accounts) {
+    if (a.date > before && a.date <= until)
+      bucket(a.date)[a.providerId ? "close" : "open"].push([a.id, a.balance]);
+  }
+  for (const o of data.observations) {
+    if (ids.has(o.accountId) && o.date > before && o.date <= until)
+      bucket(o.date).close.push([o.accountId, o.balance]);
+  }
+  for (const t of posted) {
+    if (t.date > before && t.date <= until) bucket(t.date).posted.push(t);
+  }
+  const count = daysBetween(before, until);
+  const points = [];
+  let balance = opening.cash;
+  function save(day) {
+    if ([...current.values()].some((v) => v != null))
+      points.push({ day, balance });
+  }
+  function set(id, value) {
+    balance += value - (current.get(id) ?? 0);
+    current.set(id, value);
+  }
+  save(before);
+  // Bounded samples even for unusual multi-year custom budget periods.
+  const dates = [...events.keys()].sort();
+  let cursor = 0;
+  const samples = Math.min(48, count);
+  for (let i = 1; i <= samples; ++i) {
+    const date = addDays(before, Math.round((i * count) / samples));
+    while (cursor < dates.length && dates[cursor] <= date) {
+      const e = events.get(dates[cursor++]);
+      for (const [id, value] of e.open) set(id, value);
+      for (const t of e.posted) {
+        const value = current.get(t.accountId);
+        if (value != null) set(t.accountId, value + t.amount);
+      }
+      for (const [id, value] of e.close) set(id, value);
+    }
+    save(date);
+  }
+  return points;
+}
 
 function summary(data, day, today) {
   const result = calculate(data, day);
@@ -90,6 +163,7 @@ function summary(data, day, today) {
   }
   return {
     ...result,
+    cashHistory: cashHistory(data, result.period, today),
     plan,
     conflicts,
     collisions: conflicts.length ? collisions(data) : [],
@@ -116,67 +190,6 @@ function summary(data, day, today) {
     suggestions: repeatSuggestions(data),
     currentPeriod: periodAt(data, today),
   };
-}
-// The mobile sample also demonstrates a nested limit, a matched card
-// payment and two same-size transfers that require a choice. None of these
-// fixtures enters the hosted household or changes the sample's monthly plan.
-function sampleHousehold() {
-  const data = demo();
-  const today = dateInZone(data.settings.timeZone);
-  const start = periodAt(data, today).start;
-  const first = data.settings.schedule.anchor;
-  const housing = activeTargets(data, start).get("cat0");
-  if (housing) {
-    housing.limits = [
-      { categoryId: "rent", amount: 154000 },
-      { categoryId: "repairs", amount: 25000 },
-      { categoryId: "plumbing", amount: 10000 },
-    ];
-    for (const t of data.transactions) {
-      if (t.categoryId === "cat0" && t.payee === "Oak Street Rentals")
-        t.categoryId = "rent";
-    }
-  }
-  data.accounts.push({
-    id: "card",
-    name: "Everyday card",
-    kind: "credit",
-    date: addDays(first, -1),
-    currency: "USD",
-    balance: -50000,
-  });
-  const entries = [
-    ["card-out", "checking", "Card payment", -50000, addDays(today, -6)],
-    ["card-in", "card", "Payment received", 50000, addDays(today, -5)],
-    ["savings-out-1", "checking", "Savings deposit", -7500, addDays(first, 4)],
-    ["savings-out-2", "checking", "Savings deposit", -7500, addDays(first, 6)],
-    [
-      "savings-in-1",
-      "savings",
-      "Transfer from checking",
-      7500,
-      addDays(first, 5),
-    ],
-    [
-      "savings-in-2",
-      "savings",
-      "Transfer from checking",
-      7500,
-      addDays(first, 7),
-    ],
-  ];
-  for (const [id, accountId, payee, amount, date] of entries) {
-    data.transactions.push({
-      id,
-      accountId,
-      payee,
-      amount,
-      date,
-      type: amount < 0 ? "expense" : "income",
-    });
-  }
-  autoMatchTransfers(data);
-  return data;
 }
 function preview(data, action, day, today) {
   applyActions(data, action);
@@ -213,10 +226,76 @@ function unpack(bytes) {
     Object.entries(files).map(([k, v]) => [k, strFromU8(v)]),
   );
 }
+// The picker previews the same operations the server will commit in one batch.
+// Restore just the anchor so its current partner stays out of the choices.
+function transferOptions(data, anchor, previous = "", draft = false) {
+  if (!anchor) return transferCandidates(data);
+  let transactions = data.transactions;
+  const row = transactions.find((t) => t.id === anchor.id);
+  if (draft) {
+    if (row) throw Error("This entry already exists.");
+    if (!anchor.amount) {
+      const account = data.accounts.find(
+        (a) => a.id === anchor.accountId && !a.archived,
+      );
+      if (!account) return [];
+      const accounts = new Set(
+        data.accounts
+          .filter((a) => a.id !== account.id && a.currency === account.currency)
+          .map((a) => a.id),
+      );
+      const credits = new Set(
+        transactions
+          .filter((t) => accounts.has(t.accountId) && t.amount > 0)
+          .map((t) => t.id),
+      );
+      return transferCandidates(data).filter((id) => credits.has(id));
+    }
+    transactions = [...transactions, anchor];
+  } else if (previous) {
+    const other = transactions.find((t) => t.id === previous);
+    if (!row || !other) throw Error("This match changed.");
+    const [restored] = unlinkPair(data, row, other);
+    transactions = transactions.map((t) => (t.id === row.id ? restored : t));
+  }
+  return transferCandidates({ ...data, transactions }, anchor.id);
+}
+
+// Calendar spending follows Insights filters, even with a weekly or custom plan.
+// Cash and plan availability always use the household's current day.
+function widgetTotals(data, today) {
+  const start = today.slice(0, 8) + "01";
+  const result = calculate(data, today, { start, end: today });
+  const { currency, report, planned } = result;
+  if (!data.accounts.some((a) => a.currency === currency && !a.excluded && !a.archived))
+    return null;
+  const daily = Array(Number(today.slice(-2))).fill(0);
+  for (const t of report.transactions) {
+    if (t.type === "expense") daily[Number(t.date.slice(-2)) - 1] -= t.amount;
+  }
+  const history = cashHistory(data, { start, end: addDays(today, 1) }, today);
+  return {
+    currency,
+    digits: currencyDigits(currency),
+    month: Number(today.slice(5, 7)),
+    spending: report.expenses,
+    income: report.income,
+    daily,
+    cash: history.length ? result.cash : null,
+    worth: result.netWorth,
+    history: history.map((point) => point.balance),
+    budget: spendingPlan(data, result).budgets.length
+      ? { remaining: planned.remaining, spent: planned.spent, capacity: planned.available }
+      : null,
+  };
+}
+
 const methods = {
+  widgetTotals,
+  transferOptions,
+  canLinkTransfer,
   transferMatches,
   transferCandidates,
-  sampleHousehold,
   limitOwners,
   limitSelection,
   compareAssignments,
@@ -256,8 +335,8 @@ const methods = {
   sheetCells: (data, rows, keys) =>
     rows.map((t) => keys.map((key) => cellText(data, t, key))),
   summary,
+  cashHistory,
   preview,
-  demo,
   initial,
   starterCategories,
   calculate,
@@ -284,10 +363,6 @@ const methods = {
   paymentSchedule,
   previewPrices,
   readCSV,
-  demoImport(data, staged, jobID) {
-    applyImport(data, staged, jobID);
-    return data;
-  },
   previewCSV,
   inferMapping,
   statementText,

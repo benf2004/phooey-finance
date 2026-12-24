@@ -413,7 +413,7 @@ private struct CellEditor: View {
                         .autocorrectionDisabled()
                 }
             } footer: {
-                if column.number { Text("Use a period as the decimal separator. For a refund, use a plus sign.") }
+                if column.number { Text("Use a decimal point and + for refunds.") }
             }
         }.presentationDetents([.medium, .large])
     }
@@ -451,7 +451,7 @@ private struct PasteReview: View {
                 Text(columns.map(\.title).joined(separator: " · "))
                 Text("Use YYYY-MM-DD for dates and a period for decimals. Leave Base amount blank.")
             }
-            if stale { Text("The ledger changed. Close this sheet and select a new destination.") }
+            if stale { Text("Ledger changed. Choose a destination again.") }
             if let issue { Text(issue) }
             if !preview.isEmpty && !stale {
                 Section("\(valid.count) valid rows") {

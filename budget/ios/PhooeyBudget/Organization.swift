@@ -187,7 +187,7 @@ private struct CategoryEditor: View {
                 }
                 LedgerField("Default tags", $tags, hint: "Separate with commas")
             } footer: {
-                if existing { Text("A change of parent starts on the first day of the selected period.") }
+                if existing { Text("Parent changes apply from the period start.") }
             }.disabled(!canEdit)
             Section("Appearance") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 10) {
@@ -226,7 +226,7 @@ private struct CategoryEditor: View {
                             replacement.isEmpty)
                     }
                 } footer: {
-                    Text("Replacing a category moves its past purchases and related rules to the replacement.")
+                    Text("Past purchases and rules move to the new category.")
                 }
             }
         }
@@ -358,7 +358,7 @@ private struct PayeeEditor: View {
                 LedgerField("Location", $item.ledgerString("location"))
                 LedgerField("Logo URL", $item.ledgerString("logo"), hint: "https://", keyboard: .URL)
             } footer: {
-                Text("Saving updates earlier transactions that match this name or its aliases.")
+                Text("Also updates past matches for this name or its aliases.")
             }
             .disabled(!store.online || !store.canEdit)
             let entries = history
@@ -721,7 +721,7 @@ private struct RulePreview: View {
             if changes.isEmpty {
                 ContentUnavailableView(
                     "No Changes", systemImage: "checkmark.circle",
-                    description: Text("This rule would leave your transactions unchanged."))
+                    description: Text("No transactions would change."))
             } else {
                 if store.canEdit {
                     Button(checked.isEmpty ? "Select All" : "Deselect All") {

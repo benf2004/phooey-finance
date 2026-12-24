@@ -204,17 +204,17 @@ struct LimitDraft {
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !picked.isEmpty else { throw BudgetFailure("Select at least one category.") }
         guard !editing || (!title.isEmpty && title.count <= 100) else {
-            throw BudgetFailure("Enter a limit name up to 100 characters long.")
+            throw BudgetFailure("Use 1–100 characters for the limit name.")
         }
         if applied && settings["strategy"] == "balance" && !Self.validDate(settings["by"].string, from: start) {
             throw BudgetFailure("Choose a deadline on or after \(dayLabel(start)).")
         }
         if applied && !settings["snooze"].isNull && !Self.validDate(settings["snooze"].string, from: start) {
-            throw BudgetFailure("Choose a date on or after \(dayLabel(start)) to resume.")
+            throw BudgetFailure("Resume on or after \(dayLabel(start)).")
         }
         let selected = Set(selectedChoices.map(\.id))
         guard selected.isSuperset(of: picked) && (shared || selected.count == count) else {
-            throw BudgetFailure("Review the selected categories before saving.")
+            throw BudgetFailure("Check the selected categories.")
         }
         if let blocked = selectedChoices.first(where: { $0.owner != nil }) {
             throw BudgetFailure("\(blocked.name) already belongs to \(blocked.owner ?? "another limit").")

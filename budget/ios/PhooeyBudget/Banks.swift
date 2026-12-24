@@ -7,13 +7,9 @@ struct BankConnections: View {
 
     var body: some View {
         List {
-            if store.isDemo {
+            if !store.online {
                 ContentUnavailableView(
-                    "Sample Household", systemImage: "building.columns",
-                    description: Text("Sign in to manage real bank connections."))
-            } else if !store.online {
-                ContentUnavailableView(
-                    "You’re Offline", systemImage: "wifi.slash", description: Text("Reconnect to check bank updates."))
+                    "You’re Offline", systemImage: "wifi.slash", description: Text("Reconnect to check for updates."))
             } else {
                 ForEach([false, true], id: \.self) { lunchFlow in
                     BankProvider(lunchFlow: lunchFlow, statusVersion: revision)
@@ -70,7 +66,7 @@ private struct ProviderHistory: View {
     }
 
     private func monitor() async {
-        guard !store.isDemo, store.online else { return }
+        guard store.online else { return }
         issue = nil
         do {
             repeat {
@@ -143,20 +139,26 @@ private struct BankProvider: View {
                 )
                 .id(current["generation"])
             } else if !store.isOwner {
-                Text("The household owner can connect \(name).").foregroundStyle(.secondary)
-            } else if lunchFlow {
+                Text("Ask the owner to connect \(name).").foregroundStyle(.secondary)
+            } else if lunchFlow && store.server.isHosted {
                 if current["platform"].string == "oauth" {
                     Button("Connect Lunch Flow", systemImage: "arrow.up.forward.app") {
                         Task { await authorize() }
                     }
                 } else {
-                    Text("Lunch Flow isn’t available on this service yet.").foregroundStyle(.secondary)
+                    Text("Lunch Flow is unavailable here.").foregroundStyle(.secondary)
                 }
             } else {
-                Link("Create a Setup Token", destination: URL(string: "https://bridge.simplefin.org/simplefin/create")!)
-                SecureField("SimpleFIN Setup Token", text: $token)
+                if !lunchFlow {
+                    Link("Create Setup Token", destination: URL(string: "https://bridge.simplefin.org/simplefin/create")!)
+                }
+                if !store.server.isHosted {
+                    Text("Budget sends your \(name) credentials to \(store.server.base).")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                SecureField(lunchFlow ? "Lunch Flow API Key" : "SimpleFIN Setup Token", text: $token)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Connect SimpleFIN") {
+                Button("Connect \(name)") {
                     let secret = token.trimmingCharacters(in: .whitespacesAndNewlines)
                     token = ""
                     Task { await mutate("", payload: ["token": .string(secret)], manage: true) }
@@ -171,7 +173,7 @@ private struct BankProvider: View {
             Label(name, systemImage: "building.columns")
         } footer: {
             if !current["connected"].bool && store.isOwner {
-                Text("Choose the accounts to sync after connecting. Provider fees may apply.")
+                Text("Choose accounts after connecting. Fees may apply.")
             }
         }
         .disabled(busy || !store.online)
@@ -188,7 +190,7 @@ private struct BankProvider: View {
             Button("Disconnect", role: .destructive) { Task { await mutate("", payload: nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Imported records stay in Budget. To revoke provider access, also disconnect in \(name).")
+            Text("Imports stay in Budget. Also disconnect in \(name) to revoke access.")
         }
     }
 
@@ -208,7 +210,7 @@ private struct BankProvider: View {
     }
 
     private func authorize() async {
-        guard !busy, store.isOwner else { return }
+        guard !busy, store.isOwner, store.server.isHosted else { return }
         let scope = store.scope
         busy = true
         issue = nil
@@ -217,7 +219,7 @@ private struct BankProvider: View {
             let link = try await store.request(endpoint + "/authorize", method: "POST", body: ["native": true])
             let response = try await BudgetSignIn().authorizeLunchFlow(link["url"].string)
             guard scope == store.scope, store.isOwner else {
-                throw BudgetFailure("The active household changed. Start again.")
+                throw BudgetFailure("Household changed. Start again.")
             }
             current = try await store.request(endpoint + "/accept?" + response)
             managing = true
@@ -230,7 +232,7 @@ private struct BankProvider: View {
     }
 
     private func mutate(_ path: String, payload: JSON?, manage: Bool = false) async {
-        guard !busy, store.isOwner else { return }
+        guard !busy, store.isOwner, store.server.isHosted else { return }
         let scope = store.scope
         busy = true
         issue = nil
@@ -293,17 +295,17 @@ private struct BankSelection: View {
                     DatePicker(
                         "Import From", selection: $start, in: dayDate("1970-01-03")...dayDate(store.today),
                         displayedComponents: .date)
-                    Button("Refresh Account List", systemImage: "arrow.clockwise") {
+                    Button("Refresh Accounts", systemImage: "arrow.clockwise") {
                         Task { await update(discover: true) }
                     }
                 } footer: {
                     Text(
-                        "Choose an existing account to keep its history together. The bank controls imported amounts, balances and dates."
+                        "Choose an existing account to keep its history. Your bank sets amounts, balances and dates."
                     )
                 }
                 Section(name) {
                     if status["accounts"].array.isEmpty {
-                        Text("No accounts found. Review your bank permissions and refresh the list.").foregroundStyle(
+                        Text("No accounts found. Check bank permissions and refresh.").foregroundStyle(
                             .secondary)
                     }
                     ForEach(status["accounts"].array) { account in
@@ -313,11 +315,11 @@ private struct BankSelection: View {
                 Section {
                     if removed > 0 {
                         Text(
-                            "Sync will stop for \(removed) previously linked account(s). Their transactions will stay in Budget."
+                            "^[\(removed) account](inflect: true) will stop syncing. Transactions stay in Budget."
                         )
                     }
                     if duplicates {
-                        Text("Choose different destinations for the selected accounts.").foregroundStyle(.red)
+                        Text("Choose a separate destination for each account.").foregroundStyle(.red)
                     }
                     if selected.count > 20 && name == "Lunch Flow" {
                         Text("Select up to 20 Lunch Flow accounts.").foregroundStyle(.red)
@@ -343,7 +345,7 @@ private struct BankSelection: View {
                 Button("Save Selection") { Task { await update() } }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Your previous transactions will remain in Budget.")
+                Text("Past transactions stay in Budget.")
             }
         }
     }

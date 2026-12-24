@@ -23,7 +23,7 @@ struct BatchEdit: View {
             action: save
         ) {
             if protectedRows {
-                Text("Deselect linked transfers to edit the other transactions.")
+                Text("Deselect linked transfers to edit.")
             } else {
                 Section {
                     LedgerChooser(
@@ -42,7 +42,7 @@ struct BatchEdit: View {
                     }
                 } footer: {
                     if !canCategorize {
-                        Text("Categories can’t change together for splits, linked refunds or transfers.")
+                        Text("Edit splits, linked refunds and transfers separately.")
                     }
                 }
                 Section("Selection") { ForEach(rows) { TransactionRow(entry: $0) } }
@@ -347,7 +347,7 @@ struct MatchReview: View {
                 } header: {
                     Text("Merge and remove")
                 } footer: {
-                    Text("Notes, tags and categories are merged into the kept transaction where possible.")
+                    Text("Keeps notes, tags and categories where possible.")
                 }
             }
             .presentationDetents([.medium, .large])

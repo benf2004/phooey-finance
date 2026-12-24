@@ -9,7 +9,7 @@ final class LedgerTests: XCTestCase {
         let day: JSON
 
         init() throws {
-            data = try engine.call("demo", [])
+            data = try TestHousehold.load()
             day = try engine.call("dateInZone", [data["settings"]["timeZone"]])
         }
 
@@ -23,6 +23,45 @@ final class LedgerTests: XCTestCase {
                 "type": amount < 0 ? "expense" : "income", "amount": .int(amount),
             ]
         }
+    }
+
+    func testRegisterGroupsInDateOrderWithoutCombiningCurrencies() {
+        let records: [JSON] = [
+            ["id": "a", "date": "2026-08-12", "currency": "EUR", "amount": -1950],
+            ["id": "b", "date": "2026-08-12", "currency": "USD", "amount": 2000],
+            ["id": "c", "date": "2026-08-12", "currency": "EUR", "amount": 450],
+            ["id": "d", "date": "2026-08-11", "currency": "USD", "amount": -2000],
+        ]
+        func groups(_ rows: [JSON]) -> [RegisterDay] {
+            RegisterDay.sections(rows: rows, currency: { $0["currency"].string }, amount: { $0["amount"].int })
+        }
+        let days = groups(records)
+        XCTAssertEqual(days.map(\.id), ["2026-08-12", "2026-08-11"])
+        XCTAssertEqual(days.first?.rows.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(days.first?.net, ["EUR": -1500, "USD": 2000])
+        XCTAssertEqual(days.last?.net, ["USD": -2000])
+        XCTAssertEqual(groups(Array(records.reversed())).map(\.id), ["2026-08-11", "2026-08-12"])
+        XCTAssertTrue(groups([]).isEmpty)
+    }
+
+    func testRegisterNetIncludesOnlyVisibleSplitAmounts() {
+        let records: [JSON] = [
+            [
+                "id": "split", "date": "2026-08-12", "amount": -3000,
+                "splits": [
+                    ["categoryId": "a", "amount": -1000], ["categoryId": "b", "amount": -1700],
+                    ["categoryId": "a", "amount": -300],
+                ],
+            ],
+            ["id": "refund", "date": "2026-08-12", "categoryId": "a", "amount": 1300],
+            ["id": "other", "date": "2026-08-12", "categoryId": "b", "amount": -350],
+        ]
+        let filter = RegisterFilter(category: "a")
+        let days = RegisterDay.sections(rows: records.filter(filter.accepts), currency: { _ in "USD" }) {
+            filter.amount($0) ?? 0
+        }
+        XCTAssertEqual(days.first?.rows.map(\.id), ["split", "refund"])
+        XCTAssertEqual(days.first?.net, ["USD": 0])
     }
 
     func testInlineCreationAndPartialRefund() throws {

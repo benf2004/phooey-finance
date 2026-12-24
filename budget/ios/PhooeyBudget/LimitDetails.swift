@@ -18,7 +18,7 @@ struct SubcategoryLimits: View {
 
     var body: some View {
         if !ordered.isEmpty {
-            Section("Subcategory Limits") {
+            Section {
                 ForEach(ordered, id: \.self) { item in
                     let id = item["categoryId"].string
                     let parent = store.category(id).planParent(store.planStart)
@@ -29,7 +29,10 @@ struct SubcategoryLimits: View {
                         LimitLine(item: item, nested: indent, owner: row)
                     }
                 }
+            } header: {
+                Text("Subcategory Limits").font(.headline).foregroundStyle(Color.budgetInk).textCase(nil)
             }
+            .listRowBackground(Color.budgetCard)
         }
     }
 }
@@ -59,32 +62,13 @@ struct LimitLine: View {
         let cap = item["amount"].isNull ? item["available"].int : item["amount"].int + item["carry"].int
         let used = item["spent"].int
         let constrained = !item["amount"].isNull && left < cap - used
-        let layout =
-            size >= .xxLarge || detail
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout())
         VStack(alignment: .leading, spacing: detail ? 12 : 7) {
-            layout {
-                if !detail {
-                    Text(item.planName).font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Text(left < 0 ? "\(store.money(abs(left))) over" : "\(store.money(left)) left")
-                    .font(detail ? .system(.title, design: .rounded, weight: .bold) : .subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(left < 0 ? Color("OverBudget") : Color("PrimaryAmount"))
-            }
-            if cap > 0 {
-                ProgressView(value: min(1, max(0, Double(used) / Double(cap))))
-                    .tint(left < 0 ? Color("OverBudget") : categoryColor(store.category(item["categoryId"].string)))
-                    .accessibilityHidden(true)
-            }
-            Text("\(store.money(used)) spent of \(store.money(cap))")
-                .foregroundStyle(Color("SupportingText")).font(detail ? .subheadline : .footnote)
+            LimitUsage(name: detail ? nil : item.planName, spent: used, capacity: cap, remaining: left)
             if constrained {
                 Label("Limited by \(parentName)", systemImage: "arrow.turn.up.left")
-                    .font(.footnote).foregroundStyle(Color("SupportingText"))
+                    .font(.footnote).foregroundStyle(Color.budgetMuted)
             } else if detail {
-                Text("Within \(parentName)").font(.footnote).foregroundStyle(Color("SupportingText"))
+                Text("Within \(parentName)").font(.footnote).foregroundStyle(Color.budgetMuted)
             }
         }
         .padding(.leading, nested && !size.isAccessibilitySize ? 22 : 0)
@@ -114,10 +98,14 @@ struct SubcategoryDetail: View {
                         PlanValue("Rollover", item["carry"].int)
                     }
                 }
+                .listRowBackground(Color.budgetCard)
                 PlanPurchases(row: item)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
         .navigationTitle(item.planName)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if store.canEdit && !item.isNull {
                 ToolbarItem(placement: .primaryAction) {
@@ -142,7 +130,7 @@ struct AssignmentReview: View {
             "Review Overlaps", saveLabel: "Confirm", saveDisabled: preview["actions"].array.isEmpty,
             action: {
                 guard !preview["actions"].array.isEmpty else {
-                    throw BudgetFailure("Review each assignment before saving.")
+                    throw BudgetFailure("Choose a limit for each category.")
                 }
                 return preview["actions"]
             }
@@ -169,8 +157,7 @@ struct AssignmentReview: View {
                     Text("From \(dayLabel(row["day"].string))")
                 } footer: {
                     if index == rows.indices.last {
-                        Text(
-                            "Each category stays with one limit. Limits left without categories end on the date shown.")
+                        Text("Choose one limit per category. Empty limits end on the date shown.")
                     }
                 }
             }

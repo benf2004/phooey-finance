@@ -36,23 +36,29 @@ struct BudgetScreen: View {
         HStack(spacing: 0) {
             List {
                 Section {
-                    PeriodPicker().listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 0, trailing: 16))
-                    if let trash {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PeriodPicker().padding(.top, -6)
+                        if trash == nil && !store.planRows.isEmpty {
+                            // At accessibility sizes the summary can fill an entire screen.
+                            if typeSize.isAccessibilitySize && store.canEdit { newLimit }
+                            PlanOverview(totals: store.result["planned"].isNull ? store.result : store.result["planned"])
+                        }
+                    }
+                    .budgetSurface()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+                if let trash {
+                    Section {
                         Label("Budget in Trash", systemImage: "trash")
                         if store.canEdit {
                             PlanCommand(
                                 "Restore Budget", "arrow.uturn.backward",
                                 ["kind": "removePlanning", "entity": "plans", "id": trash["id"]],
-                                message: "Recalculate limits using the latest transactions.")
+                                message: "Recalculate limits from current transactions.")
                         }
-                    } else if !store.planRows.isEmpty {
-                        PlanOverview(
-                            rows: sorted,
-                            totals: store.result["planned"].isNull ? store.result : store.result["planned"]
-                        )
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 12, trailing: 16))
                     }
+                    .listRowBackground(Color.budgetCard)
                 }
                 if trash == nil {
                     if !store.result["conflicts"].array.isEmpty {
@@ -65,15 +71,19 @@ struct BudgetScreen: View {
                                     .disabled(!store.planWritable)
                             }
                         } header: {
-                            Text("Check Limit Assignments")
+                            Text("Limit Conflicts")
                         }
+                        .listRowBackground(Color.budgetCard)
                     }
                     if store.planRows.isEmpty { setup } else { limits }
                     outside
                 }
                 sections
             }
-            .listSectionSpacing(10)
+            .listSectionSpacing(8)
+            .scrollContentBackground(.hidden)
+            .background(Color.budgetCanvas)
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .refreshable { await store.refresh() }
 
             if wide, trash == nil, let active {
@@ -82,6 +92,7 @@ struct BudgetScreen: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        .background(Color.budgetCanvas)
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= 735 && !typeSize.isAccessibilitySize
         } action: {
@@ -140,52 +151,70 @@ struct BudgetScreen: View {
             }
         } header: {
             Text("Spending limits")
-        }.disabled(!store.online)
+        }
+        .listRowBackground(Color.budgetCard)
+        .disabled(!store.online)
+    }
+
+    private var newLimit: some View {
+        Button {
+            sheet = .create
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "plus.circle.fill").accessibilityHidden(true)
+                Text("New Limit")
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Color.accentColor)
+        .keyboardShortcut("l")
+        .disabled(!store.planWritable)
+        .accessibilityIdentifier("budget.newLimit")
     }
 
     @ViewBuilder private var limits: some View {
+        let selectedID = wide ? active : nil
         Section {
             ForEach(sorted, id: \.planLimitID) { row in
+                let selected = selectedID == row.planLimitID
                 Button {
                     selection = row.planLimitID
                     if !wide { pushed = selection }
                 } label: {
-                    HStack {
+                    HStack(spacing: 8) {
                         SpendingLimitRow(row: row)
-                        if !wide {
-                            Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
+                        if wide {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Color.accentColor)
+                                .opacity(selected ? 1 : 0)
+                                .accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.bold()).foregroundStyle(Color.budgetMuted)
                                 .accessibilityHidden(true)
                         }
-                    }.contentShape(Rectangle())
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .alignmentGuide(.listRowSeparatorLeading) { _ in typeSize.isAccessibilitySize ? 0 : 48 }
                 .accessibilityIdentifier("budget.limit." + row.planLimitID)
-                .accessibilityAddTraits(wide && active == row.planLimitID ? .isSelected : [])
-                .listRowBackground(
-                    wide && active == row.planLimitID
-                        ? Color.accentColor.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .listRowBackground(Color.budgetCard.overlay(Color.accentColor.opacity(selected ? 0.08 : 0)))
             }
         } header: {
             let layout =
-                typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                typeSize >= .xxLarge && !typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
             layout {
-                Text("Limits").font(.headline).foregroundStyle(.primary)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Text("Limits").font(.title3.bold()).foregroundStyle(Color.budgetInk)
+                if typeSize < .xxLarge || typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 HStack(spacing: 8) {
-                    if store.canEdit {
-                        Button {
-                            sheet = .create
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "plus.circle.fill").accessibilityHidden(true)
-                                Text("New Limit")
-                            }.font(.subheadline.weight(.medium))
-                                .frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .keyboardShortcut("l").disabled(!store.planWritable)
-                        .accessibilityIdentifier("budget.newLimit")
-                    }
+                    if store.canEdit && !typeSize.isAccessibilitySize { newLimit }
                     Menu {
                         Picker("Order", selection: $sort) {
                             Text("Default").tag(0)
@@ -200,9 +229,13 @@ struct BudgetScreen: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44)
-                    }.accessibilityLabel("Budget options")
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel("Budget options")
                 }
-            }.textCase(nil).buttonStyle(.borderless)
+            }
+            .textCase(nil).buttonStyle(.borderless)
+            .listRowInsets(EdgeInsets())
         }
     }
 
@@ -218,17 +251,17 @@ struct BudgetScreen: View {
                     }
                 }
             } header: {
-                HStack {
-                    Text("Outside budget")
-                    Spacer()
+                LabeledContent("Outside budget") {
                     Text(store.money(store.result["plan"]["outsideSpent"].int)).monospacedDigit()
                 }
+                .font(.headline).foregroundStyle(Color.budgetInk).textCase(nil)
             }
+            .listRowBackground(Color.budgetCard)
         }
     }
 
     @ViewBuilder private var sections: some View {
-        Section("Planning") {
+        Section {
             NavigationLink {
                 PlanEnvelopes()
             } label: {
@@ -244,7 +277,10 @@ struct BudgetScreen: View {
             } label: {
                 Label("Projects", systemImage: "folder.fill")
             }
+        } header: {
+            Text("Planning").font(.title3.bold()).foregroundStyle(Color.budgetInk).textCase(nil)
         }
+        .listRowBackground(Color.budgetCard)
     }
 }
 
@@ -270,106 +306,201 @@ private struct StartCategories: View {
 private struct SpendingLimitRow: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.budgetPreferenceRevision) private var preferences
     let row: JSON
 
     var body: some View {
-        let remaining = row["remaining"].int
-        let over = remaining < 0
-        let category = store.category(row["categories"][0].string)
-        let available = row["available"].int
+        let _ = preferences
         let count = row["limits"].array.count
         HStack(spacing: 12) {
-            if !size.isAccessibilitySize { CategoryIcon(category: category) }
-            VStack(alignment: .leading, spacing: 6) {
+            if !size.isAccessibilitySize { CategoryIcon(category: store.category(row["categories"][0].string)) }
+            LimitUsage(
+                name: row.planName, spent: row["spent"].int, capacity: row["available"].int,
+                remaining: row["remaining"].int, children: count)
+        }
+        .padding(.vertical, preferenceValue(store, "density") == "compact" ? 0 : 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Open purchases and limit details")
+    }
+}
+
+// The engine can constrain a child to the room left in its parent. Its remaining
+// amount must come from the engine even when the meter reflects its own spending.
+struct LimitUsage: View {
+    @Environment(BudgetStore.self) private var store
+    @Environment(\.colorSchemeContrast) private var contrast
+    let name: String?
+    let spent: Int
+    let capacity: Int
+    let remaining: Int
+    var children = 0
+
+    private var status: some View {
+        Text(remaining < 0 ? "\(store.money(abs(remaining))) over" : "\(store.money(remaining)) left")
+            .font(name == nil ? .title.bold() : .subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(remaining < 0 ? Color.budgetNegative : remaining == 0 ? Color.budgetInk : Color.budgetPositive)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let name {
                 ViewThatFits(in: .horizontal) {
-                    HStack {
-                        name
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(name).fixedSize()
                         Spacer(minLength: 8)
-                        status(remaining)
-                    }.fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.planName).font(.body.weight(.medium))
-                        status(remaining)
+                        status.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name)
+                        status
                     }
                 }
-                if available > 0 {
-                    ProgressView(value: min(1, max(0, Double(row["spent"].int) / Double(available))))
-                        .tint(over ? Color("OverBudget") : categoryColor(category)).accessibilityHidden(true)
+                .font(.headline)
+                .foregroundStyle(Color.budgetInk)
+            } else {
+                status
+            }
+            if capacity > 0 {
+                let ratio = max(0, min(1, CGFloat(spent) / CGFloat(capacity)))
+                GeometryReader { geometry in
+                    Capsule()
+                        .fill(Color.budgetMuted.opacity(contrast == .increased ? 0.32 : 0.14))
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(remaining < 0 ? Color.budgetNegative : Color.accentColor)
+                                .frame(width: geometry.size.width * ratio)
+                        }
                 }
-                HStack {
-                    Text("\(store.money(row["spent"].int)) of \(store.money(available))")
-                        .accessibilityLabel("\(store.money(row["spent"].int)) spent of \(store.money(available))")
-                    if count > 0 {
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Image(systemName: "list.bullet.indent")
-                            Text("\(count)")
-                        }.accessibilityElement(children: .ignore)
-                            .accessibilityLabel(count == 1 ? "1 sublimit" : "\(count) sublimits")
+                .frame(height: name == nil ? 9 : 6)
+                .accessibilityHidden(true)
+            }
+            HStack(spacing: 4) {
+                Text("\(store.money(spent)) of \(store.money(capacity))")
+                    .accessibilityLabel("\(store.money(spent)) spent of \(store.money(capacity))")
+                    .monospacedDigit()
+                if children > 0 {
+                    Spacer(minLength: 0)
+                    HStack(spacing: 3) {
+                        Image(systemName: "list.bullet.indent")
+                        Text("\(children)")
                     }
-                }.font(.footnote).foregroundStyle(Color("SupportingText"))
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.padding(.vertical, 4).accessibilityElement(children: .combine)
-            .accessibilityHint("Open purchases and limit details")
-    }
-    private var name: some View {
-        Text(row.planName).font(.body.weight(.medium)).fixedSize(horizontal: true, vertical: false)
-    }
-    private func status(_ value: Int) -> some View {
-        Text(value < 0 ? "\(store.money(abs(value))) over" : "\(store.money(value)) left")
-            .font(.subheadline.weight(.semibold)).monospacedDigit()
-            .foregroundStyle(value < 0 ? Color("OverBudget") : Color("PrimaryAmount"))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(children == 1 ? "1 sublimit" : "\(children) sublimits")
+                }
+            }
+            .font(name == nil ? .subheadline : .footnote)
+            .foregroundStyle(Color.budgetMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct PlanOverview: View {
     @Environment(BudgetStore.self) private var store
-    let rows: [JSON]
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ScaledMetric(relativeTo: .subheadline) private var ringDiameter: CGFloat = 72
     let totals: JSON
+    var oneTime = false
+
+    private var spent: Int { totals["spent"].int }
+    private var available: Int { totals["available"].int }
+    private var left: Int { totals["remaining"].int }
 
     var body: some View {
-        let left = totals["remaining"].int
-        VStack(alignment: .leading, spacing: 6) {
-            Text(left < 0 ? "Over budget" : "Left to spend").font(.subheadline).foregroundStyle(Color("SupportingText"))
-            Text(store.money(abs(left))).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .foregroundStyle(left < 0 ? Color("OverBudget") : Color("PrimaryAmount"))
-                .monospacedDigit().minimumScaleFactor(0.65).lineLimit(2)
-            if totals["available"].int > 0 {
-                SpendingSegments(rows: rows).padding(.vertical, 4)
+        VStack(alignment: .leading, spacing: 12) {
+            if available > 0, spent >= 0, !size.isAccessibilitySize, Double(spent) / Double(available) < 10 {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        remaining.fixedSize()
+                        Spacer(minLength: 8)
+                        spendingRing
+                    }
+                    remaining
+                }
+            } else {
+                remaining
             }
-            spendingCaption(store, totals)
-        }.padding(.vertical, 4).accessibilityElement(children: .combine)
-    }
-}
-
-private struct SpendingSegments: View {
-    @Environment(BudgetStore.self) private var store
-    let rows: [JSON]
-
-    var body: some View {
-        let parts = rows.compactMap { row -> (CGFloat, CGFloat, Color)? in
-            let available = CGFloat(row["available"].int)
-            guard available > 0 else { return nil }
-            let amount = max(0, min(available, CGFloat(row["spent"].int)))
-            return (available, amount, categoryColor(store.category(row["categories"][0].string)))
+            Divider()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    metrics(horizontal: true)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    metrics(horizontal: false)
+                }
+            }
         }
-        Canvas { ctx, size in
-            let total = parts.reduce(0) { $0 + $1.0 }
-            guard total > 0 else { return }
-            let gap = min(3, size.width * 0.12 / CGFloat(parts.count))
-            let unit = (size.width - gap * CGFloat(parts.count - 1)) / total
-            var x: CGFloat = 0
-            for (limit, used, tint) in parts {
-                let width = limit * unit
-                let rect = CGRect(x: x, y: 0, width: width, height: size.height)
-                let shape = Path(roundedRect: rect, cornerRadius: min(width / 2, 3))
-                ctx.fill(shape, with: .color(tint.opacity(0.16)))
-                var fill = ctx
-                fill.clip(to: shape)
-                fill.fill(Path(CGRect(x: x, y: 0, width: used * unit, height: size.height)), with: .color(tint))
-                x += width + gap
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Color.budgetInk)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var remaining: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(left < 0 ? "Over budget" : "Available")
+                .font(.subheadline.weight(.medium)).foregroundStyle(Color.budgetMuted)
+            Text(store.money(abs(left)))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundStyle(left < 0 ? Color.budgetNegative : left == 0 ? Color.budgetInk : Color.budgetPositive)
+                .monospacedDigit().minimumScaleFactor(0.7).allowsTightening(true).lineLimit(2)
+        }
+    }
+
+    @ViewBuilder private func metrics(horizontal: Bool) -> some View {
+        metric(oneTime ? "One-time limit" : "Assigned", totals["target"].int, .leading, horizontal)
+        if totals["carry"].int != 0 {
+            if horizontal { Spacer(minLength: 10) }
+            metric("Rollover", totals["carry"].int, .center, horizontal)
+        }
+        if totals["moved"].int != 0 {
+            if horizontal { Spacer(minLength: 10) }
+            metric("Moved", totals["moved"].int, .center, horizontal)
+        }
+        if horizontal { Spacer(minLength: 10) }
+        let tint = spent < 0 ? Color.budgetPositive : spent == 0 ? Color.budgetInk : Color.budgetNegative
+        metric(spent < 0 ? "Refunded" : "Spent", abs(spent), .trailing, horizontal, color: tint)
+    }
+
+    @ViewBuilder private func metric(
+        _ label: String, _ amount: Int, _ alignment: HorizontalAlignment, _ horizontal: Bool,
+        color: Color = .budgetInk
+    ) -> some View {
+        let title = Text(label).font(.subheadline).foregroundStyle(Color.budgetMuted)
+        let value = Text(store.money(amount)).font(.headline).monospacedDigit()
+            .foregroundStyle(color).minimumScaleFactor(0.75).allowsTightening(true)
+        if horizontal {
+            VStack(alignment: alignment, spacing: 3) {
+                title
+                value
             }
-        }.frame(height: 12).accessibilityHidden(true)
+            .fixedSize()
+        } else {
+            LabeledContent { value } label: { title }
+        }
+    }
+
+    private var spendingRing: some View {
+        let ratio = Double(spent) / Double(available)
+        let label = ratio.formatted(.percent.precision(.fractionLength(0)))
+        return ZStack {
+            Circle().stroke(Color.budgetMuted.opacity(contrast == .increased ? 0.32 : 0.14), lineWidth: 7)
+            Circle()
+                .trim(from: 0, to: min(1, ratio))
+                .stroke(left < 0 ? Color.budgetNegative : Color.accentColor, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text(label).font(.subheadline.bold()).monospacedDigit()
+                Text("spent").font(.caption).foregroundStyle(Color.budgetMuted)
+            }
+            .lineLimit(1).minimumScaleFactor(0.75).padding(6)
+        }
+        .frame(width: ringDiameter, height: ringDiameter).padding(4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) spent of \(store.money(available))")
     }
 }
 
@@ -390,22 +521,26 @@ struct PlanPurchases: View {
         let matches = store.data["transactions"].array.filter { ids.contains($0.id) }.sorted {
             $0["date"].string > $1["date"].string
         }
-        Section("Purchases") {
-            if matches.isEmpty { Text("No purchases this period.").foregroundStyle(Color("SupportingText")) }
+        Section {
+            if matches.isEmpty { Text("No purchases this period.").foregroundStyle(Color.budgetMuted) }
             ForEach(matches) { tx in
                 NavigationLink {
                     TransactionDetail(entry: tx)
                 } label: {
-                    VStack(alignment: .leading) {
-                        LabeledContent(tx.planText("payee", or: "Purchase")) {
-                            Text(store.money(portion(tx))).monospacedDigit()
+                    let amount = portion(tx)
+                    VStack(alignment: .leading, spacing: 2) {
+                        TransactionRow(entry: tx, visibleAmount: amount)
+                        if amount != tx["amount"].int {
+                            Text("Partial amount").font(.footnote).foregroundStyle(Color.budgetMuted)
                         }
-                        Text(dayLabel(tx["date"].string) + (portion(tx) == tx["amount"].int ? "" : " · Partial amount"))
-                            .font(.subheadline).foregroundStyle(Color("SupportingText"))
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
+        } header: {
+            Text("Purchases").font(.headline).foregroundStyle(Color.budgetInk).textCase(nil)
         }
+        .listRowBackground(Color.budgetCard)
     }
 }
 
@@ -422,10 +557,14 @@ private struct OutsidePurchases: View {
                     Button("New Limit") { add = true }.disabled(!store.planWritable)
                 }
             } else {
-                Text("No purchases outside the budget for this category.")
+                Text("No purchases outside the budget.")
             }
-        }.navigationTitle(store.planCategoryLabel(category))
-            .sheet(isPresented: $add) { LimitEditor(store: store, category: category) }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .navigationTitle(store.planCategoryLabel(category))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $add) { LimitEditor(store: store, category: category) }
     }
 }
 
@@ -448,13 +587,27 @@ struct BudgetBreakdown: View {
                 Section {
                     if embedded {
                         HStack {
-                            Text(row.planName).font(.title2.bold())
+                            Text(row.planName).font(.title2.bold()).foregroundStyle(Color.budgetInk)
                             Spacer()
                             if store.canEdit { editLimit.buttonStyle(.borderless) }
                         }.listRowSeparator(.hidden)
                     }
-                    PlanOverview(rows: [row], totals: row)
+                    PlanOverview(totals: row, oneTime: row["override"].bool)
+                        .padding(.vertical, 8)
+                    if store.canEdit {
+                        Button {
+                            sheet = .amount
+                        } label: {
+                            Label("Change Amount", systemImage: "pencil")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityHint("Change the assigned amount for this period.")
+                        .accessibilityIdentifier("budget.editAmount")
+                        .disabled(!store.planWritable)
+                    }
                 }
+                .listRowBackground(Color.budgetCard)
                 amounts(row)
                 SubcategoryLimits(row: row)
                 PlanPurchases(row: row)
@@ -462,11 +615,12 @@ struct BudgetBreakdown: View {
                 if categories.count > 1
                     || categories.first.map({ store.planCategoryLabel($0.string) != row.planName }) == true
                 {
-                    Section("Included categories") {
+                    Section("Categories") {
                         ForEach(categories, id: \.self) { category in
                             Text(store.planCategoryLabel(category.string))
                         }
                     }
+                    .listRowBackground(Color.budgetCard)
                 }
                 if store.canEdit { controls(row) }
             } else {
@@ -474,6 +628,9 @@ struct BudgetBreakdown: View {
             }
         }
         .listSectionSpacing(16)
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .modifier(PlanTitle(name: embedded ? nil : selected?.planName ?? "Details"))
         .toolbar {
             if !embedded && store.canEdit && selected != nil {
@@ -498,34 +655,24 @@ struct BudgetBreakdown: View {
     }
 
     private var editLimit: some View {
-        Button("Edit Limit") { sheet = .budget }
-            .disabled(!store.planWritable)
-            .accessibilityIdentifier("budget.editLimit")
+        Button {
+            sheet = .budget
+        } label: {
+            Text("Edit Limit").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(!store.planWritable)
+        .accessibilityIdentifier("budget.editLimit")
+        .accessibilityHint("Edit categories, amounts and schedule.")
     }
 
     @ViewBuilder private func amounts(_ row: JSON) -> some View {
-        Section {
-            if store.canEdit {
-                Button {
-                    sheet = .amount
-                } label: {
-                    HStack {
-                        PlanValue(row["override"].bool ? "One-time limit" : "Limit", row["target"].int)
-                        Image(systemName: "pencil")
-                    }
-                }.disabled(!store.planWritable)
-            } else {
-                PlanValue("Limit", row["target"].int)
-            }
-            if row["carry"].int != 0 { PlanValue("Rollover", row["carry"].int) }
-            if row["moved"].int != 0 { PlanValue("Moved", row["moved"].int) }
-        }
         if row["reserved"].int > 0 || row["committed"].int > 0 || row["bills"].int > 0 {
             Section("Scheduled payments") {
                 PlanValue("Included in limit", row["bills"].int)
                 PlanValue("Reserved", row["reserved"].int)
                 PlanValue("Upcoming", row["committed"].int)
             }
+            .listRowBackground(Color.budgetCard)
         }
     }
 
@@ -551,7 +698,7 @@ struct BudgetBreakdown: View {
                 PlanCommand(
                     "Restore Regular Limit", "arrow.uturn.backward",
                     ["kind": "clearOverride", "period": .string(store.planStart), "categoryId": .string(id)],
-                    message: "Remove this period’s exception and use the regular limit.")
+                    message: "Replace this period’s exception with the regular limit?")
             }
             if row["categories"].array.count == 1 && row["limits"].array.isEmpty && !store.result["targets"][id].isNull
             {
@@ -576,15 +723,17 @@ struct BudgetBreakdown: View {
                 "End Limit", "stop.circle",
                 ["kind": "endBudget", "id": .string(id), "from": .string(store.planStart)],
                 message:
-                    "End \(row.planName) from \(dayLabel(store.planStart)). Earlier periods and all transactions stay in place.",
+                    "End \(row.planName) on \(dayLabel(store.planStart))? Earlier periods and all transactions stay unchanged.",
                 destructive: true)
-        }.disabled(!store.planWritable)
+        }
+        .listRowBackground(Color.budgetCard)
+        .disabled(!store.planWritable)
     }
 }
 
 private struct PlanTitle: ViewModifier {
     let name: String?
     @ViewBuilder func body(content: Content) -> some View {
-        if let name { content.navigationTitle(name) } else { content }
+        if let name { content.navigationTitle(name).navigationBarTitleDisplayMode(.inline) } else { content }
     }
 }

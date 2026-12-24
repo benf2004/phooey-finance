@@ -18,7 +18,7 @@ struct PlanEnvelopes: View {
                     Text(store.money(summary["available"].int))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
                 }
-                DisclosureGroup("How this is calculated") {
+                DisclosureGroup("Cash breakdown") {
                     PlanValue("Cash", summary["cash"].int)
                     PlanValue("In envelopes", -summary["held"].int)
                     PlanValue("Bills", -summary["bills"].int)
@@ -40,7 +40,7 @@ struct PlanEnvelopes: View {
                 }
             } footer: {
                 Text(
-                    "Based on today’s cash, including upcoming payments through \(dayLabel(summary["through"].string)). Setting money aside leaves bank balances unchanged."
+                    "Based on today’s cash after reserves and payments through \(dayLabel(summary["through"].string)). Bank balances stay unchanged."
                 )
             }
             if !summary["reviews"].array.isEmpty {
@@ -50,7 +50,7 @@ struct PlanEnvelopes: View {
                             review = item
                         } label: {
                             VStack(alignment: .leading) {
-                                Text("Review \(dayLabel(item["date"].string))")
+                                Text(dayLabel(item["date"].string))
                                 Text(item.planText("reason", or: "Confirm each contribution.")).font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
@@ -111,19 +111,19 @@ struct PlanEnvelopes: View {
                             PlanCommand(
                                 "Keep in History", "archivebox", ["kind": "skipGoal", "id": goal["id"]],
                                 message:
-                                    "Keep this progress for reference without reserving cash. The goal becomes read-only."
+                                    "The goal becomes read-only. No cash is reserved."
                             )
                         }
                     }
                 }
             }
             if store.canEdit {
-                Button("Add Savings Goal", systemImage: "plus.circle") { newGoal = true }.disabled(!store.planWritable)
+                Button("Add Goal", systemImage: "plus.circle") { newGoal = true }.disabled(!store.planWritable)
             }
         } header: {
             Text("Savings goals")
         } footer: {
-            Text("Goals track progress. Convert a goal to an envelope to set aside cash.")
+            Text("Convert a goal to an envelope to set aside cash.")
         }
     }
 }
@@ -167,7 +167,7 @@ private struct EnvelopeEditor: View {
 
     private var needsFunding: Bool { store.data["funding"][0]["accounts"].array.isEmpty }
     private func action() throws -> JSON {
-        guard !selected.isEmpty else { throw BudgetFailure("Choose the categories this envelope covers.") }
+        guard !selected.isEmpty else { throw BudgetFailure("Choose at least one category.") }
         var actions: [JSON] = []
         if needsFunding {
             guard !accounts.isEmpty else { throw BudgetFailure("Select a funding account.") }
@@ -188,7 +188,7 @@ private struct EnvelopeEditor: View {
         ]
         if !((old ?? .null)["goalId"].isNull) { value["goalId"] = old?["goalId"] ?? .null }
         if let goal {
-            guard reviewed else { throw BudgetFailure("Confirm the opening amount before converting the goal.") }
+            guard reviewed else { throw BudgetFailure("Confirm the opening amount.") }
             value["goalId"] = goal["id"]
         }
         if hasDue { value["due"] = .string(due) }
@@ -226,9 +226,11 @@ private struct EnvelopeEditor: View {
                         .onChange(of: opening) { _, _ in reviewed = false }
                     if goal != nil { Toggle("Confirm opening amount", isOn: $reviewed) }
                 } footer: {
-                    Text(
-                        "Leave blank to start at zero. Existing progress is kept as a reference and is never reserved automatically."
-                    )
+                    if goal != nil {
+                        Text("Prior progress is for reference only. Leave blank to start at zero.")
+                    } else {
+                        Text("Leave blank to start at zero.")
+                    }
                 }
             }
             Section {
@@ -271,7 +273,7 @@ private struct EnvelopeDetail: View {
                         if row["balance"].int == 0 {
                             PlanCommand(
                                 "Archive Envelope", "archivebox", ["kind": "envelope", "value": archived(original)],
-                                message: "Keep the envelope in history and stop future contributions.")
+                                message: "Keep the history and stop future contributions.")
                         }
                     }.disabled(!store.planWritable)
                 }
@@ -319,7 +321,7 @@ private struct EnvelopeDetail: View {
             Text("Contributions")
         } footer: {
             if store.canEdit && !items.isEmpty && !row["archived"].bool {
-                Text("Choose an original contribution to correct it or release unused funds.")
+                Text("Select a contribution to adjust it or release funds.")
             }
         }
     }
@@ -367,7 +369,7 @@ private struct ContributionEditor: View {
                 release ? "Releasable" : "Available",
                 release ? min(envelope["balance"].int, corrected) : store.result["envelope"]["available"].int)
             PlanMoney(release ? "Release" : "Set aside", $amount)
-            Text("This changes the amount held in \(envelope.planName). It won’t transfer cash between bank accounts.")
+            Text("This adjusts \(envelope.planName) without moving money between bank accounts.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -391,7 +393,7 @@ private struct FundingReview: View {
         let items: [JSON] = try review["items"].array.map { row in
             let amount = try planAmount(values[row["envelopeId"].string] ?? "", store.currency, zero: true)
             guard amount <= row["requested"].int else {
-                throw BudgetFailure("Reduce the contribution to the requested amount or less.")
+                throw BudgetFailure("Enter \(store.money(row["requested"].int)) or less for \(store.planName(row["envelopeId"].string)).")
             }
             return ["envelopeId": row["envelopeId"], "amount": .int(amount)]
         }
@@ -404,7 +406,7 @@ private struct FundingReview: View {
                 PlanValue("Available", store.result["envelope"]["available"].int)
             } footer: {
                 Text(
-                    "Suggested amounts follow deadline order. Enter zero to skip a contribution. Nothing is reserved until you confirm."
+                    "Suggestions prioritize earlier deadlines. Enter 0 to skip. Cash is reserved only after you confirm."
                 )
             }
             ForEach(review["items"].array, id: \.self) { row in

@@ -110,7 +110,7 @@ final class BudgetTests: XCTestCase {
 
     func testExportsAndPivot() throws {
         let engine = LedgerEngine()
-        let d = try engine.call("demo", [])
+        let d = try TestHousehold.load()
         let now = JSON.string(householdDay(d))
         let report = try engine.call("summary", [d, now, now])
         let sheet = try engine.call("exportRows", [d, d["transactions"], "xlsx"])

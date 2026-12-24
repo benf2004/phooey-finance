@@ -57,9 +57,9 @@ struct LimitCategoryPicker: View {
                 }
             } footer: {
                 if draft.shared {
-                    Text("Selected categories share one limit.")
+                    Text("Selections share one limit.")
                 } else if !draft.absorbed.isEmpty {
-                    Text("Existing limits move under their parent this period.")
+                    Text("Existing limits become sublimits this period.")
                 }
             }
         }
@@ -67,7 +67,7 @@ struct LimitCategoryPicker: View {
         .navigationBarBackButtonHidden(true)
         .searchable(
             text: $search, placement: .navigationBarDrawer(displayMode: .always),
-            prompt: draft.existingRoot.isEmpty ? "Search or create a category" : "Search categories"
+            prompt: draft.existingRoot.isEmpty ? "Search or create categories" : "Search categories"
         )
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: search) { if !query.isEmpty { selectedOnly = false } }

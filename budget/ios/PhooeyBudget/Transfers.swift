@@ -62,12 +62,17 @@ struct TransferMatchesScreen: View {
     @State private var wide = false
     @State private var selected: JSON?
     @State private var explaining = false
+    @State private var finding: TransferRequest?
 
     var body: some View {
         List {
-            TransferSections(wide: wide, select: { selected = $0 })
+            TransferSections(finding: $finding, wide: wide, select: { selected = $0 })
         }
-        .listSectionSpacing(16)
+        .listSectionSpacing(14)
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .sheet(item: $finding) { TransferPicker(request: $0) }
         .navigationTitle("Transfer Matches")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.refresh() }
@@ -83,17 +88,13 @@ struct TransferMatchesScreen: View {
                     .popover(isPresented: $explaining) {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 16) {
-                                Text("Transfer Matches").font(.title2.bold())
-                                Text(
-                                    "Budget can link payments automatically when there’s only one match between two accounts. The amounts and currency must match, and the payments must post within three days of each other."
-                                )
-                                Text(
-                                    "You can review suggestions and link other payments yourself. Linked transfers don’t count as income or spending."
-                                )
-                                Text("Find a Match searches all dates, including dismissed suggestions.")
+                                Text("Automatic matches").font(.headline)
+                                Text("One withdrawal and one deposit, within three days, for the same amount and currency.")
+                                Text("Manual links").font(.headline)
+                                Text("Choose from all dates, including dismissed matches and other currencies. Transfers don’t count toward income or spending.")
                             }.padding(24)
                         }
-                        .frame(idealWidth: 360, idealHeight: 380)
+                        .frame(idealWidth: 360, idealHeight: 310)
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
                     }
@@ -118,6 +119,7 @@ private enum TransferFilter: String, CaseIterable {
 /// the other side, including the actual account and posting date.
 struct TransferSections: View {
     @Environment(BudgetStore.self) private var store
+    @Binding var finding: TransferRequest?
     var entry: JSON? = nil
     var wide = false
     var select: ((JSON) -> Void)?
@@ -133,7 +135,7 @@ struct TransferSections: View {
         [store.data["revision"], .string(entry?.id ?? ""), .string(filter.rawValue)]
     }
     private var picker: some View {
-        Picker("Show", selection: $filter) {
+        Picker("Matches", selection: $filter) {
             ForEach(TransferFilter.allCases, id: \.self) { choice in
                 Text(choice.label).tag(choice)
             }
@@ -153,18 +155,19 @@ struct TransferSections: View {
             } else {
                 if let error { Text(error).foregroundStyle(Color("SupportingText")) }
                 if store.canEdit && (entry == nil || eligible) {
-                    NavigationLink {
-                        TransferFinder(initialID: entry?.id ?? "")
+                    Button {
+                        finding = TransferRequest(revision: store.data["revision"], source: entry)
                     } label: {
-                        Label("Find a Match", systemImage: "magnifyingglass")
+                        Label(entry == nil ? "Link Transactions" : "Link the other side", systemImage: "link")
+                            .frame(minHeight: 44)
                     }
-                    .disabled(!store.online)
+                    .disabled(!store.online || store.busy)
                     .accessibilityIdentifier("transfers.find")
                 }
                 if entry == nil && store.result["transferMatches"]["needsScan"].bool {
                     Label(
                         store.canEdit
-                            ? store.transferScanIssue ?? "Waiting to match earlier transactions on sync."
+                            ? store.transferScanIssue ?? "Earlier matches pending sync."
                             : "An editor can sync earlier matches.",
                         systemImage: "clock"
                     ).font(.subheadline).foregroundStyle(Color("SupportingText"))
@@ -206,16 +209,21 @@ struct TransferSections: View {
                                 TransferAction(pair: pair, change: .dismiss)
                                 TransferAction(pair: pair, change: .link)
                             } else {
+                                if let entry {
+                                    Button("Change") {
+                                        let other = entry.id == pair.outgoing.id ? pair.incoming : pair.outgoing
+                                        finding = TransferRequest(revision: pair.revision, source: entry, previous: other)
+                                    }
+                                    .buttonStyle(.bordered).controlSize(.large)
+                                    .disabled(!store.online || store.busy)
+                                    .accessibilityIdentifier("transfers.change")
+                                }
                                 TransferAction(pair: pair, change: .unlink)
                             }
                         }
                     }
                 } header: {
                     if !store.canEdit || (!pair.suggestion && !pair.canUnlink) { Text(pair.title) }
-                } footer: {
-                    if entry != nil && !pair.suggestion {
-                        Text("Excluded from income and spending in both accounts.")
-                    }
                 }
             }
             if more { Button("Show More Matches") { load(append: true) } }
@@ -227,7 +235,7 @@ struct TransferSections: View {
             TransactionDetail(entry: row)
         } label: {
             TransferLeg(row: row)
-        }
+        }.accessibilityIdentifier("transfers.counterpart." + row.id)
     }
 
     // Independent buttons keep the two destinations distinct in a single wide list row.
@@ -237,8 +245,10 @@ struct TransferSections: View {
         } label: {
             HStack {
                 TransferLeg(row: row)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
+                if row["amount"].int > 0 {
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
             }.frame(maxWidth: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -268,7 +278,9 @@ struct TransferSections: View {
             let items = page["items"].array
             let revision = store.data["revision"]
             pairs.append(contentsOf: items.compactMap { TransferPair(item: $0, rows: rows, revision: revision) })
-            eligible = page["eligible"].bool
+            if let entry {
+                eligible = try store.evaluate("canLinkTransfer", [store.data, entry["id"]]).bool
+            }
             more = page["more"].bool && !items.isEmpty
             offset += items.count
             error = nil
@@ -294,7 +306,7 @@ struct MatchActions<Actions: View>: View {
     }
 }
 
-private struct TransferLeg: View {
+struct TransferLeg: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dynamicTypeSize) private var size
     let row: JSON
@@ -327,21 +339,22 @@ private struct TransferLeg: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(account["name"].string).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(amount).monospacedDigit()
+                        Text(amount).monospacedDigit().fixedSize().foregroundStyle(value < 0 ? Color.budgetNegative : Color.budgetPositive)
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(account["name"].string)
-                        Text(amount).monospacedDigit()
+                        Text(amount).monospacedDigit().foregroundStyle(value < 0 ? Color.budgetNegative : Color.budgetPositive)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .font(.body.weight(.medium))
-                if !row["payee"].string.isEmpty {
-                    Text(row["payee"].string).font(.subheadline)
+                if !row["payee"].string.isEmpty && row["payee"] != account["name"] {
+                    Text(row["payee"].string).font(.subheadline).foregroundStyle(Color.budgetInk)
                 }
-                Text(details).font(.caption).foregroundStyle(Color("SupportingText"))
+                Text(details).font(.footnote).foregroundStyle(Color.budgetMuted)
             }
         }
         .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityValue(
@@ -380,11 +393,11 @@ private struct TransferAction: View {
         switch change {
         case .link:
             return summary + (crossCurrency ? "Check both amounts and currencies. " : "")
-                + "Both accounts keep their balances. This pair will no longer count as income or spending."
-        case .dismiss: return summary + "Both entries stay separate. You can still link them by searching all dates."
+                + "Keeps both entries and excludes them from income and spending."
+        case .dismiss: return summary + "You can still link these entries later."
         case .unlink:
             return summary
-                + "Restore the original transaction types and categories. Budget won’t automatically link this pair again."
+                + "Keeps both entries and restores their original types. Totals may change. This pair won’t auto-link again."
         }
     }
 
@@ -426,145 +439,5 @@ private struct TransferAction: View {
             Text(message(snapshot))
         }
         .ledgerError($error)
-    }
-}
-
-private struct TransferFinder: View {
-    @Environment(BudgetStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let initialID: String
-    @State private var chosen = ""
-    @State private var search = ""
-    @State private var crossCurrency = false
-    @State private var candidates = [JSON]()
-    @State private var first: JSON?
-    @State private var error: String?
-    @State private var loaded: JSON = .null
-    private var entryID: String { initialID.isEmpty ? chosen : initialID }
-    private var request: JSON { [store.data["revision"], .string(entryID)] }
-    private var currency: String { store.account(first?["accountId"].string ?? "")["currency"].string }
-    private var hasOtherCurrencies: Bool {
-        candidates.contains { store.account($0["accountId"].string)["currency"].string != currency }
-    }
-
-    @ViewBuilder private var noResults: some View {
-        if !search.ledgerTrim.isEmpty {
-            ContentUnavailableView {
-                Label("No Results", systemImage: "magnifyingglass")
-            } actions: {
-                Button("Clear Search") { search = "" }
-            }
-        } else if first != nil {
-            ContentUnavailableView(
-                "No Matches", systemImage: "arrow.left.arrow.right",
-                description: Text("No opposite payment in another account."))
-        } else {
-            ContentUnavailableView(
-                "No Available Transactions", systemImage: "arrow.left.arrow.right",
-                description: Text("Only posted, unlinked payments without splits are eligible."))
-        }
-    }
-
-    private var visible: [JSON] {
-        let query = search.ledgerTrim
-        let code = currency
-        return candidates.filter { row in
-            let account = store.account(row["accountId"].string)
-            if first != nil && !crossCurrency && code != account["currency"].string { return false }
-            if query.isEmpty { return true }
-            return [
-                row["payee"].string, row["rawPayee"].string, account["name"].string, row["date"].string,
-                row["note"].string, moneyText(row["amount"].int, account["currency"].string),
-            ]
-            .contains { $0.localizedCaseInsensitiveContains(query) }
-        }
-    }
-    var body: some View {
-        List {
-            if loaded != request {
-                ProgressView("Finding transactions…")
-            } else if let error {
-                Text(error)
-            } else if let first {
-                Section {
-                    TransferLeg(row: first, showCurrency: crossCurrency)
-                    if hasOtherCurrencies {
-                        Toggle("Include Other Currencies", isOn: $crossCurrency)
-                    }
-                } header: {
-                    HStack {
-                        Text("Selected")
-                        Spacer()
-                        if initialID.isEmpty {
-                            Button("Change") { choose("") }
-                                .accessibilityLabel("Choose Another Transaction")
-                                .frame(minHeight: 44)
-                        }
-                    }.textCase(nil)
-                } footer: {
-                    if crossCurrency { Text("Check both amounts and currencies before linking.") }
-                }
-                let rows = visible
-                if rows.isEmpty { noResults }
-                ForEach(rows) { other in
-                    Section {
-                        let layout =
-                            typeSize >= .xxLarge
-                            ? AnyLayout(VStackLayout(alignment: .leading))
-                            : AnyLayout(HStackLayout(spacing: 12))
-                        layout {
-                            TransferLeg(row: other, showCurrency: crossCurrency)
-                            TransferAction(
-                                pair: TransferPair(first: first, second: other, revision: loaded[0]), change: .link
-                            ) {
-                                dismiss()
-                            }
-                        }
-                    }
-                }
-            } else {
-                let rows = visible
-                if rows.isEmpty { noResults }
-                Section {
-                    ForEach(rows) { row in
-                        Button {
-                            choose(row.id)
-                        } label: {
-                            TransferLeg(row: row).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        .navigationTitle(entryID.isEmpty ? "Choose a Transaction" : "Find a Match")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(
-            text: $search, placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Account, payee, date or amount"
-        )
-        .task(id: request) { load() }
-    }
-
-    private func choose(_ id: String) {
-        search = ""
-        crossCurrency = false
-        chosen = id
-    }
-
-    private func load() {
-        defer { loaded = request }
-        do {
-            let rows = Dictionary(
-                store.data["transactions"].array.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            first = rows[entryID]
-            if !entryID.isEmpty && (first == nil || first?["transferId"].string.isEmpty == false) {
-                throw BudgetFailure("This transaction changed. Return to the register to review it.")
-            }
-            let ids = try store.evaluate("transferCandidates", [store.data, .string(entryID)])
-            candidates = ids.array.compactMap { rows[$0.string] }
-            error = nil
-        } catch { self.error = error.localizedDescription }
     }
 }

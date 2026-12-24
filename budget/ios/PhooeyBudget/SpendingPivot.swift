@@ -35,7 +35,7 @@ struct SpendingPivot: View {
             if names.isEmpty {
                 ContentUnavailableView(
                     "No Spending", systemImage: "tablecells",
-                    description: Text("Change the report filters or choose another period."))
+                    description: Text("Change filters or period."))
             } else {
                 Section {
                     ScrollView(.horizontal) {
@@ -96,7 +96,7 @@ struct SpendingPivot: View {
             Button("Save") { Task { await save() } }.disabled(name.ledgerTrim.isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Save this layout and its account, category and currency filters for the household.")
+            Text("Share this layout and filters with the household.")
         }
         .confirmationDialog(
             "Delete this saved view?",

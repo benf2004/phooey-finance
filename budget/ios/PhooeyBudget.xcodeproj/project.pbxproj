@@ -6,6 +6,22 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BB1000000000000000000001 /* BudgetWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BB1000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BB1000000000000000000003 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (BB1000000000000000000001, );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXContainerItemProxy section */
 		B00100000000000000000011 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -18,22 +34,30 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = B00100000000000000000010 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = B0010000000000000000000A;
-			remoteInfo = PhooeyBudget;
+			remoteGlobalIDString = B0010000000000000000003A;
+			remoteInfo = BudgetUITestHost;
 		};
+		BB1000000000000000000004 = {isa = PBXContainerItemProxy; containerPortal = B00100000000000000000010; proxyType = 1; remoteGlobalIDString = BB100000000000000000000A; remoteInfo = BudgetWidgets; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		B00100000000000000000002 /* PhooeyBudget.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhooeyBudget.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00100000000000000000032 /* BudgetUITestHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BudgetUITestHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0010000000000000000000C /* PhooeyBudgetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhooeyBudgetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00100000000000000000018 /* PhooeyBudgetUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhooeyBudgetUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00100000000000000000023 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB1000000000000000000002 /* BudgetWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BudgetWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B00100000000000000000001 /* PhooeyBudget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = PhooeyBudget;
+			sourceTree = "<group>";
+		};
+		B00100000000000000000031 /* TestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TestSupport;
 			sourceTree = "<group>";
 		};
 		B0010000000000000000000B /* PhooeyBudgetTests */ = {
@@ -51,10 +75,19 @@
 			path = Engine;
 			sourceTree = "<group>";
 		};
+		BB1000000000000000000006 /* WidgetShared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = WidgetShared; sourceTree = "<group>"; };
+		BB1000000000000000000007 /* BudgetWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BudgetWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		B00100000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00100000000000000000034 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -75,6 +108,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB100000000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -82,6 +116,8 @@
 			isa = PBXGroup;
 			children = (
 				B00100000000000000000002 /* PhooeyBudget.app */,
+				BB1000000000000000000002 /* BudgetWidgets.appex */,
+				B00100000000000000000032 /* BudgetUITestHost.app */,
 				B0010000000000000000000C /* PhooeyBudgetTests.xctest */,
 				B00100000000000000000018 /* PhooeyBudgetUITests.xctest */,
 			);
@@ -92,9 +128,12 @@
 			isa = PBXGroup;
 			children = (
 				B00100000000000000000001 /* PhooeyBudget */,
+				BB1000000000000000000006 /* WidgetShared */,
 				B0010000000000000000000B /* PhooeyBudgetTests */,
+				B00100000000000000000031 /* TestSupport */,
 				B00100000000000000000017 /* PhooeyBudgetUITests */,
 				B00100000000000000000022 /* Engine */,
+				BB1000000000000000000007 /* BudgetWidgets */,
 				B00100000000000000000023 /* Info.plist */,
 				B00100000000000000000024 /* Products */,
 			);
@@ -111,6 +150,30 @@
 				B00100000000000000000004 /* Frameworks */,
 				B00100000000000000000005 /* Resources */,
 				B00100000000000000000006 /* Bundle household calculations */,
+				BB1000000000000000000003 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BB1000000000000000000005 /* BudgetWidgets */,
+			);
+			fileSystemSynchronizedGroups = (
+				B00100000000000000000001 /* PhooeyBudget */,
+				BB1000000000000000000006 /* WidgetShared */,
+			);
+			name = PhooeyBudget;
+			productName = PhooeyBudget;
+			productReference = B00100000000000000000002 /* PhooeyBudget.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B0010000000000000000003A /* BudgetUITestHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00100000000000000000039 /* Build configuration list for PBXNativeTarget "BudgetUITestHost" */;
+			buildPhases = (
+				B00100000000000000000033 /* Sources */,
+				B00100000000000000000034 /* Frameworks */,
+				B00100000000000000000035 /* Resources */,
+				B00100000000000000000036 /* Bundle household calculations */,
 			);
 			buildRules = (
 			);
@@ -118,10 +181,12 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B00100000000000000000001 /* PhooeyBudget */,
+				BB1000000000000000000006 /* WidgetShared */,
+				B00100000000000000000031 /* TestSupport */,
 			);
-			name = PhooeyBudget;
-			productName = PhooeyBudget;
-			productReference = B00100000000000000000002 /* PhooeyBudget.app */;
+			name = BudgetUITestHost;
+			productName = BudgetUITestHost;
+			productReference = B00100000000000000000032 /* BudgetUITestHost.app */;
 			productType = "com.apple.product-type.application";
 		};
 		B00100000000000000000016 /* PhooeyBudgetTests */ = {
@@ -139,6 +204,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B0010000000000000000000B /* PhooeyBudgetTests */,
+				B00100000000000000000031 /* TestSupport */,
 			);
 			name = PhooeyBudgetTests;
 			productName = PhooeyBudgetTests;
@@ -166,6 +232,18 @@
 			productReference = B00100000000000000000018 /* PhooeyBudgetUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		BB100000000000000000000A /* BudgetWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB100000000000000000000E;
+			buildPhases = (BB100000000000000000000B, BB100000000000000000000C, BB100000000000000000000D, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BB1000000000000000000006, BB1000000000000000000007, );
+			name = BudgetWidgets;
+			productName = BudgetWidgets;
+			productReference = BB1000000000000000000002;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -188,7 +266,9 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				BB100000000000000000000A /* BudgetWidgets */,
 				B0010000000000000000000A /* PhooeyBudget */,
+				B0010000000000000000003A /* BudgetUITestHost */,
 				B00100000000000000000016 /* PhooeyBudgetTests */,
 				B00100000000000000000021 /* PhooeyBudgetUITests */,
 			);
@@ -197,6 +277,13 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		B00100000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00100000000000000000035 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -217,10 +304,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB100000000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		B00100000000000000000006 /* Bundle household calculations */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle household calculations";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BudgetEngine.js",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nsh \"$SRCROOT/Engine/build.sh\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		B00100000000000000000036 /* Bundle household calculations */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -246,6 +350,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B00100000000000000000033 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0010000000000000000000D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -260,6 +371,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB100000000000000000000B = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -270,9 +382,10 @@
 		};
 		B0010000000000000000001D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = B0010000000000000000000A /* PhooeyBudget */;
+			target = B0010000000000000000003A /* BudgetUITestHost */;
 			targetProxy = B0010000000000000000001C /* PBXContainerItemProxy */;
 		};
+		BB1000000000000000000005 = {isa = PBXTargetDependency; target = BB100000000000000000000A; targetProxy = BB1000000000000000000004; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -281,9 +394,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
+				CODE_SIGN_ENTITLEMENTS = PhooeyBudget.entitlements;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -295,14 +409,39 @@
 			};
 			name = Debug;
 		};
+		B00100000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.uihost;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) BUDGET_UI_TESTS";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
 		B00100000000000000000008 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
+				CODE_SIGN_ENTITLEMENTS = PhooeyBudget.entitlements;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -314,11 +453,35 @@
 			};
 			name = Release;
 		};
+		B00100000000000000000038 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.uihost;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) BUDGET_UI_TESTS";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
 		B00100000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -336,7 +499,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -353,7 +516,7 @@
 		B0010000000000000000001E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -363,14 +526,14 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				TEST_TARGET_NAME = PhooeyBudget;
+				TEST_TARGET_NAME = BudgetUITestHost;
 			};
 			name = Debug;
 		};
 		B0010000000000000000001F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -380,7 +543,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				TEST_TARGET_NAME = PhooeyBudget;
+				TEST_TARGET_NAME = BudgetUITestHost;
 			};
 			name = Release;
 		};
@@ -425,6 +588,38 @@
 			};
 			name = Release;
 		};
+		BB1000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BudgetWidgets.entitlements;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WidgetInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		BB1000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BudgetWidgets.entitlements;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WidgetInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = foo.phooey.budget.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -433,6 +628,15 @@
 			buildConfigurations = (
 				B00100000000000000000007 /* Debug */,
 				B00100000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00100000000000000000039 /* Build configuration list for PBXNativeTarget "BudgetUITestHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B00100000000000000000037 /* Debug */,
+				B00100000000000000000038 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -464,6 +668,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		BB100000000000000000000E = {isa = XCConfigurationList; buildConfigurations = (BB1000000000000000000008, BB1000000000000000000009, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = B00100000000000000000010 /* Project object */;

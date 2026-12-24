@@ -65,21 +65,52 @@ struct LedgerSymbol: View {
     }
 }
 
+struct LedgerFieldLabel: View {
+    let title: String
+    var symbol: String = ""
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if !symbol.isEmpty && !size.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .font(.body)
+                    .foregroundStyle(Color.budgetMuted)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+            }
+            Text(title).foregroundStyle(Color.budgetInk)
+        }
+    }
+}
+
 struct LedgerField: View {
+    @Environment(\.dynamicTypeSize) private var size
     let title: String
     @Binding var value: String
     var hint = ""
     var keyboard: UIKeyboardType = .default
-    init(_ title: String, _ value: Binding<String>, hint: String = "", keyboard: UIKeyboardType = .default) {
+    var symbol: String
+    init(
+        _ title: String, _ value: Binding<String>, hint: String = "", keyboard: UIKeyboardType = .default,
+        symbol: String = ""
+    ) {
         self.title = title
         _value = value
         self.hint = hint
         self.keyboard = keyboard
+        self.symbol = symbol
     }
     var body: some View {
-        LabeledContent(title) {
-            TextField(title, text: $value, prompt: Text(hint))
-                .multilineTextAlignment(.trailing)
+        let layout = size >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            LedgerFieldLabel(title: title, symbol: symbol)
+                .layoutPriority(1)
+            TextField(title, text: $value, prompt: Text(hint).foregroundColor(Color.budgetMuted))
+                .multilineTextAlignment(size >= .xxLarge ? .leading : .trailing)
+                .frame(minWidth: 44, minHeight: 44)
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(keyboard == .URL ? .never : .sentences)
@@ -103,11 +134,13 @@ struct LedgerOption: Identifiable {
 }
 
 struct LedgerChooser: View {
+    @Environment(\.dynamicTypeSize) private var size
     var title: String
     @Binding var selection: String
     var choices: [LedgerOption]
     var empty = "None"
     var allowEmpty = true
+    var symbol = ""
     var create: ((String) -> Void)?
     @State private var showing = false
     @State private var search = ""
@@ -116,20 +149,33 @@ struct LedgerChooser: View {
         return choices.filter { ($0.title + " " + $0.subtitle).localizedCaseInsensitiveContains(search) }
     }
     var body: some View {
+        let selected = choices.first { $0.id == selection }?.title ?? (selection.isEmpty ? empty : "Unavailable")
+        let stacked = size >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
         Button {
             search = ""
             showing = true
         } label: {
-            LabeledContent {
+            layout {
+                LedgerFieldLabel(title: title, symbol: symbol)
+                    .layoutPriority(1)
                 HStack(spacing: 7) {
-                    Text(choices.first { $0.id == selection }?.title ?? (selection.isEmpty ? empty : "Unavailable"))
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
+                    Text(selected)
+                        .foregroundStyle(selection.isEmpty ? Color.budgetMuted : Color.budgetInk)
+                        .multilineTextAlignment(stacked ? .leading : .trailing)
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.budgetMuted)
                 }
-            } label: {
-                Text(title).foregroundStyle(.primary)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(selected)
         .sheet(isPresented: $showing) {
             NavigationStack {
                 List {
@@ -151,6 +197,8 @@ struct LedgerChooser: View {
                         ContentUnavailableView.search(text: search)
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(Color.budgetCanvas)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
@@ -176,7 +224,7 @@ struct LedgerChooser: View {
                 Spacer()
                 if selection == choice.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
             }
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -268,6 +316,7 @@ extension Binding where Value == JSON {
 }
 
 struct LedgerForm<Content: View>: View {
+    @Environment(\.verticalSizeClass) private var height
     @Environment(BudgetStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
@@ -278,6 +327,7 @@ struct LedgerForm<Content: View>: View {
     var disabled = false
     var onlineOnly = true
     var checkRevision = true
+    var keyboardDone = false
     private var stale: Bool {
         checkRevision && !saving && originalRevision != nil && originalRevision != store.data["revision"]
     }
@@ -289,7 +339,7 @@ struct LedgerForm<Content: View>: View {
                 if stale {
                     Section {
                         Label(
-                            "The household changed. Close this form and review the latest values before saving.",
+                            "Budget changed. Reopen to review the latest values.",
                             systemImage: "exclamationmark.triangle")
                     }
                 } else if onlineOnly && !store.online {
@@ -298,10 +348,23 @@ struct LedgerForm<Content: View>: View {
                 content()
             }
             .onAppear { if originalRevision == nil { originalRevision = store.data["revision"] } }
+            .scrollContentBackground(.hidden)
+            .background(Color.budgetCanvas)
+            .listSectionSpacing(16)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.budgetCanvas, for: .navigationBar)
+            .toolbarBackground(height == .compact ? .visible : .automatic, for: .navigationBar)
             .toolbar {
+                if keyboardDone {
+                    ToolbarItem(placement: .keyboard) {
+                        Button("Done") {
+                            UIApplication.shared.sendAction(
+                                #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(label) {

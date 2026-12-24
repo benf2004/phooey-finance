@@ -1,0 +1,1419 @@
+{
+  "revision": 0,
+  "settings": {
+    "name": "River household",
+    "currency": "USD",
+    "timeZone": "America/Phoenix",
+    "schedule": {
+      "anchor": "2026-06-01",
+      "interval": 1,
+      "unit": "month"
+    }
+  },
+  "accounts": [
+    {
+      "id": "checking",
+      "name": "Everyday checking",
+      "kind": "cash",
+      "date": "2026-05-31",
+      "currency": "USD",
+      "balance": 320000
+    },
+    {
+      "id": "savings",
+      "name": "Savings",
+      "kind": "asset",
+      "date": "2026-05-31",
+      "currency": "USD",
+      "balance": 780000
+    },
+    {
+      "id": "card",
+      "name": "Everyday card",
+      "kind": "credit",
+      "date": "2026-05-31",
+      "currency": "USD",
+      "balance": -50000
+    }
+  ],
+  "categories": [
+    {
+      "id": "cat0",
+      "name": "Housing"
+    },
+    {
+      "id": "cat1",
+      "name": "Groceries"
+    },
+    {
+      "id": "cat2",
+      "name": "Transport"
+    },
+    {
+      "id": "cat3",
+      "name": "Utilities"
+    },
+    {
+      "id": "cat4",
+      "name": "Dining out"
+    },
+    {
+      "id": "cat5",
+      "name": "Health"
+    },
+    {
+      "id": "cat6",
+      "name": "Entertainment"
+    },
+    {
+      "id": "cat7",
+      "name": "Clothing"
+    },
+    {
+      "id": "cat8",
+      "name": "Travel"
+    },
+    {
+      "id": "cat9",
+      "name": "Gifts"
+    },
+    {
+      "id": "rent",
+      "name": "Rent",
+      "parentId": "cat0"
+    },
+    {
+      "id": "repairs",
+      "name": "Repairs",
+      "parentId": "cat0"
+    },
+    {
+      "id": "plumbing",
+      "name": "Plumbing",
+      "parentId": "repairs"
+    },
+    {
+      "id": "internet",
+      "name": "Internet",
+      "parentId": "cat3"
+    },
+    {
+      "id": "water",
+      "name": "Water",
+      "parentId": "cat3"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "recent0",
+      "accountId": "checking",
+      "date": "2026-12-23",
+      "categoryId": "cat1",
+      "payee": "Market House",
+      "type": "expense",
+      "amount": -4250,
+      "tags": [
+        "Essentials"
+      ]
+    },
+    {
+      "id": "recent1",
+      "accountId": "checking",
+      "date": "2026-12-22",
+      "categoryId": "cat4",
+      "payee": "Corner Kitchen",
+      "type": "expense",
+      "amount": -2610,
+      "tags": [
+        "Weekend"
+      ]
+    },
+    {
+      "id": "recent2",
+      "accountId": "checking",
+      "date": "2026-12-21",
+      "categoryId": "cat2",
+      "payee": "City Rail",
+      "type": "expense",
+      "amount": -1500
+    },
+    {
+      "id": "recent3",
+      "accountId": "checking",
+      "date": "2026-12-20",
+      "categoryId": "cat9",
+      "payee": "North Books",
+      "type": "expense",
+      "amount": -2400
+    },
+    {
+      "id": "cat0t0",
+      "date": "2026-06-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t1",
+      "date": "2026-07-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t2",
+      "date": "2026-08-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t3",
+      "date": "2026-09-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t4",
+      "date": "2026-10-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t5",
+      "date": "2026-11-02",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat0t6",
+      "date": "2026-12-19",
+      "amount": -154000,
+      "accountId": "checking",
+      "payee": "Oak Street Rentals",
+      "categoryId": "rent",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t0",
+      "date": "2026-06-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t1",
+      "date": "2026-07-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t2",
+      "date": "2026-08-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t3",
+      "date": "2026-09-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t4",
+      "date": "2026-10-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t5",
+      "date": "2026-11-04",
+      "amount": -58700,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat1t6",
+      "date": "2026-12-18",
+      "amount": -36635,
+      "accountId": "checking",
+      "payee": "Farmers Market",
+      "categoryId": "cat1",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t0",
+      "date": "2026-06-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t1",
+      "date": "2026-07-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t2",
+      "date": "2026-08-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t3",
+      "date": "2026-09-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t4",
+      "date": "2026-10-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t5",
+      "date": "2026-11-06",
+      "amount": -27250,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat2t6",
+      "date": "2026-12-17",
+      "amount": -12939,
+      "accountId": "checking",
+      "payee": "Park & Ride",
+      "categoryId": "cat2",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t0",
+      "date": "2026-06-08",
+      "amount": -24125,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t1",
+      "date": "2026-07-08",
+      "amount": -16370,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t2",
+      "date": "2026-08-08",
+      "amount": -18955,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t3",
+      "date": "2026-09-08",
+      "amount": -21540,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t4",
+      "date": "2026-10-08",
+      "amount": -24125,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t5",
+      "date": "2026-11-08",
+      "amount": -16370,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat3t6",
+      "date": "2026-12-16",
+      "amount": -21540,
+      "accountId": "checking",
+      "payee": "City Water",
+      "categoryId": "cat3",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t0",
+      "date": "2026-06-10",
+      "amount": -14782,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t1",
+      "date": "2026-07-10",
+      "amount": -17116,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t2",
+      "date": "2026-08-10",
+      "amount": -19450,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t3",
+      "date": "2026-09-10",
+      "amount": -21784,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t4",
+      "date": "2026-10-10",
+      "amount": -14782,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t5",
+      "date": "2026-11-10",
+      "amount": -17116,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat4t6",
+      "date": "2026-12-15",
+      "amount": -16840,
+      "accountId": "checking",
+      "payee": "Juniper Café",
+      "categoryId": "cat4",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t0",
+      "date": "2026-06-12",
+      "amount": -14434,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t1",
+      "date": "2026-07-12",
+      "amount": -14433,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t2",
+      "date": "2026-08-12",
+      "amount": -14433,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t3",
+      "date": "2026-09-12",
+      "amount": -14434,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t4",
+      "date": "2026-10-12",
+      "amount": -14433,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t5",
+      "date": "2026-11-12",
+      "amount": -14433,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat5t6",
+      "date": "2026-12-14",
+      "amount": -5600,
+      "accountId": "checking",
+      "payee": "Pharmacy",
+      "categoryId": "cat5",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t0",
+      "date": "2026-06-14",
+      "amount": -4675,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t1",
+      "date": "2026-07-14",
+      "amount": -5236,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t2",
+      "date": "2026-08-14",
+      "amount": -3553,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t3",
+      "date": "2026-09-14",
+      "amount": -4114,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t4",
+      "date": "2026-10-14",
+      "amount": -4675,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t5",
+      "date": "2026-11-14",
+      "amount": -5236,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat6t6",
+      "date": "2026-12-13",
+      "amount": -4675,
+      "accountId": "checking",
+      "payee": "Cinema",
+      "categoryId": "cat6",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t0",
+      "date": "2026-06-16",
+      "amount": -12880,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t1",
+      "date": "2026-07-16",
+      "amount": -8740,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t2",
+      "date": "2026-08-16",
+      "amount": -10120,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t3",
+      "date": "2026-09-16",
+      "amount": -11500,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t4",
+      "date": "2026-10-16",
+      "amount": -12880,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t5",
+      "date": "2026-11-16",
+      "amount": -8740,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat7t6",
+      "date": "2026-12-12",
+      "amount": -11500,
+      "accountId": "checking",
+      "payee": "Maple Apparel",
+      "categoryId": "cat7",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t0",
+      "date": "2026-06-18",
+      "amount": -23667,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t1",
+      "date": "2026-07-18",
+      "amount": -23667,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t2",
+      "date": "2026-08-18",
+      "amount": -23666,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t3",
+      "date": "2026-09-18",
+      "amount": -23667,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t4",
+      "date": "2026-10-18",
+      "amount": -23667,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t5",
+      "date": "2026-11-18",
+      "amount": -23666,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat8t6",
+      "date": "2026-12-11",
+      "amount": -13000,
+      "accountId": "checking",
+      "payee": "Lake House",
+      "categoryId": "cat8",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t0",
+      "date": "2026-06-20",
+      "amount": -4752,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t1",
+      "date": "2026-07-20",
+      "amount": -5400,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t2",
+      "date": "2026-08-20",
+      "amount": -6048,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t3",
+      "date": "2026-09-20",
+      "amount": -4104,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t4",
+      "date": "2026-10-20",
+      "amount": -4752,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t5",
+      "date": "2026-11-20",
+      "amount": -5400,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "cat9t6",
+      "date": "2026-12-10",
+      "amount": -3000,
+      "accountId": "checking",
+      "payee": "Florist",
+      "categoryId": "cat9",
+      "type": "expense"
+    },
+    {
+      "id": "pay0",
+      "accountId": "checking",
+      "date": "2026-06-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay1",
+      "accountId": "checking",
+      "date": "2026-07-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay2",
+      "accountId": "checking",
+      "date": "2026-08-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay3",
+      "accountId": "checking",
+      "date": "2026-09-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay4",
+      "accountId": "checking",
+      "date": "2026-10-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay5",
+      "accountId": "checking",
+      "date": "2026-11-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "pay6",
+      "accountId": "checking",
+      "date": "2026-12-01",
+      "amount": 420000,
+      "payee": "Payroll",
+      "type": "income"
+    },
+    {
+      "id": "dividend",
+      "accountId": "checking",
+      "payee": "Co-op dividend",
+      "amount": 1825,
+      "date": "2026-12-23",
+      "type": "income"
+    },
+    {
+      "id": "card-out",
+      "accountId": "checking",
+      "payee": "Card payment",
+      "amount": -50000,
+      "date": "2026-12-17",
+      "type": "transfer",
+      "transferId": "54af104c-c358-4182-acf8-86693c2efc29",
+      "transferOrigin": {
+        "type": "expense",
+        "automatic": true
+      },
+      "edited": true
+    },
+    {
+      "id": "card-in",
+      "accountId": "card",
+      "payee": "Payment received",
+      "amount": 50000,
+      "date": "2026-12-18",
+      "type": "transfer",
+      "transferId": "54af104c-c358-4182-acf8-86693c2efc29",
+      "transferOrigin": {
+        "type": "income",
+        "automatic": true
+      },
+      "edited": true
+    },
+    {
+      "id": "savings-out-1",
+      "accountId": "checking",
+      "payee": "Savings deposit",
+      "amount": -7500,
+      "date": "2026-06-05",
+      "type": "expense"
+    },
+    {
+      "id": "savings-out-2",
+      "accountId": "checking",
+      "payee": "Savings deposit",
+      "amount": -7500,
+      "date": "2026-06-07",
+      "type": "expense"
+    },
+    {
+      "id": "savings-in-1",
+      "accountId": "savings",
+      "payee": "Transfer from checking",
+      "amount": 7500,
+      "date": "2026-06-06",
+      "type": "income"
+    },
+    {
+      "id": "savings-in-2",
+      "accountId": "savings",
+      "payee": "Transfer from checking",
+      "amount": 7500,
+      "date": "2026-06-08",
+      "type": "income"
+    }
+  ],
+  "observations": [],
+  "targets": [
+    {
+      "categoryId": "cat0",
+      "from": "2026-06-01",
+      "amount": 154000,
+      "rollover": false,
+      "limits": [
+        {
+          "categoryId": "rent",
+          "amount": 154000
+        },
+        {
+          "categoryId": "repairs",
+          "amount": 25000
+        },
+        {
+          "categoryId": "plumbing",
+          "amount": 10000
+        }
+      ]
+    },
+    {
+      "categoryId": "cat1",
+      "from": "2026-06-01",
+      "amount": 60000,
+      "rollover": true
+    },
+    {
+      "categoryId": "cat2",
+      "from": "2026-06-01",
+      "amount": 27500,
+      "rollover": true
+    },
+    {
+      "categoryId": "cat3",
+      "from": "2026-06-01",
+      "amount": 28000,
+      "rollover": false
+    },
+    {
+      "categoryId": "cat4",
+      "from": "2026-06-01",
+      "amount": 25000,
+      "rollover": false
+    },
+    {
+      "categoryId": "cat5",
+      "from": "2026-06-01",
+      "amount": 15000,
+      "rollover": true
+    },
+    {
+      "categoryId": "cat6",
+      "from": "2026-06-01",
+      "amount": 12000,
+      "rollover": false
+    },
+    {
+      "categoryId": "cat7",
+      "from": "2026-06-01",
+      "amount": 22000,
+      "rollover": false
+    },
+    {
+      "categoryId": "cat8",
+      "from": "2026-06-01",
+      "amount": 32000,
+      "rollover": true
+    },
+    {
+      "categoryId": "cat9",
+      "from": "2026-06-01",
+      "amount": 10000,
+      "rollover": false
+    },
+    {
+      "categoryId": "cat6",
+      "from": "2026-12-01",
+      "amount": 34000,
+      "include": [
+        "cat7"
+      ],
+      "rollover": false
+    },
+    {
+      "categoryId": "cat7",
+      "amount": 0,
+      "from": "2026-12-01",
+      "rollover": false,
+      "inactive": true
+    },
+    {
+      "categoryId": "cat8",
+      "amount": 0,
+      "from": "2026-12-01",
+      "rollover": false,
+      "inactive": true
+    },
+    {
+      "categoryId": "cat9",
+      "amount": 0,
+      "from": "2026-12-01",
+      "rollover": false,
+      "inactive": true
+    }
+  ],
+  "overrides": [],
+  "bills": [
+    {
+      "id": "bill0",
+      "accountId": "checking",
+      "name": "Internet",
+      "categoryId": "cat3",
+      "amount": -6500,
+      "from": "2026-12-23",
+      "due": "2026-12-24",
+      "repeat": {
+        "anchor": "2026-12-24",
+        "interval": 1,
+        "unit": "month"
+      },
+      "mode": "scheduled"
+    },
+    {
+      "id": "bill1",
+      "accountId": "checking",
+      "name": "Paycheck",
+      "amount": 182500,
+      "from": "2026-12-23",
+      "due": "2026-12-27",
+      "repeat": {
+        "anchor": "2026-12-27",
+        "interval": 1,
+        "unit": "month"
+      },
+      "mode": "scheduled"
+    },
+    {
+      "id": "bill2",
+      "accountId": "checking",
+      "name": "Car insurance",
+      "categoryId": "cat2",
+      "amount": -11850,
+      "from": "2026-12-23",
+      "due": "2026-12-29",
+      "repeat": {
+        "anchor": "2026-12-29",
+        "interval": 1,
+        "unit": "month"
+      },
+      "mode": "scheduled"
+    },
+    {
+      "id": "bill3",
+      "accountId": "checking",
+      "name": "Music",
+      "categoryId": "cat6",
+      "amount": -1299,
+      "from": "2026-12-23",
+      "due": "2026-12-31",
+      "repeat": {
+        "anchor": "2026-12-31",
+        "interval": 1,
+        "unit": "month"
+      },
+      "mode": "scheduled"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rail",
+      "match": "City Rail",
+      "categoryId": "cat2",
+      "priority": 0
+    },
+    {
+      "id": "water",
+      "match": "City Water",
+      "categoryId": "cat3",
+      "priority": 1,
+      "tags": [
+        "Essentials"
+      ]
+    },
+    {
+      "id": "books",
+      "match": "North Books",
+      "categoryId": "cat9",
+      "priority": 2,
+      "paused": true
+    }
+  ],
+  "budgets": [
+    {
+      "id": "cat0",
+      "name": "Housing",
+      "legacyCategoryId": "cat0",
+      "version": 1
+    },
+    {
+      "id": "cat1",
+      "name": "Groceries",
+      "legacyCategoryId": "cat1",
+      "version": 1
+    },
+    {
+      "id": "cat2",
+      "name": "Transport",
+      "legacyCategoryId": "cat2",
+      "version": 1
+    },
+    {
+      "id": "cat3",
+      "name": "Utilities",
+      "legacyCategoryId": "cat3",
+      "version": 1
+    },
+    {
+      "id": "cat4",
+      "name": "Dining out",
+      "legacyCategoryId": "cat4",
+      "version": 1
+    },
+    {
+      "id": "cat5",
+      "name": "Health",
+      "legacyCategoryId": "cat5",
+      "version": 1
+    },
+    {
+      "id": "cat6",
+      "name": "Personal spending",
+      "legacyCategoryId": "cat6",
+      "version": 1
+    },
+    {
+      "id": "cat7",
+      "name": "Clothing",
+      "legacyCategoryId": "cat7",
+      "version": 1
+    },
+    {
+      "id": "cat8",
+      "name": "Travel",
+      "legacyCategoryId": "cat8",
+      "version": 1
+    },
+    {
+      "id": "cat9",
+      "name": "Gifts",
+      "legacyCategoryId": "cat9",
+      "version": 1
+    }
+  ],
+  "funding": [
+    {
+      "id": "household",
+      "accounts": [
+        "checking"
+      ],
+      "days": 30,
+      "confirmed": [
+        {
+          "accountId": "checking"
+        }
+      ]
+    }
+  ],
+  "envelopes": [
+    {
+      "id": "trip",
+      "name": "Summer trip",
+      "from": "2026-12-01",
+      "target": 150000,
+      "categories": [
+        "cat8"
+      ],
+      "due": "2027-05-30",
+      "schedule": {
+        "unit": "month",
+        "interval": 1,
+        "anchor": "2027-01-01"
+      },
+      "contribution": 17500
+    }
+  ],
+  "allocations": [
+    {
+      "id": "trip-opening",
+      "envelopeId": "trip",
+      "date": "2026-12-01",
+      "amount": 63000,
+      "source": "opening"
+    }
+  ],
+  "payees": [
+    {
+      "id": "market",
+      "name": "Market House",
+      "aliases": [
+        "Market House Downtown"
+      ],
+      "categoryId": "cat1",
+      "tags": [
+        "Essentials"
+      ]
+    },
+    {
+      "id": "cafe",
+      "name": "Juniper Café",
+      "aliases": [
+        "Juniper Coffee"
+      ],
+      "categoryId": "cat4",
+      "tags": [
+        "Weekend"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "id": "essentials",
+      "name": "Essentials"
+    },
+    {
+      "id": "weekend",
+      "name": "Weekend",
+      "reminder": "2026-12-27"
+    }
+  ],
+  "assets": [
+    {
+      "id": "fund",
+      "kind": "holding",
+      "name": "Broad market fund",
+      "symbol": "PARK",
+      "units": "120",
+      "cost": 1200000,
+      "currency": "USD",
+      "date": "2026-06-01",
+      "activity": [
+        {
+          "id": "purchase",
+          "kind": "buy",
+          "date": "2026-09-01",
+          "amount": 216000,
+          "units": "20"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "kind": "property",
+      "name": "Oak Street home",
+      "cost": 29000000,
+      "currency": "USD",
+      "date": "2026-06-01",
+      "loanId": "mortgage"
+    },
+    {
+      "id": "mortgage",
+      "kind": "loan",
+      "name": "Home loan",
+      "cost": 21000000,
+      "currency": "USD",
+      "date": "2026-06-01",
+      "annualRate": 4,
+      "months": 240,
+      "activity": [
+        {
+          "id": "payment0",
+          "date": "2026-07-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 70000
+        },
+        {
+          "id": "payment1",
+          "date": "2026-08-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 69808
+        },
+        {
+          "id": "payment2",
+          "date": "2026-09-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 69616
+        },
+        {
+          "id": "payment3",
+          "date": "2026-10-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 69424
+        },
+        {
+          "id": "payment4",
+          "date": "2026-11-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 69232
+        },
+        {
+          "id": "payment5",
+          "date": "2026-12-01",
+          "kind": "repayment",
+          "amount": 127256,
+          "interest": 69040
+        }
+      ]
+    }
+  ],
+  "prices": [
+    {
+      "assetId": "fund",
+      "id": "quote0",
+      "date": "2026-06-01",
+      "amount": 10000,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate0",
+      "date": "2026-06-01",
+      "amount": 29000000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote1",
+      "date": "2026-07-01",
+      "amount": 10300,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate1",
+      "date": "2026-07-01",
+      "amount": 29100000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote2",
+      "date": "2026-08-01",
+      "amount": 10150,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate2",
+      "date": "2026-08-01",
+      "amount": 29200000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote3",
+      "date": "2026-09-01",
+      "amount": 10800,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate3",
+      "date": "2026-09-01",
+      "amount": 29300000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote4",
+      "date": "2026-10-01",
+      "amount": 11500,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate4",
+      "date": "2026-10-01",
+      "amount": 29400000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote5",
+      "date": "2026-11-01",
+      "amount": 10900,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate5",
+      "date": "2026-11-01",
+      "amount": 29500000,
+      "source": "manual"
+    },
+    {
+      "assetId": "fund",
+      "id": "quote6",
+      "date": "2026-12-23",
+      "amount": 11600,
+      "source": "file"
+    },
+    {
+      "assetId": "home",
+      "id": "estimate6",
+      "date": "2026-12-23",
+      "amount": 29600000,
+      "source": "manual"
+    }
+  ]
+}

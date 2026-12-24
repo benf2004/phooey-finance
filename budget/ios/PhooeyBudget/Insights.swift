@@ -15,7 +15,15 @@ struct ExportedReport: FileDocument {
 struct InsightsScreen: View {
     @Environment(BudgetStore.self) var store
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var filters: JSON = [:]
+    @State private var filters: JSON
+
+    init(monthToDate: String? = nil) {
+        if let day = monthToDate {
+            _filters = State(initialValue: ["start": .string(String(day.prefix(7)) + "-01"), "end": .string(day)])
+        } else {
+            _filters = State(initialValue: [:])
+        }
+    }
     @State private var filtered: JSON = .null
     @State private var editing = false
     @State private var view = "Spending"
@@ -44,16 +52,22 @@ struct InsightsScreen: View {
         HStack(spacing: 0) {
             List {
                 Section {
-                    HStack(spacing: 6) {
+                    let periodLayout =
+                        typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 6))
+                    periodLayout {
                         PeriodPicker()
                         Button {
                             editing = true
                         } label: {
-                            Image(
-                                systemName: filters.object.isEmpty
-                                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-                            )
-                            .font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                            HStack {
+                                Image(
+                                    systemName: filters.object.isEmpty
+                                        ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+                                ).font(.title3)
+                                if typeSize.isAccessibilitySize { Text("Filter") }
+                            }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(.borderless).accessibilityLabel("Filter").accessibilityIdentifier(
                             "insights.filter")
                     }.listRowSeparator(.hidden)
@@ -115,6 +129,8 @@ struct InsightsScreen: View {
         } action: {
             wide = $0
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.budgetCanvas)
         .navigationTitle("Insights")
         .refreshable { await store.refresh() }
         .onChange(of: store.day) { filters = [:] }
@@ -193,7 +209,7 @@ private struct ReportFilters: View {
                     TextField("Payee contains", text: field("payee"))
                 } footer: {
                     Text(
-                        "Dates and transaction filters apply to posted activity. Net worth and forecasts use the selected accounts and currency."
+                        "Dates and filters apply to posted activity. Net worth and forecasts use account and currency filters."
                     )
                 }
                 Button("Reset Filters") { filters = [:] }
@@ -271,7 +287,7 @@ private struct SpendingReport: View {
             .onChange(of: result) { selected = nil }
             if typeSize >= .xxLarge { summary.frame(maxWidth: .infinity) }
         } else if rows.isEmpty {
-            Text("No posted expenses match this report.").foregroundStyle(Color("SupportingText"))
+            Text("No matching posted expenses.").foregroundStyle(Color("SupportingText"))
         }
     }
     var body: some View {
@@ -282,6 +298,7 @@ private struct SpendingReport: View {
         }
     }
     @ViewBuilder private var breakdown: some View {
+        let total = slices.reduce(0.0) { $0 + $1["amount"].double }
         Section {
             if content == .combined { chart }
             if typeSize >= .xxLarge {
@@ -291,27 +308,38 @@ private struct SpendingReport: View {
             }
             ForEach(rows) { item in
                 NavigationLink {
-                    ReportItems(items: matching(item), title: item["name"].string)
+                    ReportItems(items: spendingItems(item, in: report, payee: payee), title: item["name"].string)
                 } label: {
-                    LabeledContent {
-                        Text(store.money(item["amount"].int, result["currency"].string)).monospacedDigit()
-                            .foregroundStyle(Color("PrimaryAmount"))
-                    } label: {
-                        HStack {
+                    let layout = typeSize >= .xxLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 10))
+                    layout {
+                        HStack(spacing: 8) {
                             Circle().fill(tint(item)).frame(width: 12, height: 12).accessibilityHidden(true)
-                            Text(item["name"].string)
+                            Text(item["name"].string).fixedSize(horizontal: false, vertical: true)
                         }
+                        if typeSize < .xxLarge { Spacer(minLength: 0) }
+                        HStack(spacing: 10) {
+                            if item["amount"].int > 0 && total > 0 {
+                                Text((item["amount"].double / total).formatted(.percent.precision(.fractionLength(0))))
+                                    .font(.subheadline).foregroundStyle(Color.budgetMuted)
+                            }
+                            Text(store.money(item["amount"].int, result["currency"].string))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.budgetInk)
+                        }
+                        .monospacedDigit().layoutPriority(1)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         } footer: {
             if rows.contains(where: { $0["amount"].int < 0 }) {
-                Text("Refunds reduce net spending. The ring shows positive spending only.")
+                Text("Refunds reduce net spending. The chart and percentages use positive amounts.")
             }
         }
         if compare && !payee && !store.planRows.isEmpty {
             Section {
-                DisclosureGroup("Compare Spending Limits") {
+                DisclosureGroup("Compare Limits") {
                     ForEach(store.planRows, id: \.planLimitID) { row in
                         NavigationLink {
                             BudgetBreakdown(id: row.planLimitID, embedded: false, editing: .constant(false))
@@ -327,7 +355,7 @@ private struct SpendingReport: View {
                         }
                     }
                 }
-                PlanValue("Remaining in budget", store.result["planned"]["remaining"].int)
+                PlanValue("Budget remaining", store.result["planned"]["remaining"].int)
                     .fontWeight(.semibold)
             }
         }
@@ -335,21 +363,23 @@ private struct SpendingReport: View {
             NavigationLink {
                 ReportItems(items: report["transactions"].array, title: "Posted Activity")
             } label: {
-                Text("All Posted Activity")
+                Text("Posted Activity")
             }
         }
     }
-    private func matching(_ item: JSON) -> [JSON] {
-        report["transactions"].array.compactMap { row in
-            guard row["type"] == "expense" else { return nil }
-            if payee { return row["payee"].string == item.id ? row : nil }
-            if row["splits"].array.isEmpty { return row["categoryId"].string == item.id ? row : nil }
-            let parts = row["splits"].array.filter { $0["categoryId"].string == item.id }
-            if parts.isEmpty { return nil }
-            var copy = row
-            copy["amount"] = .int(parts.reduce(0) { $0 + $1["amount"].int })
-            return copy
-        }
+
+}
+
+func spendingItems(_ item: JSON, in report: JSON, payee: Bool = false) -> [JSON] {
+    report["transactions"].array.compactMap { row in
+        guard row["type"] == "expense" else { return nil }
+        if payee { return row["payee"].string == item.id ? row : nil }
+        if row["splits"].array.isEmpty { return row["categoryId"].string == item.id ? row : nil }
+        let parts = row["splits"].array.filter { $0["categoryId"].string == item.id }
+        if parts.isEmpty { return nil }
+        var copy = row
+        copy["amount"] = .int(parts.reduce(0) { $0 + $1["amount"].int })
+        return copy
     }
 }
 
@@ -366,7 +396,7 @@ struct ReportItems: View {
                     TransactionRow(entry: entry)
                 }
             }
-        }.navigationTitle(title)
+        }.accessibilityIdentifier("report.items").navigationTitle(title)
     }
 }
 
@@ -458,7 +488,7 @@ private struct ForecastReport: View {
                     RuleMark(y: .value("Zero", 0)).foregroundStyle(.secondary.opacity(0.2))
                 }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 172)
             } else {
-                Text("There isn’t enough history to make this projection.").foregroundStyle(Color("SupportingText"))
+                Text("Not enough history for this projection.").foregroundStyle(Color("SupportingText"))
             }
             DisclosureGroup("Daily Balances") {
                 ForEach(days, id: \.self) { day in

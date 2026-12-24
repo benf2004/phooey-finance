@@ -6,25 +6,12 @@ import UIKit
 
 @MainActor
 final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
-    private let origin = "https://budget.phooey.foo"
     private var browser: ASWebAuthenticationSession?
     private var waiting: CheckedContinuation<URL, Error>?
     private weak var anchor: UIWindow?
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         anchor ?? ASPresentationAnchor()
-    }
-
-    private func randomProof() throws -> String {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        let result = bytes.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
-        guard result == errSecSuccess else { throw BudgetFailure("Couldn’t start sign-in. Try again.") }
-        return urlSafe(Data(bytes))
-    }
-
-    private func urlSafe(_ value: Data) -> String {
-        value.base64EncodedString().replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
     private func finish(_ result: Result<URL, Error>) {
@@ -72,7 +59,8 @@ final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
         let states = items.filter { $0.name == "state" }
         let codes = items.filter { $0.name == "code" }
         guard callback.scheme == "phooeybudget", callback.host == host,
-            callback.path.isEmpty, callback.user == nil, callback.port == nil,
+            callback.path.isEmpty, callback.user == nil, callback.password == nil, callback.port == nil,
+            callback.fragment == nil,
             states.count == 1, states.first?.value == state, codes.count == 1,
             let code = codes.first?.value, !code.isEmpty
         else {
@@ -81,38 +69,15 @@ final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
         return code
     }
 
-    /// The caller keeps the invitation until the recipient can review and accept it.
-    /// Neither the invitation nor the Budget session travels in the browser callback.
-    func start(invite: String?) async throws -> (token: String, expires: Date) {
-        let verifier = try randomProof()
-        let state = try randomProof()
-        let challenge = urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
-        var url = URLComponents(string: origin + "/auth/mobile/start")!
-        url.queryItems = [.init(name: "challenge", value: challenge), .init(name: "state", value: state)]
-        let code = try await open(url.url!, host: "signin", state: state, ephemeral: true)
-        let address = URL(string: origin + "/auth/mobile/exchange")!
-        var request = URLRequest(url: address, timeoutInterval: 30)
-        request.httpMethod = "POST"
-        request.setValue(origin, forHTTPHeaderField: "Origin")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["code": code, "verifier": verifier])
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.urlCache = nil
-        let client = URLSession(configuration: config, delegate: DirectExchange(), delegateQueue: nil)
-        defer { client.invalidateAndCancel() }
-        let (bytes, response) = try await client.data(for: request)
-        struct Reply: Decodable { let expires: TimeInterval }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-            let header = http.value(forHTTPHeaderField: "Set-Cookie"),
-            let cookie = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: address)
-                .first(where: { $0.name == "__Host-phooey_session" && $0.isSecure && $0.isHTTPOnly && $0.path == "/" }),
-            cookie.domain == address.host, cookie.value.count == 43,
-            let reply = try? JSONDecoder().decode(Reply.self, from: bytes)
-        else {
-            throw BudgetFailure("Sign-in expired or is unavailable. Please sign in again.")
-        }
-        return (cookie.value, Date(timeIntervalSince1970: reply.expires))
+    func start(_ provider: BudgetProvider? = nil, http: BudgetHTTP) async throws -> Credential {
+        let proof = try MobileAuthorization(provider: provider)
+        #if BUDGET_UI_TESTS
+            throw CancellationError()
+        #else
+            let address = try await proof.browserURL(http: http)
+            let code = try await open(address, host: "signin", state: proof.state, ephemeral: true)
+            return try await proof.exchange(code, http: http)
+        #endif
     }
 
     func authorizeLunchFlow(_ link: String) async throws -> String {
@@ -131,11 +96,80 @@ final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
     }
 }
 
-private final class DirectExchange: NSObject, URLSessionTaskDelegate {
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        completionHandler(nil)
+enum BudgetProvider: String, CaseIterable {
+    case apple, google, passkey
+    var title: String {
+        switch self {
+        case .apple: "Continue with Apple"
+        case .google: "Continue with Google"
+        case .passkey: "Use a passkey"
+        }
+    }
+}
+
+/// Shared by system provider authorization and first-party email sign-in.
+/// Neither the invitation nor the Budget session travels in a callback.
+struct MobileAuthorization {
+    private let verifier: String
+    let state: String
+    let url: URL
+
+    init(provider: BudgetProvider? = nil) throws {
+        verifier = try Self.randomProof()
+        state = try Self.randomProof()
+        let challenge = Self.urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
+        var target = URLComponents(string: BudgetServer.hosted.origin + "/auth/mobile/start")!
+        if let provider { target.path += "/" + provider.rawValue }
+        target.queryItems = [.init(name: "challenge", value: challenge), .init(name: "state", value: state)]
+        url = target.url!
+    }
+
+    /// Older hosted releases only expose the generic browser entry. In that
+    /// case let the user choose their provider on Phooey Account rather than
+    /// opening a missing page. Never fall back for auth or service errors.
+    func browserURL(http: BudgetHTTP) async throws -> URL {
+        guard url.path != "/auth/mobile/start" else { return url }
+        let probe = try await http.request(url.absoluteString)
+        if probe.status == 404 || probe.status == 405 {
+            var fallback = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+            fallback.path = "/auth/mobile/start"
+            return fallback.url!
+        }
+        guard probe.status == 303,
+            let redirect = probe.http.value(forHTTPHeaderField: "Location"),
+            let destination = URLComponents(string: redirect),
+            destination.scheme == "https", destination.host == "account.phooey.foo",
+            destination.port == nil, destination.user == nil, destination.password == nil,
+            destination.path == "/cloud/budget", destination.fragment == nil
+        else { throw BudgetFailure("Couldn’t start sign-in. Try again.") }
+        // The system browser must initiate its own request to obtain the
+        // browser-bound cookie. Do not navigate to the native probe's nonce.
+        return url
+    }
+
+    func exchange(_ code: String, http: BudgetHTTP) async throws -> Credential {
+        let invalid = BudgetFailure("Sign-in expired or is unavailable. Please sign in again.")
+        guard code.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil else { throw invalid }
+        let result = try await http.request(
+            BudgetServer.hosted.origin + "/auth/mobile/exchange", method: "POST",
+            body: try JSONEncoder().encode(["code": code, "verifier": verifier]))
+        guard result.status == 200 else { throw invalid }
+        let session = try result.cookie(BudgetServer.hosted.cookieName)
+        let expires = Date(timeIntervalSince1970: result.json["expires"].double)
+        let key = Credential(token: session.value, expires: min(expires, session.expires))
+        guard key.validToken else { throw invalid }
+        return key
+    }
+
+    private static func randomProof() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        let result = bytes.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
+        guard result == errSecSuccess else { throw BudgetFailure("Couldn’t start sign-in. Try again.") }
+        return urlSafe(Data(bytes))
+    }
+
+    private static func urlSafe(_ value: Data) -> String {
+        value.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 }
