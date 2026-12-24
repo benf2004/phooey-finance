@@ -34,6 +34,19 @@ afterEach(async () => {
 })
 
 describe('Finance account service', () => {
+  it.each(['Apple', 'Google'])('checks active verified %s profiles by subject only', async provider => {
+    const login = { action: 'provider-login', provider: provider.toLowerCase(), subject: 'provider-id' }
+    expect((await post({ ...login, email })).status).toBe(409)
+    db.prepare(`INSERT INTO "user" (authId, email, emailVerified, socialAccountType, socialAccountId)
+      VALUES (?, ?, 1, ?, 'provider-id')`).run(authId, email, provider)
+    expect(await (await post(login)).json()).toEqual({ subject: 'provider-id' })
+    expect((await post({ ...login, provider: provider === 'Apple' ? 'google' : 'apple' })).status).toBe(409)
+    for (const change of ['emailVerified=0', 'emailVerified=1, isActive=0']) {
+      db.exec('UPDATE "user" SET ' + change)
+      expect((await post(login)).status).toBe(409)
+    }
+  })
+
   it('notifies the owner after a social method changes without emailing credentials', async () => {
     expect((await post({ action: 'notify', email, provider: 'google', change: 'linked' })).ok).toBe(true)
     const message = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))

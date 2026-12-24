@@ -1,0 +1,3 @@
+// Public iOS OAuth client for foo.phooey.budget, without .apps.googleusercontent.com.
+// The hosted gateway reads the same setting to verify Google's authorized party.
+BUDGET_GOOGLE_CLIENT_PREFIX = 504523836478-sbpg79knmeoa97barh17o4cmf25o1e5g

@@ -113,8 +113,8 @@ async function budgetSession(
   };
 }
 
-// The system browser authenticates through the normal Budget portal. Keep the
-// session in the native HTTP client instead of passing cookies in a URL.
+// Native sign-in uses the normal portal handoff. Only the app holding the
+// original verifier can exchange the returned code for a Budget session.
 async function startNative(req: Request, url: URL, env: HostedEnv) {
   const challengeValue = proof.parse(url.searchParams.get("challenge"));
   const state = proof.parse(url.searchParams.get("state"));

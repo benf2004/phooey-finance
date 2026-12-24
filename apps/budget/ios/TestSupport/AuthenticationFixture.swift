@@ -35,6 +35,7 @@
         var wrongState = false
         var wrongCallback = false
         var requireCode = true
+        var factors: String?
         var verifyEmail = false
         var wrongSession = false
         var separateBudget = false
@@ -68,6 +69,7 @@
                 Data, URLResponse
             ) {
                 var headers = [String: String]()
+                if let factors { headers["X-Phooey-Factors"] = factors }
                 if let set { headers["Set-Cookie"] = set + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600" }
                 if let to { headers["Location"] = to }
                 let http = HTTPURLResponse(
@@ -82,6 +84,22 @@
                 "code": "fictionalIdentityCode", "state": .string(wrongState ? "bad" : state),
                 "redirectUri": .string(portal + "/cloud/callback"),
             ]
+            let routes = ["login", "second", "budget/apple", "budget/google"]
+            if origin == portal, let route = routes.first(where: { path.hasPrefix("/cloud/security/" + $0 + "/") }) {
+                let base = route == "login" ? "__Host-phooey_login=" + state
+                    : (route == "second" ? "__Host-phooey_pending=" + ticket : "__Host-phooey_budget_nonce=" + nonce)
+                let ceremony = "__Host-phooey_ceremony=" + key
+                if path.hasSuffix("/options"), cookie == base, body == [:] {
+                    return try response(["challenge": "testChallenge"], set: ceremony)
+                }
+                guard path.hasSuffix("/finish"), cookie == base + "; " + ceremony,
+                    body == (route.hasPrefix("budget/") ? ["identityToken": "testToken"] : ["id": "testID"])
+                else { throw URLError(.badURL) }
+                if requireCode && route != "second" {
+                    return try response(["next": "/cloud/security/verify"], set: "__Host-phooey_pending=" + ticket)
+                }
+                return try response(["next": .string(portal + "/cloud/budget")], set: portalCookie)
+            }
             switch (origin, path) {
             case (budget, "/auth/mobile/start"):
                 mobileState = param("state")

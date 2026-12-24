@@ -121,6 +121,12 @@ if (m.budgetOrigin) {
   if (!m.appOrigin || origins.has(host)) throw Error('Budget requires a separate domain and a suite app domain.');
   origins.add(host);
   gateway.vars.BUDGET_ORIGIN=host;
+  const google = await readFile(resolve(root, "apps/budget/ios/GoogleSignIn.xcconfig"), "utf8");
+  const prefix = /^BUDGET_GOOGLE_CLIENT_PREFIX\s*=\s*(\d+-[a-z0-9]+)\s*$/m.exec(google)?.[1];
+  if (prefix && m.budgetGoogleServerClient) {
+    gateway.vars.BUDGET_GOOGLE_IOS_CLIENT = prefix + ".apps.googleusercontent.com";
+    gateway.vars.BUDGET_GOOGLE_SERVER_CLIENT = m.budgetGoogleServerClient;
+  }
   if (m.budgetPromoOrigin) {
     const promo=origin(m.budgetPromoOrigin);
     if(origins.has(promo))throw Error("Choose a separate Budget promo domain.");

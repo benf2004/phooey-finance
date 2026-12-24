@@ -26,6 +26,8 @@ extension HostedSignIn.Step {
 
 struct Welcome: View {
     @Binding var join: Bool
+    @Environment(\.authorizationController) private var controller
+    private var keyOnly: Bool { stage == .authenticator && auth?.allowsCode == false }
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(BudgetStore.self) private var store
     @State private var stage = HostedSignIn.Step.signIn
@@ -68,7 +70,7 @@ struct Welcome: View {
                     }.accessibilityHidden(true)
                 }
                 VStack(spacing: compact ? 8 : 12) {
-                    fields
+                    if !keyOnly { fields }
                     if let issue { authMessage(issue, error: true) }
                     if let notice { authMessage(notice) }
                     if stage == .create || stage == .reset {
@@ -88,12 +90,16 @@ struct Welcome: View {
                             Button("Cancel") { cancel() }.frame(minHeight: 44)
                         }
                     } else {
-                        authPrimary(
-                            stage == .signIn && store.invitation != nil ? "Sign In to Join" : stage.action,
-                            id: "signInSubmit"
-                        ) { submit(stage) }
-                        if stage == .authenticator {
-                            Button("Use a security key") { provider(nil) }.frame(minHeight: 44)
+                        if !keyOnly {
+                            authPrimary(
+                                stage == .signIn && store.invitation != nil ? "Sign In to Join" : stage.action,
+                                id: "signInSubmit"
+                            ) { submit(stage) }
+                        }
+                        if stage == .authenticator, let auth, auth.allowsKey {
+                            Button("Use a security key") {
+                                run { try await apply(auth.verifyKey(authorize: authorize)) }
+                            }.frame(minHeight: 44)
                         }
                         secondaryActions
                     }
@@ -128,7 +134,7 @@ struct Welcome: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityElement(children: .ignore).accessibilityLabel("phooey! budget")
-            Text(stage.heading).font(.largeTitle.bold()).foregroundStyle(Color.budgetInk)
+            Text(keyOnly ? "Verify with a security key" : stage.heading).font(.largeTitle.bold()).foregroundStyle(Color.budgetInk)
                 .accessibilityAddTraits(.isHeader)
             if stage != .authenticator && (stage.needsCode || stage == .create || stage == .reset) {
                 Text(email)
@@ -253,12 +259,20 @@ struct Welcome: View {
         reset(to: .signIn)
     }
 
-    private func provider(_ method: BudgetProvider?) {
+    private func authorize(_ method: BudgetProvider, _ options: JSON, _ second: Bool) async throws -> JSON {
+        #if BUDGET_UI_TESTS
+            throw CancellationError()
+        #else
+            return try await NativeAuthorization.authorize(method, options, second, controller: controller)
+        #endif
+    }
+
+    private func provider(_ method: BudgetProvider) {
+        guard !busy else { return }
         reset(to: .signIn)
-        run {
-            let value = try await BudgetSignIn().start(method, http: store.http)
-            try await store.signIn(value)
-        }
+        let client = HostedSignIn(http: store.http)
+        auth = client
+        run { try await apply(client.provider(method, authorize: authorize)) }
     }
 
     private func submit(_ step: HostedSignIn.Step) {
@@ -266,19 +280,22 @@ struct Welcome: View {
         let client = auth ?? HostedSignIn(http: store.http)
         auth = client
         run {
-            let response = try await client.submit(step, address: email, password: password, code: code, name: name)
-            try Task.checkCancellation()
-            password = ""
-            code = ""
-            switch response {
-            case .next(let next):
-                if stage == next { notice = "New code sent." }
-                stage = next
-            case .session(let value): try await store.signIn(value)
-            case .returnToLogin(let text):
-                reset(to: .signIn)
-                notice = text
-            }
+            try await apply(client.submit(step, address: email, password: password, code: code, name: name))
+        }
+    }
+
+    private func apply(_ response: HostedSignIn.Result) async throws {
+        try Task.checkCancellation()
+        password = ""
+        code = ""
+        switch response {
+        case .next(let next):
+            if stage == next { notice = "New code sent." }
+            stage = next
+        case .session(let value): try await store.signIn(value)
+        case .returnToLogin(let text):
+            reset(to: .signIn)
+            notice = text
         }
     }
 
@@ -290,7 +307,7 @@ struct Welcome: View {
         request = Task {
             defer { if !Task.isCancelled { request = nil } }
             do { try await operation() } catch is CancellationError {} catch let error
-                as ASWebAuthenticationSessionError where error.code == .canceledLogin
+                as ASAuthorizationError where error.code == .canceled
             {} catch { if !Task.isCancelled { issue = error.localizedDescription } }
         }
     }

@@ -69,17 +69,6 @@ final class BudgetSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
         return code
     }
 
-    func start(_ provider: BudgetProvider? = nil, http: BudgetHTTP) async throws -> Credential {
-        let proof = try MobileAuthorization(provider: provider)
-        #if BUDGET_UI_TESTS
-            throw CancellationError()
-        #else
-            let address = try await proof.browserURL(http: http)
-            let code = try await open(address, host: "signin", state: proof.state, ephemeral: true)
-            return try await proof.exchange(code, http: http)
-        #endif
-    }
-
     func authorizeLunchFlow(_ link: String) async throws -> String {
         guard let destination = URLComponents(string: link),
             destination.scheme == "https", destination.host == "www.lunchflow.app",
@@ -107,44 +96,20 @@ enum BudgetProvider: String, CaseIterable {
     }
 }
 
-/// Shared by system provider authorization and first-party email sign-in.
+/// Every hosted sign-in uses a fresh Budget state and verifier.
 /// Neither the invitation nor the Budget session travels in a callback.
 struct MobileAuthorization {
     private let verifier: String
     let state: String
     let url: URL
 
-    init(provider: BudgetProvider? = nil) throws {
+    init() throws {
         verifier = try Self.randomProof()
         state = try Self.randomProof()
         let challenge = Self.urlSafe(Data(SHA256.hash(data: Data(verifier.utf8))))
         var target = URLComponents(string: BudgetServer.hosted.origin + "/auth/mobile/start")!
-        if let provider { target.path += "/" + provider.rawValue }
         target.queryItems = [.init(name: "challenge", value: challenge), .init(name: "state", value: state)]
         url = target.url!
-    }
-
-    /// Older hosted releases only expose the generic browser entry. In that
-    /// case let the user choose their provider on Phooey Account rather than
-    /// opening a missing page. Never fall back for auth or service errors.
-    func browserURL(http: BudgetHTTP) async throws -> URL {
-        guard url.path != "/auth/mobile/start" else { return url }
-        let probe = try await http.request(url.absoluteString)
-        if probe.status == 404 || probe.status == 405 {
-            var fallback = URLComponents(url: url, resolvingAgainstBaseURL: false)!
-            fallback.path = "/auth/mobile/start"
-            return fallback.url!
-        }
-        guard probe.status == 303,
-            let redirect = probe.http.value(forHTTPHeaderField: "Location"),
-            let destination = URLComponents(string: redirect),
-            destination.scheme == "https", destination.host == "account.phooey.foo",
-            destination.port == nil, destination.user == nil, destination.password == nil,
-            destination.path == "/cloud/budget", destination.fragment == nil
-        else { throw BudgetFailure("Couldn’t start sign-in. Try again.") }
-        // The system browser must initiate its own request to obtain the
-        // browser-bound cookie. Do not navigate to the native probe's nonce.
-        return url
     }
 
     func exchange(_ code: String, http: BudgetHTTP) async throws -> Credential {
@@ -168,7 +133,7 @@ struct MobileAuthorization {
         return urlSafe(Data(bytes))
     }
 
-    private static func urlSafe(_ value: Data) -> String {
+    static func urlSafe(_ value: Data) -> String {
         value.base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
