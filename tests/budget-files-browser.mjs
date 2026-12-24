@@ -1,4 +1,4 @@
-// Run after npm --prefix budget run build. Synthetic demo, no network.
+// Run after npm --prefix apps/budget run build. Synthetic demo, no network.
 import { chromium } from "@playwright/test";
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";

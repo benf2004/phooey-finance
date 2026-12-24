@@ -41,6 +41,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		BFD000000000000000000001 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = SOURCE_ROOT; };
 		B00100000000000000000002 /* PhooeyBudget.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhooeyBudget.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00100000000000000000032 /* BudgetUITestHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BudgetUITestHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0010000000000000000000C /* PhooeyBudgetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhooeyBudgetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -391,6 +392,7 @@
 /* Begin XCBuildConfiguration section */
 		B00100000000000000000007 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -435,6 +437,7 @@
 		};
 		B00100000000000000000008 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -590,6 +593,7 @@
 		};
 		BB1000000000000000000008 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = BudgetWidgets.entitlements;
@@ -606,6 +610,7 @@
 		};
 		BB1000000000000000000009 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = BudgetWidgets.entitlements;

@@ -23,3 +23,5 @@ jobs:
       - run: npm --prefix apps/invoicer audit --omit=dev --audit-level=high
       - run: npm --prefix apps/budget audit --omit=dev --audit-level=high
       - run: npm run test:budget:integration
+      - run: python3 apps/docs/tools/build.py
+      - run: node --check apps/site/jelly.js

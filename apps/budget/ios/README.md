@@ -130,3 +130,5 @@ npm --prefix apps/budget run typecheck
 For a release check, use a disposable hosted household on two devices. Give Food $200 and Dining $50. Record $42.50 in Food offline and relaunch. Confirm the entry is queued and the confirmed Food balance stays at $200. Reconnect and verify one purchase, $157.50 remaining and the same result on the web. Move $25 from Dining to Food. Verify $182.50 remains and the account balance is unchanged.
 
 Also check an invited Viewer, a removed member, a lost server response, an imported duplicate and a changed category. Try a narrow iPad window and rotate during entry. Review labels with VoiceOver, larger type, increased contrast, Reduce Motion and both appearances. Verify bank authorization and revocation with test provider accounts before distribution.
+
+Machine-local signing may be set in Signing.local.xcconfig beside the project (ignored by Git); choose the correct Apple team and verify App Group/device provisioning in Xcode before a physical build.

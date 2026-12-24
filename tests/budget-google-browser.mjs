@@ -1,4 +1,4 @@
-// Run after npm run build and npm --prefix budget run build:hosted.
+// Run after npm run build and npm --prefix apps/budget run build:hosted.
 // Only the identity provider is mocked. Use real browser redirects, host-only
 // cookies, a one-use PKCE exchange, both Workers and disposable D1 databases.
 import { chromium, expect } from "@playwright/test";

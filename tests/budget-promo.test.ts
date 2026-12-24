@@ -52,7 +52,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     expect(new URL(req.url).search).toBe("");
     const path = new URL(req.url).pathname;
     const body = new Uint8Array(
-      readFileSync("public" + path + (path.endsWith("/") ? "index.html" : "")),
+      readFileSync("apps/finance/public" + path + (path.endsWith("/") ? "index.html" : "")),
     );
     return new Response(body, { headers: { "set-cookie": "bad=1" } });
   });

@@ -11,8 +11,8 @@ Track accounts, categorize transactions, and create invoices. Built with React, 
 Install Node.js 24.11 or newer (`.nvmrc` is included), then clone the repository:
 
 ```sh
-git clone https://github.com/benf2004/phooey-finance.git
-cd phooey-finance
+git clone https://github.com/benf2004/phooey-finance.git phooey
+cd phooey
 npm ci
 npm --prefix apps/invoicer ci
 npm --prefix apps/budget ci

@@ -11,3 +11,6 @@ coverage/
 .private/
 *.sql.local
 dist-hosted/
+
+# Local Xcode team override (never share personal signing settings)
+*.local.xcconfig

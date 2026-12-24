@@ -31,3 +31,5 @@ The workbook uses system surfaces, SF Pro text styles, aligned financial numeral
 | Expenses | #9E4021 · 6.54:1 | #FFA87D · 9.03:1 |
 
 The iOS deployment target is 17.0. The app uses SwiftUI, Swift Charts and PDFKit. System-browser authentication preserves the existing single-use mobile code and workspace session. The native register currently supports browsing and searching. Transaction creation and advanced invoice branding settings are available in the web workspace.
+
+Machine-local signing may be set in Signing.local.xcconfig beside the project (ignored by Git); choose the correct Apple team and verify App Group/device provisioning in Xcode before a physical build.

@@ -15,6 +15,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FFD000000000000000000001 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = SOURCE_ROOT; };
 		4895948EE51A874EED456395 /* PhooeyFinance.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhooeyFinance.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		993ADBEA0AC8FDD9E69D1D37 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9F87B2711DCDD715579FBB9B /* PhooeyFinanceApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhooeyFinanceApp.swift; sourceTree = "<group>"; };
@@ -158,6 +159,7 @@
 /* Begin XCBuildConfiguration section */
 		0A8841FDDF2E0F05FFBEAA4F /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				
@@ -240,6 +242,7 @@
 		};
 		8F23EAD413BCB4AE18C60F1E /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FFD000000000000000000001 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				

@@ -20,10 +20,10 @@ Design read: practical business software for solo operators. Familiar layouts (v
 
 - Wordmark palette: plum #4b2948 lettering and peach #e9997f exclamation mark. Dark variants retain light #f5f4e8 lettering with peach punctuation. The app icon uses plum with a peach mark. Preserve all existing SVG geometry.
 
-- Finance light wordmark: public/business/assets/wordmark.svg.
-- Finance dark wordmark: public/business/assets/wordmark-dark.svg.
-- Phooey standalone wordmark: public/business/assets/phooey.svg; copied unchanged to invoicer/public/phooey-wordmark.svg.
-- Fonts and licenses: public/business/fonts/dm-sans-latin.woff2 and DM-Sans-OFL.txt; copied into invoicer/public/fonts.
+- Finance light wordmark: apps/finance/public/business/assets/wordmark.svg.
+- Finance dark wordmark: apps/finance/public/business/assets/wordmark-dark.svg.
+- Phooey standalone wordmark: apps/finance/public/business/assets/phooey.svg; copied unchanged to apps/invoicer/public/phooey-wordmark.svg.
+- Fonts and licenses: apps/finance/public/business/fonts/dm-sans-latin.woff2 and DM-Sans-OFL.txt; copied into apps/invoicer/public/fonts.
 - Existing product demonstration: /dashboard-preview. Homepage cash flow is explicitly marked as example data.
 
 ## Contracts and verification

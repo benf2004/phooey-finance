@@ -1,0 +1,2 @@
+// Optional machine-local signing team; no provisioning settings are committed.
+#include? "Signing.local.xcconfig"

@@ -24,8 +24,9 @@ const paths = [
   // The Finance suite archive stays buildable with Budget and the packages
   // above. Budget itself publishes a GitHub source link and LICENSE.txt only.
   ...["README.md", "DESIGN.md", "docs/planning-upgrade.md", ".dev.vars.example", "index.html", "package.json", "package-lock.json", "src", "migrations", "scripts", "tests", "tsconfig.json", "vite.config.ts", "wrangler.jsonc"].map(name=>"apps/budget/"+name),
-  ...["README.md","PhooeyBudget","PhooeyBudgetTests","PhooeyBudgetUITests","PhooeyBudget.xcodeproj/project.pbxproj","PhooeyBudget.xcodeproj/xcshareddata","Engine","BudgetWidgets","WidgetShared","TestSupport","Info.plist","WidgetInfo.plist","PhooeyBudget.entitlements","BudgetWidgets.entitlements"].map(name=>"apps/budget/ios/"+name),
+  ...["README.md","Signing.xcconfig","PhooeyBudget","PhooeyBudgetTests","PhooeyBudgetUITests","PhooeyBudget.xcodeproj/project.pbxproj","PhooeyBudget.xcodeproj/xcshareddata","Engine","BudgetWidgets","WidgetShared","TestSupport","Info.plist","WidgetInfo.plist","PhooeyBudget.entitlements","BudgetWidgets.entitlements"].map(name=>"apps/budget/ios/"+name),
   "apps/finance/ios/README.md",
+  "apps/finance/ios/Signing.xcconfig",
   "apps/finance/ios/PhooeyFinance",
   "apps/finance/ios/PhooeyFinance.xcodeproj/project.pbxproj",
   ...["LICENSE", "README.md", "THIRD_PARTY_NOTICES.md", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "wrangler.jsonc", "worker-configuration.d.ts", "index.html", "src", "migrations", "public", "scripts", "tests", "docs"].map(name => "apps/invoicer/" + name),
@@ -46,7 +47,7 @@ await mkdir("dist/client", { recursive: true });
 await copyFile("LICENSE", "dist/client/LICENSE.txt");
 const result = spawnSync(
   "tar",
-  ["--exclude=node_modules", "--exclude=.private", "--exclude=xcuserdata", "--exclude=.DS_Store", "--exclude=.dev.vars", "--exclude=.env", "-czf", "dist/client/source.tar.gz", ...paths],
+  ["--exclude=node_modules", "--exclude=.private", "--exclude=xcuserdata", "--exclude=.DS_Store", "--exclude=.dev.vars", "--exclude=.env", "--exclude=.env.*", "--exclude=*.local.xcconfig", "--exclude=*.mobileprovision", "--exclude=*.xcarchive", "-czf", "dist/client/source.tar.gz", ...paths],
   { stdio: "inherit" },
 );
 if (result.status !== 0) throw new Error("Source archive creation failed");

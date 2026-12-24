@@ -1,7 +1,7 @@
 ---
 version: 1
-slug: "src-client-pages-overview-tsx"
-primary_target: "src/client/pages/Overview.tsx"
+slug: "apps-finance-src-client-pages-overview-tsx"
+primary_target: "apps/finance/src/client/pages/Overview.tsx"
 related_targets: []
 ---
 

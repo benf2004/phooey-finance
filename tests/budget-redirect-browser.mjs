@@ -1,4 +1,4 @@
-// Run after npm --prefix budget run build:hosted. No external requests.
+// Run after npm --prefix apps/budget run build:hosted. No external requests.
 import { chromium, expect } from "@playwright/test";
 
 const app = "https://budget.example.test";
