@@ -1,6 +1,14 @@
 import type { TaxEstimate, TaxProfile } from "../shared/tax";
 import type { Payment } from "../shared/models";
 
+// Round each jurisdiction independently for display only. Keep the underlying
+// amounts in cents for ledger matching, payment history, and calculations.
+export function roundedTax(federal: number, state = 0) {
+  const round = (cents: number) =>
+    Math.sign(cents) * Math.round(Math.abs(cents) / 100) * 100;
+  return round(federal) + round(state) || 0;
+}
+
 // The estimator supplies cumulative balances by jurisdiction. Attribute a
 // payment to the first applicable date for its jurisdiction. Keep payments
 // after the final due date in the annual history only.
@@ -24,8 +32,10 @@ export function quarterRows(
     const active = period.start <= profile.asOf;
     const target = federal.target + state.target;
     const prior = i
-      ? estimate.federalSchedule[i - 1].shortfall +
-        estimate.stateSchedule[i - 1].shortfall
+      ? roundedTax(
+          estimate.federalSchedule[i - 1].shortfall,
+          estimate.stateSchedule[i - 1].shortfall,
+        )
       : 0;
     const unpaid = federal.shortfall + state.shortfall;
     const status = !active

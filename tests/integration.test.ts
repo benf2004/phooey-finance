@@ -294,6 +294,41 @@ describe("real Worker and D1 integration", () => {
       ).status,
     ).toBe(409);
   });
+  it("links a matching transaction to an existing payment and rejects stale edits", async () => {
+    const tx = await json("/api/transactions", "POST", {
+      account_id: account,
+      posted: "2026-04-15",
+      amount: -39555,
+      type: "expense",
+      description: "Estimated tax debit",
+    });
+    const original = await json("/api/tax-payments", "POST", {
+      year: 2026,
+      jurisdiction: "federal",
+      paid_on: "2026-04-15",
+      amount: 39555,
+    });
+    const path = "/api/tax-payments/" + original.id;
+    const choices =
+      "/api/transactions?paymentCandidate=1&min=-39555&max=-39555";
+    expect(
+      (await json(choices)).items.map((t: { id: string }) => t.id),
+    ).toEqual([tx.id]);
+    const payment = {
+      ...original,
+      jurisdiction: "state",
+      transaction_id: tx.id,
+    };
+    expect(await json(path, "PUT", { original, payment })).toEqual(payment);
+    expect((await json(choices)).total).toBe(0);
+    expect(
+      (await req(path, "PUT", { original, payment: original })).status,
+    ).toBe(409);
+    expect((await json("/api/taxes/2026")).payments).toEqual([payment]);
+    await json(path, "DELETE");
+    expect((await json(choices)).total).toBe(1);
+    expect((await json("/api/transactions/" + tx.id)).amount).toBe(-39555);
+  });
   it("defaults personal access tokens to 365 days", async () => {
     const token = await json("/api/tokens", "POST", {
       name: "Default lifetime",

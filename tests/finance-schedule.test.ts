@@ -1,8 +1,15 @@
 import { expect, it } from "vitest";
-import { quarterRows } from "../apps/finance/src/client/tax-schedule";
+import { quarterRows, roundedTax } from "../apps/finance/src/client/tax-schedule";
 import { createPreviewApi } from "../apps/finance/src/client/preview-api";
 import { defaultTaxProfile, estimateTax, taxPeriods } from "../apps/finance/src/shared/tax";
 import type { Transaction } from "../apps/finance/src/shared/models";
+
+it("rounds tax balances separately, including half dollars and reductions", () => {
+  expect(roundedTax(1049, 2049)).toBe(3000);
+  expect(roundedTax(1050, 2050)).toBe(3200);
+  expect(roundedTax(-1050)).toBe(-1100);
+  expect(roundedTax(-49)).toBe(0);
+});
 
 it("keeps the quarter change separate from paid and carried estimates in both views", () => {
   const p = { ...defaultTaxProfile(2026), asOf: "2026-12-23" };

@@ -128,6 +128,7 @@ export const filterSchema = z.object({
   sort:z.enum(["posted","category","amount","account","payee","notes","tags"]).optional(),
   direction:z.enum(["asc","desc"]).optional(),
   tax:z.literal("1").optional(),
+  paymentCandidate: z.literal("1").optional(),
   business: z.literal("1").optional(),
   reviewed: z.enum(["0", "1"]).optional(),
   pending: z.enum(["0", "1"]).optional(),

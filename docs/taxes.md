@@ -22,6 +22,12 @@ State tax uses cumulative profit **before** the federal self-employment deductio
 
 Other taxable income, adjustments, credits, and withholding entered to date are allocated evenly across started periods. Deductions are annual amounts. Net wage deposits are not a substitute for gross wages and withholding. Recorded estimated payments reduce unpaid totals separately from quarterly changes; payment dates determine whether a payment was made by a quarter's due date.
 
+## Balances and payment history
+
+The table and cards show the cumulative balance at each due date. Open a quarter to see the change in estimated tax for that period. Total unpaid reflects all payments recorded for the selected tax year, including later payments. The calculator rounds federal and state estimates and balances separately to the nearest dollar before adding them for display. Calculations and payment records retain cents.
+
+Use **Payment history** to edit or delete a payment or link it to a posted USD outflow for the same amount. A transaction can fund only one payment. A link excludes the transaction from expenses in this calculator without changing its ledger category. Unlinking or deleting the payment leaves the transaction intact and restores the usual category and tag rules. When you record a new payment, choosing a transaction fills in its amount and posting date. Linking an existing payment preserves its payment date.
+
 ## Rates and limitations
 
 The 2026 federal preset references [IRS Revenue Procedure 2025-32 / IRB 2025-45](https://www.irs.gov/irb/2025-45_IRB) and the [SSA contribution and benefit bases](https://www.ssa.gov/oact/cola/cbb.html). Filing status changes do not silently replace custom rates. Use “Load 2026 federal rates” to replace the federal assumptions with that preset. Other years require verified rates and dates. Existing state rates and other assumptions are preserved during the tag migration.

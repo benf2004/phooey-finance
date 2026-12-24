@@ -29,6 +29,7 @@ export function contributionQuery(f: Filters) {
   if (f.tax)
     clauses.push(
       "COALESCE(c.tax_treatment,'personal') NOT IN ('excluded','tax_payment')",
+      "NOT EXISTS (SELECT 1 FROM tax_payments p WHERE p.transaction_id=t.id)",
     );
   if (f.business) clauses.push(businessEntry);
   return {

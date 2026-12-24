@@ -37,7 +37,7 @@ import { Ledger } from "./ledger";
 import { dismissTransfer, matchSchema, pairSchema, transferCandidates, transferMatches } from "./transfers";
 import { checkTransfers, runTransferScan, transferMessage, transferProgress } from "./transfer-scan";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
-import { taxState, taxLedger, saveTax, addPayment } from "./taxes";
+import { taxState, taxLedger, saveTax, addPayment, updatePayment } from "./taxes";
 import {
   connectSimplefin,
   requestSync,
@@ -469,6 +469,23 @@ app.post("/api/tax-payments", async (c) =>
     ),
   ),
 );
+app.put("/api/tax-payments/:id", async (c) => {
+  const { payment, original } = z
+    .object({
+      payment: z.unknown(),
+      original: z.unknown(),
+    })
+    .parse(await readJSON(c.req.raw));
+  return c.json(
+    await updatePayment(
+      c.get("ledger"),
+      c.req.param("id"),
+      payment,
+      original,
+      c.req.header("Idempotency-Key"),
+    ),
+  );
+});
 app.delete("/api/tax-payments/:id", async (c) => {
   const before = await c.env.DB.prepare("SELECT * FROM tax_payments WHERE id=?")
     .bind(c.req.param("id"))

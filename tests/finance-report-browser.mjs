@@ -285,8 +285,10 @@ try {
   const quarters = page.locator(".quarter-row");
   await expect(quarters).toHaveCount(4);
   const values = await quarters
-    .locator(".quarter-value strong")
+    .locator(".quarter-owed.total b")
     .allTextContents();
+  await page.getByRole("button", { name: "Cards", exact: true }).click();
+  await expect(quarters.locator(".quarter-owed.total b")).toHaveText(values);
   await review("tax-cards");
   await quarters.last().click();
   const taxPanel = page.locator(".tax-details");
@@ -294,12 +296,10 @@ try {
   await expect(taxPanel.getByText("Included transactions")).toBeVisible();
   await page.getByRole("button", { name: "Table", exact: true }).click();
   await expect(taxPanel).toBeVisible();
-  await expect(quarters.locator(".quarter-value strong")).toHaveText(values);
+  await expect(quarters.locator(".quarter-owed.total b")).toHaveText(values);
   await review("tax-table-panel");
   await page.keyboard.press("Escape");
-  await page
-    .getByRole("button", { name: /Open .* breakdown, Total unpaid/ })
-    .click();
+  await page.getByRole("button", { name: /Total unpaid.*breakdown/ }).click();
   await expect(taxPanel.getByText("Federal calculation")).toBeVisible();
   await taxPanel.locator(".contribution").first().click();
   await page.getByRole("button", { name: "Back to breakdown" }).click();
@@ -336,13 +336,17 @@ try {
   // Two started quarters. Only federal balances include the $45.68 payment.
   for (const view of ["Table", "Cards"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
-    await expect(quarters.nth(1).locator(".quarter-change b")).toHaveText([
-      "$500",
-      "$250",
-    ]);
+    await quarters.nth(1).click();
+    await expect(
+      taxPanel
+        .locator(".tax-line")
+        .filter({ hasText: "Quarterly estimate" })
+        .locator("b"),
+    ).toHaveText(["$750", "$500", "$250"]);
+    await page.keyboard.press("Escape");
     await expect(quarters.locator(".quarter-owed.federal b")).toHaveText([
-      "$434.32",
-      "$914.32",
+      "$434",
+      "$914",
       "—",
       "—",
     ]);
@@ -353,14 +357,14 @@ try {
       "—",
     ]);
     await expect(quarters.locator(".quarter-owed.total b")).toHaveText([
-      "$674.32",
-      "$1,394.32",
+      "$674",
+      "$1,394",
       "—",
       "—",
     ]);
   }
-  await expect(page.locator(".tax-unpaid b")).toHaveText(["$914.32", "$480"]);
-  await expect(page.locator(".tax-highlight strong")).toHaveText("$1,394.32");
+  await expect(page.locator(".tax-unpaid b")).toHaveText(["$914", "$480"]);
+  await expect(page.locator(".tax-highlight strong")).toHaveText("$1,394");
   await page.getByRole("button", { name: "Table", exact: true }).click();
   await page
     .locator(".page-heading")
@@ -371,6 +375,34 @@ try {
     .locator(".tax-disclosure summary")
     .filter({ hasText: "Payment history" })
     .click();
+  const history = page.locator(".tax-payment");
+  const edit = page.getByRole("dialog", { name: "Edit tax payment" });
+  await expect(history).toHaveCount(1);
+  await expect(history).toContainText("$45.68");
+  await history.getByRole("button", { name: "Edit payment" }).click();
+  await edit.getByLabel("Amount paid").fill("125.00");
+  await edit.getByLabel("Jurisdiction").selectOption("state");
+  await edit.getByLabel("Notes").fill("State installment");
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(history).toHaveCount(1);
+  await expect(history).toContainText("State installment");
+  await expect(page.locator(".tax-unpaid b")).toHaveText(["$960", "$355"]);
+  await history.getByRole("button", { name: "Link transaction" }).click();
+  await edit.getByLabel("Find a transaction").fill("Studio software");
+  await edit
+    .getByRole("button", { name: /Studio software/ })
+    .first()
+    .click();
+  await expect(edit.getByLabel("Amount paid")).toBeDisabled();
+  await expect(edit.getByLabel("Payment date")).toHaveValue("2019-04-01");
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(history).toHaveCount(1);
+  await history.getByRole("button", { name: "Linked transaction" }).click();
+  await expect(edit).toContainText("Studio software");
+  await edit.getByRole("button", { name: "Unlink" }).click();
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(history).toContainText("Link transaction");
+  await history.getByRole("button", { name: "Edit payment" }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete payment" }).click();
   await expect(quarters.first().locator(".quarter-paid")).toContainText("$0");

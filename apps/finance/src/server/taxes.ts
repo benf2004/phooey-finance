@@ -34,6 +34,7 @@ export async function taxLedger(
      WHERE e.deleted=0 AND e.pending=0 AND e.account_id IN (SELECT id FROM accounts WHERE archived=0)
      AND e.posted>=? AND e.posted<=? AND e.type IN ('income','expense')
      AND COALESCE(c.tax_treatment,'personal') NOT IN ('tax_payment','excluded')
+     AND NOT EXISTS(SELECT 1 FROM tax_payments p WHERE p.transaction_id=t.id)
      AND EXISTS(SELECT 1 FROM json_each(t.tags) WHERE value=? COLLATE NOCASE)
      GROUP BY quarter,e.currency,e.type`,
     )
@@ -116,39 +117,115 @@ export async function saveTax(
   ]);
   return taxState(ledger, profile.year);
 }
-export async function addPayment(ledger: Ledger, input: unknown, key?: string) {
+export function addPayment(ledger: Ledger, input: unknown, key?: string) {
+  return savePayment(ledger, input, key);
+}
+
+export function updatePayment(
+  ledger: Ledger,
+  paymentId: string,
+  input: unknown,
+  original: unknown,
+  key?: string,
+) {
+  return savePayment(ledger, input, key, {
+    id: paymentId,
+    ...paymentSchema.parse(original),
+  });
+}
+
+async function savePayment(
+  ledger: Ledger,
+  input: unknown,
+  key?: string,
+  before?: Payment,
+) {
   const data = paymentSchema.parse(input);
+  const action = before ? "tax.payment.update" : "tax.payment";
   const request = await ledger.prepareRequest<Payment>(
-    "tax.payment",
-    data,
+    action,
+    before ? { before, data } : data,
     key,
   );
   if (request.prior) return request.prior;
-  if (data.transaction_id) {
-    const tx = await ledger.transaction(data.transaction_id);
-    assert(
-      tx.currency === "USD" && tx.amount === -data.amount && !tx.pending,
-      400,
-      "Payment must match a posted USD outflow",
+  const db = ledger.db;
+  const paymentId = before?.id ?? id();
+  const statements: D1PreparedStatement[] = [];
+  const cleanup: D1PreparedStatement[] = [];
+  function guard(sql: string, ...args: (string | number | null)[]) {
+    const token = id();
+    statements.push(
+      db
+        .prepare(`INSERT INTO write_guards VALUES(?,EXISTS(${sql}))`)
+        .bind(token, ...args),
+    );
+    cleanup.push(db.prepare("DELETE FROM write_guards WHERE id=?").bind(token));
+  }
+  if (before) {
+    const current = await db
+      .prepare("SELECT id FROM tax_payments WHERE id=?")
+      .bind(paymentId)
+      .first();
+    assert(current, 404, "Payment not found");
+    // Check the version shown in the editor in the same batch as the write.
+    guard(
+      "SELECT 1 FROM tax_payments WHERE id=? AND year=? AND jurisdiction=? AND paid_on=? AND amount=? AND notes=? AND transaction_id IS ?",
+      paymentId,
+      before.year,
+      before.jurisdiction,
+      before.paid_on,
+      before.amount,
+      before.notes,
+      before.transaction_id,
     );
   }
-  const paymentId = id();
-  await ledger.db.batch([
-    ledger.db
-      .prepare(
-        "INSERT INTO tax_payments(id,year,jurisdiction,paid_on,amount,notes,transaction_id) VALUES(?,?,?,?,?,?,?)",
-      )
+  if (data.transaction_id !== null) {
+    const tx = await ledger.transaction(data.transaction_id);
+    assert(
+      tx.currency === "USD" &&
+        tx.amount === -data.amount &&
+        !tx.pending &&
+        tx.type !== "transfer" &&
+        !tx.transfer_id,
+      400,
+      "Choose a posted USD outflow for the same amount.",
+    );
+    const used = await db
+      .prepare("SELECT id FROM tax_payments WHERE transaction_id=? AND id<>?")
+      .bind(tx.id, paymentId)
+      .first();
+    assert(
+      !used,
+      409,
+      "This transaction is already linked to another tax payment.",
+    );
+    guard(
+      "SELECT 1 FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE t.id=? AND t.revision=? AND t.deleted=0 AND t.pending=0 AND t.amount=? AND a.currency='USD' AND a.archived=0",
+      tx.id,
+      tx.revision,
+      -data.amount,
+    );
+  }
+  const payment = { id: paymentId, ...data };
+  const write = before
+    ? "UPDATE tax_payments SET year=?,jurisdiction=?,paid_on=?,amount=?,notes=?,transaction_id=? WHERE id=?"
+    : "INSERT INTO tax_payments(year,jurisdiction,paid_on,amount,notes,transaction_id,id) VALUES(?,?,?,?,?,?,?)";
+  await db.batch([
+    ...statements,
+    db
+      .prepare(write)
       .bind(
-        paymentId,
         data.year,
         data.jurisdiction,
         data.paid_on,
         data.amount,
         data.notes,
         data.transaction_id,
+        paymentId,
       ),
-    ledger.auditStatement("tax.payment", paymentId, null, data),
-    ...request.statements({ id: paymentId, ...data }),
+    ledger.auditStatement(action, paymentId, before ?? null, data),
+    ...request.statements(payment),
+    ...cleanup,
   ]);
-  return { id: paymentId, ...data };
+  return payment;
 }

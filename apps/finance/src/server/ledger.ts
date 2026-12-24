@@ -428,6 +428,12 @@ export class Ledger {
         `${alias}.account_id IN (SELECT id FROM accounts WHERE currency=?)`,
         f.currency,
       );
+    if (f.paymentCandidate)
+      clauses.push(
+        `${alias}.amount < 0 AND ${alias}.pending=0 AND ${alias}.type <> 'transfer' AND ${alias}.transfer_id IS NULL`,
+        `${alias}.account_id IN (SELECT id FROM accounts WHERE currency='USD')`,
+        `NOT EXISTS (SELECT 1 FROM tax_payments p WHERE p.transaction_id=${alias}.id)`,
+      );
     if (f.from) add(`${alias}.posted>=?`, f.from);
     if (f.to) add(`${alias}.posted<=?`, f.to);
     if (f.account) add(`${alias}.account_id=?`, f.account);

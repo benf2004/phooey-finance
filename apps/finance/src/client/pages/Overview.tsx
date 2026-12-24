@@ -1,3 +1,4 @@
+import { roundedTax } from "../tax-schedule";
 import { useReportDetails } from "../ReportDetails";
 import { CategorySymbol } from "../CategorySymbol";
 import { useState } from "react";
@@ -110,7 +111,8 @@ export default function Overview() {
     .flatMap((plan) => plan.estimate.stateSchedule)
     .filter((q) => q.due >= date)
     .sort((a, b) => a.due.localeCompare(b.due))[0];
-  const reserve = (next?.target ?? 0) + (stateNext?.target ?? 0);
+  const federalTarget = roundedTax(next?.target ?? 0);
+  const stateTarget = roundedTax(stateNext?.target ?? 0);
   const categories = Object.entries(g?.categories ?? {})
     .sort((a, b) => b[1].amount - a[1].amount)
     .slice(0, 8);
@@ -463,7 +465,7 @@ export default function Overview() {
                 <div className="tax-amount">
                   {tax.loading || tax.error
                     ? "—"
-                    : formatMoney(reserve, "USD", 2)}
+                    : formatMoney(federalTarget + stateTarget, "USD", 0)}
                 </div>
                 <p style={{ fontSize: 12 }}>
                   Upcoming estimated payment targets
@@ -474,7 +476,7 @@ export default function Overview() {
                     <span className="money">
                       {tax.loading || tax.error
                         ? "—"
-                        : formatMoney(next?.target ?? 0)}
+                        : formatMoney(federalTarget, "USD", 0)}
                     </span>
                   </div>
                   <div className="tax-split">
@@ -482,7 +484,7 @@ export default function Overview() {
                     <span className="money">
                       {tax.loading || tax.error
                         ? "—"
-                        : formatMoney(stateNext?.target ?? 0)}
+                        : formatMoney(stateTarget, "USD", 0)}
                     </span>
                   </div>
                 </div>

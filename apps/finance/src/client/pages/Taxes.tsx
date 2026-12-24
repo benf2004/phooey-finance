@@ -1,3 +1,5 @@
+import { PaymentEditor } from "./TaxPaymentEditor";
+import type { Payment } from "../../shared/models";
 import { TaxSchedule, TaxBreakdown, type TaxDetail } from "./TaxSchedule";
 import { canLeaveTransaction } from "../FinancePanel";
 import { FinancePicker } from "../FinancePicker";
@@ -5,6 +7,7 @@ import { useEffect, useState } from "react";
 import {
   Save,
   Plus,
+  Link2,
   Trash2,
   Calculator,
   ChevronDown,
@@ -12,12 +15,11 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { useWorkspace } from "../context";
-import { api, post, useSubmit } from "../api";
+import { api, post } from "../api";
 import {
   Button,
   Field,
   MoneyInput,
-  Modal,
   PageHeading,
   ErrorNotice,
   Loading,
@@ -38,8 +40,8 @@ export default function Taxes() {
     [profile, setProfile] = useState<TaxProfile | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
-    [payment, setPayment] = useState(false),
-    [table, setTable] = useState(false),
+    [payment, setPayment] = useState<{ original?: Payment; link?: boolean }>(),
+    [table, setTable] = useState(true),
     [selected, select] = useState<TaxDetail>(),
     [transaction, edit] = useState<string>(),
     [revision, setRevision] = useState(0);
@@ -84,7 +86,7 @@ export default function Taxes() {
     JSON.stringify(p) !==
     JSON.stringify({ ...state.data.profile, mode: "quarterly" });
   const status = dirty
-    ? "Preview · unsaved changes"
+    ? "Unsaved changes"
     : revision
       ? "Saved plan"
       : "Preview · default rates";
@@ -162,7 +164,7 @@ export default function Taxes() {
                 <Save size={16} />
                 Save plan
               </Button>
-              <Button onClick={() => setPayment(true)}>
+              <Button onClick={() => setPayment({})}>
                 <Plus size={16} />
                 Record payment
               </Button>
@@ -227,7 +229,22 @@ export default function Taxes() {
               ))}
             </select>
           </Field>
-          <span className="tax-saved">{status}</span>
+          <span className="tax-saved">
+            {status}
+            {dirty && (
+              <button
+                type="button"
+                disabled={busy || !!transaction}
+                onClick={() => {
+                  setProfile({ ...state.data!.profile, mode: "quarterly" });
+                  setRevision(state.data!.revision);
+                  setError(null);
+                }}
+              >
+                Discard changes
+              </button>
+            )}
+          </span>
         </div>
         <ErrorNotice
           error={
@@ -270,54 +287,34 @@ export default function Taxes() {
             <span className="badge-count">{state.data.payments.length}</span>
             <ChevronDown size={16} />
           </summary>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Jurisdiction</th>
-                  <th>Notes</th>
-                  <th className="align-right">Amount</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {state.data.payments.map((t) => (
-                  <tr key={t.id}>
-                    <td>{t.paid_on}</td>
-                    <td>{t.jurisdiction}</td>
-                    <td>{t.notes}</td>
-                    <td className="align-right money">
-                      {formatMoney(t.amount)}
-                    </td>
-                    <td>
-                      <button
-                        className="icon-button"
-                        aria-label="Delete payment"
-                        onClick={async () => {
-                          if (!confirm("Remove this payment record?")) return;
-                          try {
-                            await post("/tax-payments/" + t.id, {}, "DELETE");
-                            refresh();
-                          } catch (e) {
-                            setError((e as Error).message);
-                          }
-                        }}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {!state.data.payments.length && (
-                  <tr>
-                    <td colSpan={5} className="muted">
-                      No payments recorded for {year}.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div className="tax-history">
+            {state.data.payments.map((t) => (
+              <div className="tax-payment" key={t.id}>
+                <span>{t.paid_on}</span>
+                <span>{t.jurisdiction === "state" ? "State" : "Federal"}</span>
+                <span className="payment-notes">{t.notes}</span>
+                <b>{formatMoney(t.amount)}</b>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPayment({ original: t, link: !t.transaction_id })
+                  }
+                >
+                  <Link2 size={15} />{" "}
+                  {t.transaction_id ? "Linked transaction" : "Link transaction"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Edit payment"
+                  onClick={() => setPayment({ original: t })}
+                >
+                  Edit
+                </button>
+              </div>
+            ))}
+            {!state.data.payments.length && (
+              <p>No payments recorded for {year}.</p>
+            )}
           </div>
         </details>
         <form
@@ -519,24 +516,6 @@ export default function Taxes() {
                 </Field>
               </div>
             </details>
-            {dirty && (
-              <div className="form-footer">
-                <Button
-                  variant="secondary"
-                  type="button"
-                  onClick={() => {
-                    setProfile({ ...state.data!.profile, mode: "quarterly" });
-                    setRevision(state.data!.revision);
-                    setError(null);
-                  }}
-                >
-                  Discard changes
-                </Button>
-                <Button busy={busy} disabled={!!calculationError}>
-                  <Save size={16} /> Save plan
-                </Button>
-              </div>
-            )}
           </fieldset>
         </form>
         {result && (
@@ -555,7 +534,11 @@ export default function Taxes() {
           future income. Verify dates and rates before paying.
         </p>
         {payment && (
-          <PaymentEditor year={year} onClose={() => setPayment(false)} />
+          <PaymentEditor
+            year={year}
+            {...payment}
+            onClose={() => setPayment(undefined)}
+          />
         )}
       </div>
       {result && selected && (
@@ -643,85 +626,5 @@ function BracketEditor({
         Add a bracket
       </Button>
     </div>
-  );
-}
-function PaymentEditor({
-  year,
-  onClose,
-}: {
-  year: number;
-  onClose: () => void;
-}) {
-  const submit = useSubmit();
-  const { refresh, notify } = useWorkspace();
-  const [data, setData] = useState({
-      year,
-      jurisdiction: "federal",
-      paid_on: today(),
-      amount: 0,
-      notes: "",
-    }),
-    [error, setError] = useState<string | null>(null),
-    [busy, setBusy] = useState(false);
-  return (
-    <Modal title="Record a tax payment" onClose={onClose}>
-      <form
-        className="form-stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          try {
-            await submit("/tax-payments", data);
-            refresh();
-            notify("Payment recorded");
-            onClose();
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <Field label="Jurisdiction">
-          <select
-            value={data.jurisdiction}
-            onChange={(e) => setData({ ...data, jurisdiction: e.target.value })}
-          >
-            <option value="federal">Federal</option>
-            <option value="state">State</option>
-          </select>
-        </Field>
-        <div className="field-row">
-          <Field label="Payment date">
-            <input
-              type="date"
-              value={data.paid_on}
-              required
-              onChange={(e) => setData({ ...data, paid_on: e.target.value })}
-            />
-          </Field>
-          <Field label="Amount paid">
-            <MoneyInput
-              value={data.amount}
-              required
-              onChange={(v) => setData({ ...data, amount: v })}
-            />
-          </Field>
-        </div>
-        <Field label="Notes">
-          <input
-            value={data.notes}
-            onChange={(e) => setData({ ...data, notes: e.target.value })}
-          />
-        </Field>
-        <ErrorNotice error={error} />
-        <div className="form-footer">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button busy={busy}>Record payment</Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

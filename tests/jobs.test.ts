@@ -24,7 +24,7 @@ import {
   syncJobProgress,
 } from "../apps/finance/src/server/sync";
 import { parseCSV } from "../apps/finance/src/shared/csv";
-import { addPayment, taxLedger } from "../apps/finance/src/server/taxes";
+import { addPayment, taxLedger, taxState, updatePayment } from "../apps/finance/src/server/taxes";
 let mf: Miniflare, env: AppEnv, ledger: Ledger;
 const sent: string[] = [];
 beforeEach(async () => {
@@ -91,6 +91,81 @@ async function connection(generation = "one") {
     .run();
 }
 describe("transaction tags and tax scope", () => {
+  it("edits, links and unlinks a payment without duplicating it or expensing its transaction", async () => {
+    const a = await account();
+    const tx = await ledger.saveTransaction({
+      account_id: a,
+      posted: "2026-04-12",
+      description: "Tax debit",
+      amount: -39549,
+      type: "expense",
+    });
+    const original = await addPayment(ledger, {
+      year: 2026,
+      jurisdiction: "federal",
+      paid_on: "2026-04-11",
+      amount: 39500,
+    });
+    const changed = {
+      ...original,
+      amount: 39549,
+      transaction_id: tx.id,
+      jurisdiction: "state",
+      notes: "Receipt",
+      paid_on: "2026-04-12",
+    };
+    const scope = { flow: "net", tax: "1", tag: "Business" };
+    const candidates = { paymentCandidate: "1", min: -39549, max: -39549 };
+    expect((await ledger.transactions(candidates)).total).toBe(1);
+    await expect(
+      updatePayment(
+        ledger,
+        original.id,
+        { ...original, transaction_id: tx.id },
+        original,
+      ),
+    ).rejects.toThrow("same amount");
+    const saved = await updatePayment(
+      ledger,
+      original.id,
+      changed,
+      original,
+      "edit-payment-1",
+    );
+    expect(saved).toEqual(changed);
+    expect(
+      await updatePayment(
+        ledger,
+        original.id,
+        changed,
+        original,
+        "edit-payment-1",
+      ),
+    ).toEqual(saved);
+    expect((await taxState(ledger, 2026)).payments).toEqual([saved]);
+    expect(
+      (await taxLedger(ledger, 2026, "2026-12-31", "Business")).profit,
+    ).toBe(0);
+    expect((await ledger.transactions(scope)).total).toBe(0);
+    expect((await ledger.transactions(candidates)).total).toBe(0);
+    expect((await ledger.transaction(tx.id)).amount).toBe(-39549);
+    await expect(addPayment(ledger, changed)).rejects.toThrow("already linked");
+    await expect(
+      updatePayment(ledger, original.id, original, original),
+    ).rejects.toThrow();
+    await updatePayment(
+      ledger,
+      saved.id,
+      { ...saved, transaction_id: null },
+      saved,
+    );
+    expect((await ledger.transactions(scope)).contributionTotal).toBe(-39549);
+    expect((await ledger.transactions(candidates)).total).toBe(1);
+    expect(
+      (await taxLedger(ledger, 2026, "2026-12-31", "Business")).profit,
+    ).toBe(-39549);
+    expect((await taxState(ledger, 2026)).estimate.paidState).toBe(39549);
+  });
   it("defaults new records to Business, preserves omitted tags on edits, and supports clearing and filtering", async () => {
     const a = await account();
     const input = {

@@ -232,6 +232,16 @@ export function createPreviewApi(date: string) {
     const contributions = new Map<string, number>();
     const matches = rows
       .filter((r) => {
+        if (
+          (f.tax || f.paymentCandidate) &&
+          recorded.some((p) => p.transaction_id === r.id)
+        )
+          return false;
+        if (
+          f.paymentCandidate &&
+          (r.pending || r.type === "transfer" || r.amount >= 0)
+        )
+          return false;
         if (f.flow) {
           if (r.pending) return false;
           const parts = entries(r).filter(
@@ -341,6 +351,7 @@ export function createPreviewApi(date: string) {
       if (
         row.pending ||
         row.posted > asOf ||
+        recorded.some((p) => p.transaction_id === row.id) ||
         !row.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
       )
         continue;
@@ -482,9 +493,44 @@ export function createPreviewApi(date: string) {
       plans.set(profile.year, { profile, revision: revision + 1 });
       return taxReport(rows, profile.year, params);
     }
-    if (method === "POST" && route === "/tax-payments") {
-      const payment = { ...paymentSchema.parse(body), id: crypto.randomUUID() };
-      recorded.push(payment);
+    const editPayment = method === "PUT" && route.startsWith("/tax-payments/");
+    if (editPayment || (method === "POST" && route === "/tax-payments")) {
+      const previous = editPayment
+        ? recorded.find((p) => route === "/tax-payments/" + p.id)
+        : undefined;
+      if (editPayment && !previous) throw Error("Payment not found.");
+      if (
+        previous &&
+        JSON.stringify(paymentSchema.parse(body.original)) !==
+          JSON.stringify(paymentSchema.parse(previous))
+      )
+        throw Error("This payment changed. Reopen it and try again.");
+      const payment = {
+        ...paymentSchema.parse(editPayment ? body.payment : body),
+        id: previous?.id ?? crypto.randomUUID(),
+      };
+      if (payment.transaction_id !== null) {
+        const tx = rows.find((r) => r.id === payment.transaction_id);
+        if (
+          !tx ||
+          tx.pending ||
+          tx.type === "transfer" ||
+          tx.amount !== -payment.amount
+        )
+          throw Error("Choose a posted USD outflow for the same amount.");
+        if (
+          recorded.some(
+            (p) =>
+              p.id !== payment.id &&
+              p.transaction_id === payment.transaction_id,
+          )
+        )
+          throw Error(
+            "This transaction is already linked to another tax payment.",
+          );
+      }
+      if (previous) recorded[recorded.indexOf(previous)] = payment;
+      else recorded.push(payment);
       recorded.sort((a, b) => a.paid_on.localeCompare(b.paid_on));
       return payment;
     }
