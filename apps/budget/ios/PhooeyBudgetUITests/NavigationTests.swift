@@ -78,18 +78,32 @@ final class NavigationTests: XCTestCase {
         for label in ["This Month", "Last Month", "This Quarter", "This Year", "Custom…"] {
             XCTAssertTrue(app.buttons[label].firstMatch.waitForExistence(timeout: 3))
         }
-        app.buttons["Last Month"].firstMatch.tap()
-        XCTAssertTrue((range.value as? String)?.contains("Last Month") == true)
+        let lastMonth = app.buttons["Last Month"].firstMatch
+        XCTAssertTrue(lastMonth.isHittable)
+        lastMonth.tap()
+        // Native menus animate closed and update accessibility values asynchronously.
+        let lastMonthSelected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@ AND hittable == true", "Last Month"), object: range
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [lastMonthSelected], timeout: 6), .completed)
         range.tap()
         app.buttons["Custom…"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Custom Date Range"].waitForExistence(timeout: 5))
         capture(app, "CustomDates")
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue((range.value as? String)?.contains("Last Month") == true)
+        let cancelled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@ AND hittable == true", "Last Month"), object: range
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [cancelled], timeout: 6), .completed)
         range.tap()
         app.buttons["Custom…"].firstMatch.tap()
-        app.buttons["Apply"].firstMatch.tap()
-        XCTAssertTrue((range.value as? String)?.contains("Custom") == true)
+        let apply = app.buttons["Apply"].firstMatch
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        apply.tap()
+        let customSelected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@ AND hittable == true", "Custom"), object: range
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [customSelected], timeout: 6), .completed)
     }
 
     @MainActor func testLargeTextInsights() {
