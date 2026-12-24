@@ -70,9 +70,11 @@ See the [upgrade and recovery guide](docs/planning-upgrade.md) before updating a
 
 ## Link a transfer
 
-Open either posted entry in **Transactions** and choose **Link matching transaction** below the transaction type. You can use it even if you already marked that entry as a transfer. Search by account, amount, date or description. Check both sides and choose **Link transfer**.
+Open either posted entry in **Transactions** and choose **Link the other side**. You can use it even if you already marked that entry as a transfer. Search by account, amount, date or description. Check both sides and choose **Link transfer**.
 
 The two entries stay in their accounts. Budget excludes the pair from income and spending. Open either side of a matched pair to **Change match** or **Unlink transfer**. Unlinking restores the saved types and categories.
+
+For a shared bill or grant reimbursement, choose **Split and link**. Select up to 30 other posted payments in the same currency and adjust how much each contributes. Confirm any remainder on the starting transaction. Account balances use the full amounts, while spending and income include only the remainders. Open any member and choose **Unlink all** to restore the original entries.
 
 ## Data and recovery
 

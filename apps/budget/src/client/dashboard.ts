@@ -1,3 +1,4 @@
+import { budgetPortion } from "../transfers";
 import { addDays } from "../engine-calendar";
 import { allocations } from "../engine-reports";
 import type { Data, Result } from "../model";
@@ -81,7 +82,8 @@ export function budgetQuery(
   const principal: Record<string, number> = Object.create(null);
   const allowed: Record<string, string[]> = Object.create(null);
   const sourceIds: string[] = [];
-  for (const t of data.transactions) {
+  for (const raw of data.transactions) {
+    const t = budgetPortion(raw);
     if (
       t.excluded ||
       t.pending ||

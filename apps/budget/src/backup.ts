@@ -1,5 +1,6 @@
 // Shared, deterministic restore preview. Only ledger records cross this
 // boundary. Membership, credentials, queued work and revision history never do.
+import { validateAllocation } from "./transfers";
 import { z } from "zod";
 import { settings, schedule, target, bill } from "./actions";
 import { migrateBudgets, namedBudget } from "./named";
@@ -45,20 +46,20 @@ const account = z
     precision: z.number().int().min(0).max(4).optional(),
   })
   .refine((a) => supportedCurrency(a.currency, a.precision));
+export const transferOriginSchema = z.object({
+  type: z.enum(["expense", "income", "transfer"]),
+  categoryId: key.optional(),
+  edited: z.boolean().optional(),
+  automatic: z.boolean(),
+  allocated: minor.optional(),
+});
 const entry = entrySchema.extend({
   id: key,
   source: z.enum(["manual", "simplefin", "csv"]).optional(),
   providerId: z.string().min(1).max(512).optional(),
   transferId: key.optional(),
   dismissed: z.array(key).optional(),
-  transferOrigin: z
-    .object({
-      type: z.enum(["expense", "income", "transfer"]),
-      categoryId: key.optional(),
-      edited: z.boolean().optional(),
-      automatic: z.boolean(),
-    })
-    .optional(),
+  transferOrigin: transferOriginSchema.optional(),
   paymentId: key.optional(),
   payeeId: key.optional(),
   ruleId: key.optional(),
@@ -173,6 +174,10 @@ export function checkLinks(d: Data) {
   }
   unique(providers, "bank transaction");
   for (const pair of pairs.values()) {
+    if (pair.some((t) => t.transferOrigin?.allocated !== undefined)) {
+      validateAllocation(pair, accounts);
+      continue;
+    }
     const [a, b] = pair;
     if (
       pair.length !== 2 ||

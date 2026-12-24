@@ -41,6 +41,7 @@ export function transactionRows(
       "Payment ID",
       "Original currency",
       "Original minor units",
+      "Transfer allocation",
     ],
     ...transactions.map((t) => {
       const a = accounts.get(t.accountId)!;
@@ -72,6 +73,7 @@ export function transactionRows(
         t.paymentId,
         t.originalCurrency,
         t.originalAmount,
+        t.transferOrigin?.allocated ? JSON.stringify(t.transferOrigin) : "",
       ];
     }),
   ];
@@ -136,6 +138,7 @@ export function exportTransactions(
     const categoryIds = new Set(
       transactions.flatMap((t) => [
         t.categoryId,
+        t.transferOrigin?.categoryId,
         ...(t.splits ?? []).map((s) => s.categoryId),
       ]),
     );

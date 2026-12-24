@@ -1,3 +1,4 @@
+import { budgetPortion } from "./transfers";
 import { z } from "zod";
 import { addDays, periodAt } from "./engine-calendar";
 import { allocations, cents } from "./engine-reports";
@@ -256,7 +257,8 @@ export function spendingPlan(data: Data, result: Result) {
       .map((a) => a.id),
   );
   const assignment = purchaseAssignment(data);
-  for (const t of data.transactions) {
+  for (const raw of data.transactions) {
+    const t = budgetPortion(raw);
     if (
       t.type !== "expense" ||
       t.excluded ||

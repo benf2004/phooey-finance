@@ -34,7 +34,8 @@ import "./register.css";
 import "./transfer-cell.css";
 
 export function visibleAmount(t: Transaction, query: RegisterQuery) {
-  if (!t.splits?.length && !query.principal) return t.amount;
+  if (!t.splits?.length && !query.principal && !t.transferOrigin?.allocated)
+    return t.amount;
   return selectedParts(t, query).reduce((sum, part) => sum + part.amount, 0);
 }
 
@@ -61,7 +62,13 @@ export function TransferCell({
   disabled?: boolean;
 }) {
   const { open } = useBudget();
-  const action = t.transferId ? "Linked" : linkable ? "Link" : "";
+  const action = t.transferOrigin?.allocated
+    ? "Split"
+    : t.transferId
+      ? "Linked"
+      : linkable
+        ? "Link"
+        : "";
   const label = action ? action + " transfer" : "Transfer";
   const Icon = action ? Link2 : ArrowLeftRight;
   return (

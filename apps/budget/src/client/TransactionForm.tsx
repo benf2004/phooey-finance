@@ -53,6 +53,7 @@ import {
 } from "./edits";
 import { Dialog } from "./shared";
 import { canLinkTransfer, originalTransferEntry } from "../transfers";
+import { SplitTransfer, SplitDetails } from "./SplitTransfer";
 import { TransferPicker } from "./TransferPicker";
 
 import { annotate, parseTags } from "../server/categorization";
@@ -176,6 +177,7 @@ export function TransactionForm({
         : undefined,
     };
   });
+  const [allocating, setAllocating] = useState(false);
   const [matching, setMatching] = useState(false);
   const [original] = useState(() => ({
     draft,
@@ -191,8 +193,7 @@ export function TransactionForm({
   const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
   const source = data.accounts.find((a) => a.id === draft.accountId);
   const currency = source?.currency ?? data.settings.currency;
-  const bank =
-    !!t && (t.source === "simplefin" || !!t.providerId);
+  const bank = !!t && (t.source === "simplefin" || !!t.providerId);
   const locked = bank || !!t?.paymentId;
   const destination = data.accounts.find((a) => a.id === draft.to);
   const cross = destination && destination.currency !== currency;
@@ -238,6 +239,20 @@ export function TransactionForm({
     [data, additions],
   );
   const selected = selectedAdditions(additions, draft);
+  const transactionValue = (entry: Transaction): Transaction => {
+    if (foreign && !info.originalCurrency)
+      throw Error("Enter the original currency.");
+    return {
+      ...entry,
+      ...info,
+      tags: parseTags(tags),
+      refundOf: linked?.row.id,
+      refundSplit: linked?.split,
+      originalAmount: info.originalCurrency
+        ? amountFor(foreign, info.originalCurrency)
+        : undefined,
+    };
+  };
   const submit = async () => {
     const action = transactionAction({ ...draft, currency });
     if (action.kind === "transfer")
@@ -248,18 +263,7 @@ export function TransactionForm({
       });
     if (action.kind !== "transaction")
       throw Error("Choose a transaction type.");
-    const value: Transaction = {
-      ...action.value,
-      ...info,
-      tags: parseTags(tags),
-      refundOf: linked?.row.id,
-      refundSplit: linked?.split,
-      originalAmount: info.originalCurrency
-        ? amountFor(foreign, info.originalCurrency)
-        : undefined,
-    };
-    if (foreign && !info.originalCurrency)
-      throw Error("Enter the original currency.");
+    const value = transactionValue(action.value);
     if (t && transfer && destination && canLink) {
       if (stale) throw Error("Reopen this transfer before linking.");
       if (value.pending) throw Error("Wait for this transfer to post.");
@@ -532,6 +536,57 @@ export function TransactionForm({
     return "";
   }
   const reason = linkDisabledReason();
+  if (t?.transferOrigin?.allocated)
+    return <SplitDetails entry={t} stale={stale} />;
+  const splitSource = () => {
+    if (t) return t;
+    if (
+      reason ||
+      !sample.amount ||
+      draft.pending ||
+      draft.parts.length ||
+      draft.type === "refund" ||
+      funding.length ||
+      template.trim()
+    )
+      return;
+    if (transfer)
+      return {
+        id: draft.id,
+        accountId: draft.accountId,
+        date: draft.date,
+        type: "transfer" as const,
+        payee: "Withdrawal",
+        amount: -sample.amount,
+      };
+    try {
+      const action = transactionAction({ ...draft, currency });
+      if (action.kind === "transaction") return transactionValue(action.value);
+    } catch {
+      /* Wait until all draft fields are valid. */
+    }
+  };
+  const entry = splitSource();
+  if (allocating && entry)
+    return (
+      <SplitTransfer
+        source={entry}
+        added={
+          t ? undefined : [...selected, { kind: "transaction", value: entry }]
+        }
+        back={() => setAllocating(false)}
+      />
+    );
+  const splitButton = (
+    <button
+      type="button"
+      className="secondary transfer-link"
+      disabled={!!reason || !entry}
+      onClick={() => setAllocating(true)}
+    >
+      <Link2 aria-hidden="true" /> Split and link
+    </button>
+  );
   const linkButton = (
     <>
       <button
@@ -542,6 +597,7 @@ export function TransactionForm({
       >
         <Link2 aria-hidden="true" /> Link the other side
       </button>
+      {splitButton}
       {reason && <small>{reason}</small>}
     </>
   );
@@ -864,8 +920,10 @@ export function TransactionForm({
               )}
               {linkButton}
             </div>
+          ) : canLink ? (
+            linkButton
           ) : (
-            canLink && linkButton
+            !t && entry && splitButton
           )}
           {(!transfer || t) && (
             <>

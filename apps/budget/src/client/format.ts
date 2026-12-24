@@ -1,3 +1,4 @@
+import { budgetPortion } from "../transfers";
 import { statementPayee } from "../server/categorization";
 import { parseMoney, amountInput } from "../../../../packages/shared/money";
 
@@ -147,6 +148,18 @@ export type RegisterQuery = {
 // Filtering must preserve the original entry for editing while displaying and
 // exporting just the matching allocations that contributed to a report.
 export function selectedParts(t: Transaction, query: RegisterQuery) {
+  if (query.type === "transfer" && t.transferOrigin?.allocated) {
+    if (query.category || query.categoryIds || query.allowed) return [];
+    return [{ amount: t.transferOrigin.allocated, categoryId: "" }];
+  }
+  if (
+    query.category ||
+    query.categoryIds ||
+    query.allowed ||
+    query.type ||
+    query.sourceIds
+  )
+    t = budgetPortion(t);
   const principal =
     query.principal && Object.hasOwn(query.principal, t.id)
       ? query.principal[t.id]
@@ -201,7 +214,9 @@ export function registerRows(data: Data, query: RegisterQuery) {
         return false;
       if (
         (query.account && t.accountId !== query.account) ||
-        (query.type && t.type !== query.type) ||
+        (query.type &&
+          t.type !== query.type &&
+          budgetPortion(t).type !== query.type) ||
         (query.start && t.date < query.start) ||
         (query.end && t.date > query.end) ||
         (query.status === "pending" && !t.pending) ||

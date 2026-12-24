@@ -1,3 +1,4 @@
+import { budgetPortion } from "./transfers";
 import { occurrenceDate, periodAt, periodCount } from "./engine-calendar";
 import { allocations, cents } from "./engine-reports";
 import type { Data, Result } from "./model";
@@ -10,6 +11,7 @@ export function trackerEntries(data: Data) {
       .map((a) => a.id),
   );
   return data.transactions
+    .map(budgetPortion)
     .filter((t) => !t.pending && !t.excluded && ids.has(t.accountId))
     .sort((a, b) => b.date.localeCompare(a.date));
 }

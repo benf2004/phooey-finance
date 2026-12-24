@@ -141,6 +141,123 @@ export function transferCandidates(data: Data, id = "") {
     .map((t) => t.id);
 }
 
+// Account balances always use the statement amount. Only the unlinked
+// portion belongs to the budget, with the original classification.
+export function budgetPortion(t: Transaction): Transaction {
+  const origin = t.transferOrigin;
+  if (
+    t.type !== "transfer" ||
+    !origin?.allocated ||
+    origin.allocated === t.amount
+  )
+    return t;
+  return {
+    ...t,
+    amount: t.amount - origin.allocated,
+    categoryId: origin.categoryId,
+    type:
+      origin.type === "transfer"
+        ? t.amount < 0
+          ? "expense"
+          : "income"
+        : origin.type,
+  };
+}
+
+export function allocationCandidates(data: Data, source: Transaction) {
+  const { rows, accounts } = eligibleRows(data, true);
+  const distance = (t: Transaction) =>
+    Math.abs(daysBetween(source.date, t.date));
+  return rows
+    .filter(
+      (t) =>
+        t.id !== source.id &&
+        Math.sign(t.amount) !== Math.sign(source.amount) &&
+        accounts.get(t.accountId) === accounts.get(source.accountId),
+    )
+    .sort((a, b) => distance(a) - distance(b) || newest(a, b));
+}
+
+export function validateAllocation(
+  rows: Transaction[],
+  accounts: Map<string, { currency: string }>,
+) {
+  const currency = accounts.get(rows[0]?.accountId)?.currency;
+  const debits = rows.filter((t) => t.amount < 0).length;
+  if (
+    !currency ||
+    rows.length < 2 ||
+    rows.length > 31 ||
+    (debits !== 1 && rows.length - debits !== 1) ||
+    new Set(rows.map((t) => t.id)).size !== rows.length ||
+    rows.some((t) => {
+      const a = t.transferOrigin?.allocated;
+      return (
+        !a ||
+        !Number.isSafeInteger(a) ||
+        Math.sign(a) !== Math.sign(t.amount) ||
+        Math.abs(a) > Math.abs(t.amount) ||
+        t.transferOrigin?.automatic !== false ||
+        (t.transferOrigin.type === "transfer" && t.transferOrigin.categoryId) ||
+        t.pending ||
+        t.refundOf ||
+        t.paymentId ||
+        accounts.get(t.accountId)?.currency !== currency
+      );
+    }) ||
+    rows.reduce((s, t) => s + t.transferOrigin!.allocated!, 0) !== 0
+  )
+    throw Error(
+      "Choose matching portions of opposite payments in the same currency.",
+    );
+}
+
+export function allocateTransfer(
+  data: Data,
+  source: Transaction,
+  parts: { id: string; amount: number }[],
+) {
+  const candidates = new Map(
+    allocationCandidates(data, source).map((t) => [t.id, t]),
+  );
+  if (!canLinkTransfer(data, source.id))
+    throw Error("This transaction is no longer available.");
+  const transferId = crypto.randomUUID();
+  const rows = parts.map(({ id, amount }, i): Transaction => {
+    const t = i === 0 ? source : candidates.get(id);
+    if (!t || t.id !== id) throw Error("Review the selected transactions.");
+    const { categoryId, ...rest } = t;
+    return {
+      ...rest,
+      type: "transfer",
+      edited: true,
+      transferId,
+      transferOrigin: { ...snapshot(t, false), allocated: amount },
+    };
+  });
+  validateAllocation(rows, new Map(data.accounts.map((a) => [a.id, a])));
+  return rows;
+}
+
+export function dismissGroup(rows: Transaction[]) {
+  for (const debit of rows)
+    if (debit.amount < 0)
+      for (const credit of rows)
+        if (credit.amount > 0) dismissPair(debit, credit);
+}
+
+export function unlinkGroup(data: Data, rows: Transaction[]) {
+  validateAllocation(rows, new Map(data.accounts.map((a) => [a.id, a])));
+  const restored = rows.map(
+    ({ transferOrigin, transferId, ...rest }): Transaction => {
+      const { type, categoryId, edited } = transferOrigin!;
+      return { ...rest, type, categoryId, edited };
+    },
+  );
+  dismissGroup(restored);
+  return restored;
+}
+
 function snapshot(
   { type, categoryId, edited }: Transaction,
   automatic: boolean,
@@ -253,6 +370,7 @@ function linkedOrigins(data: Data, only?: string) {
     const [a, b] = pair;
     if (
       pair.length !== 2 ||
+      pair.some((t) => t.transferOrigin?.allocated !== undefined) ||
       a.id === b.id ||
       !compatible(a, b) ||
       pair.some((t) => t.type !== "transfer" || t.categoryId || !available(t))
@@ -392,7 +510,7 @@ export function transferMatches(
     const incoming = new Map<string, Transaction>();
     const outgoing: Transaction[] = [];
     for (const t of data.transactions) {
-      if (!t.transferId) continue;
+      if (!t.transferId || t.transferOrigin?.allocated) continue;
       if (t.amount > 0) incoming.set(t.transferId, t);
       else outgoing.push(t);
     }

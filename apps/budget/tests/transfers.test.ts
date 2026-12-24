@@ -452,3 +452,105 @@ describe("Budget transfer matching", () => {
     expect(() => unlinkPair(d, a, b)).toThrow();
   });
 });
+
+describe("Split and link", () => {
+  const first = { ...credit, id: "a", amount: 12000, accountId: "checking" };
+  const second = { ...credit, id: "b", amount: 30000 };
+  const action = {
+    kind: "splitTransfer" as const,
+    id: "out",
+    amount: -40000,
+    parts: [
+      { id: "a", amount: 12000 },
+      { id: "b", amount: 28000 },
+    ],
+  };
+  it("counts only uncovered amounts and restores the original records after a backup", () => {
+    const d = household(debit, first, second);
+    const before = calculate(d, day);
+    applyActions(d, action);
+    const after = calculate(d, day);
+    expect(after.report).toMatchObject({ expenses: 10000, income: 2000 });
+    expect(after.balances).toEqual(before.balances);
+    expect(after.report.transactions.find((t) => t.id === "out")).toMatchObject(
+      { amount: -10000, categoryId: "groceries" },
+    );
+    expect(transferMatches(d).items).toEqual([]);
+    expect(() => applyActions(d, { kind: "trashRows", ids: ["a"] })).toThrow(
+      /Unlink/,
+    );
+    expect(() =>
+      applyActions(d, { kind: "unlinkTransfer", left: "out", right: "a" }),
+    ).toThrow();
+    const copy = planRestore(initial(day), backupEnvelope(d), "replace").next;
+    expect(calculate(copy, day).report).toMatchObject({
+      expenses: 10000,
+      income: 2000,
+    });
+    applyActions(copy, {
+      kind: "unlinkGroup",
+      transferId: copy.transactions[0].transferId!,
+    });
+    expect(copy.transactions).toEqual([
+      { ...debit, dismissed: ["a", "b"] },
+      { ...first, importId: undefined },
+      { ...second, importId: undefined },
+    ]);
+  });
+  it("links a single grant to several expenses, with undo and redo", () => {
+    const d = household(
+      { ...debit, amount: -38000 },
+      { ...debit, providerId: "b", id: "b", amount: -12000 },
+      credit,
+    );
+    applyActions(d, {
+      kind: "splitTransfer",
+      id: "in",
+      amount: 50000,
+      parts: [
+        { id: "out", amount: -38000 },
+        { id: "b", amount: -12000 },
+      ],
+    });
+    const id = d.edits![0].id;
+    expect(calculate(d, day).report).toMatchObject({ income: 0, expenses: 0 });
+    applyActions(d, { kind: "undoRows", id });
+    expect(calculate(d, day).report).toMatchObject({
+      income: 50000,
+      expenses: 50000,
+    });
+    applyActions(d, { kind: "redoRows", id });
+    expect(calculate(d, day).report).toMatchObject({ income: 0, expenses: 0 });
+  });
+  it("rejects duplicates, unbalanced, oversized, reversed, pending and cross-currency amounts", () => {
+    for (const parts of [
+      [{ id: "a", amount: 12000 }],
+      [
+        { id: "a", amount: 13000 },
+        { id: "b", amount: 27000 },
+      ],
+      [
+        { id: "b", amount: 20000 },
+        { id: "b", amount: 20000 },
+      ],
+      [
+        { id: "a", amount: -12000 },
+        { id: "b", amount: 52000 },
+      ],
+    ]) {
+      const d = household(debit, first, second);
+      expect(() => applyActions(d, { ...action, parts })).toThrow();
+      expect(d.transactions).toEqual([debit, first, second]);
+    }
+    for (const change of [
+      { pending: true },
+      { accountId: "eur" },
+      { transferId: "other" },
+      { amount: -12000, type: "expense" as const },
+    ]) {
+      expect(() =>
+        applyActions(household(debit, { ...first, ...change }, second), action),
+      ).toThrow();
+    }
+  });
+});

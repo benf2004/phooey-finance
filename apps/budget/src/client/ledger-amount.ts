@@ -8,7 +8,7 @@ function indexLedger(data: Data) {
   const first = new Map<string, Transaction>();
   for (const t of data.transactions) {
     if (t.refundOf) refunded.add(t.refundOf);
-    if (!t.transferId) continue;
+    if (!t.transferId || t.transferOrigin?.allocated) continue;
     const counterpart = first.get(t.transferId);
     if (!counterpart) first.set(t.transferId, t);
     else {

@@ -1,3 +1,5 @@
+import { SplitTransfer } from "./SplitTransfer";
+import { canLinkTransfer, allocationCandidates } from "../transfers";
 import {
   TransactionFilters,
   criteria,
@@ -84,7 +86,8 @@ export function Transactions({
   initial?: RegisterQuery;
   backTo?: Page;
 }) {
-  const { data, open, edit, household, session, go, save, demo } = useBudget();
+  const { data, open, close, edit, household, session, go, save, demo } =
+    useBudget();
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
     error?: string;
@@ -214,7 +217,9 @@ export function Transactions({
       }
       if (
         (query.extra === "excluded" && !t.excluded) ||
-        (query.extra === "split" && !t.splits?.length) ||
+        (query.extra === "split" &&
+          !t.splits?.length &&
+          !t.transferOrigin?.allocated) ||
         (query.extra === "refund" && !(t.type === "expense" && t.amount > 0)) ||
         (query.extra === "linked" &&
           !(t.transferId || t.refundOf || t.paymentId))
@@ -283,6 +288,20 @@ export function Transactions({
     const batch = visible.filter((t) => checkedIds.has(t.id));
     return { batch, selected: batch.map((t) => t.id) };
   }, [visible, checked]);
+  const splitSource = useMemo(() => {
+    if (batch.length < 2 || batch.length > 31) return;
+    const debits = batch.filter((t) => t.amount < 0),
+      credits = batch.filter((t) => t.amount > 0);
+    const source =
+      debits.length === 1
+        ? debits[0]
+        : credits.length === 1
+          ? credits[0]
+          : undefined;
+    if (!source || !canLinkTransfer(data, source.id)) return;
+    const ids = new Set(allocationCandidates(data, source).map((t) => t.id));
+    if (batch.every((t) => t === source || ids.has(t.id))) return source;
+  }, [data, batch]);
   const [format, setFormat] = useState<"csv" | "xlsx">("csv");
   const groups = useMemo(
     () => [
@@ -786,6 +805,23 @@ export function Transactions({
         <HistoryControls />
         {!!selected.length && edit && (
           <>
+            {splitSource && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  open(
+                    <SplitTransfer
+                      source={splitSource}
+                      initial={batch.filter((t) => t !== splitSource)}
+                      back={close}
+                      done={() => setChecked([])}
+                    />,
+                  )
+                }
+              >
+                Split and link
+              </button>
+            )}
             <button
               className="secondary"
               disabled={batch.some((t) => t.transferId)}
@@ -797,6 +833,7 @@ export function Transactions({
             </button>
             <button
               className="quiet negative"
+              disabled={batch.some((t) => !!t.transferOrigin?.allocated)}
               onClick={() =>
                 open(
                   <BatchEdit

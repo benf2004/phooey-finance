@@ -1,4 +1,11 @@
-import { dismissPair, manualPair, unlinkPair } from "../transfers";
+import {
+  allocateTransfer,
+  unlinkGroup,
+  dismissGroup,
+  dismissPair,
+  manualPair,
+  unlinkPair,
+} from "../transfers";
 import { categoryChange } from "../planning";
 // Browser-safe so the local demo and Worker exercise the same validation and ledger rules.
 import { supportedCurrency } from "../currency";
@@ -544,6 +551,8 @@ function remember(
 
 function trashRows(data: Data, ids: string[]) {
   const rows = selected(data, ids);
+  if (rows.some((t) => t.transferOrigin?.allocated))
+    throw Error("Unlink the split transfer before deleting transactions.");
   const pairs = new Set(rows.map((t) => t.transferId).filter(Boolean));
   const payments = new Set(rows.map((t) => t.paymentId).filter(Boolean));
   const marked = new Set(ids);
@@ -576,6 +585,8 @@ function trashRows(data: Data, ids: string[]) {
 function validateReplay(data: Data, rows: Transaction[]) {
   for (const t of rows) {
     accountFor(data, t.accountId);
+    if (t.transferOrigin?.categoryId)
+      categoryFor(data, t.transferOrigin.categoryId);
     if (t.categoryId) categoryFor(data, t.categoryId);
     for (const s of t.splits || []) categoryFor(data, s.categoryId);
     if (t.occurrence) matchOccurrence(data, t.occurrence, t.accountId, t.id);
@@ -646,6 +657,10 @@ function replay(data: Data, id: string, redo: boolean) {
       restored.find((t) => t.id === values[0].id)!,
       restored.find((t) => t.id === values[1].id)!,
     );
+  }
+  if (!redo && record.name === "Split and link") {
+    dismissGroup(values);
+    dismissGroup(restored.filter((t) => ids.has(t.id)));
   }
   data.transactions = restored;
   record.undone = !redo;
@@ -882,6 +897,38 @@ function extendedAction(data: Data, a: Action): boolean {
     case "dismissMatch": {
       const [left, right] = selected(data, [a.left, a.right]);
       dismissPair(left, right);
+      return true;
+    }
+    case "splitTransfer":
+    case "unlinkGroup": {
+      let before: Transaction[], after: Transaction[];
+      if (a.kind === "splitTransfer") {
+        const part = z.object({ id: key, amount: minor });
+        const parts = [
+          part.parse(a),
+          ...z.array(part).min(1).max(30).parse(a.parts),
+        ];
+        before = selected(
+          data,
+          parts.map((p) => p.id),
+        );
+        after = allocateTransfer(
+          data,
+          before.find((t) => t.id === a.id)!,
+          parts,
+        );
+      } else {
+        const transferId = key.parse(a.transferId);
+        before = data.transactions.filter((t) => t.transferId === transferId);
+        after = unlinkGroup(data, before);
+      }
+      remember(
+        data,
+        a.kind === "splitTransfer" ? "Split and link" : "Unlink split transfer",
+        structuredClone(before),
+        structuredClone(after),
+      );
+      after.forEach((t) => upsert(data.transactions, t));
       return true;
     }
     case "linkTransfer":

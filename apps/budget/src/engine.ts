@@ -1,3 +1,4 @@
+import { budgetPortion } from "./transfers";
 import { limitLookup, purchaseAssignment } from "./named";
 import { principalOnly } from "./wealth";
 import { displayCoverage, planAccounts, splitCarry } from "./planning";
@@ -112,7 +113,7 @@ function makeWindows(
   const postedMatches = new Map<string, string>();
   const events: DueEvent[] = [];
   const spending = new Map<string, Transaction[]>();
-  for (const t of posted) {
+  for (let t of posted) {
     if (t.occurrence) {
       postedMatches.set(t.occurrence, t.date);
       // A matched posting later than the as-of date has not reached the
@@ -126,6 +127,7 @@ function makeWindows(
           amount: t.amount,
         });
     }
+    t = budgetPortion(t);
     if (t.date < first || t.date >= end || t.type !== "expense") continue;
     const { start } = mark(t.date);
     const amounts = spending.get(start) ?? [];
@@ -752,7 +754,8 @@ export function calculate(
     windows,
     planning,
   );
-  const reportEntries = posted.map((t) => {
+  const reportEntries = posted.map((row) => {
+    const t = budgetPortion(row);
     if (t.type !== "expense") return t;
     const principal = principalOnly(data, t.id);
     if (!principal) return t;
@@ -765,7 +768,12 @@ export function calculate(
     };
   });
   const result = reports(data, date, period, reportEntries, accounts, filters);
-  const dailyRate = historicalRate(data, posted, cashAccounts, period);
+  const dailyRate = historicalRate(
+    data,
+    posted.map(budgetPortion),
+    cashAccounts,
+    period,
+  );
   const sum = (key: "target" | "carry" | "available" | "spent" | "remaining") =>
     cents(rows.reduce((n, r) => n + r[key], 0));
   const planned = { target: 0, carry: 0, available: 0, spent: 0, remaining: 0 };

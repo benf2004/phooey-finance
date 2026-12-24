@@ -87,6 +87,7 @@ export type Transaction = {
   categoryId?: string;
   transferId?: string;
   transferOrigin?: {
+    allocated?: number;
     type: "expense" | "income" | "transfer";
     categoryId?: string;
     automatic: boolean;
@@ -237,6 +238,13 @@ export type Action =
   | { kind: "editRows"; rows: Transaction[]; label: string }
   | { kind: "undoRows" | "redoRows"; id: string }
   | { kind: "dismissMatch"; left: string; right: string }
+  | {
+      kind: "splitTransfer";
+      id: string;
+      amount: number;
+      parts: { id: string; amount: number }[];
+    }
+  | { kind: "unlinkGroup"; transferId: string }
   | { kind: "linkTransfer"; left: string; right: string }
   | { kind: "unlinkTransfer"; left: string; right: string }
   | { kind: "matchTransfers" }

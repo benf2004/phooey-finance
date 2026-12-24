@@ -10,7 +10,7 @@ import { annotate, entrySchema, key } from "./ledger";
 import { check, digest, JobError } from "./jobs-common";
 import { supportedCurrency } from "../currency";
 import { statementAmount } from "../statement-money";
-import { checkLinks } from "../backup";
+import { checkLinks, transferOriginSchema } from "../backup";
 import { autoMatchTransfers } from "../transfers";
 import { matchScheduled } from "../planned-postings";
 import { validateWealth } from "../wealth";
@@ -102,6 +102,7 @@ function comparison(t: Transaction) {
     t.groupId,
     t.paymentId,
     t.transferId,
+    t.transferOrigin?.allocated ? t.transferOrigin : undefined,
     t.refundOf,
     t.refundSplit,
     t.splits,
@@ -117,6 +118,7 @@ function comparison(t: Transaction) {
 const typed = entrySchema.extend({
   id: key,
   transferId: key.optional(),
+  transferOrigin: transferOriginSchema.refine((o) => !!o.allocated).optional(),
   paymentId: key.optional(),
 });
 type Row = {
@@ -277,6 +279,9 @@ export function previewCSV(data: Data, input: unknown) {
           groupId: extra("group"),
           paymentId: extra("payment id"),
           transferId: extra("transfer id"),
+          transferOrigin: extra("transfer allocation")
+            ? JSON.parse(extra("transfer allocation")!)
+            : undefined,
           refundOf: extra("refund of"),
           refundSplit: extra("refund split")
             ? Number(extra("refund split"))

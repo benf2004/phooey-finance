@@ -1,0 +1,79 @@
+.allocation-summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.allocation-summary > div,
+.allocation-detail,
+.allocation-item > label,
+.allocation-value,
+.allocation-value label,
+.allocation-summary > label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.allocation-summary > div + div,
+.allocation-summary > label {
+  margin-top: 0.65rem;
+  font-size: 0.9rem;
+}
+.allocation-summary > label {
+  justify-content: flex-start;
+}
+.allocation-label {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  gap: 0.2rem;
+}
+.allocation-label small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.allocation-item {
+  border-bottom: 1px solid var(--line);
+  padding: 0.8rem 0;
+}
+.allocation-item > label {
+  cursor: pointer;
+}
+.allocation-value {
+  margin: 0.5rem 0 0 1.6rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+.allocation-value input {
+  width: 8rem;
+  text-align: right;
+}
+.allocation-search {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.allocation-search > * {
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .allocation-search {
+    grid-template-columns: 1fr;
+  }
+  .allocation-summary > div,
+  .allocation-detail {
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+  }
+  .allocation-detail > strong {
+    width: 100%;
+  }
+  .allocation-item > label {
+    font-size: 0.875rem;
+  }
+}

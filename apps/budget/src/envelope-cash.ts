@@ -1,3 +1,4 @@
+import { budgetPortion } from "./transfers";
 import type { Data, Transaction } from "./model";
 import { addDays, daysBetween, periodAt } from "./engine-calendar";
 import { addAmount, allocations, balancesAt, cents } from "./engine-reports";
@@ -102,7 +103,9 @@ export function fundingCash(data: Data, today: string) {
     : [...posted].sort(
         (a, b) => a.date.localeCompare(b.date) || a.amount - b.amount,
       );
-  for (const t of chronological) {
+  for (const raw of chronological) {
+    const t = budgetPortion(raw);
+    if (t.type === "transfer" && t.transferOrigin?.allocated) continue;
     const card = accountById.get(t.accountId)?.kind === "credit";
     if (t.type === "transfer" && card && t.amount > 0) {
       const pair = t.transferId ? byTransfer.get(t.transferId) : undefined;
