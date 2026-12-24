@@ -351,6 +351,11 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       }
       if (read && (p === "/cloud/signup" || p === "/cloud/account" || p === "/cloud/security" || p === "/admin"))
         return redirect(portal(env) + p + url.search);
+      // Existing isolated workspaces (including the reviewer) still begin at
+      // the former Finance portal. Preserve their browser-bound handoff, not
+      // their account session, by forwarding to the canonical account host.
+      if (read && p === "/cloud/authorize-workspace")
+        return redirect(portal(env) + p + url.search);
       if (read && p === "/cloud/open") return c ? redirect("/") : beginFinance(req, env, "/");
       if (p.startsWith("/cloud/")) return jsonError("Open your Phooey account to continue.", 404);
     }

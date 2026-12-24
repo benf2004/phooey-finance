@@ -37,6 +37,17 @@ describe("optional shared account host", () => {
       })).status).toBe(403);
     } finally { db.raw.close(); }
   });
+  it("preserves the isolated legacy workspace handoff for an already-assigned reviewer", async () => {
+    const {db,env,request}=gatewayFixture();
+    try {
+      env.ACCOUNT_ORIGIN=account;
+      const query="?slot=reviewer01&nonce="+"Z".repeat(43)+"&view=dashboard";
+      const entry=await request(app+"/cloud/authorize-workspace"+query);
+      expect(entry.headers.get("location")).toBe(account+"/cloud/authorize-workspace"+query);
+      const untrusted=await request(app+"/cloud/authorize-workspace"+query,{method:"POST",headers:{Origin:app}});
+      expect(untrusted.status).toBe(404);
+    } finally {db.raw.close();}
+  });
   it("binds Finance handoff to browser, account session and exact resource origin", async () => {
     const { db, env, request } = gatewayFixture();
     try {
