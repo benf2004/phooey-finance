@@ -1,3 +1,5 @@
+import { bucketMarker, workspaceObject } from "../../finance/src/server/file-identity";
+import { workspaceService } from "./product-routing";
 import { assert, hash, id, now, randomToken, readText } from "../../finance/src/server/util";
 import { rateLimit } from "../../finance/src/server/auth";
 import { closeBilling } from "./billing";
@@ -298,6 +300,8 @@ export async function eraseWorkspace(
   if (env.SUITE_HAS_INVOICER === "true")
     assert(env.INVOICER, 503, "Invoicer is missing.");
   else assert(!env.INVOICER, 503, "Verify the Invoicer assignment.");
+  assert(!await env.DB.prepare("SELECT 1 FROM jobs WHERE status='running' AND lease_until>unixepoch() LIMIT 1").first(),
+    503, "Workspace jobs still active.");
   if (env.INVOICER) {
     assert(
       env.INVOICER_KEY && env.INVOICER_KEY.length >= 32,
@@ -351,9 +355,9 @@ export async function eraseWorkspace(
   // Finance bucket, refuse unknown prefixes instead of removing other data.
   for (let page = 0; page < 5; page++) {
     const list = await env.FILES.list({ limit: 500 });
-    const keys = list.objects.map((o) => o.key);
+    const keys = list.objects.map((o) => o.key).filter(key => key !== bucketMarker);
     assert(
-      keys.every((k) => /^(attachments|imports|exports|sync)\//.test(k)),
+      keys.every(workspaceObject),
       503,
       "Review unmatched private files.",
     );
@@ -455,7 +459,7 @@ export async function processClosure(env: HostedEnv, customer: string) {
     if (job.stage === "workspace") {
       if (job.workspace) {
         const api =
-          env[`WORKSPACE_SERVICE_${job.workspace.replaceAll("-", "_")}`];
+          workspaceService(env,job.workspace,"closure");
         assert(api, 503, "Workspace service unavailable.");
         const res = await api.fetch(
           new Request(

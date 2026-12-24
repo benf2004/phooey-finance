@@ -1,4 +1,16 @@
-# Self-host Finance and Invoicer
+# Maintain a legacy Finance or Invoicer installation
+
+Single-user hosting is deprecated. This includes the Finance password, standalone Invoicer admin login and the shared admin key in the two- and three-product bundles. Existing commands remain for recovery and local development. Independent installations are operator-managed. There is no replacement single-user installer planned. Standalone Budget household access continues unchanged.
+
+For full authentication, operate the [Account stack](hosted-launch.md) with your own provider registrations, domains, private keys, assignment registry and access policy. The Phooey production launcher targets Phooey domains. A hosted subscription is separate.
+
+## Recovery and adoption
+
+1. Retain your working release and configuration. The pre-migration reference revision is `b5494b8688cae2ea48a4306519b91b79738dbd00`. Both builds still support the legacy commands below. Keep encrypted backups of both D1s, private files, queue state, encryption keys and admin credentials.
+2. Test recovery on isolated resources with delivery, schedules and external connections disabled. Confirm ownership before assigning a workspace. Never attach two live writers to the same data.
+3. For adoption, provision Account and verify each [product identity and key](shared-products-runbook.md). Migrate scoped integrations, reauthorize any changed origins and test sessions, exports, files and rollback. Disable legacy user sign-in after verification. Keep internal service keys separate from browser credentials.
+
+## Legacy setup
 
 The combined edition runs Finance at `/` and Invoicer at `/invoicer/` on one Cloudflare Worker. Sign in once with one `ADMIN_KEY`; either app's sign-out ends that session for both apps. No hosted subscription, Melody, social sign-in, email verification, passkeys, or account provisioning is required.
 

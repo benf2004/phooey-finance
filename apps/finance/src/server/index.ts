@@ -767,6 +767,20 @@ app.post("/oauth/revoke", async (c) => {
 });
 app.all("/api/*", (c) => c.json({ error: "Endpoint not found" }, 404));
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+// Also used once after transferring a hosted queue. A cutover must never
+// initiate a new bank sync merely to recover interrupted jobs.
+export async function recoverJobs(env: AppEnv) {
+  const recovery = (
+    await env.DB.prepare(
+      "SELECT id FROM jobs WHERE status IN ('queued','running') AND lease_until<? LIMIT 100",
+    )
+      .bind(now())
+      .all<{ id: string }>()
+  ).results;
+  for (const job of recovery) await env.JOBS.send({ jobId: job.id });
+  await checkTransfers(env);
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).pathname === "/mcp") {
@@ -799,15 +813,7 @@ export default {
     const connected = await env.DB.prepare(
       "SELECT id FROM connections WHERE selection_ready=1 AND json_array_length(selected_accounts)>0 AND (initial_sync_start IS NOT NULL OR last_success IS NOT NULL OR resume_from IS NOT NULL) LIMIT 1",
     ).first();
-    const recovery = (
-      await env.DB.prepare(
-        "SELECT id FROM jobs WHERE status IN ('queued','running') AND lease_until<? LIMIT 100",
-      )
-        .bind(now())
-        .all<{ id: string }>()
-    ).results;
-    for (const job of recovery) await env.JOBS.send({ jobId: job.id });
-    await checkTransfers(env);
+    await recoverJobs(env);
     if (connected) await requestSync(env);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at<?").bind(now()),

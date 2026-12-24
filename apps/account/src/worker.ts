@@ -1,3 +1,4 @@
+import { workspaceService } from "./product-routing";
 import { budgetAssociation } from "./budget-native";
 import { z } from "zod";
 import legacy from "../../finance/src/server/index";
@@ -65,6 +66,11 @@ import { manageSeparate, separateComplete, separateSignup, signupChoices } from 
 const json = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "no-store" } });
 
+async function dedicatedActive(env:HostedEnv) {
+  return !env.DEDICATED_FENCE || !!(await env.CONTROL.prepare(
+    "SELECT 1 FROM product_routes WHERE workspace=? AND product='finance' AND state='dedicated' AND generation=0",
+  ).bind(env.WORKSPACE_ID).first());
+}
 async function ownerSlot(env: HostedEnv) {
   return env.CONTROL.prepare(
     "SELECT w.*,c.paid_until,c.complimentary,c.is_admin FROM workspaces w LEFT JOIN hosted_accounts c ON w.owner=c.id WHERE w.id=?",
@@ -72,12 +78,9 @@ async function ownerSlot(env: HostedEnv) {
     .bind(env.WORKSPACE_ID)
     .first<Slot & Pick<Customer, "paid_until" | "complimentary" | "is_admin">>();
 }
-function workspaceService(env: HostedEnv, slot: Slot) {
-  return env[`WORKSPACE_SERVICE_${slot.id.replaceAll("-", "_")}`];
-}
 function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
   if (invoice && invoiceOrigin(env)) return invoiceEntry(env);
-  return workspaceService(env, slot)
+  return workspaceService(env, slot.id)
     ? financeOrigin(env) + (invoice ? "/invoicer/" : env.ACCOUNT_ORIGIN ? "/cloud/enter" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
@@ -166,6 +169,16 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   const isFinance = isPortal && url.origin === financeOrigin(env);
   const splitHost = !!env.ACCOUNT_ORIGIN && portal(env) !== financeOrigin(env);
   const read = req.method === "GET" || req.method === "HEAD";
+  if (isPortal && env.PRODUCT_ROUTES && !isMarketing && !isApp && !isFinance) {
+    const legacyHost = await env.CONTROL.prepare(
+      "SELECT w.id FROM workspaces w JOIN product_routes r ON r.workspace=w.id WHERE w.origin=? AND r.product='finance' AND r.state='shared'",
+    ).bind(url.origin).first<{id:string}>();
+    if (legacyHost) {
+      const service = workspaceService(env,legacyHost.id);
+      assert(service,503,"Workspace unavailable.");
+      return service.fetch(req);
+    }
+  }
   const slot = isPortal ? null : await ownerSlot(env);
   const appWorkspace = !isPortal && env.CANONICAL_APP === "true" && (url.origin === financeOrigin(env) || url.origin === invoiceOrigin(env));
   if (slot) env = { ...env, mcpRouting: {
@@ -390,7 +403,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       if (c) {
         if (p === "/cloud/open" && !active(c)) return redirect("/cloud/account");
         const assigned = await workspace(env, c.id);
-        const service = assigned && workspaceService(env, assigned);
+        const service = assigned && workspaceService(env, assigned.id);
         if (assigned && env.CANONICAL_APP === "true")
           assert(service, 503, "Your workspace is temporarily unavailable.");
         if (service) {
@@ -499,7 +512,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         return redirect("/cloud/account");
       }
       // An existing dashboard may already have a name from before hosted profiles.
-      const service = slot && workspaceService(env, slot);
+      const service = slot && workspaceService(env, slot.id);
       if (!splitHost && c.display_name === null && active(c) && service) {
         const session = await service.fetch(new Request(new URL("/api/session", url), {
           headers: { Cookie: req.headers.get("Cookie") || "" }, redirect: "manual",
@@ -631,6 +644,7 @@ function jsonError(error: string, status: number) {
 export default {
   async fetch(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     try {
+      if (env.WORKSPACE_ID) assert(await dedicatedActive(env),503,"Workspace unavailable.");
       return await route(req, env, ctx);
     } catch (e) {
       if (e instanceof AccountLinkRequired) {
@@ -681,14 +695,14 @@ export default {
       await retryClosures(env);
       if (
         !(await env.CONTROL.prepare(
-          "SELECT id FROM workspaces WHERE owner IS NULL LIMIT 1",
+          "SELECT id FROM workspaces WHERE owner IS NULL AND id IN (SELECT workspace FROM routable_workspaces) LIMIT 1",
         ).first())
       )
         await operationalAlert(env, "workspace_capacity");
       if (env.BUDGET_ORIGIN) {
         const spare = await env.CONTROL.prepare(
           `SELECT 1 FROM workspaces w JOIN budget_households h ON w.id=h.id
-           WHERE w.owner IS NULL AND h.owner IS NULL AND h.state='ready' LIMIT 1`,
+           WHERE w.owner IS NULL AND w.id IN (SELECT workspace FROM routable_workspaces) AND h.owner IS NULL AND h.state='ready' LIMIT 1`,
         ).first();
         if (!spare) await operationalAlert(env, "budget_capacity");
         const badMapping = await env.CONTROL.prepare(
@@ -711,6 +725,7 @@ export default {
       );
       return;
     }
+    if (!await dedicatedActive(env)) return;
     const slot = await ownerSlot(env);
     if (!slot?.owner || !active(slot)) return;
     if (event.cron === "47 6,18 * * *") {
@@ -723,6 +738,7 @@ export default {
     } else await legacy.scheduled(event, env);
   },
   async queue(batch: MessageBatch<{ jobId: string }>, env: HostedEnv) {
+    if (!await dedicatedActive(env)) return batch.retryAll({delaySeconds:60});
     const slot = await ownerSlot(env);
     if (slot?.owner && active(slot)) {
       await legacy.queue(batch, env);

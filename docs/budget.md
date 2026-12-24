@@ -36,6 +36,8 @@ For envelope funding, follow the [Budget walkthrough](../apps/budget/README.md#p
 
 ## Upgrade a self-hosted suite
 
+The [legacy Finance and Invoicer sign-in](self-hosted.md) in this bundle is deprecated. Budget Owner and member keys are unchanged.
+
 Keep the two-product configuration and previous build for rollback. Back up both business databases, the Finance R2 bucket and current secrets. Record Worker name, routes, queues, invoice numbering, sample ledger totals and the last bank refresh. A replacement Worker with a second scheduler can duplicate work.
 
 1. Start from `wrangler.suite.jsonc`. Copy the existing Worker name, public routes, Finance and Invoicer binding IDs, Finance bucket and queue, compatibility settings and custom configuration. Preserve ADMIN_KEY and ENCRYPTION_KEY. For a fresh install, provision the two business apps following [self-hosting](self-hosted.md) first.

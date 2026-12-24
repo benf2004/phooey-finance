@@ -1,0 +1,73 @@
+# Shared Finance and Invoicer Workers
+
+This is the operator guide for the [migration design](shared-product-workers.md). Configuration is opt-in. Generating it never changes live routes. Use synthetic data locally and rehearse in an isolated staging account before requesting a production release.
+
+## Local checks
+
+Use Node 24.11+ and the three dependency installs in [AGENTS.md](../AGENTS.md). Run in order because the suite and hosted builds replace the same static assets.
+
+```sh
+npm run check
+npm run test:budget:integration
+npm run test:budget:browser
+npm run test:shared-products
+node tests/hosted-transfers-ui.mjs
+```
+
+The [isolation tests](../tests/shared-products.test.ts) exercise route changes, concurrent access, credential checks, jobs, closure and rollback. The [runtime test](../tests/shared-products-local.mjs) builds the hosted clients, generates disposable configurations, dry-runs Wrangler, generates binding types and loads the bundles into workerd. It uses temporary databases, synthetic secrets, local queues and test sessions. It blocks external Worker requests. The local release preflight substitutes test records for provider responses.
+
+## Prepare a compatibility release
+
+1. Verify the existing private manifest against independent inventory. Record owners, origins, D1 names and IDs, buckets, queues, consumers, schedules, Worker versions and key references. Preserve the identity issuer, callbacks, Account edge, mail service and Budget targets. Recover each original Finance encryption key and paired invoice service key. If either is unavailable, leave that workspace on its existing deployment.
+2. Back up the control plane, both product databases and files. Verify isolated restore, decryption and authorization with outbound traffic disabled. Record counts, representative balances, invoice counters, file checks, pending jobs and sync times. Keep original key material private.
+3. With existing slots still unmodified, apply CONTROL migrations through 0018, Finance through 0012 and Invoicer through 0003. Deploy the compatibility gateway and dedicated Workers together using the normal approved release procedure. Verify generation zero on both routes per slot and `DEDICATED_FENCE` on every dedicated Finance deployment. Confirm that cleanup preserves the bucket marker before creating it. Keep a rollback build with these guards.
+4. For each managed slot, supply the original base64 `ENCRYPTION_KEY` in `<id>-finance-secret.json` and original `ADMIN_KEY` in `<id>-invoice-secret.json` under the private launch directory. Never commit these files. Hash the exact key strings as UTF-8 without trailing whitespace. Compare against trusted records and verify decryption before activating.
+
+## Generate a candidate
+
+Retain the slot's existing IDs, origins and Budget configuration. Add this object to the selected slot inside the private resource manifest. Replace the placeholder digests with lowercase SHA-256 hex.
+
+```json
+{
+  "shared": {
+    "group": "first",
+    "mode": "invoice",
+    "generation": 1,
+    "financeKeyHash": "<64 hex characters>",
+    "invoiceKeyHash": "<64 hex characters>"
+  }
+}
+```
+
+| Mode | Finance | Invoicer |
+| --- | --- | --- |
+| No shared entry | Original generation-zero handler | Original dedicated handler |
+| `invoice` | Guarded dedicated handler on the original name | Private group |
+| `shared` | Private group | Private group |
+| `dedicated` | Guarded dedicated rollback | Guarded dedicated rollback |
+
+Increment the generation by one for each change to the pair, including rollback. Keep unchanged workspaces at their existing generation. Never drop a managed entry to roll back. Regenerate from the repository root.
+
+```sh
+npm run hosted:configure -- .private/launch/resources.json .private/launch
+```
+
+Inspect `product.manifest.json` and the listed runtime configs. The gateway uses one Finance binding per group and one per dedicated slot. Each managed `<id>.json` and `<id>-invoicer.json` is a DB-only descriptor for migrations and MCP backfill. Deploy only the listed product configs and required aliases. Shared services must have no public routes, previews or workers.dev access. A workers.dev alias retains its old name with only a gateway binding and its expected origin. Verify the deployed secret list separately. Remove any retained legacy secrets from aliases and departed group members through the approved release process after backing them up. Move exact custom hosts to the gateway.
+
+The initial cap of 24 is a conservative deployment choice. At capacity Finance has 25 D1 bindings including CONTROL, 24 buckets, 24 producers and consumers, 48 workspace secrets, optional logo credentials and one five-minute scheduler. Invoicer has 25 D1 bindings and 24 service keys. Verify account limits and measure CPU, latency, D1 reads, R2 reads, queue age and sync lag in staging. Each Finance operation reads a private marker. Size groups from those results.
+
+## Switch a single workspace
+
+These steps require a separately authorized release. Rehearse both directions before live use. The production launcher also updates suite dependencies and checks live providers. Never invoke it for a local rehearsal.
+
+1. Confirm the owner and origin again. Stop during closure or quarantine. Apply the generated `<id>.drain.sql` to CONTROL. It checks the expected prior generation and origin and fences both products in a single statement. A new spare starts fenced. Pause queue delivery. Drain outstanding requests, deferred callbacks, running job leases, transfer scans and scheduled leases. Record pending jobs.
+2. Verify the dedicated bucket contents against the inventory. The reserved R2 object `.phooey-workspace-v1` must contain the exact bytes of `<id>.marker`. Create only if absent and independently verified. Stop on a conflicting marker. Verify both database identities against the independently checked migration targets. Never stamp an unidentified resource from a request.
+3. While fenced, detach the previous queue consumer if its Worker changes. Coordinate any required custom domain release. Use the approved hosted deploy path with the complete manifest. The launcher checks route generations, identifiers, key fingerprints and marker contents, migrates and verifies identities, and deploys Invoicer before Finance and the gateway. Keep delivery paused. Confirm one consumer per queue, the correct private services, current generations, the legacy alias and Budget readiness. Recheck the assignment. A failed deployment leaves the slot fenced.
+4. Apply only that candidate's `<id>.activate.sql` to CONTROL. Verify both rows and resume delivery. Activation preserves ownership, schedules a one-time job and transfer recovery, and maintains the twice-daily sync and health schedules. A group claims up to eight due tasks every five minutes. Recovery scans at most 100 pending jobs per pass. Reconcile remaining jobs and expired leases with D1. Investigate retries and `workspace.queue.unavailable` or `workspace.schedule.failed` logs. Never blindly replay a failed customer write.
+5. Verify both historical and canonical origins, mobile handoff, session expiry, MCP grants, files, invoice keys and PDF output. Compare counts and balances against the baseline. Confirm unrelated workspaces are unchanged. Require two successful scheduled sync cycles on a connected canary before expanding. Run the same procedure for `shared` after the Invoicer-only canary.
+
+## Rollback and retirement
+
+On routing errors, failed decryption, duplicate work, broken access or sustained backlog, drain the affected workspace and restore its previous mode, group, consumer and origin routing with a fresh generation. If already draining, regenerate the previous mode for the same pending generation and skip the second drain. Verify and activate against the same live D1s and bucket so intervening writes survive. Preserve closure receipts, quarantine and identity records. For possible cross-workspace access, isolate the group and investigate before reopening.
+
+Retain the guarded rollback builds and backups until restore and recovery have been verified. Retire superseded deployments and obsolete secret bindings only after reviewing consumers, aliases and OAuth clients. A legacy workers.dev origin may still need its forwarding Worker. Never recycle a closed workspace.

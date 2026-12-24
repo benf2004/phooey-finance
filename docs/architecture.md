@@ -1,6 +1,6 @@
 # Architecture
 
-See [monorepo workflow](monorepo.md) for the source layout. The Finance ledger architecture below remains an isolated product Worker; hosted account routing, Budget and Invoicer have their own service boundaries.
+See [monorepo workflow](monorepo.md) for the source layout. Account is the only hosted gateway. A [shared product group](shared-products-runbook.md) binds a private Finance Worker and a private Invoicer Worker to several workspaces. Each request, queue delivery or scheduled task gets a fresh set of verified bindings for one workspace. Each customer keeps a separate ledger, invoice database, bucket, queue and keys. Budget continues to use household assignments.
 
 One Cloudflare Worker serves the static Vite/React app, same-origin JSON API, OAuth endpoints and Streamable HTTP MCP endpoint. Scheduled events and a Queue consumer run in the same Worker. D1 is the source of truth; R2 stores import/sync staging and temporary export chunks. No Durable Object or external database is needed.
 
@@ -30,7 +30,7 @@ Stable `(account_id, provider_id)` keys prevent bank duplicates. Pending transac
 
 ## Security and authorization
 
-New self-hosted installations use a random `ADMIN_KEY` of at least 32 characters. Login uses a timing-safe comparison of SHA-256 digests and creates a hashed, expiring browser session. Rotating the key invalidates those sessions. The [combined edition](self-hosted.md) mounts the existing Invoicer services under `/invoicer/`, shares Finance's browser session, and passes owner authorization internally only after checking that session and the mutation origin. Explicit Invoicer bearer credentials retain their original business scope. Each app keeps its own database. Hosted identity, billing and account-management services are not part of the combined Worker.
+Legacy single-user installations use a random `ADMIN_KEY` of at least 32 characters. Login uses a timing-safe comparison of SHA-256 digests and creates a hashed, expiring browser session. Rotating the key invalidates those sessions. The [combined edition](self-hosted.md) mounts the existing Invoicer services under `/invoicer/`, shares Finance's browser session, and passes owner authorization internally only after checking that session and the mutation origin. Explicit Invoicer bearer credentials retain their original business scope. Each app keeps its own database. Hosted identity, billing and account-management services are not part of the combined Worker.
 
 Legacy password installations remain supported:
 

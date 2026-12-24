@@ -1,3 +1,4 @@
+import { workspaceService } from "./product-routing";
 import { rateLimit } from "../../finance/src/server/auth";
 import { oauthMetadata, registerClient } from "../../finance/src/server/oauth";
 import { scopes } from "../../finance/src/shared/models";
@@ -39,7 +40,7 @@ export async function mcpGateway(req: Request, env: HostedEnv): Promise<Response
       "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
     });
   }
-  const service = env[`WORKSPACE_SERVICE_${route.workspace.replaceAll("-", "_")}`];
+  const service = workspaceService(env,route.workspace);
   assert(service, 503, "Your workspace is temporarily unavailable.");
   const forwarded = new Request(req, { redirect: "manual" });
   forwarded.headers.delete("Cookie");

@@ -1,5 +1,7 @@
 # Invoicer
 
+**Single-user admin login is deprecated.** The standalone and combined commands below are for existing operators and development. See [full authentication and recovery](../../docs/self-hosted.md).
+
 A small, open-source invoice workspace for your businesses, hosted entirely on your own Cloudflare account. Create branded invoices in the dashboard or generate PDFs on demand through a REST API. The self-hosted version uses the same editor, features, REST API and MCP server as the hosted edition, with one admin key.
 
 To run Finance and Invoicer together with a shared admin-key sign-in, follow the [combined self-hosting guide](../../docs/self-hosted.md). The instructions below deploy Invoicer independently.

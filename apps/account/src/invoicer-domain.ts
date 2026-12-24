@@ -1,3 +1,4 @@
+import { workspaceService } from "./product-routing";
 import { assert, randomToken, hash } from '../../finance/src/server/util';
 import { accountUrl, challenge, consume, cookie, customer, hasAccess, issueHandoffSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
 
@@ -8,7 +9,7 @@ export function invoiceAlias(env: HostedEnv, url: URL) {
   const path = url.pathname.slice('/invoicer'.length);
   return redirect((!path || path === '/' ? invoiceEntry(env) : invoiceOrigin(env) + path) + url.search);
 }
-const invoiceService = (env: HostedEnv, id: string) => env[`WORKSPACE_SERVICE_${id.replaceAll('-','_')}`];
+const invoiceService = workspaceService;
 // Only this host owns Invoicer cookies. One-use handoffs are bound to the browser
 // that started sign-in; Finance's cookie is never shared across subdomains.
 export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Response> {

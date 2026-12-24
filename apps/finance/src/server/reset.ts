@@ -1,3 +1,4 @@
+import { bucketMarker, workspaceObject } from "./file-identity";
 import { z } from "zod";
 import type { AppEnv } from "./auth";
 import { assert, id } from "./util";
@@ -95,7 +96,10 @@ export async function cleanupFiles(
   payload: { cutoff: number; cursor?: string },
 ) {
   const objects = await env.FILES.list({ limit: 500, cursor: payload.cursor });
+  if (env.hostedCustomer || env.mcpRouting || "WORKSPACE_ID" in env)
+    assert(objects.objects.every(o => o.key === bucketMarker || workspaceObject(o.key)), 503, "Unexpected workspace file.");
   const keys = objects.objects
+    .filter(object => object.key !== bucketMarker)
     .filter((object) => object.uploaded.getTime() <= payload.cutoff)
     .map((object) => object.key);
   if (keys.length) await env.FILES.delete(keys);

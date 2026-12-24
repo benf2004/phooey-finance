@@ -2,6 +2,10 @@
 
 For the existing Phooey Cloudflare account, start with the [three-step production launch](cloudflare-quickstart.md).
 
+## Shared product rollout
+
+Follow the [shared product runbook](shared-products-runbook.md) for any slot with a `shared` entry. The dedicated instructions below apply to unmigrated slots. A managed slot's DB descriptors are for migrations only. Keep the private resource manifest, use the existing targets for the compatibility release and never use launch preparation to rediscover an installation.
+
 ## Updating production
 
 Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix apps/invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
@@ -73,7 +77,7 @@ npx wrangler d1 execute CONTROL --remote --config .private/hosted/portal.json --
 
 Install STRIPE_SECRET and STRIPE_WEBHOOK_SECRET on the portal. Install a separate base64 32-byte ENCRYPTION_KEY on each workspace. Generate a per-slot random secret with openssl rand -hex 32. Install the same value as ADMIN_KEY on its private Invoicer Worker and INVOICER_KEY on the matching Finance workspace Worker. Deploy the private Invoicer Worker first, then its workspace, then the portal. Use the generated configuration for every deployment. Moving finance.phooey.foo from an existing personal Worker requires an explicit domain cutover and an alternative address for the personal deployment.
 
-For self-hosted Finance, set ADMIN_KEY to a random secret of at least 32 characters. It takes precedence over the legacy password settings. Rotating the key invalidates existing Finance browser sessions. Set ENCRYPTION_KEY separately for bank credentials. Invoicer uses the same ADMIN_KEY convention when deployed independently.
+For deprecated single-user Finance deployments, set ADMIN_KEY to a random secret of at least 32 characters. It takes precedence over the legacy password settings. Rotating the key invalidates existing Finance browser sessions. Set ENCRYPTION_KEY separately for bank credentials. Invoicer uses the same ADMIN_KEY convention when deployed independently.
 
 The iPhone target is apps/finance/ios/PhooeyFinance.xcodeproj. Its system-browser sign-in uses a one-use code bound to the app's verifier and the subscriber's workspace. Choose an Apple development team and provision the bundle identifier before archiving. The app has no App Store listing until it is signed, submitted and released.
 

@@ -1,11 +1,11 @@
 # Hosted account, gifts and closure
 
-The suite portal owns identity, paid access and closure receipts. Finance and Invoicer use a dedicated workspace. Budget uses a different database for each household. Closing the hosted suite and deleting one Budget household are separate operations.
+The suite portal owns identity, paid access and closure receipts. Finance and Invoicer keep separate databases per workspace, including in [shared groups](shared-products-runbook.md). Budget uses a different database for each household. Closing the hosted suite and deleting one Budget household are separate operations.
 
 ## Before releasing
 
-1. Apply hosted control migrations through 0013, including the Budget registry tables even on installations where Budget is disabled.
-2. Generate the hosted Worker configuration again. Confirm that each Finance slot has its own ledger and R2 bucket and that its private Invoicer service has the same slot namespace. The portal needs a workspace service binding for every slot. The generated configuration records the Finance bucket name and whether Invoicer is assigned. Older deployments without these values keep closure pending.
+1. Apply hosted control migrations through 0018, including the Budget registry tables even on installations where Budget is disabled.
+2. Generate the hosted Worker configuration again. Confirm that each Finance slot has its own ledger and R2 bucket and that its private Invoicer service has the same slot namespace. The portal needs a binding per dedicated Finance slot or shared Finance group. A draining workspace blocks closure and an active closure blocks a switch. Completion quarantines both routes and removes scheduled work. The generated configuration records the Finance bucket name and whether Invoicer is assigned. Older deployments without these values keep closure pending.
 3. Release the private identity adapter and Invoicer Worker together with the portal and workspace Workers. Keep the internal service hosts private. Deploy the Budget cleanup consumer and scheduled handlers before allowing closure. Verify billing notifications and gift Checkout with a Stripe test account before accepting payments.
 4. Run the hosted lifecycle tests using disposable databases. These cover retry after a failed cleanup, repeated payment delivery, one gift claim, a stale preview and restored workspace data. The Melody adapter has its own fixture in the external identity build.
 

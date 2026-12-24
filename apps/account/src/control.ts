@@ -36,6 +36,10 @@ export type HostedEnv = AppEnv & {
   APPLE_LOGIN_SECRET?: string;
   PORTAL_ORIGIN: string;
   WORKSPACE_ID?: string;
+  PRODUCT_ROUTES?: boolean;
+  FINANCE_GROUPS?: Record<string, string>;
+  [binding: `FINANCE_GROUP_${string}`]: Fetcher | undefined;
+  DEDICATED_FENCE?: boolean;
   CANONICAL_APP?: string;
   [binding: `WORKSPACE_SERVICE_${string}`]: Fetcher | undefined;
   IDENTITY_ORIGIN: string;
@@ -235,7 +239,7 @@ export async function workspace(env: HostedEnv, customerId: string) {
   // customer's ledger. Re-check the grant in the atomic allocation statement.
   await env.CONTROL.prepare(
     `UPDATE workspaces SET owner=?
-     WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL ORDER BY id LIMIT 1)
+     WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL AND id IN (SELECT workspace FROM routable_workspaces) ORDER BY id LIMIT 1)
      AND EXISTS(SELECT 1 FROM account_admins WHERE customer=?)
      AND NOT EXISTS(SELECT 1 FROM workspaces WHERE owner=?)`,
   )
@@ -253,7 +257,7 @@ export async function reserve(env: HostedEnv, customerId: string) {
     ? "AND EXISTS(SELECT 1 FROM budget_households h WHERE h.id=workspaces.id AND h.state='ready' AND h.owner IS NULL)"
     : "";
   await env.CONTROL.prepare(
-    `UPDATE workspaces SET owner=? WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL ${ready} ORDER BY id LIMIT 1) AND NOT EXISTS(SELECT 1 FROM workspaces WHERE owner=?)`,
+    `UPDATE workspaces SET owner=? WHERE id=(SELECT id FROM workspaces WHERE owner IS NULL AND id IN (SELECT workspace FROM routable_workspaces) ${ready} ORDER BY id LIMIT 1) AND NOT EXISTS(SELECT 1 FROM workspaces WHERE owner=?)`,
   )
     .bind(customerId, customerId)
     .run();

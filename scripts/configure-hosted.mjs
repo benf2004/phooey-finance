@@ -1,4 +1,5 @@
 // Generate deployment configs only. This command never creates resources, uploads secrets, or deploys.
+import { configureProducts } from "./product-groups.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,7 +179,8 @@ if (m.separateBudgetLogin === true) {
 for (const slot of m.slots) {
   if (
     !/^[a-z][a-z0-9-]{0,23}$/.test(slot.id) ||
-    slot.id === "portal" || (budget && slot.id === "budget") ||
+    ["portal", "resources", "providers", "portal-secrets", "factor-encryption", "budget-secret", "budget-bootstrap", "account-edge"].includes(slot.id) ||
+    /-(?:finance|invoice|workspace)-secret$/.test(slot.id) || (budget && slot.id === "budget") ||
     seen.has(slot.id)
   )
     throw Error("Invalid or duplicated workspace ID.");
@@ -194,6 +196,7 @@ for (const slot of m.slots) {
     registry.push(`INSERT INTO budget_households(id,binding,state) VALUES('${slot.id}','${binding}','ready') ON CONFLICT(id) DO NOTHING;`);
   }
   config.vars.WORKSPACE_ID = slot.id;
+  config.vars.DEDICATED_FENCE = true;
   if (m.appOrigin) {
     config.vars.CANONICAL_APP = "true";
     (configs[0][1].services ??= []).push({
@@ -232,7 +235,7 @@ for (const slot of m.slots) {
     }]);
   }
   register(slot.id, origin(slot.origin), config);
-  registry.push(
+  if (slot.shared === undefined) registry.push(
     "INSERT INTO workspaces(id,origin) VALUES('" +
       slot.id +
       "','" +
@@ -240,6 +243,8 @@ for (const slot of m.slots) {
       "') ON CONFLICT(id) DO NOTHING;",
   );
 }
+if (new Set(configs.map(([,c])=>c.name)).size!==configs.length) throw Error("Duplicate service name");
+await configureProducts({m,configs,root,out});
 for (const [name, config] of configs)
   await writeFile(
     resolve(out, name + ".json"),

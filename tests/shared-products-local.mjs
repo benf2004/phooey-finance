@@ -1,0 +1,350 @@
+// Only generated test manifests, local bindings and dry runs. Never read launch files.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { prepareProducts } from "../scripts/release-products.mjs";
+import { fingerprint, groupSecrets } from "../scripts/product-groups.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "phooey-local-"));
+const read = (name) => readFileSync(join(dir, name), "utf8");
+const config = (name) => JSON.parse(read(name + ".json"));
+const keys = new Map();
+const appOrigin = "https://finance.example.test",
+  invoicerOrigin = "https://invoice.example.test";
+const slots = ["west", "east", "canary"].map((id) => {
+  const finance = randomBytes(32).toString("base64"),
+    invoice = randomBytes(32).toString("hex");
+  const shared = {
+    group: "test",
+    mode: id === "canary" ? "invoice" : "shared",
+    generation: 1,
+    financeKeyHash: fingerprint(finance),
+    invoiceKeyHash: fingerprint(invoice),
+  };
+  keys.set(id, { finance, invoice, shared });
+  return {
+    id,
+    origin:
+      id === "west"
+        ? "https://phooey-hosted-west.example.workers.dev"
+        : "https://" + id + ".example.test",
+    databaseId: randomUUID(),
+    invoiceDatabaseId: randomUUID(),
+    shared,
+  };
+});
+const manifest = {
+  appOrigin,
+  invoicerOrigin,
+  portalOrigin: "https://portal.example.test",
+  controlDatabaseId: randomUUID(),
+  slots,
+};
+function bundle(file, product) {
+  const c = config(file),
+    out = join(dir, "dist-" + file);
+  const run = (...args) =>
+    execFileSync(
+      "node_modules/.bin/wrangler",
+      [...args, "--config", join(dir, file + ".json")],
+      {
+        stdio: "inherit",
+        env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      },
+    );
+  run("deploy", "--dry-run", "--outdir", out);
+  run("types", join(dir, file + ".d.ts"), "--include-runtime", "false");
+  const map = (items = [], name) =>
+    Object.fromEntries(items.map((b) => [b.binding, b[name]]));
+  return {
+    name: c.name,
+    modulesRoot: out,
+    scriptPath: join(
+      out,
+      readdirSync(out).find((n) => n.endsWith(".js")),
+    ),
+    modules: true,
+    compatibilityDate: c.compatibility_date,
+    compatibilityFlags: c.compatibility_flags,
+    bindings: { ...c.vars, ...(product ? groupSecrets(product, c, keys) : {}) },
+    d1Databases: map(c.d1_databases, "database_id"),
+    r2Buckets: map(c.r2_buckets, "bucket_name"),
+    queueProducers: map(c.queues?.producers, "queue"),
+    queueConsumers: Object.fromEntries(
+      (c.queues?.consumers ?? []).map((b) => [
+        b.queue,
+        {
+          maxBatchSize: b.max_batch_size,
+          maxRetries: b.max_retries,
+          maxBatchTimeout: 1,
+        },
+      ]),
+    ),
+    serviceBindings: {
+      ...map(c.services, "service"),
+      ...(c.assets
+        ? {
+            ASSETS: (req) => {
+              const path = new URL(req.url).pathname;
+              if (/^\/fonts\/[\w.-]+$/.test(path))
+                return new Response(
+                  readFileSync(join(c.assets.directory, path)),
+                  { headers: { "content-type": "font/ttf" } },
+                );
+              return new Response("static");
+            },
+          }
+        : {}),
+    },
+    outboundService: () => new Response(null, { status: 403 }),
+  };
+}
+const execute = (db, sql) =>
+  db.exec(sql.replace(/^\s*--.*$/gm, "").replaceAll("\n", " "));
+async function database(binding, worker, path) {
+  const db = await mf.getD1Database(binding, worker);
+  for (const file of readdirSync(path)
+    .filter((n) => n.endsWith(".sql"))
+    .sort())
+    await execute(db, readFileSync(join(path, file), "utf8"));
+  return db;
+}
+let mf;
+try {
+  const path = join(dir, "fixture.json");
+  writeFileSync(path, JSON.stringify(manifest));
+  execFileSync(process.execPath, ["scripts/configure-hosted.mjs", path, dir], {
+    stdio: "inherit",
+  });
+  const plan = config("product.manifest");
+  assert.equal(
+    config("portal").services.filter((s) =>
+      s.binding.startsWith("FINANCE_GROUP_"),
+    ).length,
+    1,
+  );
+  const workers = [
+    bundle("portal"),
+    ...plan.invoicer.map((file) => bundle(file, "invoicer")),
+    ...plan.finance.map((file) => bundle(file, "finance")),
+    ...plan.aliases.map((file) => bundle(file)),
+  ];
+  mf = new Miniflare(convertV4MiniflareOptions({ cf: false, workers }));
+  const control = await database(
+    "CONTROL",
+    workers[0].name,
+    "apps/account/hosted/migrations",
+  );
+  for (const { id, finance, invoicer } of plan.slots) {
+    const ledger = await database(
+      "DB_" + id,
+      finance,
+      "apps/finance/migrations",
+    );
+    const invoices = await database(
+      "DB_" + id,
+      invoicer,
+      "apps/invoicer/migrations",
+    );
+    await execute(ledger, read(id + ".identity.sql"));
+    await execute(invoices, read(id + "-invoicer.identity.sql"));
+    await (
+      await mf.getR2Bucket("FILES_" + id, finance)
+    ).put(".phooey-workspace-v1", read(id + ".marker"));
+    await ledger
+      .prepare("INSERT INTO accounts(id,name) VALUES ('same',?)")
+      .bind(id)
+      .run();
+    await invoices.prepare("UPDATE businesses SET name=?").bind(id).run();
+    await execute(control, read(id + ".drain.sql"));
+    await execute(control, read(id + ".activate.sql"));
+    await control
+      .prepare(
+        "INSERT INTO customers(id,email,subject,paid_until) VALUES (?,?,?,unixepoch()+3600)",
+      )
+      .bind(id, id + "@example.test", id)
+      .run();
+    await control
+      .prepare("UPDATE workspaces SET owner=? WHERE id=?")
+      .bind(id, id)
+      .run();
+  }
+  // Run the real preflight with local D1 rows and synthetic secrets. No CLI
+  // calls are allowed through this adapter.
+  const records = new Map();
+  for (const { id } of slots) {
+    records.set(
+      id,
+      (
+        await control
+          .prepare("SELECT * FROM product_routes WHERE workspace=?")
+          .bind(id)
+          .all()
+      ).results,
+    );
+    writeFileSync(
+      join(dir, id + "-finance-secret.json"),
+      JSON.stringify({ ENCRYPTION_KEY: keys.get(id).finance }),
+    );
+    writeFileSync(
+      join(dir, id + "-invoice-secret.json"),
+      JSON.stringify({ ADMIN_KEY: keys.get(id).invoice }),
+    );
+  }
+  const prepare = () =>
+    prepareProducts({
+      m: manifest,
+      dir,
+      read: (path) => JSON.parse(readFileSync(path, "utf8")),
+      writePrivate: (path, value) => writeFileSync(path, JSON.stringify(value)),
+      wrangler(args) {
+        if (args[0] === "r2")
+          return read(
+            args[3].match(/^phooey-hosted-(.+)-files\//)[1] + ".marker",
+          );
+        assert.equal(args[0], "d1");
+        return JSON.stringify([
+          { results: records.get(args.at(-2).match(/workspace='(.+)'/)[1]) },
+        ]);
+      },
+    });
+  await prepare();
+  for (const file of [...plan.finance, ...plan.invoicer]) {
+    const c = config(file);
+    assert.deepEqual(
+      config(file + ".keys"),
+      groupSecrets(
+        plan.finance.includes(file) ? "finance" : "invoicer",
+        c,
+        keys,
+      ),
+    );
+  }
+  records.get("west")[0].generation++;
+  await assert.rejects(prepare, /Drain and verify/);
+  records.get("west")[0].generation--;
+  writeFileSync(
+    join(dir, "west-finance-secret.json"),
+    JSON.stringify({ ENCRYPTION_KEY: keys.get("east").finance }),
+  );
+  await assert.rejects(prepare, /Restore verified keys/);
+
+  // The same pending job ID exists in both ledgers. Only the west queue fires.
+  const target = plan.slots[0].finance;
+  const west = await mf.getD1Database("DB_west", target),
+    east = await mf.getD1Database("DB_east", target);
+  for (const db of [west, east])
+    await db
+      .prepare("INSERT INTO jobs(id,kind,payload) VALUES('same','cleanup',?)")
+      .bind(JSON.stringify({ cutoff: 1000 }))
+      .run();
+  await (
+    await mf.getQueueProducer("JOBS_west", target)
+  ).send({ workspace: "west", generation: 1, jobId: "same" });
+  const status = (db) =>
+    db.prepare("SELECT status FROM jobs WHERE id='same'").first("status");
+  for (
+    let attempt = 0;
+    attempt < 100 && (await status(west)) !== "complete";
+    attempt++
+  )
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(await status(west), "complete");
+  assert.equal(await status(east), "queued");
+
+  const results = await Promise.all(
+    slots.flatMap(({ id, origin }) =>
+      [appOrigin, invoicerOrigin, origin].map(async (host) => {
+        const value = randomBytes(32).toString("base64url");
+        await control
+          .prepare("INSERT INTO sessions VALUES(?,?,?,unixepoch()+3600)")
+          .bind(
+            fingerprint(value),
+            id,
+            host === origin ? host + "#dashboard" : host,
+          )
+          .run();
+        const invoice = host === invoicerOrigin;
+        const worker =
+          host === origin
+            ? id === "west"
+              ? "phooey-hosted-west"
+              : id === "canary"
+                ? "phooey-hosted-canary"
+                : workers[0].name
+            : workers[0].name;
+        const response = await (
+          await mf.getWorker(worker)
+        ).fetch(host + (invoice ? "/api/v1/businesses" : "/api/accounts"), {
+          headers: {
+            Cookie:
+              (host === origin
+                ? "__Host-phooey_dashboard="
+                : "__Host-phooey_session=") + value,
+            "X-Phooey-Workspace": "east",
+            "X-Phooey-Operation": "closure",
+          },
+        });
+        const body = await response.text();
+        assert.equal(response.status, 200, host + " " + body);
+        const data = JSON.parse(body);
+        assert.equal((invoice ? data.items : data)[0].name, id);
+        if (!invoice) return;
+        const headers = {
+          Cookie: "__Host-phooey_session=" + value,
+          Origin: host,
+          "Content-Type": "application/json",
+          "Idempotency-Key": "same-invoice-key",
+          "X-Phooey-Workspace": "east",
+        };
+        const create = async () => {
+          const response = await mf.dispatchFetch(host + "/api/v1/invoices", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              business: { name: id },
+              billTo: { name: "Synthetic" },
+              items: [{ description: "Design", quantity: "1", rate: "120" }],
+              status: "issued",
+            }),
+          });
+          const text = await response.text();
+          assert.ok(response.ok, host + " " + response.status + " " + text);
+          return JSON.parse(text);
+        };
+        const issued = await create();
+        assert.equal(issued.number, "INV-0001");
+        assert.equal((await create()).id, issued.id);
+        const pdf = await mf.dispatchFetch(
+          host + "/api/v1/invoices/" + issued.id + "/pdf",
+          { headers },
+        );
+        assert.equal(pdf.status, 200);
+        assert.equal(
+          Buffer.from(await pdf.arrayBuffer())
+            .subarray(0, 5)
+            .toString(),
+          "%PDF-",
+        );
+        return issued.id;
+      }),
+    ),
+  );
+  assert.equal(new Set(results.filter(Boolean)).size, slots.length);
+  console.log(
+    "Verified concurrent gateway, shared pair, invoice-only canary and both legacy origin types in workerd.",
+  );
+} finally {
+  await mf?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+}

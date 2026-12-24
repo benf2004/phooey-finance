@@ -308,7 +308,7 @@ export async function adminRoute(
     `SELECT
     (SELECT count(*) FROM customers c WHERE NOT EXISTS(SELECT 1 FROM suite_closures sc WHERE sc.customer=c.id AND sc.stage='complete')) AS accounts,
     (SELECT count(*) FROM free_accounts) AS free,
-    (SELECT count(*) FROM workspaces WHERE owner IS NULL) AS available`,
+    (SELECT count(*) FROM workspaces WHERE owner IS NULL AND id IN (SELECT workspace FROM routable_workspaces)) AS available`,
   ).first<{ accounts: number; free: number; available: number }>();
   const size = 50;
   const { results } = await env.CONTROL.prepare(

@@ -32,7 +32,12 @@ export async function forwardInvoice(
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }
-  if (externalKey) headers.set("Authorization", req.headers.get("Authorization") || "");
+  if (externalKey) {
+    const auth = req.headers.get("Authorization") || "";
+    assert(/^Bearer phinv_[a-z][a-z0-9-]{0,23}_[0-9a-f]{64}$/.test(auth) &&
+      auth !== "Bearer " + env.INVOICER_KEY, 401, "Invalid Invoicer API key.");
+    headers.set("Authorization",auth);
+  }
   if (authenticated) {
     assert(
       env.INVOICER_KEY && env.INVOICER_KEY.length >= 32,

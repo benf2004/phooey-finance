@@ -2,7 +2,9 @@
 
 See [AGENTS.md](AGENTS.md) and [monorepo workflow](docs/monorepo.md) for the shared repository map and app-specific build/test commands. The canonical checkout contains Finance, Budget, Invoicer, Account, homepage and help center.
 
-Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Self-host Finance + Invoicer with one admin key, or use the [hosted edition](https://getfinance.phooey.foo).
+Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Use the [hosted edition](https://getfinance.phooey.foo) or operate the [Account stack](docs/hosted-launch.md) with your own authentication.
+
+**Legacy self-hosting is deprecated.** The Finance password, standalone Invoicer admin login and single-key bundles below remain available for development and existing operators. See [recovery and migration](docs/self-hosted.md) before upgrading.
 
 [phooey! budget](apps/budget/README.md) runs on its own or alongside Finance and Invoicer at `/budget/`. Its ledger, bank connection and household members are separate. See the [suite upgrade and recovery guide](docs/budget.md) before enabling the third app.
 
@@ -64,7 +66,7 @@ Phooey checks existing history and new bank, CSV and manual entries, including r
 
 Check **Linked** after the first scan because a match can change past reports. **Unlink** restores the original types and categories when available. **Dismiss** rejects one suggestion. Phooey remembers both decisions, and you can still link the pair manually.
 
-## Deploy to Cloudflare
+## Maintain an existing single-key deployment
 
 These steps deploy Finance and Invoicer together. Use Workers Paid; Cloudflare hosting and optional SimpleFIN bank syncing have separate costs.
 

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { prepareProducts } from "./release-products.mjs";
 import { annualPriceUsd, isAnnualPrice } from "../apps/account/src/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -94,6 +95,7 @@ async function main() {
     );
     m = await read(resources);
   }
+  if (m.slots.some(s=>s.shared) && mode!=="deploy") throw Error("Use the staged deployment path for shared products.");
   if (m.accountOrigin && (m.accountOrigin !== "https://account.phooey.foo" || (mode !== "prepare" && process.env.PHOOEY_ACCOUNT_CUTOVER !== "confirmed")))
     throw Error("Account-origin deployment requires verified provider callbacks and explicit cutover approval.");
   if (m.portalOrigin !== market || m.appOrigin !== app)
@@ -144,6 +146,7 @@ async function main() {
   if (typeof ENCRYPTION_KEY !== "string" || Buffer.from(ENCRYPTION_KEY, "base64").length !== 32)
     throw Error("Restore the Finance factor encryption key from your private backup.");
   for (const slot of m.slots) {
+    if (slot.shared) continue; // Never create replacement keys for managed slots.
     const keyFile = cfg(slot.id + "-invoice-secret");
     await writePrivate(
       keyFile,
@@ -293,6 +296,7 @@ async function main() {
     )
       throw Error("Invoice database mismatch for " + slot.id);
     slot.invoiceDatabaseId = actual;
+    if (slot.shared) continue;
     const liveSecrets = JSON.parse(
       wrangler(
         ["secret", "list", "--format", "json", "--config", cfg(slot.id)],
@@ -306,9 +310,10 @@ async function main() {
           " before deploying.",
       );
   }
-  if (mode === "deploy") run(process.execPath, ["scripts/deploy-melody.mjs", "deploy"]);
   await writePrivate(resources, m);
   configure();
+  const products = await prepareProducts({m,dir,read,writePrivate,wrangler,logo:p.LOGO_DEV_SECRET_KEY});
+  if (mode === "deploy") run(process.execPath, ["scripts/deploy-melody.mjs", "deploy"]);
   if (m.budgetOrigin) run("npm",["--prefix","apps/budget","run","build:hosted"]);
   process.env.VITE_BUDGET_URL = m.budgetOrigin ? m.budgetOrigin + "/auth/login" : "";
   run("npm", ["--prefix", "apps/invoicer", "run", "build:hosted"]);
@@ -338,6 +343,15 @@ async function main() {
       const invoice = slot.id + "-invoicer";
       migrate(slot.id, "DB");
       migrate(invoice, "DB");
+      if(slot.shared){
+        for(const [name,product,resource] of [[slot.id,"finance",slot.databaseId],[invoice,"invoicer",slot.invoiceDatabaseId]]){
+          const command=await readFile(join(dir,name+".identity.sql"),"utf8");
+          const row=JSON.parse(wrangler(["d1","execute","DB","--remote","--config",cfg(name),"--command",command,"--json"],true)).at(-1).results[0];
+          if(row?.product!==product||row.workspace!==slot.id||row.resource!==resource||row.version!==1)
+            throw Error("Incorrect product identity for "+name);
+        }
+        continue;
+      }
       wrangler([
         "deploy",
         "--config",
@@ -353,7 +367,13 @@ async function main() {
         cfg(slot.id + "-workspace-secret"),
       ]);
     }
-    wrangler([
+    if(products){
+      for(const file of [...products.invoicer,...products.finance])
+        wrangler(["deploy","--config",cfg(file),"--secrets-file",cfg(file+".keys")]);
+      for(const file of products.aliases)
+        wrangler(["deploy","--config",cfg(file)]);
+    }
+    if ((await readFile(join(dir, "register.sql"), "utf8")).trim()) wrangler([
       "d1",
       "execute",
       "CONTROL",
