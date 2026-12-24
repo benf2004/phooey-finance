@@ -1,5 +1,7 @@
 # Architecture
 
+See [monorepo workflow](monorepo.md) for the source layout. The Finance ledger architecture below remains an isolated product Worker; hosted account routing, Budget and Invoicer have their own service boundaries.
+
 One Cloudflare Worker serves the static Vite/React app, same-origin JSON API, OAuth endpoints and Streamable HTTP MCP endpoint. Scheduled events and a Queue consumer run in the same Worker. D1 is the source of truth; R2 stores import/sync staging and temporary export chunks. No Durable Object or external database is needed.
 
 ## Data model

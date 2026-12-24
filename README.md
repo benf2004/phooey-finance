@@ -1,6 +1,6 @@
 # Phooey monorepo
 
-See [AGENTS.md](AGENTS.md) for the shared repository map and app-specific build/test commands. The canonical checkout contains Finance, Budget, Invoicer, Account, homepage and help center.
+See [AGENTS.md](AGENTS.md) and [monorepo workflow](docs/monorepo.md) for the shared repository map and app-specific build/test commands. The canonical checkout contains Finance, Budget, Invoicer, Account, homepage and help center.
 
 Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Self-host Finance + Invoicer with one admin key, or use the [hosted edition](https://getfinance.phooey.foo).
 
