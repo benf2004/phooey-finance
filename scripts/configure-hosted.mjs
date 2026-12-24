@@ -157,7 +157,7 @@ if (m.budgetOrigin) {
     d1_databases:[structuredClone(base.d1_databases[0])],
     r2_buckets:[{binding:'FILES',bucket_name:'phooey-hosted-budget-files'}],
     queues:{producers:[{binding:'JOBS',queue}],consumers:[{queue,max_batch_size:1,max_retries:4}]},
-    triggers:{crons:['*/10 * * * *']},observability:base.observability,limits:base.limits
+    triggers:{crons:['* * * * *']},observability:base.observability,limits:base.limits
   };
   configs.push(['budget',budget]);
 }
@@ -197,7 +197,7 @@ for (const slot of m.slots) {
   }
   config.vars.WORKSPACE_ID = slot.id;
   config.vars.DEDICATED_FENCE = true;
-  if (m.appOrigin) {
+  if (m.appOrigin && slot.shared?.mode !== "shared") {
     config.vars.CANONICAL_APP = "true";
     (configs[0][1].services ??= []).push({
       binding: "WORKSPACE_SERVICE_" + slot.id.replaceAll("-", "_"),
@@ -234,7 +234,12 @@ for (const slot of m.slots) {
       d1_databases: [{ binding: "DB", database_name: invoiceName, database_id: slot.invoiceDatabaseId, migrations_dir: resolve(root, "apps/invoicer/migrations") }]
     }]);
   }
-  register(slot.id, origin(slot.origin), config);
+  if (slot.origin === undefined && slot.shared) {
+    // A migration descriptor only. The managed service stays private even
+    // during a rollback to a dedicated deployment.
+    config.name = prefix;
+    configs.push([slot.id, config]);
+  } else register(slot.id, origin(slot.origin), config);
   if (slot.shared === undefined) registry.push(
     "INSERT INTO workspaces(id,origin) VALUES('" +
       slot.id +

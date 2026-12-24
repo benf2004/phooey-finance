@@ -37,7 +37,8 @@ export async function configureProducts({ m, configs, root, out }) {
   if (!m.appOrigin)
     throw Error("Shared products require the canonical Finance origin.");
   gateway.vars.PRODUCT_ROUTES = true;
-  gateway.vars.FINANCE_GROUPS = {};
+  const entries = new Map(configs.map((entry) => [entry[0], entry]));
+  const bindings = new Set();
   for (const slot of selected) {
     const { id, shared: s, origin, databaseId, invoiceDatabaseId } = slot;
     if (
@@ -59,7 +60,7 @@ export async function configureProducts({ m, configs, root, out }) {
     for (const product of ["invoicer", "finance"]) {
       const finance = product === "finance",
         key = finance ? id : id + "-invoicer";
-      const entry = configs.find(([n]) => n === key),
+      const entry = entries.get(key),
         old = entry[1];
       const grouped = s.mode === "shared" || (!finance && s.mode === "invoice");
       const target = grouped
@@ -94,6 +95,7 @@ export async function configureProducts({ m, configs, root, out }) {
             PRODUCT_MODE: grouped ? "shared" : "dedicated",
             MEMBERS: {},
             INVOICER_ORIGIN: m.invoicerOrigin || "",
+            APP_ORIGIN: m.appOrigin,
           },
           observability: gateway.observability,
           limits: gateway.limits,
@@ -113,7 +115,7 @@ export async function configureProducts({ m, configs, root, out }) {
           config.r2_buckets = [];
           config.queues = { producers: [], consumers: [] };
           config.triggers = { crons: ["*/5 * * * *"] };
-          if (!grouped) {
+          if (!grouped && origin) {
             config.vars.LEGACY_ORIGIN = origin;
             config.routes = old.routes;
             config.workers_dev = old.workers_dev;
@@ -141,13 +143,11 @@ export async function configureProducts({ m, configs, root, out }) {
         });
         group.queues.consumers.push(old.queues.consumers[0]);
         if (grouped) {
-          gateway.services = gateway.services.filter(
-            (b) => b.binding !== "WORKSPACE_SERVICE_" + name,
-          );
-          gateway.vars.FINANCE_GROUPS[id] = s.group;
           const binding = "FINANCE_GROUP_" + s.group.replaceAll("-", "_");
-          if (!gateway.services.some((b) => b.binding === binding))
+          if (!bindings.has(binding)) {
             gateway.services.push({ binding, service: target });
+            bindings.add(binding);
+          }
         }
         if (grouped && old.workers_dev) {
           const alias = "alias." + id;
@@ -164,7 +164,8 @@ export async function configureProducts({ m, configs, root, out }) {
             },
           ]);
           plan.aliases.push(alias);
-        } else if (grouped) (gateway.routes ??= []).push(...old.routes);
+        } else if (grouped && origin)
+          (gateway.routes ??= []).push(...old.routes);
       }
       const identity = `INSERT INTO product_identity VALUES(1,'${product}','${id}','${db.database_id}',1) ON CONFLICT(singleton) DO UPDATE SET workspace=excluded.workspace,resource=excluded.resource;
 SELECT product,workspace,resource,version FROM product_identity WHERE singleton=1;`;
@@ -176,7 +177,9 @@ SELECT product,workspace,resource,version FROM product_identity WHERE singleton=
       const values = [
         phase,
         id,
-        origin,
+        // The legacy column is UNIQUE NOT NULL. A non-URL key reserves
+        // that identity without ever registering a public hostname.
+        origin ?? "@" + id,
         s.generation,
         s.mode === "shared" ? "shared" : "dedicated",
         s.mode === "dedicated" ? "dedicated" : "shared",

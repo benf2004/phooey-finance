@@ -22,7 +22,7 @@ export async function prepareProducts({
     const { ENCRYPTION_KEY: finance } = await read(cfg(id + "-finance-secret"));
     const { ADMIN_KEY: invoice } = await read(cfg(id + "-invoice-secret"));
     keys.set(id, { finance, invoice, shared });
-    const query = `SELECT product,state,target,resource,generation,fingerprint FROM product_routes WHERE workspace='${id}'`;
+    const query = `SELECT r.product,r.state,r.target,r.resource,r.generation,r.fingerprint,w.origin FROM product_routes r JOIN workspaces w ON w.id=r.workspace WHERE r.workspace='${id}'`;
     const rows = JSON.parse(
       wrangler(
         [
@@ -43,6 +43,7 @@ export async function prepareProducts({
     if (
       rows.length !== 2 ||
       rows.some((r) => {
+        if (r.origin !== (slot.origin ?? "@" + id)) return true;
         const isFinance = r.product === "finance";
         const resource = isFinance ? slot.databaseId : slot.invoiceDatabaseId;
         const fingerprint = isFinance

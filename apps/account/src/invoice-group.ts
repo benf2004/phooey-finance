@@ -15,7 +15,7 @@ import {
 export default {
   async fetch(
     req: Request,
-    env: Group & { INVOICER_ORIGIN?: string },
+    env: Group & { INVOICER_ORIGIN?: string; APP_ORIGIN?: string },
     ctx: ExecutionContext,
   ) {
     try {
@@ -56,7 +56,9 @@ export default {
       } else {
         requireBinding(
           hasAccess(row) &&
-            (url.origin === row.origin || url.origin === env.INVOICER_ORIGIN),
+            (url.origin === row.origin ||
+              url.origin === env.INVOICER_ORIGIN ||
+              (row.origin === "@" + id && url.origin === env.APP_ORIGIN)),
         );
         if (/^\/(?:auth|s)(?:\/|$)/.test(url.pathname))
           return new Response(null, { status: 404 });

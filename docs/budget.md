@@ -102,6 +102,14 @@ Owners can discover, select, pause or disconnect a feed in Settings → Connecti
 - [Holdings](https://www.lunchflow.app/docs/api/personal-api/getAccountHoldings) are provider-dependent. The sync recognizes supported brokerage providers, positive quantities, same-currency quotes and symbols or security IDs. It leaves manually tracked activity and daily manual prices intact. Reconcile positions that disappear from the feed separately. The connector never infers sales or tax lots from missing holdings.
 - Rehearse with authorized nonproduction accounts before activation. Check pending and posted amounts, one-time consent, token refresh, revoked access, mapping conflicts, retry after a timeout and deletion during refresh. Automated tests use simulated responses.
 
+### Hosted scheduling
+
+Apply CONTROL migration `0019_budget_dispatch.sql` before the new hosted Budget Worker and its once-per-minute trigger. Keep the existing Budget queue and consumer. The once-per-minute trigger atomically selects up to 100 due active households, oldest first, for one [queue batch](https://developers.cloudflare.com/queues/platform/limits/). It still cleans the registry every ten minutes. The standalone scheduler is unchanged.
+
+During dispatch and execution, `next_sync` is the lease deadline. A queued message must claim the current token before processing. The consumer rechecks owner access and the household database identity. Expired, duplicate or revoked messages cannot start another check. Successful maintenance schedules the next hourly check. A failed household retries after ten minutes. A lost batch or interrupted execution becomes eligible again after twenty minutes. An existing bank job uses its own retry policy.
+
+Monitor oldest due age, queue delay, outstanding leases and `budget.schedule.failed` alongside sync lag. At 100 households per minute the dispatch limit is 6,000 checks per hour. Measure actual completion rates with representative staging data. Before rolling back to the older consumer, stop new dispatches and drain the maintenance messages. Let expired leases become due again. Keep CONTROL migration 0019 in place.
+
 ### Failure handling and capacity
 
 An unexpected binding or disabled marker returns 503. Stop traffic to the affected household, compare the manifest to CONTROL and inspect the actual database identity. Never rewrite an ID to make a check pass. If the wrong records were attached, keep the route disabled and restore the correct binding. Do not assign a populated database to another Owner.

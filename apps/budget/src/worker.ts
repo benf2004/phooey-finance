@@ -1,3 +1,4 @@
+import { dispatchDue, runDue } from "./server/scheduler";
 import { limit as limitRequests, transferScanReady } from "./server/jobs-common";
 import { brandResponse } from "../../../packages/shared/brand-server";
 import { preferences, dispatch, note } from "./server/notify";
@@ -466,9 +467,42 @@ async function ownerAccess(env: Env, id: string) {
   if (!owner) return null;
   return (await accessList(env, owner, id))[0] ?? null;
 }
-export async function scheduled(env: Env) {
+async function maintainHousehold(env: Env, id: string) {
+  const h = await ownerAccess(env, id);
+  if (h) {
+    const ctx = await context(env, h, h.owner);
+    await cleanup(ctx);
+    await ctx.db
+      .prepare("DELETE FROM budget_approvals WHERE expires<=unixepoch()")
+      .run();
+    const current = await ctx.load();
+    if (runScheduled(current, dateInZone(current.settings.timeZone)))
+      await ctx.save(current, [], "schedule");
+    await dispatch(env, ctx, current).catch(() =>
+      console.error("budget.notifications.failed"),
+    );
+    await scheduleSync(ctx);
+    await fundScheduled(ctx, current);
+    await updateRates(ctx, current, true).catch(() =>
+      console.error("budget.rates.unavailable"),
+    );
+    const overdue = await ctx.db
+      .prepare(
+        `SELECT 1 FROM budget_connection WHERE status='attention' OR last_success<unixepoch()-86400
+UNION ALL SELECT 1 FROM budget_jobs WHERE status IN ('queued','running') AND updated < unixepoch()-3600 LIMIT 1`,
+      )
+      .first();
+    if (overdue) console.error("budget.sync.overdue");
+  }
+}
+export async function scheduled(env: Env, scheduledTime?: number) {
   const reg = registry(env);
   const time = now();
+  if (hosted(env)) {
+    await dispatchDue(env, time);
+    // Keep registry cleanup on its existing ten-minute cadence.
+    if (scheduledTime !== undefined && Math.floor(scheduledTime / 60000) % 10) return;
+  }
   await reg.batch(
     ["budget_grants", "budget_consent", "budget_codes"]
       .map((t) =>
@@ -504,6 +538,8 @@ export async function scheduled(env: Env) {
       console.error("budget.cleanup.failed");
     }
   }
+  if (hosted(env)) return;
+  // A standalone installation has just the local household.
   const due = await reg
     .prepare(
       "SELECT id FROM budget_households WHERE state='active' AND next_sync<=? ORDER BY next_sync LIMIT 25",
@@ -511,34 +547,9 @@ export async function scheduled(env: Env) {
     .bind(time)
     .all<{ id: string }>();
   for (const { id } of due.results) {
-    let delay = hosted(env) ? 3600 : 1800;
+    let delay = 1800;
     try {
-      const h = await ownerAccess(env, id);
-      if (h) {
-        const ctx = await context(env, h, h.owner);
-        await cleanup(ctx);
-        await ctx.db
-          .prepare("DELETE FROM budget_approvals WHERE expires<=unixepoch()")
-          .run();
-        const current = await ctx.load();
-        if (runScheduled(current, dateInZone(current.settings.timeZone)))
-          await ctx.save(current, [], "schedule");
-        await dispatch(env, ctx, current).catch(() =>
-          console.error("budget.notifications.failed"),
-        );
-        await scheduleSync(ctx);
-        await fundScheduled(ctx, current);
-        await updateRates(ctx, current, true).catch(() =>
-          console.error("budget.rates.unavailable"),
-        );
-        const overdue = await ctx.db
-          .prepare(
-            `SELECT 1 FROM budget_connection WHERE status='attention' OR last_success<unixepoch()-86400
-    UNION ALL SELECT 1 FROM budget_jobs WHERE status IN ('queued','running') AND updated < unixepoch()-3600 LIMIT 1`,
-          )
-          .first();
-        if (overdue) console.error("budget.sync.overdue");
-      }
+      await maintainHousehold(env, id);
     } catch {
       delay = 600;
       console.error("budget.schedule.failed");
@@ -552,6 +563,12 @@ export async function scheduled(env: Env) {
 export async function queue(batch: MessageBatch<Message>, env: Env) {
   for (const message of batch.messages) {
     try {
+      if ("kind" in message.body) {
+        if (message.body.kind !== "maintenance") throw Error("Unknown Budget message");
+        await runDue(env, message.body, maintainHousehold);
+        message.ack();
+        continue;
+      }
       const { householdId, jobId } = message.body;
       const h = await ownerAccess(env, householdId);
       if (h) await processJob(jobId, await context(env, h, "job:" + jobId));
@@ -563,6 +580,6 @@ export async function queue(batch: MessageBatch<Message>, env: Env) {
 }
 export default {
   fetch: (req, env) => handle(req, env),
-  scheduled: (_event, env) => scheduled(env),
+  scheduled: (event, env) => scheduled(env, event.scheduledTime),
   queue,
 } satisfies ExportedHandler<Env, Message>;

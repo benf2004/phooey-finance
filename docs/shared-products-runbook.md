@@ -10,22 +10,27 @@ Use Node 24.11+ and the three dependency installs in [AGENTS.md](../AGENTS.md). 
 npm run check
 npm run test:budget:integration
 npm run test:budget:browser
+npm run test:hosted:capacity
 npm run test:shared-products
 node tests/hosted-transfers-ui.mjs
 ```
 
 The [isolation tests](../tests/shared-products.test.ts) exercise route changes, concurrent access, credential checks, jobs, closure and rollback. The [runtime test](../tests/shared-products-local.mjs) builds the hosted clients, generates disposable configurations, dry-runs Wrangler, generates binding types and loads the bundles into workerd. It uses temporary databases, synthetic secrets, local queues and test sessions. It blocks external Worker requests. The local release preflight substitutes test records for provider responses.
 
+The [capacity check](../tests/hosted-capacity.mjs) compiles a temporary 5,000-workspace manifest and applies its generated switches in SQLite. The [scheduler test](../tests/budget-dispatch.test.ts) simulates an hour of claims and completions, using a stub for per-household work. These tests measure routing and scheduling correctness. Verify real queue throughput, provider latency and Worker metadata in staging. Budget still binds each household database. At 5,000 households its 5,001 D1 bindings including CONTROL are near [Cloudflare’s approximate binding limit](https://developers.cloudflare.com/d1/platform/limits/). Check the actual upload size and plan additional Budget Workers before exhausting that capacity.
+
 ## Prepare a compatibility release
 
 1. Verify the existing private manifest against independent inventory. Record owners, origins, D1 names and IDs, buckets, queues, consumers, schedules, Worker versions and key references. Preserve the identity issuer, callbacks, Account edge, mail service and Budget targets. Recover each original Finance encryption key and paired invoice service key. If either is unavailable, leave that workspace on its existing deployment.
 2. Back up the control plane, both product databases and files. Verify isolated restore, decryption and authorization with outbound traffic disabled. Record counts, representative balances, invoice counters, file checks, pending jobs and sync times. Keep original key material private.
-3. With existing slots still unmodified, apply CONTROL migrations through 0018, Finance through 0012 and Invoicer through 0003. Deploy the compatibility gateway and dedicated Workers together using the normal approved release procedure. Verify generation zero on both routes per slot and `DEDICATED_FENCE` on every dedicated Finance deployment. Confirm that cleanup preserves the bucket marker before creating it. Keep a rollback build with these guards.
+3. With existing slots still unmodified, apply CONTROL migrations through 0019, Finance through 0012 and Invoicer through 0003. Deploy the compatibility gateway and dedicated Workers together using the normal approved release procedure. Verify generation zero on both routes per slot and `DEDICATED_FENCE` on every dedicated Finance deployment. Confirm that cleanup preserves the bucket marker before creating it. Keep a rollback build with these guards.
 4. For each managed slot, supply the original base64 `ENCRYPTION_KEY` in `<id>-finance-secret.json` and original `ADMIN_KEY` in `<id>-invoice-secret.json` under the private launch directory. Never commit these files. Hash the exact key strings as UTF-8 without trailing whitespace. Compare against trusted records and verify decryption before activating.
 
 ## Generate a candidate
 
-Retain the slot's existing IDs, origins and Budget configuration. Add this object to the selected slot inside the private resource manifest. Replace the placeholder digests with lowercase SHA-256 hex.
+**New capacity** — omit `origin` for new managed slots. Provide unique database IDs, separate keys and `shared` with mode `shared` and generation 1. Use a group with space or name a new one. The canonical Finance and Invoicer hosts serve the workspace. No customer DNS record, custom domain or workers.dev alias is required, including for a managed dedicated rollback. CONTROL stores `@<id>` in its legacy unique origin column for these slots. This internal key never serves as a browser URL. The native Finance handoff returns the canonical host and issues a dashboard cookie scoped to product APIs.
+
+**Existing customers** — retain the slot's existing IDs, origins and Budget configuration. Never remove an existing origin from the manifest. Both the switch and release preflight check that it matches CONTROL. Add this object to the selected slot inside the private resource manifest. Replace the placeholder digests with lowercase SHA-256 hex.
 
 ```json
 {
@@ -52,7 +57,7 @@ Increment the generation by one for each change to the pair, including rollback.
 npm run hosted:configure -- .private/launch/resources.json .private/launch
 ```
 
-Inspect `product.manifest.json` and the listed runtime configs. The gateway uses one Finance binding per group and one per dedicated slot. Each managed `<id>.json` and `<id>-invoicer.json` is a DB-only descriptor for migrations and MCP backfill. Deploy only the listed product configs and required aliases. Shared services must have no public routes, previews or workers.dev access. A workers.dev alias retains its old name with only a gateway binding and its expected origin. Verify the deployed secret list separately. Remove any retained legacy secrets from aliases and departed group members through the approved release process after backing them up. Move exact custom hosts to the gateway.
+Inspect `product.manifest.json` and the listed runtime configs. The gateway uses one Finance binding per group and one per dedicated slot. It resolves each managed request against the Finance row in CONTROL, verifies its target format and forwards the generation to the private Worker. There is no per-customer routing variable. Moving an assignment still requires the destination group to have the correct bindings and generation. A missing or draining route cannot fall back to another Worker. Each managed `<id>.json` and `<id>-invoicer.json` is a DB-only descriptor for migrations and MCP backfill. Deploy only the listed product configs and required aliases. Shared services must have no public routes, previews or workers.dev access. A workers.dev alias retains its old name with only a gateway binding and its expected origin. Verify the deployed secret list separately. Remove any retained legacy secrets from aliases and departed group members through the approved release process after backing them up. Move exact custom hosts to the gateway.
 
 The initial cap of 24 is a conservative deployment choice. At capacity Finance has 25 D1 bindings including CONTROL, 24 buckets, 24 producers and consumers, 48 workspace secrets, optional logo credentials and one five-minute scheduler. Invoicer has 25 D1 bindings and 24 service keys. Verify account limits and measure CPU, latency, D1 reads, R2 reads, queue age and sync lag in staging. Each Finance operation reads a private marker. Size groups from those results.
 

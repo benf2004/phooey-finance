@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync } from "node:fs";
 import { expect, it, vi, afterEach } from "vitest";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ afterEach(() => {
 const invoiceOrigin = "https://invoice.example.test";
 const ctx = { waitUntil() {} } as unknown as ExecutionContext;
 
-async function setup() {
+async function setup(canonical = false) {
   const dir = mkdtempSync(join(tmpdir(), "phooey-group-"));
   dirs.push(dir);
   const read = (key: string) => readFileSync(join(dir, key), "utf8");
@@ -55,7 +55,7 @@ async function setup() {
         secret = randomBytes(32).toString("hex");
       const slot = {
         id,
-        origin: "https://" + id + ".example.test",
+        origin: canonical ? undefined : "https://" + id + ".example.test",
         databaseId: randomUUID(),
         invoiceDatabaseId: randomUUID(),
         shared: {
@@ -128,7 +128,7 @@ async function setup() {
   function connect() {
     const runtimes = new Map<string, FinanceGroup>();
     const plan = config("product.manifest");
-    gateway.FINANCE_GROUPS = config("portal").vars.FINANCE_GROUPS;
+    expect(config("portal").vars).not.toHaveProperty("FINANCE_GROUPS");
     for (const file of [...plan.invoicer, ...plan.finance]) {
       const c = config(file);
       const env = {
@@ -147,7 +147,9 @@ async function setup() {
             fetch: (req: Request) =>
               invoicer.fetch(req, runtimes.get(c.services[0].service)!, ctx),
           };
-          const group = gateway.FINANCE_GROUPS?.[u.id];
+          const group = c.name.startsWith("phooey-group-finance-")
+            ? c.name.slice("phooey-group-finance-".length).replaceAll("-", "_")
+            : undefined;
           const binding = group
             ? (`FINANCE_GROUP_${group}` as const)
             : (`WORKSPACE_SERVICE_${u.id}` as const);
@@ -227,7 +229,7 @@ it("interleaves identical account and business IDs on one service, ignoring clie
     (await finance.fetch(forward(wrong, "east", 1, "request"), group, ctx))
       .status,
   ).toBe(401);
-  const legacy = users[0].slot.origin;
+  const legacy = users[0].slot.origin!;
   const cookie = (
     await issueSession(gateway, "west", legacy, "dashboard")
   ).split(";")[0];
@@ -609,4 +611,116 @@ it("upgrades existing assignments without reopening a previously closed workspac
   } finally {
     db.close();
   }
+});
+
+it("routes solely by the live CONTROL target and rejects a missing or wrong binding", async () => {
+  const { gateway, raw, config, read, generate, get, connect, users } =
+    await setup(true);
+  const portalConfig = config("portal");
+  expect(
+    portalConfig.services.map((s: { binding: string }) => s.binding),
+  ).toEqual(["INVOICER_ASSETS", "FINANCE_GROUP_first"]);
+  expect(config("product.manifest").aliases).toEqual([]);
+  expect(JSON.stringify(portalConfig)).not.toContain("west");
+  const west = users[0].slot;
+  west.shared.group = "west-group";
+  west.shared.generation++;
+  generate();
+  raw.exec(read("west.drain.sql"));
+  raw.exec(read("west.activate.sql"));
+  expect((await get("west")).status).toBe(503);
+  expect((await get("east")).status).toBe(200);
+  connect();
+  expect(await (await get("west")).json()).toMatchObject([{ name: "west" }]);
+  const correct = gateway.FINANCE_GROUP_west_group;
+  gateway.FINANCE_GROUP_west_group = gateway.FINANCE_GROUP_first;
+  expect((await get("west")).status).toBe(503);
+  gateway.FINANCE_GROUP_west_group = correct;
+  west.shared.mode = "dedicated";
+  west.shared.generation++;
+  generate();
+  const privateWorker = config("product.phooey-hosted-west");
+  expect(privateWorker.workers_dev).toBe(false);
+  expect(privateWorker.routes).toBeUndefined();
+  expect(privateWorker.vars.LEGACY_ORIGIN).toBeUndefined();
+  raw.exec(read("west.drain.sql"));
+  raw.exec(read("west.activate.sql"));
+  connect();
+  expect((await get("west")).status).toBe(200);
+  expect((await get("west", "/invoicer/api/v1/businesses")).status).toBe(200);
+  expect((await get("east")).status).toBe(200);
+});
+
+it("keeps native grants on the Finance host scoped to dashboard APIs and revokes them on logout", async () => {
+  const { gateway, get } = await setup(true);
+  const account = "https://account.example.test";
+  gateway.ACCOUNT_ORIGIN = account;
+  const session = (await issueSession(gateway, "west", account)).split(";")[0];
+  const request = (url: string, options?: RequestInit) =>
+    portal.fetch(new Request(url, options), gateway, ctx);
+  const post = (host: string, path: string, body: object, Cookie = "") =>
+    request(host + path, {
+      method: "POST",
+      headers: { Origin: host, Cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const verifier = randomBytes(32).toString("base64url"),
+    state = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const start = await request(
+    account +
+      "/cloud/mobile/start?" +
+      new URLSearchParams({ state, challenge }),
+  );
+  const mobile = start.headers.get("Set-Cookie")!.split(";")[0];
+  const auth = await post(
+    account,
+    "/cloud/mobile/authorize",
+    {},
+    session + "; " + mobile,
+  );
+  const callback = new URL(auth.headers.get("location")!);
+  expect(callback.searchParams.get("state")).toBe(state);
+  const code = callback.searchParams.get("code");
+  const exchange = await post(app, "/cloud/mobile/exchange", {
+    code,
+    verifier,
+  });
+  const grant = (await exchange.json()) as { ticket: string; origin: string };
+  expect(grant.origin).toBe(app);
+  const accept = () =>
+    post(app, "/cloud/mobile/accept", { ticket: grant.ticket });
+  const ok = await accept();
+  expect(ok.status).toBe(200);
+  expect((await accept()).status).toBe(400);
+  const Cookie = ok.headers.get("Set-Cookie")!.split(";")[0];
+  expect(Cookie).toMatch(/^__Host-phooey_dashboard=/);
+  expect(
+    await (
+      await get("east", "/api/accounts", {
+        Cookie,
+        "X-Phooey-Workspace": "east",
+      })
+    ).json(),
+  ).toMatchObject([{ name: "west" }]);
+  expect(
+    await (await get("east", "/invoicer/api/v1/businesses", { Cookie })).json(),
+  ).toMatchObject({ items: [{ name: "west" }] });
+  const accountOnly = await request(account + "/cloud/account", {
+    headers: { Cookie },
+  });
+  expect(accountOnly.status).toBe(303);
+  expect(accountOnly.headers.get("location")).toContain("/cloud/start");
+  expect(
+    (
+      await request(
+        account +
+          "/cloud/authorize-workspace?slot=west&nonce=" +
+          "x".repeat(43),
+        { headers: { Cookie: session } },
+      )
+    ).status,
+  ).toBe(403);
+  expect((await post(app, "/api/logout", {}, Cookie)).status).toBe(200);
+  expect((await get("east", "/api/accounts", { Cookie })).status).toBe(401);
 });

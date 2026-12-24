@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Member, Role, Session } from "../model";
 import { body, check, hash, now, token } from "./helpers";
 import { verify } from "./storage";
-export type Message = { householdId: string; jobId: string };
+export type Maintenance = { kind: "maintenance"; householdId: string; token: string };
+export type Message = Maintenance | { householdId: string; jobId: string };
 export interface Env {
   LOGO_DEV_SECRET_KEY?:string;
   DB?: D1Database;
@@ -187,6 +188,9 @@ export async function logout(req: Request, env: Env) {
   );
 }
 export async function accessList(env: Env, person: string, id?: string) {
+  // Keep a direct primary-key lookup for every queue delivery. A nullable
+  // OR here makes SQLite scan all active households for each single job.
+  const household = id === undefined ? "" : "AND h.id=?";
   const allowed = hosted(env)
     ? "AND EXISTS(SELECT 1 FROM budget_entitlements e WHERE e.household=h.id AND e.principal=h.owner AND (e.paid_until>unixepoch() OR e.complimentary OR e.is_admin))"
     : "";
@@ -195,9 +199,9 @@ export async function accessList(env: Env, person: string, id?: string) {
       .prepare(
         `SELECT h.id,h.owner,h.binding,h.label,CASE WHEN h.owner=? THEN 'owner' ELSE m.role END AS role
  FROM budget_households h LEFT JOIN budget_members m ON h.id=m.household AND m.person=?
- WHERE h.state='active' AND (h.owner=? OR m.person IS NOT NULL) AND (? IS NULL OR h.id=?) ${allowed}`,
+ WHERE h.state='active' AND (h.owner=? OR m.person IS NOT NULL) ${household} ${allowed}`,
       )
-      .bind(person, person, person, id ?? null, id ?? null)
+      .bind(person, person, person, ...(id === undefined ? [] : [id]))
       .all<Access>()
   ).results;
 }

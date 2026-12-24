@@ -6,7 +6,7 @@ type Route = {
   workspace: string;
   generation: number;
   state: "shared" | "dedicated";
-  target: string;
+  target: string | null;
   resource: string;
   fingerprint: string;
   origin: string;
@@ -71,14 +71,8 @@ export function workspaceService(
   id: string,
   operation: "request" | "closure" = "request",
 ) {
-  const group =
-    env.FINANCE_GROUPS && Object.hasOwn(env.FINANCE_GROUPS, id)
-      ? env.FINANCE_GROUPS[id]
-      : undefined;
-  const service = group
-    ? env[`FINANCE_GROUP_${suffix(group)}`]
-    : env[`WORKSPACE_SERVICE_${suffix(id)}`];
-  if (!service || !env.PRODUCT_ROUTES) return service;
+  const name = suffix(id);
+  if (!env.PRODUCT_ROUTES) return env[`WORKSPACE_SERVICE_${name}`];
   return {
     async fetch(req: Request) {
       const row = await env.CONTROL.prepare(
@@ -86,14 +80,26 @@ export function workspaceService(
       )
         .bind(id)
         .first<Route>();
-      requireBinding(
-        row &&
-          (group
-            ? row.state === "shared" &&
-              row.target === "phooey-group-finance-" + group
-            : row.state === "dedicated" &&
-              (row.generation === 0 || row.target === "phooey-hosted-" + id)),
-      );
+      if (!row && req.headers.has("Authorization"))
+        return new Response(null, { status: 401 });
+      requireBinding(row);
+      let service: Fetcher | undefined;
+      if (row.state === "shared") {
+        const group = /^phooey-group-finance-([a-z][a-z0-9-]{0,15})$/.exec(
+          row.target ?? "",
+        )?.[1];
+        requireBinding(group && row.generation > 0);
+        service = env[`FINANCE_GROUP_${suffix(group)}`];
+      } else {
+        requireBinding(
+          row.state === "dedicated" &&
+            (row.generation === 0
+              ? row.target === null
+              : row.target === "phooey-hosted-" + id),
+        );
+        service = env[`WORKSPACE_SERVICE_${name}`];
+      }
+      requireBinding(service);
       return service.fetch(forward(req, id, row.generation, operation));
     },
   };

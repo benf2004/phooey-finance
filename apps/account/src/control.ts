@@ -37,7 +37,6 @@ export type HostedEnv = AppEnv & {
   PORTAL_ORIGIN: string;
   WORKSPACE_ID?: string;
   PRODUCT_ROUTES?: boolean;
-  FINANCE_GROUPS?: Record<string, string>;
   [binding: `FINANCE_GROUP_${string}`]: Fetcher | undefined;
   DEDICATED_FENCE?: boolean;
   CANONICAL_APP?: string;
@@ -83,6 +82,8 @@ export const hasAccess = (
   Boolean(account.is_admin || account.complimentary) ||
   account.paid_until > now();
 export type Slot = { id: string; origin: string; owner: string | null };
+// Managed slots without a legacy hostname use a unique non-URL registry key.
+export const canonicalOnly = (slot: Slot) => slot.origin === "@" + slot.id;
 export const marketing = (env: HostedEnv) => new URL(env.PORTAL_ORIGIN).origin;
 // The optional account host owns identity; Finance remains the ledger/MCP resource.
 export const financeOrigin = (env: HostedEnv) =>

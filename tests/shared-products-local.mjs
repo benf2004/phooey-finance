@@ -21,7 +21,7 @@ const config = (name) => JSON.parse(read(name + ".json"));
 const keys = new Map();
 const appOrigin = "https://finance.example.test",
   invoicerOrigin = "https://invoice.example.test";
-const slots = ["west", "east", "canary"].map((id) => {
+const slots = ["west", "east", "canary", "fresh"].map((id) => {
   const finance = randomBytes(32).toString("base64"),
     invoice = randomBytes(32).toString("hex");
   const shared = {
@@ -35,11 +35,14 @@ const slots = ["west", "east", "canary"].map((id) => {
   return {
     id,
     origin:
-      id === "west"
-        ? "https://phooey-hosted-west.example.workers.dev"
-        : "https://" + id + ".example.test",
+      id === "fresh"
+        ? undefined
+        : id === "west"
+          ? "https://phooey-hosted-west.example.workers.dev"
+          : "https://" + id + ".example.test",
     databaseId: randomUUID(),
     invoiceDatabaseId: randomUUID(),
+    budgetDatabaseId: randomUUID(),
     shared,
   };
 });
@@ -47,6 +50,7 @@ const manifest = {
   appOrigin,
   invoicerOrigin,
   portalOrigin: "https://portal.example.test",
+  budgetOrigin: "https://budget.example.test",
   controlDatabaseId: randomUUID(),
   slots,
 };
@@ -76,7 +80,13 @@ function bundle(file, product) {
     modules: true,
     compatibilityDate: c.compatibility_date,
     compatibilityFlags: c.compatibility_flags,
-    bindings: { ...c.vars, ...(product ? groupSecrets(product, c, keys) : {}) },
+    bindings: {
+      ...c.vars,
+      ...(file === "budget"
+        ? { BUDGET_SECRET: randomBytes(32).toString("hex") }
+        : {}),
+      ...(product ? groupSecrets(product, c, keys) : {}),
+    },
     d1Databases: map(c.d1_databases, "database_id"),
     r2Buckets: map(c.r2_buckets, "bucket_name"),
     queueProducers: map(c.queues?.producers, "queue"),
@@ -135,6 +145,7 @@ try {
   );
   const workers = [
     bundle("portal"),
+    bundle("budget"),
     ...plan.invoicer.map((file) => bundle(file, "invoicer")),
     ...plan.finance.map((file) => bundle(file, "finance")),
     ...plan.aliases.map((file) => bundle(file)),
@@ -179,6 +190,54 @@ try {
       .bind(id, id)
       .run();
   }
+  // Exercise the actual cron -> Queues -> household path with one due and
+  // one future household. Their expired approvals deliberately share an ID.
+  assert.deepEqual(config("budget").triggers.crons, ["* * * * *"]);
+  await execute(control, read("register.sql"));
+  const homes = new Map();
+  for (const id of ["west", "fresh"]) {
+    const db = await database(
+      "BUDGET_DB_" + id,
+      workers[1].name,
+      "apps/budget/migrations",
+    );
+    await db
+      .prepare("INSERT INTO budget_identity VALUES(1,?,1)")
+      .bind(id)
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO budget_approvals VALUES('same','grant',?,0,'fp','{}',1,NULL)",
+      )
+      .bind(id)
+      .run();
+    await control
+      .prepare(
+        "UPDATE budget_households SET owner=?,state='active',next_sync=? WHERE id=?",
+      )
+      .bind(id, id === "west" ? 0 : Math.floor(Date.now() / 1000) + 7200, id)
+      .run();
+    homes.set(id, db);
+  }
+  const scheduler = await mf.getWorker(workers[1].name);
+  await scheduler.scheduled({ cron: "* * * * *" });
+  const finished = () =>
+    control
+      .prepare(
+        "SELECT 1 FROM budget_households WHERE id='west' AND schedule_token IS NULL AND next_sync>unixepoch()+3000",
+      )
+      .first();
+  for (let attempt = 0; attempt < 100 && !(await finished()); attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(await finished(), "Hourly maintenance did not complete");
+  for (const [id, db] of homes)
+    assert.equal(
+      await db.prepare("SELECT count(*) n FROM budget_approvals").first("n"),
+      id === "west" ? 0 : 1,
+    );
+  console.log(
+    "Verified Budget cron, queue and isolated household cleanup in workerd.",
+  );
   // Run the real preflight with local D1 rows and synthetic secrets. No CLI
   // calls are allowed through this adapter.
   const records = new Map();
@@ -187,7 +246,9 @@ try {
       id,
       (
         await control
-          .prepare("SELECT * FROM product_routes WHERE workspace=?")
+          .prepare(
+            "SELECT r.*,w.origin FROM product_routes r JOIN workspaces w ON r.workspace=w.id WHERE r.workspace=?",
+          )
           .bind(id)
           .all()
       ).results,
@@ -230,6 +291,11 @@ try {
       ),
     );
   }
+  // A regenerated manifest cannot silently drop a customer's old address.
+  const legacyOrigin = slots[0].origin;
+  delete slots[0].origin;
+  await assert.rejects(prepare, /Drain and verify/);
+  slots[0].origin = legacyOrigin;
   records.get("west")[0].generation++;
   await assert.rejects(prepare, /Drain and verify/);
   records.get("west")[0].generation--;
@@ -264,7 +330,7 @@ try {
 
   const results = await Promise.all(
     slots.flatMap(({ id, origin }) =>
-      [appOrigin, invoicerOrigin, origin].map(async (host) => {
+      [appOrigin, invoicerOrigin, origin].filter(Boolean).map(async (host) => {
         const value = randomBytes(32).toString("base64url");
         await control
           .prepare("INSERT INTO sessions VALUES(?,?,?,unixepoch()+3600)")

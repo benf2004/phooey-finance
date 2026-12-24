@@ -4,7 +4,7 @@ For the existing Phooey Cloudflare account, start with the [three-step productio
 
 ## Shared product rollout
 
-Follow the [shared product runbook](shared-products-runbook.md) for any slot with a `shared` entry. The dedicated instructions below apply to unmigrated slots. A managed slot's DB descriptors are for migrations only. Keep the private resource manifest, use the existing targets for the compatibility release and never use launch preparation to rediscover an installation.
+Use the [shared product runbook](shared-products-runbook.md) for new capacity and any slot with a `shared` entry. Omit the individual hostname for new managed slots. Keep every existing origin intact. Apply CONTROL migration 0019 before deploying the new Budget scheduler. The dedicated instructions below apply to unmigrated slots. A managed slot's DB descriptors are for migrations only. Keep the private resource manifest, use the existing targets for the compatibility release and never use launch preparation to rediscover an installation.
 
 ## Updating production
 

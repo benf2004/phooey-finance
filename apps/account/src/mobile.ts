@@ -2,6 +2,8 @@ import { z } from "zod";
 import { assert, hash } from "../../finance/src/server/util";
 import {
   hasAccess,
+  canonicalOnly,
+  financeOrigin,
   challenge,
   consume,
   cookie,
@@ -58,7 +60,12 @@ export async function authorizeMobile(
   const code = await challenge(
     env,
     "mobile-token:" + pending.proof,
-    { customer: c.id, origin: slot.origin, session: await hash(readCookie(req, "session")) },
+    {
+      customer: c.id,
+      origin: canonicalOnly(slot) ? financeOrigin(env) : slot.origin,
+      workspace: slot.id,
+      session: await hash(readCookie(req, "session")),
+    },
     90,
   );
   return redirect(
@@ -79,7 +86,7 @@ export async function exchangeMobile(env: HostedEnv, req: Request) {
   const ticket = await challenge(
     env,
     "mobile-workspace:" + data.origin,
-    { customer: data.customer, session: data.session },
+    { customer: data.customer, session: data.session, workspace: data.workspace },
     60,
   );
   return Response.json(

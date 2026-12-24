@@ -15,6 +15,7 @@ import {
 } from "../../finance/src/server/util";
 import {
   hasAccess as active,
+  canonicalOnly,
   marketing,
   milestone,
   challenge,
@@ -80,7 +81,7 @@ async function ownerSlot(env: HostedEnv) {
 }
 function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
   if (invoice && invoiceOrigin(env)) return invoiceEntry(env);
-  return workspaceService(env, slot.id)
+  return canonicalOnly(slot) || workspaceService(env, slot.id)
     ? financeOrigin(env) + (invoice ? "/invoicer/" : env.ACCOUNT_ORIGIN ? "/cloud/enter" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
@@ -303,10 +304,22 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return finishSocial(env, req, "apple");
   if (isPortal && p === "/cloud/mobile/start" && req.method === "GET") return splitHost && isFinance ? redirect(portal(env) + p + url.search) : isApp ? beginMobile(env, req) : jsonError("Open Phooey Account to sign in.", 404);
   if ((isApp || isFinance) && p === "/cloud/mobile/exchange" && req.method === "POST") return exchangeMobile(env, req);
-  if (slot && p === "/cloud/mobile/accept" && req.method === "POST") {
+  if ((slot || isFinance) && p === "/cloud/mobile/accept" && req.method === "POST") {
     const { ticket } = z.object({ ticket: z.string().length(43) }).parse(await req.json());
     const grant = await consume(env, "mobile-workspace:" + url.origin, ticket);
-    assert(slot.owner === grant.customer && active(slot), 403, "Subscription unavailable.");
+    if (isFinance) {
+      // No workspace host to scope the ticket. Verify the server-issued
+      // assignment, its entitlement and both routes before minting a cookie.
+      const assigned = await env.CONTROL.prepare(
+        `SELECT c.paid_until,c.complimentary,c.is_admin FROM workspaces w
+         JOIN hosted_accounts c ON c.id=w.owner JOIN routable_workspaces r ON r.workspace=w.id
+         WHERE w.id=? AND w.owner=? AND w.origin='@'||w.id`,
+      ).bind(grant.workspace ?? null, grant.customer).first<Customer>();
+      assert(assigned && active(assigned), 403, "Subscription unavailable.");
+    } else {
+      assert(slot && slot.owner === grant.customer && active(slot) &&
+        (!grant.workspace || grant.workspace === slot.id), 403, "Subscription unavailable.");
+    }
     const res = json({ ok: true });
     res.headers.set("Set-Cookie", await issueHandoffSession(env, grant, url.origin, "dashboard"));
     return res;
@@ -324,7 +337,11 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     assert(slot?.owner && active(slot),403,'Subscription unavailable.');
     return forwardInvoice(env,req,false,true);
   }
-  const c = await customer(env, req, isPortal || appWorkspace ? "session" : "dashboard");
+  // The native dashboard cookie is never an Account or OAuth session.
+  const nativeAPI = url.origin === financeOrigin(env) &&
+    (p.startsWith("/api/") || p.startsWith("/invoicer/api/")) &&
+    readCookie(req, "dashboard") && !readCookie(req, "session");
+  const c = await customer(env, req, nativeAPI || (!isPortal && !appWorkspace) ? "dashboard" : "session");
   if (isApp && (p === budgetEmailPath || p.startsWith(budgetEmailPath+"/"))) return budgetEmailRoute(req,env,c);
   if (isApp && (p === invitePath || p === invitePath+"/manage")) return inviteRoute(req,env,c);
   if (isApp && p === "/cloud/signup/separate/complete") {
@@ -487,7 +504,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     const slot = await workspace(env, c.id);
     if (p === "/cloud/authorize-workspace") {
       assert(
-        slot && url.searchParams.get("slot") === slot.id,
+        slot && !canonicalOnly(slot) && url.searchParams.get("slot") === slot.id,
         403,
         "This workspace belongs to another account.",
       );
@@ -602,7 +619,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (p === "/invoicer") return redirect("/invoicer/");
   if (p.startsWith("/invoicer/")) {
     // Preserve the workspace origin when forwarding bundled app requests.
-    const invoiceRequest = appWorkspace && url.origin !== invoiceOrigin(env)
+    const invoiceRequest = appWorkspace && !canonicalOnly(slot) && url.origin !== invoiceOrigin(env)
       ? new Request(new URL(p + url.search, slot.origin), req)
       : req;
     return forwardInvoice(env, invoiceRequest, true);
