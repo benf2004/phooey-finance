@@ -59,6 +59,8 @@ function install() {
   }));
   copyFileSync(join(overlay, "FinanceCodeEmail.tsx"), join(server, "src/templates/EmailMfa.tsx"));
   copyFileSync(join(overlay, "FinanceSignup.test.ts"), join(server, "src/__tests__/FinanceSignup.test.ts"));
+  copyFileSync(join(overlay, "FinanceOrigin.ts"), join(server, "src/FinanceOrigin.ts"));
+  copyFileSync(join(overlay, "FinanceWorker.ts"), join(server, "src/FinanceWorker.ts"));
   copyFileSync(join(overlay, "FinanceAccount.ts"), join(server, "src/FinanceAccount.ts"));
   copyFileSync(join(overlay, "FinanceAccount.test.ts"), join(server, "src/__tests__/FinanceAccount.test.ts"));
   copyFileSync(join(overlay, "client.sql"), join(server, "src/__tests__/client.sql"));
@@ -98,9 +100,9 @@ function deploy() {
 
   const toml = createRequire(join(server, "package.json"))("toml");
   const cfg = toml.parse(readFileSync(join(server, "wrangler.toml"), "utf8"));
-  Object.assign(cfg, { name, main: "src/index.tsx", workers_dev: false, preview_urls: false, routes: [] });
+  Object.assign(cfg, { name, main: "src/FinanceWorker.ts", workers_dev: false, preview_urls: false, routes: [] });
   Object.assign(cfg.vars, {
-    ENVIRONMENT: "prod", AUTH_SERVER_URL: app, SERVER_SESSION_EXPIRES_IN: 0,
+    ENVIRONMENT: "prod", AUTH_SERVER_URL: legacyApp, ACCOUNT_AUTH_ORIGIN: app === legacyApp ? "" : app, SERVER_SESSION_EXPIRES_IN: 0,
     GOOGLE_AUTH_CLIENT_ID: providers.googleLoginClient, APPLE_AUTH_CLIENT_ID: providers.appleLoginClient,
     // Finance collects a single display name and business name via user attributes.
     ENABLE_USER_ATTRIBUTE: true, ENABLE_NAMES: false, NAMES_IS_REQUIRED: false,
@@ -111,7 +113,7 @@ function deploy() {
     AUTHORIZATION_CODE_EXPIRES_IN: 600, ENABLE_MFA_REMEMBER_DEVICE: false,
     EMAIL_PROVIDER_NAME: "resend", RESEND_SENDER_ADDRESS: providers.RESEND_SENDER_ADDRESS,
     ENABLE_EMAIL_VERIFICATION: true, ENABLE_USER_APP_CONSENT: false, ENFORCE_ONE_MFA_ENROLLMENT: [],
-    COMPANY_LOGO_URL: app + "/business/assets/phooey.svg",
+    COMPANY_LOGO_URL: legacyApp + "/business/assets/phooey.svg",
     TERMS_LINK: "https://getfinance.phooey.foo/business/terms/",
     PRIVACY_POLICY_LINK: "https://getfinance.phooey.foo/business/privacy/",
   });
