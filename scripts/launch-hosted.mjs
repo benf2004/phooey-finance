@@ -103,7 +103,9 @@ async function main() {
   if(m.budgetOrigin){
     m.budgetPromoOrigin??="https://getbudget.phooey.foo";
     if(mode!=="prepare"){
-      m.budgetSourceUrl??="https://github.com/benf2004/phooey-finance/tree/"+run("git",["rev-parse","HEAD"],true).trim();
+      const sourcePrefix="https://github.com/benf2004/phooey-finance/tree/";
+      if(!m.budgetSourceUrl||m.budgetSourceUrl.startsWith(sourcePrefix))
+        m.budgetSourceUrl=sourcePrefix+run("git",["rev-parse","HEAD"],true).trim();
       await verifyBudgetSource(m.budgetSourceUrl);
       process.env.VITE_BUDGET_SOURCE_URL=m.budgetSourceUrl;
     }
@@ -234,7 +236,7 @@ async function main() {
     stripePrice: p.stripePrice,
   });
   if (mode === "cutover") {
-    await verifyRedirect(market + "/cloud/start", app + "/cloud/start");
+    await verifyRedirect(market + "/cloud/start", identity + "/cloud/start");
     const liveSecrets = JSON.parse(wrangler(
       ["secret", "list", "--format", "json", "--config", cfg("portal")], true,
     ));
@@ -371,6 +373,10 @@ async function main() {
       });
     await writePrivate(cfg("portal"), portal);
   }
+  // The existing account custom domain is owned by its thin private edge.
+  // Deploy it before the gateway: the edge refuses account mutations until
+  // the gateway confirms the exact account-host readiness redirect.
+  if (m.accountEdge === true) wrangler(["deploy","--config",cfg("account-edge")]);
   wrangler([
     "deploy",
     "--config",
@@ -394,33 +400,38 @@ async function main() {
     if(!promo.ok||![m.budgetSourceUrl,m.budgetOrigin+"/#demo/budget",m.budgetOrigin+"/auth/login"].every(link=>html.includes(link)))
       throw Error("Check the Budget promo source, demo and sign-in links.");
   }
+  const identity = m.accountOrigin || app;
+  if (m.accountEdge === true) {
+    const health=await fetch(identity+"/healthz",{redirect:"error",signal:AbortSignal.timeout(15000)});
+    if(!health.ok||(await health.json()).mode!=="account")throw Error("Dedicated account domain is not ready.");
+  }
   const landing = await fetch(market + "/", {
     signal: AbortSignal.timeout(15000),
   });
   const landingHtml = await landing.text();
-  if (!landing.ok || !landingHtml.includes(app + "/cloud/signup") || !landingHtml.includes("14 days free. No credit card required."))
+  if (!landing.ok || !landingHtml.includes(identity + "/cloud/signup") || !landingHtml.includes("14 days free. No credit card required."))
     throw Error("Check the free trial signup link on the marketing homepage.");
-  await verifyRedirect(market + "/cloud/start", app + "/cloud/start");
+  await verifyRedirect(market + "/cloud/start", identity + "/cloud/start");
   await verifyRedirect(m.invoicerOrigin + "/", m.invoicerMarketingOrigin + "/");
   if (m.attachAppDomain) {
     await verifyRedirect(app + "/", market + "/");
-    const signup = await fetch(app + "/cloud/signup", {
+    const signup = await fetch(identity + "/cloud/signup", {
       redirect: "manual", signal: AbortSignal.timeout(15000),
     });
-    const signupUrl = new URL(signup.headers.get("location") || app, app);
-    if (signupUrl.origin + signupUrl.pathname !== app + "/oauth2/v1/authorize" ||
+    const signupUrl = new URL(signup.headers.get("location") || identity, identity);
+    if (signupUrl.origin + signupUrl.pathname !== identity + "/oauth2/v1/authorize" ||
         signupUrl.searchParams.get("step") !== "sign_up")
       throw Error("Check the Finance account creation link.");
-    const signIn = await fetch(app + "/cloud/start", {
+    const signIn = await fetch(identity + "/cloud/start", {
       redirect: "manual", signal: AbortSignal.timeout(15000),
     });
-    const authorize = new URL(signIn.headers.get("location") || app, app);
-    if (authorize.origin + authorize.pathname !== app + "/oauth2/v1/authorize" ||
-        authorize.searchParams.get("redirect_uri") !== app + "/cloud/callback")
+    const authorize = new URL(signIn.headers.get("location") || identity, identity);
+    if (authorize.origin + authorize.pathname !== identity + "/oauth2/v1/authorize" ||
+        authorize.searchParams.get("redirect_uri") !== identity + "/cloud/callback")
       throw Error("Check the Finance Melody authorization URL.");
     const view = await fetch(authorize, { redirect: "manual", signal: AbortSignal.timeout(15000) });
     const target = new URL(view.headers.get("location") || app, authorize);
-    if (target.origin + target.pathname !== app + "/identity/v1/view/authorize")
+    if (target.origin + target.pathname !== identity + "/identity/v1/view/authorize")
       throw Error("Check the Finance Melody sign-in page.");
     const form = await fetch(target, { redirect: "error", signal: AbortSignal.timeout(15000) });
     const html = await form.text();

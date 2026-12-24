@@ -90,12 +90,23 @@ if (m.appOrigin) {
   if (m.attachAppDomain !== false)
     (configs[0][1].routes ??= []).push({ pattern: new URL(app).hostname, custom_domain: true });
 }
+if (m.accountEdge === true && !m.accountOrigin) throw Error("An account edge requires the dedicated account origin.");
 if (m.accountOrigin) {
   const account = origin(m.accountOrigin);
   if (account !== "https://account.phooey.foo") throw Error("Use the dedicated Phooey Account domain.");
   if (!m.appOrigin || origins.has(account)) throw Error("Account requires a distinct Finance app domain.");
   origins.add(account);
-  (configs[0][1].routes ??= []).push({ pattern: new URL(account).hostname, custom_domain: true });
+  if (m.accountEdge === true) {
+    configs.push(["account-edge", {
+      name: "phooey-account-entry-stage",
+      main: resolve(root,"deployment/account-edge/worker.ts"),
+      compatibility_date: base.compatibility_date,
+      workers_dev:false, preview_urls:false,
+      routes:[{pattern:new URL(account).hostname,custom_domain:true}],
+      services:[{binding:"GATEWAY",service:"phooey-hosted-portal"}],
+      observability:{enabled:false},
+    }]);
+  } else (configs[0][1].routes ??= []).push({ pattern: new URL(account).hostname, custom_domain: true });
 }
 for (const host of [m.invoicerOrigin,m.invoicerMarketingOrigin].filter(Boolean)) {
   if (origins.has(origin(host))) throw Error("Use distinct Finance and Invoicer domains.");

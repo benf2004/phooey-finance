@@ -86,3 +86,23 @@ it("generates one private Budget service, verifies distinct DBs, and leaves exis
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("keeps the dedicated account custom domain on its private edge and retains provisioned reviewer bindings",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"account-edge-manifest-"));
+ try{
+  const slots=["beta01","reviewer01"].map(id=>({id,origin:"https://"+id+".example.test",databaseId:randomUUID(),invoiceDatabaseId:randomUUID(),budgetDatabaseId:randomUUID()}));
+  const manifest={appOrigin:"https://finance.phooey.foo",portalOrigin:"https://getfinance.phooey.foo",accountOrigin:"https://account.phooey.foo",accountEdge:true,budgetOrigin:"https://budget.phooey.foo",melodyClient:"phooey-finance",separateBudgetLogin:true,budgetInviteMailService:"phooey-budget-invite-mail",controlDatabaseId:randomUUID(),slots};
+  const source=join(dir,"fixture.json");writeFileSync(source,JSON.stringify(manifest));
+  execFileSync(process.execPath,["scripts/configure-hosted.mjs",source,dir],{stdio:"pipe"});
+  const file=(name:string)=>JSON.parse(readFileSync(join(dir,name+".json"),"utf8"));
+  const portal=file("portal"),edge=file("account-edge"),budget=file("budget");
+  expect(portal.routes).not.toContainEqual({pattern:"account.phooey.foo",custom_domain:true});
+  expect(edge.routes).toEqual([{pattern:"account.phooey.foo",custom_domain:true}]);
+  expect(edge.services).toEqual([{binding:"GATEWAY",service:"phooey-hosted-portal"}]);
+  expect(portal.services).toContainEqual({binding:"WORKSPACE_SERVICE_reviewer01",service:"phooey-hosted-reviewer01"});
+  expect(portal.services).toContainEqual({binding:"BUDGET_INVITE_MAIL",service:"phooey-budget-invite-mail"});
+  expect(portal.vars.SEPARATE_SIGNINS).toBe("true");
+  expect(budget.d1_databases.some((d:any)=>d.binding==="BUDGET_DB_reviewer01"&&d.database_id===slots[1].budgetDatabaseId)).toBe(true);
+  expect(budget.vars.PORTAL).toBe("https://account.phooey.foo");
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
