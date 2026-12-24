@@ -16,8 +16,6 @@ import {
   Upload,
   Copy,
   Trash2,
-  ExternalLink,
-  ShieldCheck,
   Plus,
   Server,
 } from "lucide-react";
@@ -53,7 +51,7 @@ const settingsTabs = [
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 export default function Settings() {
-  const { hosted, accountUrl, keyAuth, mcpUrl, version, refresh, notify, sourceUrl, navigate } = useWorkspace();
+  const { hosted, accountUrl, keyAuth, mcpUrl, version, refresh, notify, navigate } = useWorkspace();
   const serverUrl = mcpUrl || location.origin + "/mcp";
   const requestedTab = new URLSearchParams(location.search).get("tab");
   const activeTab = settingsTabs.find((tab) => tab.id === requestedTab)?.id ?? "connections";
@@ -215,67 +213,73 @@ export default function Settings() {
         </Panel>
       </SettingsTabPanel>
       <SettingsTabPanel active={activeTab} id="data">
-        <Panel title="Import transactions">
-          <div className="panel-body">
-            <p>Choose an account, match your CSV columns, and preview the rows before importing.</p>
-            <Button variant="secondary" style={{ marginTop: 20 }} onClick={requestSignIn ?? (() => setImportDialog(true))}>
-              <Upload size={15} /> Import CSV
-            </Button>
-          </div>
-        </Panel>
-        <Panel title="Export & backup">
-          <div className="panel-body">
-            <p>
-              Export transactions as CSV or back up your ledger, categories,
-              rules, and tax plans as JSON. Download receipts and invoices
-              separately. Backups exclude credentials and attachment files.
-            </p>
-            <div className="actions" style={{ marginTop: 20 }}>
-              <a className="button secondary" {...privateLink("/api/export")}>
-                <Download size={15} />
-                All transactions
-              </a>
-              <a className="button secondary" {...privateLink("/api/backup")}>
-                <Download size={15} />
-                Full backup
-              </a>
-            </div>
-            <details className="details" style={{ marginTop: 20 }}>
-              <summary>Restore a backup</summary>
-              <div>
-                <p>
-                  Restore into an empty ledger. The backup replaces existing
-                  categories. Reconnect your bank and MCP clients afterward.
-                </p>
-                <Field label="Choose a Phooey JSON backup">
-                  <input
-                    type="file"
-                    accept=".json"
-                    disabled={isPreview}
-                    title={isPreview ? "Sign in to restore a backup" : undefined}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (
-                        !confirm("Restore this backup into this empty ledger?")
-                      )
-                        return;
-                      await run(async () => {
-                        if (file.size > 10_000_000)
-                          throw new Error(
-                            "Use SQL restore for files larger than 10 MB",
-                          );
-                        await post("/restore", JSON.parse(await file.text()));
-                      }, "Backup restored");
-                    }}
-                  />
-                </Field>
+        <div className="settings-data-columns full">
+          <div className="settings-data-column">
+            <Panel title="Import transactions">
+              <div className="panel-body">
+                <p>Choose an account, match your CSV columns, and preview the rows before importing.</p>
+                <Button variant="secondary" style={{ marginTop: 20 }} onClick={requestSignIn ?? (() => setImportDialog(true))}>
+                  <Upload size={15} /> Import CSV
+                </Button>
               </div>
-            </details>
+            </Panel>
+            <AttachmentSettings />
           </div>
-        </Panel>
-        <AttachmentSettings />
-        <DataReset />
+          <div className="settings-data-column">
+            <Panel title="Export & backup">
+              <div className="panel-body">
+                <p>
+                  Export transactions as CSV or back up your ledger, categories,
+                  rules, and tax plans as JSON. Download receipts and invoices
+                  separately. Backups exclude credentials and attachment files.
+                </p>
+                <div className="actions" style={{ marginTop: 20 }}>
+                  <a className="button secondary" {...privateLink("/api/export")}>
+                    <Download size={15} />
+                    All transactions
+                  </a>
+                  <a className="button secondary" {...privateLink("/api/backup")}>
+                    <Download size={15} />
+                    Full backup
+                  </a>
+                </div>
+                <details className="details" style={{ marginTop: 20 }}>
+                  <summary>Restore a backup</summary>
+                  <div>
+                    <p>
+                      Restore into an empty ledger. The backup replaces existing
+                      categories. Reconnect your bank and MCP clients afterward.
+                    </p>
+                    <Field label="Choose a Phooey JSON backup">
+                      <input
+                        type="file"
+                        accept=".json"
+                        disabled={isPreview}
+                        title={isPreview ? "Sign in to restore a backup" : undefined}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (
+                            !confirm("Restore this backup into this empty ledger?")
+                          )
+                            return;
+                          await run(async () => {
+                            if (file.size > 10_000_000)
+                              throw new Error(
+                                "Use SQL restore for files larger than 10 MB",
+                              );
+                            await post("/restore", JSON.parse(await file.text()));
+                          }, "Backup restored");
+                        }}
+                      />
+                    </Field>
+                  </div>
+                </details>
+              </div>
+            </Panel>
+            <DataReset />
+          </div>
+        </div>
         <Panel title="Activity" caption="Import, export and bank sync jobs" className="full">
           {sync.loading && !sync.data ? (
             <Loading />
@@ -348,33 +352,6 @@ export default function Settings() {
         <ThemeSettings />
         <AppearanceSettings />
       </SettingsTabPanel>
-      <details className="details settings-about">
-        <summary>About phooey! finance</summary>
-        <Panel title="About" action={<ShieldCheck size={19} className="muted" />}>
-          <div className="panel-body">
-            {!hosted && (
-              <p>
-                phooey! finance runs in your Cloudflare account. Administrator
-                credentials start with server secrets. You can change your
-                password here. No analytics or telemetry are added by the application.
-              </p>
-            )}
-            <div className="notice" style={{ marginTop: 20 }}>
-              AGPL-3.0 · Free software, without warranty. You may use, modify,
-              and share it under the license terms.
-            </div>
-            <div className="actions" style={{ marginTop: 20 }}>
-              <a className="text-link" href={sourceUrl} target="_blank" rel="noreferrer">
-                View source & deployment guide <ExternalLink size={13} />
-              </a>
-              <a className="text-link" href="/source.tar.gz">Download source</a>
-              <a className="text-link" href="/LICENSE.txt" target="_blank" rel="noreferrer">
-                License <ExternalLink size={13} />
-              </a>
-            </div>
-          </div>
-        </Panel>
-      </details>
       {importDialog && <ImportDialog onClose={() => setImportDialog(false)} />}
       {tokenDialog && (
         <TokenDialog

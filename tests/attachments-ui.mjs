@@ -5,7 +5,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { hash } from "bcryptjs";
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { twoPagePDF, tinyPNG } from "./attachment-fixtures.ts";
@@ -27,6 +27,11 @@ const mf = new Miniflare(
   }),
 );
 let browser;
+// Use the same static policy as production. The old test omitted it and
+// checked only that the native iframe existed, even when it could not paint.
+const staticHeaders = (await readFile("dist/client/_headers","utf8")).split("\n")
+  .filter((line)=>/^  [\w-]+:/.test(line))
+  .map((line)=>{const i=line.indexOf(":");return [line.slice(0,i).trim(),line.slice(i+1).trim()];});
 const server = createServer(async (request, response) => {
   try {
     if (request.url.startsWith("/api/")) {
@@ -46,17 +51,26 @@ const server = createServer(async (request, response) => {
       return;
     }
     const pathname = new URL(request.url, "http://localhost").pathname;
-    const asset = pathname.startsWith("/assets/") ? pathname : "/index.html";
     const root = resolve("dist/client");
-    const path = resolve(root, "." + asset);
-    if (!path.startsWith(root + "/")) throw new Error("Invalid path");
+    const requested = resolve(root, "." + pathname);
+    if (!requested.startsWith(root + "/") && requested !== root) throw new Error("Invalid path");
+    const path = existsSync(requested) && statSync(requested).isFile() ? requested : resolve(root,"index.html");
+    for (const [key,value] of staticHeaders) response.setHeader(key,value);
     response.setHeader(
       "Content-Type",
-      path.endsWith(".js")
+      /\.(?:m?js)$/.test(path)
         ? "text/javascript"
         : path.endsWith(".css")
           ? "text/css"
-          : "text/html",
+          : path.endsWith(".wasm")
+            ? "application/wasm"
+            : path.endsWith(".html")
+              ? "text/html"
+              : path.endsWith(".svg") ? "image/svg+xml"
+              : path.endsWith(".png") ? "image/png"
+              : /\.jpe?g$/.test(path) ? "image/jpeg"
+              : path.endsWith(".woff2") ? "font/woff2"
+              : "application/octet-stream",
     );
     response.end(await readFile(path));
   } catch {
@@ -74,15 +88,26 @@ try {
   const systemChrome =
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   browser = await chromium.launch(
-    existsSync(chromium.executablePath())
-      ? {}
-      : { executablePath: systemChrome },
+    {...(existsSync(chromium.executablePath()) ? {} : { executablePath: systemChrome }),
+      headless: process.env.PHOOEY_HEADED_PDF !== "1"},
   );
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
   const errors = [];
+  const blocked = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (/violates the following Content Security Policy|Refused to (?:frame|load|execute) .*Content Security Policy/i.test(message.text()))
+      blocked.push(message.text());
+  });
+  const fingerprint = canvas => canvas.evaluate(async el => {
+    const data=el.getContext("2d").getImageData(0,0,el.width,el.height).data;
+    let ink=0;
+    for(let i=0;i<data.length;i+=4)if(data[i]<120&&data[i+1]<120&&data[i+2]<120&&data[i+3]>0)ink++;
+    const sha=await crypto.subtle.digest("SHA-256",data.buffer);
+    return {ink,hash:[...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+  });
   await page.clock.setFixedTime(new Date(2024, 0, 15, 12));
   await page.goto(url + "/transactions");
   await page.getByLabel("Username").fill("test-admin");
@@ -227,6 +252,7 @@ try {
   await expect(categoryButton).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("tab",{name:"Details"}).click();
   await page.getByRole("button", { name: "Filter by category" }).click();
   await page.getByRole("option", { name: /Office supplies/ }).click();
   await receiptRow.getByRole("checkbox").check();
@@ -234,6 +260,8 @@ try {
   await page.getByRole("option", { name: "Uncategorized" }).click();
   await expect(receiptRow).toHaveCount(0);
   await expect(page.getByText("1 selected", { exact: true })).toHaveCount(0);
+  if (!(await page.getByRole("tab",{name:"Details"}).isVisible())) await page.getByRole("button",{name:"Filters",exact:true}).click();
+  await page.getByRole("tab",{name:"Details"}).click();
   await page.getByRole("button", { name: "Filter by category" }).click();
   await page.getByRole("option", { name: "All categories" }).click();
   await expect(receiptRow).toBeVisible();
@@ -358,21 +386,30 @@ try {
     await (await page.request.get(base + "/" + invoice.id)).body(),
   ).toEqual(pdf);
   await editor.getByTitle("Preview two-page-invoice.pdf").click();
-  await expect(preview.locator("iframe")).toBeVisible();
-  const embeddedText = await preview
-    .locator("iframe")
-    .evaluate(async (frame) => await (await fetch(frame.src)).text());
-  expect(embeddedText).toContain("page 2 of 2");
-  expect(embeddedText).toContain("/Count 2");
-  await page.waitForTimeout(1500); // The native PDF viewer paints after iframe load.
-  await page.screenshot({ path: "/tmp/phooey-attachment-pdf.png" });
+  const pdfCanvas=preview.locator("canvas");
+  await expect(pdfCanvas).toBeVisible({timeout:20000});
+  await expect(pdfCanvas).toHaveAttribute("data-rendered-page","1");
+  await expect(preview.getByText("Synthetic invoice - page 1 of 2",{exact:true})).toHaveCount(1);
+  const first=await fingerprint(pdfCanvas);
+  expect(first.ink).toBeGreaterThan(100);
+  await page.screenshot({path:"/tmp/phooey-finance-pdf-page1.png"});
+  await preview.getByRole("button",{name:"Next PDF page"}).click();
+  await expect(pdfCanvas).toHaveAttribute("data-rendered-page","2");
+  await expect(preview.getByText("Synthetic invoice - page 2 of 2",{exact:true})).toHaveCount(1);
+  const second=await fingerprint(pdfCanvas);
+  expect(second.ink).toBeGreaterThan(100);
+  expect(second.hash).not.toBe(first.hash);
+  await page.screenshot({path:"/tmp/phooey-finance-pdf-page2.png"});
+  expect(await preview.locator("iframe").count()).toBe(0);
+  expect(blocked).toEqual([]);
   const popupEvent = page.waitForEvent("popup");
   await preview
     .getByRole("link", { name: "Open in new tab", exact: true })
     .click();
   const popup = await popupEvent;
   await popup.waitForLoadState();
-  await popup.waitForTimeout(1500);
+  await expect(popup.locator("canvas")).toHaveAttribute("data-rendered-page","1",{timeout:25000});
+  await expect(popup.getByText("Synthetic invoice - page 1 of 2",{exact:true})).toHaveCount(1);
   await popup.screenshot({ path: "/tmp/phooey-attachment-pdf-new-tab.png" });
   await popup.close();
   const downloadEvent = page.waitForEvent("download");
@@ -392,9 +429,12 @@ try {
     }),
   );
   await editor.getByTitle("Preview two-page-invoice.pdf").click();
-  await expect(
-    preview.getByText(/This browser does not support embedded PDFs/),
-  ).toBeVisible();
+  await expect(pdfCanvas).toHaveAttribute("data-rendered-page","1");
+  await expect(preview.getByText("Synthetic invoice - page 1 of 2",{exact:true})).toHaveCount(1);
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(async()=>pdfCanvas.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(390);
+  await page.screenshot({path:"/tmp/phooey-finance-pdf-mobile.png"});
+  await page.setViewportSize({width:1280,height:900});
   await page.keyboard.press("Escape");
   await page.evaluate(() => delete navigator.pdfViewerEnabled);
   await page.route(base + "/" + invoice.id, (route) =>
@@ -411,6 +451,14 @@ try {
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await page.unroute(base + "/" + invoice.id);
+  await page.route(base + "/" + invoice.id, (route)=>route.fulfill({
+    status:200,contentType:"text/html",body:"<html><title>Sign in</title></html>"
+  }));
+  await editor.getByTitle("Preview two-page-invoice.pdf").click();
+  await expect(preview.getByRole("alert")).toContainText("The server did not return a PDF");
+  expect(await pdfCanvas.count()).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.unroute(base + "/" + invoice.id);
   await page.route("**/attachments", async (route) => {
     if (route.request().method() === "POST")
       await route.fulfill({
@@ -423,7 +471,7 @@ try {
   await chooser.setInputFiles({
     name: "retry.pdf",
     mimeType: "application/pdf",
-    buffer: pdf,
+    buffer: Buffer.from(twoPagePDF("Different synthetic receipt")),
   });
   await expect(
     editor.getByText("retry.pdf: Synthetic upload failure"),
@@ -431,6 +479,17 @@ try {
   await page.unroute("**/attachments");
   await editor.getByRole("button", { name: "Retry failed files" }).click();
   await expect(editor.getByTitle("Preview retry.pdf")).toBeVisible();
+  await editor.getByTitle("Preview retry.pdf").click();
+  await expect(pdfCanvas).toHaveAttribute("data-rendered-page","1");
+  await expect(preview.getByText("Different synthetic receipt - page 1 of 2",{exact:true})).toHaveCount(1);
+  expect(await preview.getByText(/Synthetic invoice - page/).count()).toBe(0);
+  const different=await fingerprint(pdfCanvas);
+  expect(different.ink).toBeGreaterThan(100);
+  expect(different.hash).not.toBe(first.hash);
+  expect(different.hash).not.toBe(second.hash);
+  await page.screenshot({path:"/tmp/phooey-finance-pdf-different-receipt.png"});
+  await page.keyboard.press("Escape");
+  expect(blocked).toEqual([]);
   page.once("dialog", (dialog) => dialog.accept());
   await editor
     .getByRole("button", { name: "Remove retry.pdf", exact: true })

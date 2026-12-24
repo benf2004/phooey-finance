@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Paperclip, Download, Trash2, ExternalLink } from "lucide-react";
 import { api } from "./api";
@@ -206,6 +206,7 @@ export function TransactionAttachments({
       {preview &&
         createPortal(
           <AttachmentPreview
+            key={preview.id}
             attachment={preview}
             onClose={() => setPreview(null)}
           />,
@@ -215,20 +216,24 @@ export function TransactionAttachments({
   );
 }
 
-function AttachmentPreview({
+export function AttachmentPreview({
   attachment,
   onClose,
+  standalone = false,
 }: {
   attachment: Attachment;
   onClose: () => void;
+  standalone?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [source, setSource] = useState<string | null>(null);
+  const [preview, setPDFPreview] = useState<{
+    Renderer: ComponentType<{ bytes: Uint8Array; filename: string }>;
+    bytes: Uint8Array;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actualSize, setActualSize] = useState(false);
   const pdf = attachment.content_type === "application/pdf";
-  const supportsPDF = navigator.pdfViewerEnabled;
   useEffect(() => {
     const dialog = container.current?.querySelector("dialog");
     dialog?.setAttribute("aria-label", attachment.filename);
@@ -238,63 +243,102 @@ function AttachmentPreview({
       onClose();
     };
     dialog?.addEventListener("cancel", cancel);
-    return () => dialog?.removeEventListener("cancel", cancel);
+    // The transaction editor moves into the native modal top layer when
+    // crossing its compact breakpoint. Reassert this child dialog afterward
+    // so the editor cannot cover the receipt controls during orientation or
+    // window changes.
+    const compact = window.matchMedia("(max-width: 800px)");
+    let frame = 0;
+    const present = () => {
+      frame = requestAnimationFrame(() => {
+        if (!dialog?.open) return;
+        const focus = document.activeElement;
+        const scroll = dialog.scrollTop;
+        dialog.close();
+        dialog.showModal();
+        dialog.scrollTop = scroll;
+        if (focus instanceof HTMLElement && dialog.contains(focus))
+          focus.focus({ preventScroll: true });
+      });
+    };
+    compact.addEventListener("change", present);
+    return () => {
+      compact.removeEventListener("change", present);
+      cancelAnimationFrame(frame);
+      dialog?.removeEventListener("cancel", cancel);
+    };
   }, [onClose]);
   useEffect(() => {
+    if (!pdf) return;
     const abort = new AbortController();
-    let objectUrl: string | undefined;
     const timer = setTimeout(() => {
       abort.abort();
-      setError(
-        "The preview took too long to load. Open the file in a new tab or download it instead.",
-      );
+      setError("The preview took too long to load. Open the file in a new tab or download it instead.");
       setLoading(false);
     }, 15000);
     void (async () => {
       try {
-        const response = await fetch(url(attachment), { signal: abort.signal });
+        const response = await fetch(url(attachment), {
+          signal: abort.signal,
+          credentials: "same-origin",
+        });
+        const type = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
         if (!response.ok) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error ?? "Preview unavailable.");
+          const data = type === "application/json"
+            ? await response.json().catch(() => null) as { error?: unknown } | null
+            : null;
+          throw new Error(typeof data?.error === "string" ? data.error : response.status === 401 || response.status === 403
+            ? "Sign in again to preview this PDF."
+            : "This PDF is unavailable. Open or download the original instead.");
         }
-        const blob = await response.blob();
+        if (response.redirected || type !== "application/pdf")
+          throw new Error("The server did not return a PDF. Sign in again or open the original file.");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-")
+          throw new Error("The file is not a valid PDF. Open or download the original instead.");
         if (abort.signal.aborted) return;
-        clearTimeout(timer);
-        objectUrl = URL.createObjectURL(blob);
-        setSource(objectUrl);
-        if (pdf && !supportsPDF) setLoading(false);
+        const { default: Renderer } = await import("./AttachmentPDFPreview");
+        if (abort.signal.aborted) return;
+        setPDFPreview({ Renderer, bytes });
+        setLoading(false);
       } catch (e) {
-        clearTimeout(timer);
         if (!abort.signal.aborted) {
-          setError((e as Error).message);
+          setError(e instanceof Error ? e.message : "Preview unavailable.");
           setLoading(false);
         }
+      } finally {
+        clearTimeout(timer);
       }
     })();
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [attachment.id]);
-  return (
-    <div ref={container}>
-      <Modal
-        title={attachment.filename}
-        onClose={onClose}
-        className="attachment-preview"
-        wide
-      >
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [attachment.id, pdf]);
+  // Images can be read directly from the authenticated same-origin URL;
+  // do not manufacture a blob frame or loosen the site's content policy.
+  useEffect(() => {
+    if (pdf || !loading || error) return;
+    const timer = setTimeout(() => {
+      setError("The preview took too long to load. Open or download the original instead.");
+      setLoading(false);
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [pdf, loading, error]);
+  const content = (
+    <>
         <div className="actions attachment-preview-actions">
-          <a
-            className="button secondary"
-            href={url(attachment)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={15} />
-            Open in new tab
-          </a>
+          {!standalone && (
+            <a
+              className="button secondary"
+              href={pdf ? "/transactions?" + new URLSearchParams({
+                previewAttachment: attachment.id,
+                transaction: attachment.transaction_id,
+              }) : url(attachment)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={15} />
+              Open in new tab
+            </a>
+          )}
           <a
             className="button secondary"
             href={url(attachment) + "?download=1"}
@@ -304,7 +348,7 @@ function AttachmentPreview({
             Download
           </a>
           <span className="muted">{fileSize(attachment.size)}</span>
-          {!pdf && source && (
+          {!pdf && !loading && !error && (
             <Button
               type="button"
               variant="ghost"
@@ -316,54 +360,42 @@ function AttachmentPreview({
         </div>
         {loading && <p role="status">Loading preview…</p>}
         <ErrorNotice error={error} />
-        {source &&
-          !error &&
-          (pdf ? (
-            supportsPDF ? (
-              <iframe
-                className="attachment-pdf"
-                src={source}
-                title={`PDF preview: ${attachment.filename}`}
-                onLoad={() => setLoading(false)}
-                onError={() => {
-                  setError(
-                    "The PDF preview could not load. Open or download the file instead.",
-                  );
-                  setLoading(false);
-                }}
-              />
-            ) : (
-              <p className="notice">
-                This browser does not support embedded PDFs. Download the
-                document to read every page.
-              </p>
-            )
-          ) : (
-            <div
-              className={`attachment-image-scroll ${actualSize ? "actual-size" : ""}`}
-              tabIndex={actualSize ? 0 : undefined}
-              aria-label="Image preview"
-            >
-              <img
-                className="attachment-image"
-                src={source}
-                alt={attachment.filename}
-                onLoad={() => setLoading(false)}
-                onError={() => {
-                  setError(
-                    "This image could not be previewed. Download it to open in another app.",
-                  );
-                  setLoading(false);
-                }}
-              />
-            </div>
-          ))}
-        {pdf && (
-          <p className="inline-note">
-            Use the PDF viewer’s page controls to read the full document. If the
-            preview is blank, open it in a new tab or download it.
-          </p>
+        {!error && pdf && preview && (
+          <preview.Renderer bytes={preview.bytes} filename={attachment.filename} />
         )}
+        {!error && !pdf && (
+          <div
+            className={`attachment-image-scroll ${actualSize ? "actual-size" : ""}`}
+            tabIndex={actualSize ? 0 : undefined}
+            aria-label="Image preview"
+          >
+            <img
+              className="attachment-image"
+              src={url(attachment)}
+              alt={attachment.filename}
+              onLoad={() => setLoading(false)}
+              onError={() => {
+                setError("This image could not be previewed. Download it to open in another app.");
+                setLoading(false);
+              }}
+            />
+          </div>
+        )}
+    </>
+  );
+  if (standalone) return (
+    <main className="attachment-document-page">
+      <header className="attachment-document-header">
+        <h1>{attachment.filename}</h1>
+        <a className="button secondary" href="/transactions">Transactions</a>
+      </header>
+      {content}
+    </main>
+  );
+  return (
+    <div ref={container}>
+      <Modal title={attachment.filename} onClose={onClose} className="attachment-preview" wide>
+        {content}
       </Modal>
     </div>
   );

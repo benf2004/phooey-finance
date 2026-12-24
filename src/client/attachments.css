@@ -89,11 +89,45 @@
   max-height: none;
   margin: 0;
 }
-.attachment-pdf {
-  width: 100%;
-  height: 65vh;
+.attachment-pdf-panel {
+  min-width: 0;
+}
+.attachment-pdf-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.attachment-pdf-controls .button {
+  min-width: 40px;
+  padding-inline: 10px;
+}
+.attachment-pdf-controls .pdf-zoom {
+  margin-inline-start: auto;
+}
+.attachment-pdf-scroll {
+  max-height: 65vh;
+  min-height: 180px;
   border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--surface-soft);
+  overflow: auto;
+  padding: 12px;
+}
+.attachment-pdf-scroll canvas:not([hidden]) {
+  display: block;
+  margin-inline: auto;
+  background: white;
+  box-shadow: 0 1px 7px rgb(0 0 0 / 12%);
+}
+@media (max-width: 600px) {
+  .attachment-pdf-controls .button {
+    min-height: 44px;
+  }
+  .attachment-pdf-scroll {
+    max-height: 60dvh;
+  }
 }
 @media (max-width: 600px) {
   .attachment-list .icon-button {
@@ -104,4 +138,24 @@
   .attachment-heading .button {
     min-height: 40px;
   }
+}
+.attachment-document-page {
+  max-width: 1200px;
+  padding: 20px;
+  margin-inline: auto;
+}
+.attachment-document-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.attachment-document-header h1 {
+  font-size: clamp(18px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.attachment-document-page .attachment-pdf-scroll {
+  max-height: none;
 }

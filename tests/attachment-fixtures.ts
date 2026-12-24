@@ -1,5 +1,5 @@
 // Synthetic, valid two-page PDF. No real financial documents are used in tests.
-export function twoPagePDF() {
+export function twoPagePDF(label = "Synthetic invoice") {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
@@ -7,7 +7,7 @@ export function twoPagePDF() {
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ...[1, 2].map((page) => {
-      const stream = `BT /F1 20 Tf 70 720 Td (Synthetic invoice - page ${page} of 2) Tj ET`;
+      const stream = `BT /F1 20 Tf 70 720 Td (${label} - page ${page} of 2) Tj ET`;
       return `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
     }),
   ];

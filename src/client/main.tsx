@@ -63,6 +63,7 @@ import {
 } from "../shared/transaction-appearance";
 const Overview = lazy(() => import("./pages/Overview"));
 const Transactions = lazy(() => import("./pages/Transactions"));
+const AttachmentDocumentPage = lazy(() => import("./AttachmentDocumentPage"));
 const Payees = lazy(() => import("./Payees"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Categories = lazy(() => import("./pages/Categories"));
@@ -492,6 +493,13 @@ function App() {
   if (!session) return <Login onLogin={() => void loadSession()} />;
   const accountName = session.displayName || session.username;
   const requestedPath = path.pathname;
+  const previewAttachment = path.searchParams.get("previewAttachment");
+  const previewTransaction = path.searchParams.get("transaction");
+  if (!isPreview && requestedPath === "/transactions" && previewAttachment && previewTransaction) {
+    return <Suspense fallback={<Loading />}>
+      <AttachmentDocumentPage key={previewTransaction + ":" + previewAttachment} transactionId={previewTransaction} attachmentId={previewAttachment} />
+    </Suspense>;
+  }
   const active =
     nav.some((item) => item.path === requestedPath) ||
     ["/settings", "/connections", "/oauth/authorize"].includes(requestedPath)
@@ -778,6 +786,11 @@ function App() {
                   <Page key={active} />
                 )}
               </Suspense>
+              <footer className="finance-source-footer" aria-label="Open source">
+                <a href="/source.tar.gz">Source code</a>
+                <span aria-hidden="true">·</span>
+                <a href="/LICENSE.txt" target="_blank" rel="noopener noreferrer">License</a>
+              </footer>
             </main>
             {compactNavigation && (
               <nav className="finance-tabs" aria-label="Quick navigation">
