@@ -24,7 +24,7 @@ const paths = [
   // The Finance suite archive stays buildable with Budget and the packages
   // above. Budget itself publishes a GitHub source link and LICENSE.txt only.
   ...["README.md", "DESIGN.md", "docs/planning-upgrade.md", ".dev.vars.example", "index.html", "package.json", "package-lock.json", "src", "migrations", "scripts", "tests", "tsconfig.json", "vite.config.ts", "wrangler.jsonc"].map(name=>"apps/budget/"+name),
-  ...["README.md","Signing.xcconfig","PhooeyBudget","PhooeyBudgetTests","PhooeyBudgetUITests","PhooeyBudget.xcodeproj/project.pbxproj","PhooeyBudget.xcodeproj/xcshareddata","Engine","BudgetWidgets","WidgetShared","TestSupport","Info.plist","WidgetInfo.plist","PhooeyBudget.entitlements","BudgetWidgets.entitlements"].map(name=>"apps/budget/ios/"+name),
+  ...["README.md","Signing.xcconfig","GoogleSignIn.xcconfig","PhooeyBudget","PhooeyBudgetTests","PhooeyBudgetUITests","PhooeyBudget.xcodeproj/project.pbxproj","PhooeyBudget.xcodeproj/xcshareddata","PhooeyBudget.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved","Engine","BudgetWidgets","WidgetShared","TestSupport","Info.plist","WidgetInfo.plist","PhooeyBudget.entitlements","BudgetWidgets.entitlements"].map(name=>"apps/budget/ios/"+name),
   "apps/finance/ios/README.md",
   "apps/finance/ios/Signing.xcconfig",
   "apps/finance/ios/PhooeyFinance",
