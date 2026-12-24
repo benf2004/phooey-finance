@@ -1,5 +1,6 @@
 // Generate deployment configs only. This command never creates resources, uploads secrets, or deploys.
 import { configureProducts } from "./product-groups.mjs";
+import { logoKey } from "../packages/shared/logo-key.ts";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,9 @@ if (!file)
     "Pass the path to your private hosted resource manifest. See docs/hosted-launch.md.",
   );
 const m = JSON.parse(await readFile(file, "utf8"));
+const logo = logoKey(m.logoDevPublishableKey);
+if (m.logoDevPublishableKey && !logo)
+  throw Error("Use a Logo.dev publishable key starting with pk_.");
 const origin = (value) => {
   const u = new URL(value);
   if (u.protocol !== "https:" || u.origin !== value)
@@ -150,6 +154,7 @@ if (m.budgetOrigin) {
     assets:{...base.assets,run_worker_first:['/api/*','/mcp','/oauth/*','/.well-known/*'],directory:resolve(root,'apps/budget/dist-hosted')},
     vars: {
       BUDGET_ORIGIN: host,
+      ...(logo && { LOGO_DEV_PUBLISHABLE_KEY: logo }),
       BUDGET_PROMO_ORIGIN: gateway.vars.BUDGET_PROMO_ORIGIN,
       PORTAL: m.accountOrigin || m.appOrigin,
       FINANCE_ORIGIN: m.appOrigin,
@@ -196,6 +201,7 @@ for (const slot of m.slots) {
     registry.push(`INSERT INTO budget_households(id,binding,state) VALUES('${slot.id}','${binding}','ready') ON CONFLICT(id) DO NOTHING;`);
   }
   config.vars.WORKSPACE_ID = slot.id;
+  if (logo) config.vars.LOGO_DEV_PUBLISHABLE_KEY = logo;
   config.vars.DEDICATED_FENCE = true;
   if (m.appOrigin && slot.shared?.mode !== "shared") {
     config.vars.CANONICAL_APP = "true";

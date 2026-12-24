@@ -17,6 +17,7 @@ it("generates one private Budget service, verifies distinct DBs, and leaves exis
     budgetDatabaseId: randomUUID(),
   }));
   const manifest = {
+    logoDevPublishableKey: "pk_test",
     appOrigin: "https://app.example.test",
     portalOrigin: "https://site.example.test",
     budgetOrigin: "https://budget.example.test",
@@ -39,6 +40,14 @@ it("generates one private Budget service, verifies distinct DBs, and leaves exis
     generate();
     const budget = file("budget"),
       portal = file("portal");
+    expect(budget.vars.LOGO_DEV_PUBLISHABLE_KEY).toBe("pk_test");
+    expect(file("west").vars.LOGO_DEV_PUBLISHABLE_KEY).toBe("pk_test");
+    expect(file("east-a").vars.LOGO_DEV_PUBLISHABLE_KEY).toBe("pk_test");
+    expect(portal.vars).not.toHaveProperty("LOGO_DEV_PUBLISHABLE_KEY");
+    expect(file("west-invoicer").vars).not.toHaveProperty("LOGO_DEV_PUBLISHABLE_KEY");
+    manifest.logoDevPublishableKey = "sk_invalid";
+    expect(generate).toThrow();
+    manifest.logoDevPublishableKey = "pk_test";
     expect(portal.vars.BUDGET_PROMO_ORIGIN).toBe(manifest.budgetPromoOrigin);
     expect(budget.vars.BUDGET_PROMO_ORIGIN).toBe(manifest.budgetPromoOrigin);
     expect(portal.vars.BUDGET_SOURCE_URL).toBe(manifest.budgetSourceUrl);

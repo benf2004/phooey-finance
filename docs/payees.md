@@ -20,6 +20,6 @@ The browser loads images directly from the [Logo.dev CDN](https://www.logo.dev/d
 
 ### Configuration
 
-Set `LOGO_DEV_PUBLISHABLE_KEY` to a [publishable key](https://www.logo.dev/docs/platform/api-keys) starting with `pk_` on the Finance and Budget Workers, or once for a combined suite Worker. For hosted releases, set it in private `providers.json` for Finance and `budget-secret.json` for Budget alongside the original `BUDGET_SECRET`. Keep both files out of Git. The portal alone cannot enable logos.
+Set `LOGO_DEV_PUBLISHABLE_KEY` to a [publishable key](https://www.logo.dev/docs/platform/api-keys) starting with `pk_` on the Finance and Budget Workers, or once for a combined suite Worker. For hosted releases, set `logoDevPublishableKey` in the private `.private/launch/resources.json` manifest and regenerate configs with `npm run hosted:configure -- .private/launch/resources.json .private/launch`. This sets the variable on Finance and Budget only. Avoid defining the same binding in a secrets file. Keep the manifest and generated configs out of Git.
 
 The previous secret key is unused. Never put a secret key in the publishable setting. Only publishable keys pass through authenticated sessions. After a separately authorized release, reload each app and verify that logo images load from `img.logo.dev`. The [privacy page](https://getfinance.phooey.foo/business/privacy/) links to Logo.dev for [attribution](https://www.logo.dev/docs/platform/attribution).

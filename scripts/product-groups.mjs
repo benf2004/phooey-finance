@@ -106,6 +106,7 @@ export async function configureProducts({ m, configs, root, out }) {
             "ACCOUNT_ORIGIN",
             "PORTAL_ORIGIN",
             "BUDGET_ORIGIN",
+            "LOGO_DEV_PUBLISHABLE_KEY",
             "SOURCE_URL",
           ])
             if (old.vars[field]) config.vars[field] = old.vars[field];
