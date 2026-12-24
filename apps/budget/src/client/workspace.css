@@ -39,6 +39,68 @@ body {
   flex-wrap: wrap;
   gap: 12px;
 }
+.report-range {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 8px 12px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: var(--suite-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+}
+.report-range:hover {
+  background: var(--tint);
+}
+.report-range:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.report-range > span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.report-range strong {
+  font-weight: 650;
+}
+.report-range strong + span {
+  color: var(--muted);
+}
+.report-range svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--blue);
+}
+.report-range svg:last-of-type {
+  margin-left: auto;
+  color: var(--muted);
+}
+.report-range select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+@media (max-width: 850px) {
+  .report-range {
+    min-height: 44px;
+  }
+}
+@media (max-width: 540px) {
+  .report-range {
+    order: 1;
+    width: 100%;
+  }
+}
 .page-title .period {
   background: var(--paper);
   border-radius: 12px;

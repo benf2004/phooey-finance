@@ -68,11 +68,28 @@ final class NavigationTests: XCTestCase {
         capture(app, "Insights")
         filter.tap()
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.datePickers.count, 0)
         app.buttons["Cancel"].firstMatch.tap()
-        app.buttons["period.choose"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["period.choose"].exists)
+        let range = app.buttons["insights.range"].firstMatch
+        XCTAssertTrue(range.waitForExistence(timeout: 5))
+        range.tap()
+        capture(app, "Presets")
+        for label in ["This Month", "Last Month", "This Quarter", "This Year", "Custom…"] {
+            XCTAssertTrue(app.buttons[label].firstMatch.waitForExistence(timeout: 3))
+        }
+        app.buttons["Last Month"].firstMatch.tap()
+        XCTAssertTrue((range.value as? String)?.contains("Last Month") == true)
+        range.tap()
+        app.buttons["Custom…"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Custom Date Range"].waitForExistence(timeout: 5))
+        capture(app, "CustomDates")
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Today"].firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue((range.value as? String)?.contains("Last Month") == true)
+        range.tap()
+        app.buttons["Custom…"].firstMatch.tap()
+        app.buttons["Apply"].firstMatch.tap()
+        XCTAssertTrue((range.value as? String)?.contains("Custom") == true)
     }
 
     @MainActor func testLargeTextInsights() {
@@ -84,7 +101,7 @@ final class NavigationTests: XCTestCase {
             "UICTContentSizeCategoryAccessibilityXXXL", "-budgetAppearance", "dark",
         ]
         app.openHousehold()
-        let period = app.buttons["period.choose"].firstMatch
+        let period = app.buttons["insights.range"].firstMatch
         let filter = app.buttons["insights.filter"].firstMatch
         XCTAssertTrue(period.waitForExistence(timeout: 12))
         XCTAssertTrue(filter.waitForExistence(timeout: 6))

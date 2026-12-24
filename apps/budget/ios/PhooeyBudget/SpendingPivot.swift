@@ -67,9 +67,8 @@ struct SpendingPivot: View {
                         column = item["column"].string
                         heat = item["heatmap"].bool
                         var next: JSON = ["currency": item["currency"]]
-                        for key in ["categoryId", "accountId", "start", "end"] {
-                            let field = ["start", "end"].contains(key) ? filters[key] : item[key]
-                            if !field.isNull { next[key] = field }
+                        for key in ["categoryId", "accountId"] {
+                            if !item[key].isNull { next[key] = item[key] }
                         }
                         filters = next
                     }

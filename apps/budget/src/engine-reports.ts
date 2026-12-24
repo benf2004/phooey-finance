@@ -208,9 +208,15 @@ export function reports(
   );
   const trend: Result["trend"] = [];
   let window = periodAt(data, end);
-  for (let n = 0; n < 6; n++) {
+  // Keep the rolling six-period overview, but cover an explicit range in
+  // full. Combine older periods for very long ranges to bound chart work.
+  const limit = filters.start ? 366 : 6;
+  for (let n = 0; n < limit; n++) {
     if (filters.start && window.end <= start) break;
-    const from = filters.start && start > window.start ? start : window.start;
+    const from =
+      filters.start && (start > window.start || n === limit - 1)
+        ? start
+        : window.start;
     const last = addDays(window.end, -1);
     const until = end < last ? end : last;
     const netWorth = balancesAt(
@@ -229,7 +235,7 @@ export function reports(
       netWorth: from > day ? null : netWorth,
     });
     if (filters.start && from === start) break;
-    if (n < 5) window = periodAt(data, addDays(window.start, -1));
+    if (n + 1 < limit) window = periodAt(data, addDays(window.start, -1));
   }
   return {
     ...balancesAt(

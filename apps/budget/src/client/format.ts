@@ -67,6 +67,12 @@ export function ledgerDate(iso: string, compact = false) {
     new Date(iso + "T00:00:00Z"),
   );
 }
+export function calendarRange(start: string, end: string) {
+  return dateFormats(locale).full.formatRange(
+    new Date(start + "T00:00:00Z"),
+    new Date(end + "T00:00:00Z"),
+  );
+}
 export function calendarDate(value: string, withYear = false) {
   const day = new Date(value + "T00:00:00Z");
   return day.toLocaleDateString(locale, {

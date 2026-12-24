@@ -42,6 +42,8 @@ import { Access, Landing, Gate } from "./Access";
 import { useLocation, useIdentity } from "./identity";
 import { Context, useRecords, type Page } from "./workspace";
 import { Brand, Dialog } from "./shared";
+import { ReportDatePicker } from "./ReportDatePicker";
+import type { ReportRange } from "./report-range";
 import { active, describeError, range, type RegisterQuery } from "./format";
 import { Budget } from "./Budget";
 const Plan = lazy(async () => ({ default: (await import("./Plan")).Plan }));
@@ -182,6 +184,7 @@ function Frame({
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const [editor, open] = useState<ReactNode>(null);
   const [selected, selectDay] = useState("");
+  const [reportRange, setReportRange] = useState<ReportRange>("month");
   const [filter, setFilter] = useState<RegisterQuery>();
   const [jump, setJump] = useState<string | null>(null);
   const close = () => open(null);
@@ -285,7 +288,7 @@ function Frame({
     );
   const addAccount = !active(data.accounts).length || page === "accounts";
   const addBill = page === "scheduled" && !addAccount;
-  const showPeriod = ["budget", "plan", "reports", "organize"].includes(page);
+  const showPeriod = ["budget", "plan", "organize"].includes(page);
   const homeChoices = session.households.map((h) => (
     <button
       type="button"
@@ -444,6 +447,13 @@ function Frame({
             <h1 ref={pageHeading} tabIndex={-1}>
               {title}
             </h1>
+            {page === "reports" && (
+              <ReportDatePicker
+                today={today}
+                value={reportRange}
+                onChange={setReportRange}
+              />
+            )}
             {showPeriod && (
               <div className="period">
                 <button
@@ -556,7 +566,7 @@ function Frame({
             {(page === "reports" || origin?.page === "reports") && (
               <Activity mode={page === "reports" ? "visible" : "hidden"}>
                 <Suspense fallback={<p role="status">Loading reports…</p>}>
-                  <Reports />
+                  <Reports selection={reportRange} />
                 </Suspense>
               </Activity>
             )}

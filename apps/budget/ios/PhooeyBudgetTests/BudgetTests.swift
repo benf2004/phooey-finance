@@ -17,6 +17,24 @@ final class BudgetTests: XCTestCase {
         XCTAssertEqual(householdDay(["settings": ["timeZone": "America/New_York"]], now: when), "2026-11-30")
     }
 
+    func testReportCalendarAndCustomDates() throws {
+        let engine = LedgerEngine()
+        let data = try engine.call("initial", [date])
+        let cases: [(JSON, JSON, JSON)] = [
+            ("month", "2026-12-01", "2026-12-31"),
+            ("lastMonth", "2026-11-01", "2026-11-30"),
+            ("quarter", "2026-10-01", "2026-12-31"),
+            ("year", "2026-01-01", "2026-12-31"),
+            (["start": date, "end": date], date, date),
+        ]
+        for (selection, start, end) in cases {
+            let result = try engine.call("calculateReport", [data, date, selection, [:]])
+            XCTAssertEqual(result["report"]["start"], start)
+            XCTAssertEqual(result["report"]["end"], end)
+            XCTAssertEqual(result["trend"].array.first?["start"], start)
+        }
+    }
+
     func testMovingLimitChangesFoodWithoutChangingBank() throws {
         let engine = LedgerEngine()
         let empty = try engine.call("initial", [date])

@@ -38,6 +38,8 @@ The GitHub source link provides code. Back up financial data separately. Export 
 
 **Dashboard** opens at `#budget`. **Budget** keeps the existing `#plan` link. Use **Organize** for categories, payees, rules and tags. A category move takes effect at the start of the selected period.
 
+In **Reports**, choose **This month**, **Last month**, **This quarter**, **This year**, or **Custom**. The presets follow the household’s calendar, even if you budget weekly. Custom includes both dates. Clearing filters keeps the date range. Forecasts start today when the range includes today, or on the nearest selected date.
+
 In **Assets & debt**, select a date to see the accounts, assets and loans behind net worth. Open **Prices & rates** to review dated values and preview a price file. The **Growth & retirement** calculator uses the selected balance and leaves the ledger unchanged.
 
 Under **Settings → Data**, download an empty CSV or Excel template. Enter expenses as negative amounts and income as positive amounts. Leave Account blank to use the import selection, or enter another active account’s name. Review the matched columns, duplicates and errors before importing.

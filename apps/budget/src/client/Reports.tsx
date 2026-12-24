@@ -41,6 +41,7 @@ import type {
   SpendingGroup,
 } from "./reports-data";
 import { ReportChart, type Series } from "./ReportChart";
+import { reportDates, reportDay, type ReportRange } from "./report-range";
 import "./reports.css";
 
 type Drill = (rows: Transaction[], categoryId?: string | string[]) => void;
@@ -65,13 +66,6 @@ const lineName = {
   budget: "Budget",
   historical: "Historical",
 };
-const asOf = (period: Result["period"], today: string) =>
-  period.start > today
-    ? period.start
-    : period.end <= today
-      ? addDays(period.end, -1)
-      : today;
-
 function Metrics({
   items,
 }: {
@@ -590,7 +584,7 @@ function Trend({
   filters: Filters;
   drill: Drill;
 }) {
-  const { data, day } = useBudget();
+  const { data } = useBudget();
   const { trend, currency } = result;
   const [metric, setMetric] = useState("both");
   const series: Series[] =
@@ -617,13 +611,9 @@ function Trend({
           },
         ];
   function open(p: (typeof trend)[number], type?: Transaction["type"] | "net") {
-    const period = calculate(data, day, {
-      ...filters,
-      start: p.start,
-      end: addDays(p.end, -1),
-      horizon: 1,
-    });
-    const rows = period.report.transactions;
+    const rows = result.report.transactions.filter(
+      (t) => t.date >= p.start && t.date < p.end,
+    );
     drill(
       !type
         ? rows
@@ -728,9 +718,7 @@ function Trend({
         </table>
       </div>
       <p className="rp-note">
-        The table shows up to six periods ending on{" "}
-        {calendarDate(result.report.end, true)}. Savings rate is net cash flow
-        divided by positive income.
+        Savings rate is net cash flow divided by positive income.
       </p>
     </section>
   );
@@ -1138,7 +1126,7 @@ function ReportFilters({
   view: ReportPage;
   update: (next: Filters) => void;
 }) {
-  const { data, result } = useBudget();
+  const { data } = useBudget();
   const analytical = view === "Spending" || view === "Cash flow";
   const currency = filters.currency ?? data.settings.currency;
   const currencies = [
@@ -1155,26 +1143,6 @@ function ReportFilters({
   );
   return (
     <div className="rp-filters" role="group" aria-label="Report filters">
-      {analytical && (
-        <>
-          <label>
-            From
-            <input
-              type="date"
-              value={filters.start ?? result.period.start}
-              onChange={(e) => update({ start: e.target.value || undefined })}
-            />
-          </label>
-          <label>
-            Through
-            <input
-              type="date"
-              value={filters.end ?? addDays(result.period.end, -1)}
-              onChange={(e) => update({ end: e.target.value || undefined })}
-            />
-          </label>
-        </>
-      )}
       {currencies.length > 1 && (
         <label>
           Currency
@@ -1245,34 +1213,24 @@ function ReportFilters({
   );
 }
 
-export function Reports() {
-  const { data, result: base, today, day, go } = useBudget();
+export function Reports({ selection = "month" }: { selection?: ReportRange }) {
+  const { data, today, go } = useBudget();
   const [view, setView] = useState<ReportPage>("Spending");
   const [open, setOpen] = useState(false);
-  const [selection, setSelection] = useState<{
-    period: string;
-    filters: Filters;
-  }>({ period: base.period.start, filters: {} });
+  const [filters, setFilters] = useState<Filters>({});
   const [horizon, setHorizon] = useState(30);
   const analytical = view === "Spending" || view === "Cash flow";
-  const date = asOf(base.period, today);
-  const filters = useMemo(() => {
-    const f = { ...selection.filters };
-    if (selection.period !== base.period.start) {
-      delete f.start;
-      delete f.end;
-    }
-    return f;
-  }, [selection, base.period.start]);
+  const dates = useMemo(
+    () => reportDates(today, selection),
+    [today, selection],
+  );
+  const date = reportDay(today, dates);
   const active = Object.values(filters).filter(Boolean).length;
   function reset() {
-    setSelection({ period: base.period.start, filters: {} });
+    setFilters({});
   }
   function update(patch: Filters) {
-    setSelection({
-      period: base.period.start,
-      filters: { ...filters, ...patch },
-    });
+    setFilters((previous) => ({ ...previous, ...patch }));
   }
   function choose(page: ReportPage) {
     if (page === view) return;
@@ -1284,15 +1242,10 @@ export function Reports() {
   }
   const computed = useMemo(() => {
     try {
-      if (
-        !active &&
-        date === day &&
-        (view !== "Forecast" || base.forecast.days.length === horizon)
-      )
-        return { result: base };
       return {
         result: calculate(data, date, {
           ...filters,
+          ...dates,
           horizon: view === "Forecast" ? horizon : 1,
         }),
       };
@@ -1304,7 +1257,7 @@ export function Reports() {
             : "Check the report dates and filters.",
       };
     }
-  }, [data, base, date, day, filters, active, view, horizon]);
+  }, [data, date, dates, filters, view, horizon]);
   const { result } = computed;
   const report = result?.report;
   const drill: Drill = (rows, categoryId = filters.categoryId) =>
@@ -1372,12 +1325,6 @@ export function Reports() {
       {active > 0 && (
         <div className="rp-filtered">
           <span aria-live="polite">
-            {result && analytical
-              ? range({
-                  start: result.report.start,
-                  end: addDays(result.report.end, 1),
-                }) + " · "
-              : ""}
             {filters.currency ?? data.settings.currency} · {active}{" "}
             {active === 1 ? "filter" : "filters"} applied
           </span>
@@ -1438,7 +1385,11 @@ export function Reports() {
               update={update}
               result={result}
               drill={drill}
-              compare={!active}
+              compare={
+                !active &&
+                dates.start === result.period.start &&
+                dates.end === addDays(result.period.end, -1)
+              }
             />
           ) : (
             <Trend result={result} filters={filters} drill={drill} />

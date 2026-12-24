@@ -4,6 +4,7 @@ import { initial } from "../src/initial";
 import { calculate } from "../src/engine";
 import { DonutChart, donutSlices } from "../src/client/Insights";
 import { Reports } from "../src/client/Reports";
+import { reportDates, reportDay } from "../src/client/report-range";
 import { Context, type Workspace } from "../src/client/workspace";
 import {
   breakdown,
@@ -291,5 +292,63 @@ describe("Spending donut", () => {
       [0, 0.75],
       [0.75, 0.25],
     ]);
+  });
+});
+
+describe("Report date ranges", () => {
+  it.each([
+    ["2028-02-03", "month", "2028-02-01", "2028-02-29"],
+    ["2028-03-01", "lastMonth", "2028-02-01", "2028-02-29"],
+    ["2027-01-08", "lastMonth", "2026-12-01", "2026-12-31"],
+    ["2026-03-31", "quarter", "2026-01-01", "2026-03-31"],
+    ["2026-04-01", "quarter", "2026-04-01", "2026-06-30"],
+    ["2026-12-30", "year", "2026-01-01", "2026-12-31"],
+  ] as const)("uses the household day %s for %s", (day, preset, start, end) => {
+    expect(reportDates(day, preset)).toEqual({ start, end });
+  });
+
+  it("keeps the observation day inside the selected dates", () => {
+    const custom = { start: "2026-12-12", end: "2026-12-14" };
+    expect(reportDates(date, custom)).toEqual(custom);
+    expect(reportDay(date, custom)).toBe(date);
+    expect(reportDay("2026-12-01", custom)).toBe(custom.start);
+    expect(reportDay("2027-01-01", custom)).toBe(custom.end);
+  });
+
+  it("includes the first and last months of This year in totals, chart and CSV", () => {
+    const data = household();
+    data.transactions.push({
+      ...data.transactions[2],
+      id: "january",
+      date: "2026-01-01",
+    });
+    const result = calculate(data, date, reportDates(date, "year"));
+    expect(result.report.income).toBe(4000);
+    expect(result.trend).toHaveLength(12);
+    expect(result.trend.reduce((sum, p) => sum + p.income, 0)).toBe(
+      result.report.income,
+    );
+    const csv = reportCSV("Cash flow", data, result);
+    expect(csv[1].slice(0, 4)).toEqual(["2026-01-01", "2026-01-31", "USD", 20]);
+    expect(csv.at(-1)?.slice(0, 4)).toEqual([
+      "2026-12-01",
+      "2026-12-31",
+      "USD",
+      20,
+    ]);
+    expect(calculate(data, date).trend).toHaveLength(6);
+  });
+
+  it("keeps a calendar month independent of weekly budget periods", () => {
+    const data = household();
+    data.settings.schedule = {
+      unit: "week",
+      interval: 1,
+      anchor: "2026-12-07",
+    };
+    const result = calculate(data, date, reportDates(date, "month"));
+    expect(result.trend[0].start).toBe("2026-12-01");
+    expect(result.trend.at(-1)?.end).toBe("2027-01-01");
+    expect(result.report.expenses).toBe(20);
   });
 });

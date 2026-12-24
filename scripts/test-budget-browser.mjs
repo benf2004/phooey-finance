@@ -156,6 +156,25 @@ export async function testBudgetBrowser(base, admin) {
       await page.goto(base + "/#demo/reports");
       await heading(page, "Money flow").waitFor();
       await check(page, "reports-" + width);
+      const dates = page.getByRole("combobox", { name: "Date range" });
+      assert.equal(await dates.inputValue(), "month");
+      assert.equal(await button(page, "Previous period").count(), 0);
+      await button(page, "Filters").click();
+      assert.equal(await page.locator('input[type="date"]').count(), 0);
+      await page
+        .getByRole("combobox", { name: "Type", exact: true })
+        .selectOption("expense");
+      await dates.selectOption("quarter");
+      await button(page, "Clear filters").click();
+      assert.equal(await dates.inputValue(), "quarter");
+      await button(page, "Filters").click();
+      await dates.selectOption("custom");
+      await page.getByLabel("From", { exact: true }).fill("2028-02-29");
+      await page.getByLabel("Through", { exact: true }).fill("2028-02-28");
+      assert.ok(await button(page, "Apply").isDisabled());
+      await button(page, "Cancel").click();
+      assert.equal(await dates.inputValue(), "quarter");
+      await dates.selectOption("month");
       await button(page, "Donut chart").click();
       await page
         .getByRole("img", { name: "Positive spending by category" })

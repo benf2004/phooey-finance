@@ -1,3 +1,4 @@
+import { reportDates, reportDay } from "../../src/client/report-range";
 import {
   reportCSV,
   breakdown,
@@ -328,6 +329,10 @@ const methods = {
     );
   },
   reportCSV,
+  calculateReport(data, today, selection, filters) {
+    const dates = reportDates(today, selection);
+    return calculate(data, reportDay(today, dates), { ...filters, ...dates });
+  },
   breakdown,
   dailyChanges,
   moneyFlow,

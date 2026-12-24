@@ -15,13 +15,20 @@ struct ExportedReport: FileDocument {
 struct InsightsScreen: View {
     @Environment(BudgetStore.self) var store
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var filters: JSON
+    @State private var filters: JSON = [:]
+    @State private var selection: JSON
+    @State private var editingDates = false
+    private let presets = [
+        ("month", "This Month"), ("lastMonth", "Last Month"),
+        ("quarter", "This Quarter"), ("year", "This Year"),
+    ]
 
     init(monthToDate: String? = nil) {
+        // The spending widget links to the same through-today amount it shows.
         if let day = monthToDate {
-            _filters = State(initialValue: ["start": .string(String(day.prefix(7)) + "-01"), "end": .string(day)])
+            _selection = State(initialValue: ["start": .string(String(day.prefix(7)) + "-01"), "end": .string(day)])
         } else {
-            _filters = State(initialValue: [:])
+            _selection = State(initialValue: "month")
         }
     }
     @State private var filtered: JSON = .null
@@ -33,7 +40,9 @@ struct InsightsScreen: View {
     private var split: Bool { wide && view == "Spending" && failure == nil }
     private func spending(_ content: SpendingReport.Content) -> SpendingReport {
         SpendingReport(
-            compare: filters.object.isEmpty, payee: $payee, selected: $selected, result: result, content: content)
+            compare: filters.object.isEmpty && report["start"] == store.result["report"]["start"]
+                && report["end"] == store.result["report"]["end"],
+            payee: $payee, selected: $selected, result: result, content: content)
     }
     @State private var export: ExportedReport?
     @State private var showExport = false
@@ -41,7 +50,46 @@ struct InsightsScreen: View {
     @State private var failure: String?
     private var result: JSON { filtered.isNull ? store.result : filtered }
     private var report: JSON { result["report"] }
-    private var code: String { result["currency"].string }
+    private var dateMenu: some View {
+        let title = presets.first { $0.0 == selection.string }?.1 ?? "Custom"
+        let dates = dayDate(report["start"].string)..<dayDate(report["end"].string)
+        let subtitle = dates.formatted(.interval.year().month(.abbreviated).day())
+        return Menu {
+            ForEach(presets, id: \.0) { key, label in
+                Button {
+                    selection = .string(key)
+                } label: {
+                    if selection.string == key { Label(label, systemImage: "checkmark") }
+                    else { Text(label) }
+                }
+            }
+            Button {
+                editingDates = true
+            } label: {
+                if selection.string.isEmpty { Label("Custom…", systemImage: "checkmark") }
+                else { Text("Custom…") }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                if !typeSize.isAccessibilitySize { Image(systemName: "calendar") }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.medium))
+                    if failure == nil {
+                        Text(subtitle).font(.subheadline).foregroundStyle(Color.budgetMuted)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Date Range")
+        .accessibilityValue(failure == nil ? "\(title), \(subtitle)" : title)
+        .accessibilityIdentifier("insights.range")
+    }
     private var options: [String] { ["Spending", "Cash flow", "Net worth", "Forecast"] }
     private var picker: some View {
         Picker("Report", selection: $view) {
@@ -57,7 +105,7 @@ struct InsightsScreen: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                         : AnyLayout(HStackLayout(spacing: 6))
                     periodLayout {
-                        PeriodPicker()
+                        dateMenu
                         Button {
                             editing = true
                         } label: {
@@ -80,10 +128,6 @@ struct InsightsScreen: View {
                         Button("Clear Filters (\(filters.object.count))", systemImage: "xmark.circle") { filters = [:] }
                     }
                     if let failure { Text(failure).foregroundStyle(Color("SupportingText")) }
-                } footer: {
-                    if !filters.object.isEmpty && failure == nil {
-                        Text("\(dayLabel(report["start"].string)) – \(dayLabel(report["end"].string)) · \(code)")
-                    }
                 }
                 if failure == nil {
                     switch view {
@@ -133,8 +177,14 @@ struct InsightsScreen: View {
         .background(Color.budgetCanvas)
         .navigationTitle("Insights")
         .refreshable { await store.refresh() }
-        .onChange(of: store.day) { filters = [:] }
-        .task(id: JSON.array([filters, .int(horizon), .string(store.day), store.data["revision"]])) { load() }
+        .task(
+            id: JSON.array([selection, filters, .int(horizon), .string(store.today), store.data["revision"]])
+        ) { load() }
+        .sheet(isPresented: $editingDates) {
+            CustomReportDates(report: report) { selection = $0 }
+                .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $editing) { ReportFilters(filters: filters) { filters = $0 } }
         .fileExporter(
             isPresented: $showExport, document: export, contentType: .commaSeparatedText,
@@ -145,14 +195,49 @@ struct InsightsScreen: View {
     }
     private func load() {
         failure = nil
-        if filters.object.isEmpty && horizon == 30 {
-            filtered = .null
-            return
-        }
         var params = filters
         params["horizon"] = .int(horizon)
-        do { filtered = try store.evaluate("calculate", [store.data, .string(store.day), params]) } catch {
+        do {
+            filtered = try store.evaluate("calculateReport", [store.data, .string(store.today), selection, params])
+        } catch {
             failure = error.localizedDescription
+        }
+    }
+}
+
+private struct CustomReportDates: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var start: Date
+    @State private var end: Date
+    let apply: (JSON) -> Void
+
+    init(report: JSON, apply: @escaping (JSON) -> Void) {
+        _start = State(initialValue: dayDate(report["start"].string))
+        _end = State(initialValue: dayDate(report["end"].string))
+        self.apply = apply
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("From", selection: $start, displayedComponents: .date)
+                    DatePicker("Through", selection: $end, displayedComponents: .date)
+                } footer: {
+                    if end < start { Text("Choose an end date on or after the start date.") }
+                }
+            }
+            .navigationTitle("Custom Date Range")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        apply(["start": .string(isoDay(start)), "end": .string(isoDay(end))])
+                        dismiss()
+                    }.disabled(end < start)
+                }
+            }
         }
     }
 }
@@ -171,18 +256,9 @@ private struct ReportFilters: View {
                 if key == "currency" { filters.remove("accountId") }
             })
     }
-    private func date(_ key: String) -> Binding<Date> {
-        Binding(
-            get: { dayDate(filters[key].isNull ? store.result["report"][key].string : filters[key].string) },
-            set: { filters[key] = .string(isoDay($0)) })
-    }
     var body: some View {
         NavigationStack {
             Form {
-                Section("Date range") {
-                    DatePicker("Start", selection: date("start"), displayedComponents: .date)
-                    DatePicker("End", selection: date("end"), displayedComponents: .date)
-                }
                 Section {
                     Picker("Currency", selection: field("currency")) {
                         Text(store.currency).tag("")
@@ -209,7 +285,7 @@ private struct ReportFilters: View {
                     TextField("Payee contains", text: field("payee"))
                 } footer: {
                     Text(
-                        "Dates and filters apply to posted activity. Net worth and forecasts use account and currency filters."
+                        "Filters apply to posted activity. Net worth and forecasts use account and currency filters."
                     )
                 }
                 Button("Reset Filters") { filters = [:] }
@@ -220,7 +296,7 @@ private struct ReportFilters: View {
                         Button("Apply") {
                             apply(filters)
                             dismiss()
-                        }.disabled(date("start").wrappedValue > date("end").wrappedValue)
+                        }
                     }
                 }
         }
@@ -477,6 +553,7 @@ private struct ForecastReport: View {
             Picker("Projection", selection: $scenario) {
                 ForEach(["scheduled", "budget", "historical"], id: \.self) { Text($0.capitalized) }
             }
+            if let first = days.first { LabeledContent("Starting date", value: dayLabel(first["date"].string)) }
             LabeledContent("Starting cash", value: store.money(result["cash"].int, code))
             if days.contains(where: { !$0[scenario].isNull }) {
                 Chart(days.filter { !$0[scenario].isNull }, id: \.self) { row in
