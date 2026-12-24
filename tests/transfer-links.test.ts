@@ -48,6 +48,9 @@ describe("transfer links", () => {
     });
     expect(await balances()).toEqual({ expenses: 50000, income: 50000 });
     const link = await ledger.linkTransfer(b.id, a.id, [1, 1], true);
+    await expect(
+      ledger.deleteCategory("bills", "delete-linked"),
+    ).rejects.toThrow("in use");
     expect(await ledger.linkTransfer(a.id, b.id)).toEqual(link);
     expect(await balances()).toEqual({ expenses: 0, income: 0 });
     expect(

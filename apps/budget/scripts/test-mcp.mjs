@@ -23,6 +23,7 @@ export async function testMCP({
     )
   ).json();
   assert.equal(meta.resource, resource);
+  assert(meta.scopes_supported.includes("categories:write"));
   const auth = await (
     await fetch(origin + "/.well-known/oauth-authorization-server" + mount)
   ).json();
@@ -367,7 +368,130 @@ export async function testMCP({
     action: [{ kind: "restoreRows", id: after.trash.at(-1).id }],
   });
   assert.equal(restored.value.transactions.length, saved.transactions.length);
+  const categoryToken = async (scopes) =>
+    (
+      await api(route, owner, {
+        action: "create",
+        label: "Category test",
+        scopes: ["categories:write", ...scopes],
+      })
+    ).value.token;
+  const categories = await categoryToken([]);
+  const withoutRules = await categoryToken([
+    "transactions:write",
+    "targets:write",
+  ]);
+  const replacer = await categoryToken([
+    "transactions:write",
+    "targets:write",
+    "rules:write",
+  ]);
+  const id = "mcp-test";
+  const purchase = actions[0].ids[2];
+  const split = restored.value.transactions.find(
+    (t) => t.id === actions[0].ids[3],
+  );
+  const fixture = await api(base + "/actions", owner, {
+    revision: restored.value.revision,
+    requestKey: randomUUID(),
+    action: [
+      {
+        kind: "category",
+        value: { id, name: "Test", color: "#abcd12", defaultTags: ["Local"] },
+      },
+      {
+        kind: "rule",
+        value: { id: "test-rule", match: "Synthetic test", categoryId: id },
+      },
+      { kind: "categorize", ids: [purchase], categoryId: id },
+      {
+        kind: "transaction",
+        value: {
+          ...split,
+          splits: [
+            { categoryId: id, amount: -1 },
+            { categoryId: "food", amount: split.amount + 1 },
+          ],
+        },
+      },
+    ],
+  });
+  const readCategory = async () => {
+    const { result } = await call(token, "budget_categories", {
+      categoryId: id,
+    });
+    assert.equal(result.count, 1);
+    return result.items[0];
+  };
+  const original = await readCategory();
+  const edit = {
+    revision: fixture.value.revision,
+    requestKey: randomUUID(),
+    actions: [{ kind: "category", value: { id, name: "Renamed" } }],
+  };
+  assert.equal(await call(token, "budget_change", edit), null);
+  const renamed = { ...original, name: "Renamed" };
+  const proposed = await call(categories, "budget_change", {
+    ...edit,
+    preview: true,
+  });
+  assert.deepEqual(proposed.result.categoryChanges, [
+    { id, before: original, after: renamed },
+  ]);
+  assert.deepEqual(await readCategory(), original);
+  const edited = await call(categories, "budget_change", edit);
+  assert.deepEqual(await readCategory(), renamed);
+  assert.equal(
+    (await call(categories, "budget_change", edit)).result.applied,
+    true,
+  );
+  assert.equal(
+    await call(categories, "budget_change", {
+      ...edit,
+      requestKey: randomUUID(),
+    }),
+    null,
+  );
+  const replace = {
+    revision: edited.revision,
+    requestKey: randomUUID(),
+    actions: [{ kind: "removeCategory", id, replace: "bakery" }],
+  };
+  for (const action of [
+    { kind: "removeCategory", id, replace: id },
+    { kind: "removeCategory", id },
+    { kind: "category", value: { id: "missing", name: "Typo" } },
+    { kind: "category", value: { id: "trips", archived: true } },
+  ])
+    assert.equal(
+      await call(replacer, "budget_change", { ...replace, actions: [action] }),
+      null,
+    );
+  assert.equal(await call(categories, "budget_change", replace), null);
+  assert.equal(await call(withoutRules, "budget_change", replace), null);
+  const removal = await call(replacer, "budget_change", {
+    ...replace,
+    preview: true,
+  });
+  assert.equal(removal.result.changedCount, 2);
+  const sample = new Map(removal.result.sample.map((row) => [row.id, row]));
+  assert.equal(sample.get(purchase).after.category, "bakery");
+  assert.equal(sample.get(split.id).before.splits[0].categoryId, id);
+  assert.equal(sample.get(split.id).after.splits[0].categoryId, "bakery");
+  assert.deepEqual(await readCategory(), renamed);
+  const removed = await call(replacer, "budget_change", replace);
+  assert.equal(removed.revision, edited.revision + 1);
+  assert.equal((await readCategory()).archived, true);
+  const final = (await api(base + "/data", owner)).value;
+  assert.equal(
+    final.transactions.find((t) => t.id === purchase).categoryId,
+    "bakery",
+  );
+  assert.equal(
+    final.rules.find((r) => r.id === "test-rule").categoryId,
+    "bakery",
+  );
   console.log(
-    "Budget MCP · grouped budgets, funding permissions, PKCE, expiry, pagination, direct 36-row edits and trash, demotion, replay and revocation passed.",
+    "Budget MCP · category edits and replacement, grouped budgets, funding permissions, PKCE, expiry, pagination, direct 36-row edits and trash, demotion, replay and revocation passed.",
   );
 }

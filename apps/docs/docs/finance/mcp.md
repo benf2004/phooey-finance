@@ -32,7 +32,7 @@ Choose OAuth in a compatible MCP client, or follow the [ChatGPT custom connectio
 | --- | --- |
 | `finance:read` | Read accounts, transactions, categories, rules and reports; export transactions. |
 | `transactions:write` | Create, modify, categorize and link transactions. |
-| `rules:write` | Save or apply categories and categorization rules. |
+| `rules:write` | Create and edit categories, delete unused categories, and save or apply categorization rules. |
 | `tax:write` | Save tax profiles or record tax payments. |
 | `sync:write` | Request a bank sync. |
 
@@ -44,7 +44,9 @@ The server does not initiate bank payments or file taxes. Ask the assistant to r
 - “List uncategorized transactions and suggest categories. Wait before saving.”
 - “Find possible transfers between my own accounts for this month.”
 
-For clients using tool names directly, start with `list_accounts`, `search_transactions`, `get_transaction` or `get_report`. Read a record before updating; edits require its current revision. Use a unique request key for supported writes and reuse it only when retrying the same operation.
+For clients using tool names directly, start with `list_accounts`, `search_transactions`, `get_transaction` or `get_report`. Transaction edits require the current revision. Use a unique request key for supported writes and reuse it only when retrying the same operation.
+
+Use `list_categories` to read category IDs and settings. To edit, send the ID and complete category to `save_category`. To permanently delete an unused category, send its ID and a request key to `delete_category`. Finance blocks deletion while transactions, splits, rules, transfers or payee defaults still use the category.
 
 ## Disconnect
 

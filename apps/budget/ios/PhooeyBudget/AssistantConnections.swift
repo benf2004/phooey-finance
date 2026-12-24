@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 private let accessNames = [
     "budget:read": "Read household records",
     "transactions:write": "Edit transactions",
+    "categories:write": "Edit categories",
     "rules:write": "Edit rules",
     "targets:write": "Edit budget limits",
     "schedules:write": "Edit scheduled payments",
@@ -151,7 +152,7 @@ private struct NewAssistantToken: View {
                     if store.canEdit {
                         Section {
                             ForEach(
-                                ["transactions:write", "rules:write", "targets:write", "schedules:write"], id: \.self
+                                ["transactions:write", "categories:write", "rules:write", "targets:write", "schedules:write"], id: \.self
                             ) { scope in
                                 Toggle(
                                     accessNames[scope] ?? scope,
@@ -164,7 +165,7 @@ private struct NewAssistantToken: View {
                         } header: {
                             Text("Editing permissions")
                         } footer: {
-                            Text("Bulk edits need no confirmation. Transaction edits include moving items to Trash.")
+                            Text("Bulk edits need no confirmation. Transaction edits include moving items to Trash. Category edits include archiving and replacing categories.")
                         }
                     }
                     Section {

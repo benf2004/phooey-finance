@@ -93,7 +93,7 @@ export function handleMcp(
     );
     tool(
       "list_categories",
-      "List category types and tax treatment.",
+      "Read all categories with their IDs, names, types, tax treatment, colors and icons. Use the ID for save_category or delete_category.",
       z.object({}),
       "finance:read",
       () => ledger.categories(),
@@ -169,14 +169,24 @@ export function handleMcp(
     );
     tool(
       "save_category",
-      "Create or update a category and its tax treatment.",
+      "Create a category or replace its fields by ID. Read list_categories first and preserve unchanged fields, including color and tax treatment.",
       z.object({
-        id: z.string().optional(),
+        id: z.string().min(1).optional(),
         category: categorySchema,
         request_key: z.string().min(8).max(200),
       }),
       "rules:write",
       (a) => ledger.saveCategory(a.category, a.id, a.request_key),
+    );
+    tool(
+      "delete_category",
+      "Permanently delete an unused category by ID from list_categories. References must be moved first. Reuse the request_key only for retries.",
+      z.strictObject({
+        id: z.string().min(1),
+        request_key: z.string().min(8).max(200),
+      }),
+      "rules:write",
+      (a) => ledger.deleteCategory(a.id, a.request_key),
     );
     tool(
       "preview_rule",

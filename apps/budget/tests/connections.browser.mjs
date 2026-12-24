@@ -171,13 +171,18 @@ try {
       assert.equal(await days.inputValue(), "90");
       await dialog.getByLabel("Connection name").fill("Test assistant");
       await days.fill("365");
+      const categoryAccess = dialog.getByRole("checkbox", {
+        name: "Edit categories",
+      });
+      assert.equal(await categoryAccess.isChecked(), false);
+      await categoryAccess.check();
       await check("new-token");
       await button("Create token").click();
       await button("Done").click();
       assert.equal(submissions.length, 1);
       assert.equal(submissions[0].action, "create");
       assert.equal(submissions[0].days, 365);
-      assert.deepEqual(submissions[0].scopes, []);
+      assert.deepEqual(submissions[0].scopes, ["categories:write"]);
 
       status.consent = {
         label: "Test client",

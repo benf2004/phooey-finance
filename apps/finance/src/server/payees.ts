@@ -82,8 +82,10 @@ async function prepareChange(ledger: Ledger, change: Change) {
   const stmts = [
     ...guard(
       db,
-      "SELECT COALESCE((SELECT revision FROM settings WHERE key='finance-payees'),0)=?",
+      "SELECT COALESCE((SELECT revision FROM settings WHERE key='finance-payees'),0)=? AND (?='' OR EXISTS(SELECT 1 FROM categories WHERE id=? AND type!='transfer'))",
       revision,
+      next?.category_id ?? "",
+      next?.category_id ?? "",
     ),
     db
       .prepare(

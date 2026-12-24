@@ -26,13 +26,15 @@ For clients using a manually configured bearer token, create one in Settings wit
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `finance:read`       | `list_accounts`, `search_transactions`, `get_transaction`, `list_categories`, `list_rules`, `preview_rule`, `get_report`, `get_tax_estimate`, `simulate_taxes`, `get_job`, `export_transactions` |
 | `transactions:write` | `create_transaction`, `update_transaction`, `categorize_transactions`, `link_transfer`                                                                                                           |
-| `rules:write`        | `save_category`, `save_rule`, `apply_rule`                                                                                                                                                       |
+| `rules:write`        | `save_category`, `delete_category`, `save_rule`, `apply_rule`                                                                                                                                    |
 | `tax:write`          | `save_tax_profile`, `record_tax_payment`                                                                                                                                                         |
 | `sync:write`         | `request_sync`                                                                                                                                                                                   |
 
 Amounts use integer hundredths, including USD cents. Dates use `YYYY-MM-DD`. `search_transactions` accepts text, dates, account, category, type, currency, signed amount limits, source, pending/review state and pagination. Get a transaction before updating it; its current revision is required.
 
-Create/update transaction, save category/rule and record payment calls require `request_key`. Generate one key for each intended operation and reuse it if the response is lost. A reused key with different data is rejected. Bulk categorization and tax-plan saves use revisions; reread after a conflict. Writes are attributed to the token ID in the audit history.
+Use `list_categories` to read IDs and editable fields. To edit, pass the ID separately to `save_category` and include the complete `category` with unchanged color and tax treatment. Omitting the ID creates a category. To permanently remove an unused category, call `delete_category` with `id` and `request_key`. Finance refuses deletion when transactions (including deleted rows), splits, rules, transfer history or payee defaults reference the category.
+
+Creating or updating transactions, saving or deleting categories, saving rules and recording payments require `request_key`. Generate one key for each intended operation and reuse it if the response is lost. A reused key with different data is rejected. Bulk categorization and tax-plan saves use revisions. Reread after a conflict. Writes are attributed to the token ID in the audit history.
 
 `export_transactions` returns a job ID and authenticated download path. Poll `get_job`; download only when status is `complete`. The URL is not a public signed link: use an admin session or a token with `finance:read`. Exports expire after 24 hours. Imports and complete backups are administered through the dashboard.
 

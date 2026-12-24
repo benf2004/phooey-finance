@@ -22,6 +22,7 @@ The suite's Finance connection continues to use `/mcp`. Each product has its own
 | --- | --- |
 | `budget:read` | Read household data and preview a rule |
 | `transactions:write` | Create or edit entries, categorize, transfer, link transfers or move purchases to trash |
+| `categories:write` | Edit, archive or restore categories. Replacement also needs permission for the records it changes. |
 | `rules:write` | Save rules. Applying a rule to past activity also requires transaction access |
 | `targets:write` | Save recurring or one-period targets |
 | `schedules:write` | Save scheduled items |
@@ -52,6 +53,16 @@ Use `budget_preview_rule` for before and after rows. For writes, call `budget_ch
 With `preview: true`, Budget returns the before and after totals, changed transaction count and up to 100 sample rows without saving. Omit `preview` to apply up to 100 actions in one request. The connection needs permission for every action. Budget saves the batch together without a separate confirmation in Settings.
 
 If a response is lost, retry with the same request key, revision and actions. A changed payload with the same key is rejected. If the revision is stale, read the latest records before submitting a new request. Older requests containing `approvalId` are rejected.
+
+## Manage categories
+
+Read `budget_categories` with an optional `categoryId` or `search`. Results include archived categories. Use the returned revision in `budget_change`. Existing connections need a new grant with **Edit categories**.
+
+- Rename with `{"kind":"category","value":{"id":"food","name":"Groceries"}}`. Unspecified fields stay unchanged. A parent move accepts an optional period start in `effective`. Use `parentId: null` to move to the top level.
+- Archive with `{"kind":"category","value":{"id":"food","archived":true}}` to keep historical transactions in place. Use `false` to restore it. Move active plan assignments, rules and scheduled items first.
+- Replace with `{"kind":"removeCategory","id":"bakery","replace":"food"}` to move references across all dates and archive the old name for historical plans. This requires `transactions:write` and `targets:write` alongside `categories:write`. Referenced rules and scheduled items also require `rules:write` and `schedules:write` respectively.
+
+Edit each category once per batch. Preview first and review `categoryChanges` for before and after records. The separate `changedCount` counts transactions only.
 
 ## Operational details
 

@@ -29,6 +29,7 @@ type Status = {
 
 const permissions = [
   ["transactions:write", "transactions"],
+  ["categories:write", "categories"],
   ["targets:write", "budget targets"],
   ["rules:write", "rules"],
   ["schedules:write", "scheduled payments"],
@@ -175,6 +176,8 @@ function GrantDialog({
             Selected permissions allow bulk edits without further confirmation.
             {available.some(([scope]) => scope === "transactions:write") &&
               " Editing transactions includes moving them to the trash."}
+            {available.some(([scope]) => scope === "categories:write") &&
+              " Editing categories includes archiving and replacing them."}
           </p>
         </fieldset>
       )}

@@ -263,7 +263,7 @@ export class Ledger {
     );
     if (request.prior) return request.prior;
     const key = categoryId ?? id();
-    if (categoryId)
+    if (categoryId !== undefined)
       assert(
         await this.db
           .prepare("SELECT id FROM categories WHERE id=?")
@@ -272,7 +272,19 @@ export class Ledger {
         404,
         "Category not found",
       );
+    // A concurrent delete must not turn an edit into a new category.
+    const guard = id();
     await this.db.batch([
+      ...(categoryId === undefined
+        ? []
+        : [
+            this.db
+              .prepare(
+                "INSERT INTO write_guards VALUES(?,EXISTS(SELECT 1 FROM categories WHERE id=?))",
+              )
+              .bind(guard, key),
+            this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
+          ]),
       this.db
         .prepare(
           "INSERT INTO categories(id,name,type,tax_treatment,color) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,tax_treatment=excluded.tax_treatment,color=excluded.color",
@@ -291,6 +303,67 @@ export class Ledger {
       ...request.statements({ id: key, ...data }),
     ]);
     return { id: key, ...data };
+  }
+  async deleteCategory(key: string, requestKey: string) {
+    const request = await this.prepareRequest<{ deleted: true }>(
+      "category.delete",
+      { id: key },
+      requestKey,
+    );
+    if (request.prior) return request.prior;
+    const category = await this.db
+      .prepare(
+        "SELECT c.*,coalesce(s.value,'') icon FROM categories c LEFT JOIN settings s ON s.key='category-icon/'||c.id WHERE c.id=?",
+      )
+      .bind(key)
+      .first<Category>();
+    assert(category, 404, "Category not found");
+    // Check the audited snapshot and all references in the delete batch.
+    // Payee defaults and the original category of a transfer have no FK.
+    const guard = id();
+    try {
+      await this.db.batch([
+        this.db
+          .prepare(
+            `INSERT INTO write_guards VALUES(?, EXISTS(
+              SELECT 1 FROM categories c
+              LEFT JOIN settings s ON s.key='category-icon/'||c.id
+              WHERE c.id=? AND c.name=? AND c.type=? AND c.tax_treatment=?
+                AND c.color=? AND coalesce(s.value,'')=?
+                AND NOT EXISTS(SELECT 1 FROM transactions WHERE category_id=c.id)
+                AND NOT EXISTS(SELECT 1 FROM splits WHERE category_id=c.id)
+                AND NOT EXISTS(SELECT 1 FROM rules WHERE category_id=c.id)
+                AND NOT EXISTS(SELECT 1 FROM transfer_links WHERE original_category_id=c.id)
+                AND NOT EXISTS(SELECT 1 FROM settings p, json_each(p.value) j
+                  WHERE p.key='finance-payees' AND json_extract(j.value,'$.category_id')=c.id)
+            ))`,
+          )
+          .bind(
+            guard,
+            key,
+            category.name,
+            category.type,
+            category.tax_treatment,
+            category.color,
+            category.icon,
+          ),
+        this.db.prepare("DELETE FROM categories WHERE id=?").bind(key),
+        this.db
+          .prepare("DELETE FROM settings WHERE key=?")
+          .bind("category-icon/" + key),
+        this.auditStatement("category.delete", key, category, null),
+        ...request.statements({ deleted: true }),
+        this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(guard),
+      ]);
+    } catch (error) {
+      if (String(error).includes("CHECK constraint"))
+        throw new AppError(
+          409,
+          "Category changed or is in use. Refresh categories and check transactions, splits, rules, transfers and payee defaults.",
+        );
+      throw error;
+    }
+    return { deleted: true };
   }
   async where(input: unknown, alias = "t") {
     const f = filterSchema.parse(input);

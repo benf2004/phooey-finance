@@ -289,20 +289,14 @@ describe("real Worker and D1 integration", () => {
     });
     expect(token.expires_in).toBe(365 * 86400);
   });
-  it("serves MCP tools and enforces read-only token scopes", async () => {
-    const token = await json("/api/tokens", "POST", {
-      name: "Test reader",
-      scopes: ["finance:read"],
-      days: 1,
-    });
-    expect(token.expires_in).toBe(86400);
-    const call = async (method: string, params: unknown) => {
+  const client =
+    (bearer: string) => async (method: string, params: unknown) => {
       const response = await req(
         "/mcp",
         "POST",
         { jsonrpc: "2.0", id: ++seq, method, params },
         {
-          Authorization: "Bearer " + token.token,
+          Authorization: "Bearer " + bearer,
           Accept: "application/json, text/event-stream",
           "MCP-Protocol-Version": "2025-03-26",
         },
@@ -313,6 +307,14 @@ describe("real Worker and D1 integration", () => {
         text.startsWith("event:") ? text.split("data: ")[1].trim() : text,
       );
     };
+  it("serves MCP tools and enforces read-only token scopes", async () => {
+    const token = await json("/api/tokens", "POST", {
+      name: "Test reader",
+      scopes: ["finance:read"],
+      days: 1,
+    });
+    expect(token.expires_in).toBe(86400);
+    const call = client(token.token);
     const tools = await call("tools/list", {});
     expect(
       tools.result.tools.some((t: any) => t.name === "get_tax_estimate"),
@@ -352,6 +354,88 @@ describe("real Worker and D1 integration", () => {
       },
     });
     expect(denied.result.isError).toBe(true);
+  });
+  it("reads, edits and safely deletes categories through scoped MCP tools", async () => {
+    const reader = await json("/api/tokens", "POST", {
+      name: "Category reader",
+      scopes: ["finance:read"],
+    });
+    const call = client(reader.token);
+    const tools = await call("tools/list", {});
+    expect(tools.result.tools).toContainEqual(
+      expect.objectContaining({
+        name: "delete_category",
+        annotations: expect.objectContaining({ destructiveHint: true }),
+      }),
+    );
+    const writer = await json("/api/tokens", "POST", {
+      name: "Category editor",
+      scopes: ["finance:read", "rules:write"],
+    });
+    const write = async (name: string, args: unknown, bearer = writer.token) =>
+      (await client(bearer)("tools/call", { name, arguments: args })).result;
+    const list = async () => {
+      const read = await call("tools/call", {
+        name: "list_categories",
+        arguments: {},
+      });
+      return JSON.parse(read.result.content[0].text);
+    };
+    const category = { name: "Supplies", type: "expense", icon: "box" };
+    const created = await write("save_category", {
+      category,
+      request_key: "category-create",
+    });
+    const { id } = JSON.parse(created.content[0].text);
+    const edit = {
+      id,
+      category: { ...category, name: "Shop supplies" },
+      request_key: "category-edit",
+    };
+    expect((await write("save_category", edit, reader.token)).isError).toBe(
+      true,
+    );
+    await write("save_category", edit);
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ id, ...edit.category }),
+    );
+    const remove = { id, request_key: "category-delete" };
+    expect((await write("delete_category", remove, reader.token)).isError).toBe(
+      true,
+    );
+    const used = await write("delete_category", { ...remove, id: "office" });
+    expect(used.isError).toBe(true);
+    expect(used.content[0].text).toContain("in use");
+    for (let retry = 0; retry < 2; retry++) {
+      const result = await write("delete_category", remove);
+      expect(JSON.parse(result.content[0].text)).toEqual({ deleted: true });
+    }
+    expect(await list()).not.toContainEqual(expect.objectContaining({ id }));
+    expect(
+      await db
+        .prepare("SELECT * FROM settings WHERE key=?")
+        .bind("category-icon/" + id)
+        .first(),
+    ).toBeNull();
+    const audit = await db
+      .prepare(
+        "SELECT actor,before_json FROM audit WHERE action='category.delete'",
+      )
+      .all();
+    expect(audit.results).toHaveLength(1);
+    expect(audit.results[0].actor).toMatch(/^mcp:/);
+    expect(JSON.parse(String(audit.results[0].before_json))).toMatchObject({
+      id,
+      ...edit.category,
+    });
+    expect(
+      (await write("delete_category", { ...remove, id: "office" })).content[0]
+        .text,
+    ).toContain("already used");
+    expect(
+      (await write("delete_category", { id, request_key: "missing-category" }))
+        .content[0].text,
+    ).toContain("not found");
   });
   it("performs OAuth PKCE flow and consumes authorization codes once", async () => {
     const client = await json("/oauth/register", "POST", {

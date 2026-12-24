@@ -32,6 +32,26 @@ async function fixture() {
   return { ledger, db };
 }
 describe("Finance payees", () => {
+  it("blocks deletion while a category is a payee default", async () => {
+    const { ledger, db } = await fixture();
+    try {
+      const id = crypto.randomUUID();
+      await savePayee(ledger, { id, revision: 0, value: payee });
+      await expect(
+        ledger.deleteCategory("books", "remove-books"),
+      ).rejects.toThrow("in use");
+      await savePayee(ledger, {
+        id,
+        revision: 1,
+        value: { ...payee, category_id: null },
+      });
+      await expect(
+        ledger.deleteCategory("books", "remove-books"),
+      ).resolves.toEqual({ deleted: true });
+    } finally {
+      db.raw.close();
+    }
+  });
   it("recognizes aliases and preserves explicit values, split data and existing transactions", async () => {
     const { ledger, db } = await fixture();
     try {

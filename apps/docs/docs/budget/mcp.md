@@ -34,6 +34,7 @@ Use this alternative when your MCP client accepts a Bearer token.
 | --- | --- |
 | Read only | Read all records in the selected household, including accounts, transactions, budgets and reports. |
 | Edit transactions | Create or edit records, categorize, link transfers and move transactions to the trash. |
+| Edit categories | Edit, archive or restore categories. Replacing a category also requires permission to edit transactions and budget targets, plus any affected rules or scheduled payments. |
 | Edit budget targets | Change budget targets and related allocations supported by the MCP tool. |
 | Edit rules | Modify categorization rules. Applying a rule also requires transaction write access. |
 | Edit scheduled payments | Change scheduled-payment records. |
@@ -44,9 +45,12 @@ Optional edits depend on your household role. Authorized changes can apply immed
 
 - “Using Budget, summarize last month's spending by category. Don't change anything.”
 - “Show transactions that look uncategorized this month.”
+- “Preview renaming Dining to Restaurants and show me which fields will change.”
 - “Preview categorization changes for those transactions. Wait for my approval before saving.”
 
 For clients using tool names directly, start with `budget_accounts`, `budget_transactions`, `budget_budgets` or `budget_reports`. The write tool is `budget_change`; it supports previewing and requires the current revision and a unique request key.
+
+Use `budget_categories` to find category IDs. In `budget_change`, the `category` action edits or archives a category. Archiving keeps past transactions in place. The `removeCategory` action moves references to a replacement across all dates and archives the original category for historical plans. Existing connections need a new authorization with **Edit categories**.
 
 ## Disconnect
 

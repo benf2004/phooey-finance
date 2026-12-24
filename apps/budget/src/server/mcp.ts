@@ -5,13 +5,13 @@ import {
 import { z } from "zod";
 import { transferScanReady } from "./jobs-common";
 import { applyActions } from "../actions";
-import { calculate, dateInZone } from "../engine";
+import { calculate, dateInZone, periodAt } from "../engine";
 import { currencyDigits } from "../currency";
-import { activeTargets } from "../planning";
+import { activeTargets, category, parentAt } from "../planning";
 import { budgetOwnerIds } from "../named";
 import { envelopeSummary } from "../envelopes";
 import { valuation } from "../wealth";
-import type { Action, Data, Transaction } from "../model";
+import type { Action, Category, Data, Transaction } from "../model";
 import { accessList, registry, getDatabase, type Env } from "./access";
 import { check, hash, HttpError } from "./helpers";
 import { storage } from "./storage";
@@ -20,6 +20,8 @@ import type { Grant } from "./grants";
 const writeScopes: Partial<Record<Action["kind"], string>> = {
   transaction: "transactions:write",
   categorize: "transactions:write",
+  category: "categories:write",
+  removeCategory: "categories:write",
   transfer: "transactions:write",
   linkTransfer: "transactions:write",
   trashRows: "transactions:write",
@@ -40,6 +42,94 @@ const page = z.object({
   offset: z.number().int().nonnegative().default(0),
   limit: z.number().int().min(1).max(100).default(50),
 });
+// MCP edits are patches. The shared category action expects a complete row.
+const categoryEdit = z.strictObject({
+  kind: z.literal("category"),
+  value: category
+    .omit({ moves: true, id: true })
+    .partial()
+    .extend({
+      id: z.string().min(1),
+      parentId: category.shape.parentId.nullable(),
+    })
+    .strict(),
+  effective: z.iso.date().optional(),
+});
+const removal = z.strictObject({
+  kind: z.literal("removeCategory"),
+  id: z.string().min(1),
+  replace: z.string().min(1),
+});
+
+function prepareCategories(d: Data, actions: Action[]) {
+  const before = new Map<string, Category>();
+  const start = periodAt(d, dateInZone(d.settings.timeZone)).start;
+  for (const [index, action] of actions.entries()) {
+    if (action.kind !== "category" && action.kind !== "removeCategory")
+      continue;
+    const parsed = (
+      action.kind === "category" ? categoryEdit : removal
+    ).safeParse(action);
+    check(
+      parsed.success,
+      400,
+      "Use category with value.id and editable fields, or removeCategory with id and replace.",
+    );
+    const change = parsed.data;
+    const id = change.kind === "category" ? change.value.id : change.id;
+    const current = d.categories.find((c) => c.id === id);
+    check(current, 404, "Category not found.");
+    check(!before.has(id), 400, "Edit each category once per request.");
+    before.set(id, structuredClone(current));
+    if (
+      change.kind === "removeCategory" ||
+      (change.value.archived && !current.archived)
+    ) {
+      check(
+        !budgetOwnerIds(d, start).has(id),
+        409,
+        "Remove this category from its budget or envelope first.",
+      );
+      if (change.kind === "removeCategory") {
+        check(
+          !current.archived &&
+            change.replace !== id &&
+            d.categories.some((c) => c.id === change.replace && !c.archived),
+          400,
+          "Choose two different active categories.",
+        );
+        continue;
+      }
+      check(
+        !d.rules.some((r) => r.categoryId === id) &&
+          !d.bills.some(
+            (b) => b.categoryId === id && (b.repeat || b.due >= start),
+          ) &&
+          !d.targets.some((t) => t.categoryId === id && t.from > start) &&
+          !d.overrides.some((o) => o.categoryId === id && o.period > start),
+        409,
+        "Move rules and scheduled items and clear future targets before archiving.",
+      );
+    }
+    if (change.kind === "category") {
+      const { parentId, ...patch } = change.value;
+      actions[index] = {
+        kind: "category",
+        effective: change.effective,
+        value: {
+          ...current,
+          ...patch,
+          parentId:
+            parentId === undefined
+              ? parentAt(current, change.effective ?? start)
+              : (parentId ?? undefined),
+        },
+      };
+    }
+  }
+  return before;
+}
+
 // Older clients send category IDs. Never replace a grouped rule by
 // accident, or route a spending-limit permission to an envelope.
 function checkTargetWrite(d: Data, a: Action) {
@@ -236,15 +326,17 @@ export async function mcp(req: Request, env: Env, prefix: string) {
   ] as const) {
     tool(
       "budget_" + kind,
-      kind === "named_budgets"
-        ? "Find named spending limits, member category IDs and period amounts in household currency minor units."
-        : kind === "envelopes"
-          ? "Read current funded envelope balances and upcoming contributions in household currency minor units."
-          : kind === "funding_reviews"
-            ? "Read pending funding decisions and suggested amounts in household currency minor units. No cash is assigned."
-            : "Search " +
-              kind +
-              " by date, currency or text. Amounts are in currency minor units. Use offset for more.",
+      kind === "categories"
+        ? "Read active and archived categories with IDs, parents, names and appearance. Filter by categoryId or search. Use budget_change to edit, archive or replace."
+        : kind === "named_budgets"
+          ? "Find named spending limits, member category IDs and period amounts in household currency minor units."
+          : kind === "envelopes"
+            ? "Read current funded envelope balances and upcoming contributions in household currency minor units."
+            : kind === "funding_reviews"
+              ? "Read pending funding decisions and suggested amounts in household currency minor units. No cash is assigned."
+              : "Search " +
+                kind +
+                " by date, currency or text. Amounts are in currency minor units. Use offset for more.",
       page,
       async (q, d) => {
         const currentFunding =
@@ -273,6 +365,11 @@ export async function mcp(req: Request, env: Env, prefix: string) {
         switch (kind) {
           case "transactions":
             return store.searchTransactions(q);
+          case "categories":
+            items = d.categories.filter(
+              (c) => !q.categoryId || c.id === q.categoryId,
+            );
+            break;
           case "schedules":
             items = d.bills;
             break;
@@ -428,7 +525,7 @@ export async function mcp(req: Request, env: Env, prefix: string) {
   );
   tool(
     "budget_change",
-    "Submit Budget actions: transaction, categorize, transfer, linkTransfer, trashRows, rule, applyRule, target, override or bill. Include the latest revision and a unique requestKey. Set preview to true to review without saving. Authorized changes, including bulk edits and moves to trash, apply immediately.",
+    "Submit Budget actions: transaction, categorize, category, removeCategory, transfer, linkTransfer, trashRows, rule, applyRule, target, override or bill. Use budget_categories for IDs. To edit, send {kind:'category',value:{id,name}} with only changed fields (name, parentId, icon, color, defaultTags, position, archived). Use parentId:null to unnest or archived:true to remove while preserving history. {kind:'removeCategory',id,replace} reassigns references across all dates to the replacement ID and archives the old category. Include the latest revision and a unique requestKey. Set preview to true to review without saving. Authorized changes apply immediately.",
     // Reject stale approvalId submissions instead of silently applying them.
     z.strictObject({
       actions: z.array(z.record(z.string(), z.unknown())).min(1).max(100),
@@ -441,6 +538,15 @@ export async function mcp(req: Request, env: Env, prefix: string) {
       const required = actions.flatMap((a) => {
         const scope = writeScopes[a.kind];
         check(typeof scope === "string", 403, "Action not allowed.");
+        // Replacement also rewrites ledger references and retires targets.
+        if (a.kind === "removeCategory") {
+          const scopes = [scope, "transactions:write", "targets:write"];
+          if (d.rules.some((r) => r.categoryId === a.id))
+            scopes.push("rules:write");
+          if (d.bills.some((b) => b.categoryId === a.id))
+            scopes.push("schedules:write");
+          return scopes;
+        }
         return a.kind === "applyRule" ? [scope, "transactions:write"] : [scope];
       });
       await authorize(required);
@@ -465,12 +571,30 @@ export async function mcp(req: Request, env: Env, prefix: string) {
         return { applied: true, revision: prior.revision };
       }
       check(d.revision === q.revision, 409, "Ledger changed. Preview again.");
+      const categories = prepareCategories(d, actions);
       for (const action of actions) checkTargetWrite(d, action);
       const before = totals(d);
+      // Replacement edits splits and transfer origins in place.
       const beforeRows = q.preview
-        ? new Map(d.transactions.map((t) => [t.id, previewRow(t)]))
+        ? new Map(
+            d.transactions.map((t) => [t.id, structuredClone(previewRow(t))]),
+          )
         : null;
       applyActions(d, actions, await transferScanReady(db));
+      for (const a of actions)
+        if (a.kind === "removeCategory")
+          check(
+            d.categories.some((c) => c.id === a.replace && !c.archived),
+            409,
+            "Keep the replacement category active.",
+          );
+      const categoryChanges = categories.size
+        ? Array.from(categories, ([id, before]) => ({
+            id,
+            before,
+            after: d.categories.find((c) => c.id === id),
+          }))
+        : undefined;
       const after = totals(d);
       if (beforeRows) {
         const sample = [];
@@ -493,13 +617,14 @@ export async function mcp(req: Request, env: Env, prefix: string) {
           before,
           after,
           approvalRequired: false,
+          categoryChanges,
           changedCount: changedCount + beforeRows.size,
           sample,
         };
       }
       await authorize(required);
       await store.save(d, [], "mcp", key, fingerprint);
-      return { applied: true, before, after };
+      return { applied: true, before, after, categoryChanges };
     },
     true,
   );

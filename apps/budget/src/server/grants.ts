@@ -9,6 +9,7 @@ import type { JobContext } from "./jobs-common";
 export const scopes = [
   "budget:read",
   "transactions:write",
+  "categories:write",
   "rules:write",
   "targets:write",
   "schedules:write",
@@ -298,7 +299,7 @@ export async function connections(
     );
   const allowed = z
     .array(z.enum(scopes))
-    .max(5)
+    .max(scopes.length)
     .parse(v.scopes ?? []);
   const requested = [...new Set([scopes[0], ...allowed])];
   check(
