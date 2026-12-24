@@ -34,17 +34,24 @@ export async function reviewLink(req: Request, env: HostedEnv) {
     .bind(digest, now())
     .first<{ payload: string }>();
   const restart = "This link request expired. Start again in Account settings.";
-  assert(row && owner && (await freshSession(env, session)), 403, restart);
+  assert(row && owner, 403, restart);
   const candidate: LinkCandidate = JSON.parse(row.payload);
   const { subject, email, destination } = candidate;
   const provider = providerOf(subject);
   if (candidate.customer) {
+    // Settings required fresh authentication when it started this verified
+    // provider flow. A slow account chooser can cross that freshness window;
+    // the short-lived, one-use candidate remains bound to the original
+    // still-active session. Security changes invalidate that session and grant.
     assert(
       candidate.customer === owner.id && candidate.session === session,
       403,
       restart,
     );
   } else {
+    // A collision detected while signed out does not carry the fresh
+    // settings-session proof. Require an ordinary fresh sign-in here.
+    assert(await freshSession(env, session), 403, restart);
     const matches =
       owner.email.toLowerCase() === email.toLowerCase() ||
       (await env.CONTROL.prepare(

@@ -20,7 +20,7 @@ import {
   cookie,
   customer,
   finishIdentity,
-  issueSession,
+  issueHandoffSession,
   portal,
   financeOrigin,
   identityNamespace,
@@ -292,7 +292,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     const grant = await consume(env, "mobile-workspace:" + url.origin, ticket);
     assert(slot.owner === grant.customer && active(slot), 403, "Subscription unavailable.");
     const res = json({ ok: true });
-    res.headers.set("Set-Cookie", await issueSession(env, grant.customer, url.origin, "dashboard"));
+    res.headers.set("Set-Cookie", await issueHandoffSession(env, grant, url.origin, "dashboard"));
     return res;
   }
   const externalOAuth =
@@ -321,14 +321,25 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return budgetInvitesEnabled(env) ? new Response("Use the Budget invitation during signup.",{status:404}) : separateSignup(req,env,c);
   if (p === "/cloud/logout" || p === "/api/logout" || (!isPortal && p === "/invoicer/auth/logout")) {
     assert(req.method === "POST", 405, "Use POST.");
-    if (c)
-      await env.CONTROL.prepare("DELETE FROM sessions WHERE customer=?")
-        .bind(c.id)
-        .run();
+    if (c) {
+      // The security_version trigger removes all sessions and outstanding
+      // account-bound challenges in one transaction. Pre-issued product and
+      // native handoffs cannot silently restore access after sign-out.
+      await env.CONTROL.prepare("UPDATE customers SET security_version=security_version+1 WHERE id=?")
+        .bind(c.id).run();
+    }
+    // A native form with form-action 'self' cannot reliably redirect to the
+    // marketing host. Keep confirmation on the account origin and offer a
+    // clear navigation link after revocation.
     const res = (p.startsWith("/api/") || p === "/invoicer/auth/logout")
       ? json({ ok: true })
-      : redirect(marketing(env) + "/");
-    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple"])
+      : page(c ? "Signed out everywhere" : "Signed out",
+          (c ? '<p>All sessions for this Phooey account have ended. Sign in again to access your apps.</p>' +
+            '<p>Any separate Budget sign-in is a different account.</p>' :
+            '<p>This browser is signed out. Sign in to manage sessions on your other devices.</p>') +
+          '<div class="actions"><a class="button" href="/cloud/start?next=/cloud/account">Sign in</a><a href="' +
+          escape(marketing(env) + "/") + '">Back to Phooey</a></div>');
+    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple", "invoice_nonce", "finance_start", "mobile", "budget_nonce", "budget_review", "budget_email_review"])
       res.headers.append("Set-Cookie", cookie(name, "", 0));
     return res;
   }
@@ -468,6 +479,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         "enter:" + slot.origin,
         {
           customer: c.id,
+          session: await hash(readCookie(req, "session")),
           nonce,
           view: url.searchParams.get("view") === "invoicer" ? "/invoicer/" : "/",
         },
@@ -522,9 +534,9 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     );
     return redirect(
       data.view === "/invoicer/" ? "/invoicer/" : "/",
-      await issueSession(
+      await issueHandoffSession(
         env,
-        data.customer,
+        data,
         url.origin,
         "dashboard",
       ),

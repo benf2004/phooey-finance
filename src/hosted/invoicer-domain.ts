@@ -1,5 +1,5 @@
 import { assert, randomToken, hash } from '../server/util';
-import { accountUrl, challenge, consume, cookie, customer, hasAccess, issueSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
+import { accountUrl, challenge, consume, cookie, customer, hasAccess, issueHandoffSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
 
 export const invoiceOrigin = (env: HostedEnv) => env.INVOICER_ORIGIN || '';
 export const invoiceEntry = (env: HostedEnv) =>
@@ -17,7 +17,7 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
   if (p === '/auth/accept' && read) {
     const grant = await consume(env, 'invoice-login', url.searchParams.get('ticket') || '');
     assert(grant.nonce === readCookie(req,'invoice_enter'),403,'Start sign-in again from Invoicer.');
-    const res = redirect('/', await issueSession(env,grant.customer,origin));
+    const res = redirect('/', await issueHandoffSession(env,grant,origin));
     res.headers.append('Set-Cookie',cookie('invoice_enter','',0));
     return res;
   }
@@ -64,6 +64,6 @@ export async function invoiceHandoff(req: Request, env: HostedEnv) {
   const account = await customer(env,req);
   if (!account) return redirect('/cloud/start?next=/cloud/invoicer',cookie('invoice_nonce',nonce,300));
   assert(hasAccess(account),402,'Open your Phooey account to renew your subscription.');
-  const ticket = await challenge(env,'invoice-login',{customer:account.id,nonce},90);
+  const ticket = await challenge(env,'invoice-login',{customer:account.id,nonce,session:await hash(readCookie(req,'session'))},90);
   return redirect(invoiceOrigin(env)+'/auth/accept?ticket='+ticket,cookie('invoice_nonce','',0));
 }

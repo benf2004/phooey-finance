@@ -206,6 +206,22 @@ export async function issueSession(
     .run();
   return cookie(product, token, age);
 }
+// A browser or native handoff must not mint a session after its source
+// account session was signed out. Preserve the source expiry, and perform
+// the session check and insertion atomically on the shared control database.
+export async function issueHandoffSession(
+  env: HostedEnv, grant: { customer: string; session: string },
+  origin: string, product = "session",
+) {
+  assert(typeof grant.session === "string" && /^[a-f0-9]{64}$/.test(grant.session), 403, "Sign-in expired. Start again.");
+  const token = randomToken();
+  const issued = await env.CONTROL.prepare(
+    `INSERT INTO sessions(digest,customer,audience,expires)
+      SELECT ?,customer,?,expires FROM sessions WHERE digest=? AND customer=? AND audience=? AND expires>? RETURNING expires`,
+  ).bind(await hash(token), origin + (product === "session" ? "" : "#" + product), grant.session, grant.customer, portal(env), now()).first<{ expires: number }>();
+  assert(issued, 403, "Sign-in expired. Start again.");
+  return cookie(product, token, issued.expires - now());
+}
 export async function workspace(env: HostedEnv, customerId: string) {
   const existing = await env.CONTROL.prepare(
     "SELECT * FROM workspaces WHERE owner=?",
@@ -502,7 +518,7 @@ export async function finishIdentity(env: HostedEnv, req: Request) {
         `SELECT 1 FROM login_identities WHERE subject=? OR (customer=? AND subject GLOB ?)
          UNION ALL SELECT 1 FROM customers WHERE subject=? LIMIT 1`,
       ).bind(subject, owner.id, provider ? socialAccounts[provider].issuer + "|*" : null, subject).first();
-      assert(!conflict, 409, "This sign-in is already linked. Choose another account.");
+      assert(!conflict, 409, "This sign-in already belongs to a Phooey account, or this provider is already connected. Sign in to the existing account or choose another provider. No accounts were merged.");
       const response = redirect(reviewPath, await reviewCookie(env, {
         customer: owner.id, session: linkSession, subject, email: p.email,
       }));

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { assert } from "../server/util";
+import { assert, hash } from "../server/util";
 import {
   hasAccess,
   challenge,
@@ -58,7 +58,7 @@ export async function authorizeMobile(
   const code = await challenge(
     env,
     "mobile-token:" + pending.proof,
-    { customer: c.id, origin: slot.origin },
+    { customer: c.id, origin: slot.origin, session: await hash(readCookie(req, "session")) },
     90,
   );
   return redirect(
@@ -79,7 +79,7 @@ export async function exchangeMobile(env: HostedEnv, req: Request) {
   const ticket = await challenge(
     env,
     "mobile-workspace:" + data.origin,
-    { customer: data.customer },
+    { customer: data.customer, session: data.session },
     60,
   );
   return Response.json(
