@@ -1,6 +1,7 @@
 import { accountImpact } from "../wealth";
 import { balancesAt } from "../engine-reports";
 import { inputFor, parseCurrency, currencyDigits } from "../currency";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { calculate } from "../engine";
 import type { Account } from "../model";
@@ -467,12 +468,15 @@ export function Accounts() {
                           {edit && (
                             <td role="cell" className="account-actions">
                               <button
-                                className="quiet"
+                                type="button"
+                                className="quiet account-action-icon"
+                                aria-label={"Edit " + account.name}
+                                title="Edit account"
                                 onClick={() =>
                                   open(<AccountForm account={account} />)
                                 }
                               >
-                                Edit
+                                <Pencil aria-hidden="true" />
                               </button>
                               {!account.archived && !account.providerId && (
                                 <button
@@ -486,12 +490,15 @@ export function Accounts() {
                               )}
                               {owner && (
                                 <button
-                                  className="quiet danger-action"
+                                  type="button"
+                                  className="quiet account-action-icon danger-action"
+                                  aria-label={"Delete " + account.name}
+                                  title="Delete account"
                                   onClick={() =>
                                     open(<RemoveAccount account={account} />)
                                   }
                                 >
-                                  Delete
+                                  <Trash2 aria-hidden="true" />
                                 </button>
                               )}
                             </td>

@@ -693,8 +693,19 @@ button.line:hover {
 .text {
   text-align: left;
 }
-.account-table td .quiet + .quiet {
-  margin-left: 16px;
+.account-actions .quiet {
+  vertical-align: middle;
+}
+.account-actions .quiet + .quiet {
+  margin-left: 6px;
+}
+.account-actions .account-action-icon {
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+}
+.account-actions .account-action-icon:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 :is(.schedule-table, .account-table) td {
   padding-block: 11px;
@@ -957,6 +968,9 @@ button.line:hover {
     min-height: 44px;
     margin: 0;
     padding-inline: 8px;
+  }
+  .account-actions .account-action-icon {
+    min-width: 44px;
   }
   .schedule-table td {
     font-size: 12.5px;
