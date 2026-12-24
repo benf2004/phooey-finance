@@ -1,4 +1,5 @@
 import { dispatchDue, runDue } from "./server/scheduler";
+import { autoSync } from "./server/bank";
 import { transferScanReady } from "./server/jobs-common";
 import { logoKey } from "../../../packages/shared/logo-key";
 import { preferences, dispatch, note } from "./server/notify";
@@ -213,6 +214,9 @@ async function route(req: Request, env: Env, prefix: string) {
   if (rest === "/connections") return connections(req, env, ctx, prefix);
   const owner = h.role === "owner";
   if (read && rest === "/data") {
+    // Web and native clients both check the household on open and focus.
+    // A queue outage must never prevent the owner from reading the ledger.
+    if (owner) await autoSync(ctx, "visit").catch(() => console.error("budget.sync.check.failed"));
     // Focus and page changes recheck access. Avoid reading every financial
     // record if this browser already holds the current household revision.
     const known = url.searchParams.get("knownRevision");

@@ -69,7 +69,7 @@ export default {
     return finance.fetch(req, business(env), ctx);
   },
   scheduled(event, env, ctx) {
-    return event.cron === "37 6,18 * * *"
+    return event.cron === "37 * * * *" || event.cron === "37 6,18 * * *"
       ? scheduled(budget(env))
       : finance.scheduled(event, business(env));
   },

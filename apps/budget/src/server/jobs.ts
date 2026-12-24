@@ -2,13 +2,7 @@ import { undoImport } from "./import-undo";
 import { fundScheduled } from "./funding";
 import { backups, dailyBackup } from "./backups";
 import { z } from "zod";
-import {
-  connection,
-  bankAction,
-  syncBatch,
-  syncJob,
-  syncProgress,
-} from "./bank";
+import { autoSync, bankAction, syncBatch, syncProgress } from "./bank";
 import { body, HttpError } from "./helpers";
 import { importBatch, previewCSV, queueCSV } from "./imports";
 import {
@@ -230,14 +224,6 @@ export async function scheduleSync(ctx: JobContext): Promise<void> {
         stage(ctx, row.id + "/" + payload.stageId, "sync"),
       );
   }
-  const c = await connection(ctx);
-  if (
-    c &&
-    c.first_day &&
-    JSON.parse(c.selected).length &&
-    (c.last_try ?? 0) < now() - 11 * 3600 &&
-    (await ctx.authorize(c.actor)) === "owner"
-  )
-    await syncJob(ctx, c);
+  await autoSync(ctx, "scheduled");
   await dailyBackup(ctx);
 }

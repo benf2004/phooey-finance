@@ -14,6 +14,7 @@ export type Connection = {
   error?: string;
   generation?: string;
   firstDay?: string;
+  syncHoursUtc?: number[];
   mappings?: Record<string, string>;
   accounts?: {
     id: string;
@@ -44,6 +45,8 @@ export function householdJobs(id: string) {
     connect: (token: string) => call<Connection>("/connection", { token }),
     disconnect: () => call<Connection>("/connection", undefined, "DELETE"),
     discover: () => call<Connection>("/connection/discover", {}),
+    schedule: (generation: string, syncHoursUtc: number[]) =>
+      call<Connection>("/connection/schedule", { generation, syncHoursUtc }),
     refresh: (start?: string) =>
       call<{ jobId: string }>("/connection/refresh", { start }),
     select: (

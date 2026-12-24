@@ -27,7 +27,7 @@ npm run check:deploy
 npm run deploy
 ```
 
-The deployment command builds the client, applies remote migrations and publishes the Worker. Keep BUDGET_SECRET backed up securely. The scheduled trigger runs twice daily. Configure R2 expiration for exports and stale sync staging, preserving unprocessed imports until they can be resumed. Run the migrations against the correct database before deploying. Confirm that owner login, sign-out, invitation and restore work in a non-production environment first.
+The deployment command builds the client, applies remote migrations and publishes the Worker. Keep BUDGET_SECRET backed up securely. The scheduled trigger checks hourly. The Owner can choose two daily SimpleFIN sync hours in Connections, defaulting to 06:00 and 18:00 UTC. Configure R2 expiration for exports and stale sync staging, preserving unprocessed imports until they can be resumed. Run the migrations against the correct database before deploying. Confirm that owner login, sign-out, invitation and restore work in a non-production environment first.
 
 Standalone and bundled installations require no hosted subscription. The Owner can connect one SimpleFIN feed, billed separately. See [bank access](../../docs/budget.md#bank-access) before enabling sync. Recipients of a local invitation should keep the link private and save their new access key securely. Treat a local link as a one-time credential. Only hosted invitations verify email ownership.
 

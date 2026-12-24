@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { transferScanReady } from "../src/server/jobs-common";
+import { autoSync } from "../src/server/bank";
 import { storage } from "../src/server/storage";
 import {
   handleJobs,
@@ -428,6 +429,81 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("lets only the owner set two UTC hours, without restarting an import", async () => {
+    const f = await fixture();
+    bank();
+    const { jobId } = (await connect(f)).data;
+    const { generation, syncHoursUtc } = (await f.call("/connection")).data;
+    expect(syncHoursUtc).toEqual([6, 18]);
+    const path = "/connection/schedule";
+    const hours = { generation, syncHoursUtc: [2, 22] };
+    expect((await f.call(path, hours, "e")).status).toBe(403);
+    expect((await f.call(path, { ...hours, generation: "old" })).status).toBe(
+      409,
+    );
+    for (const invalid of [[24, 0], [1], [-1, 1], [3.5, 4], [1, 2, 3]]) {
+      expect(
+        (await f.call(path, { generation, syncHoursUtc: invalid })).status,
+      ).toBe(400);
+    }
+    expect((await f.call(path, hours)).data).toMatchObject(hours);
+    expect(f.queue).toEqual([jobId]);
+    await f.drain();
+    expect((await f.call("/connection")).data).toMatchObject(hours);
+  });
+
+  it("runs only in the chosen hours, once per slot, and skips inactive households", async () => {
+    const f = await fixture();
+    bank();
+    await connect(f);
+    await f.drain();
+    const { generation } = (await f.call("/connection")).data;
+    const hour = new Date().getUTCHours();
+    const other = (hour + 3) % 24;
+    const setHour = (h: number) =>
+      f.call("/connection/schedule", { generation, syncHoursUtc: [h, h] });
+    await setHour(other);
+    f.raw.exec("UPDATE budget_connection SET last_try=unixepoch()-86400");
+    await scheduleSync(f.ctx);
+    expect(f.queue).toEqual([]);
+    await setHour(hour);
+    f.raw.exec("UPDATE budget_connection SET last_active=unixepoch()-8*86400");
+    await scheduleSync(f.ctx);
+    expect(f.queue).toEqual([]);
+    await setHour(hour);
+    await scheduleSync(f.ctx);
+    expect(f.queue).toHaveLength(1);
+    await f.drain();
+    await scheduleSync(f.ctx);
+    expect(f.queue).toEqual([]);
+    f.raw.exec("UPDATE budget_connection SET last_try=0");
+    f.roles.delete("o");
+    await scheduleSync(f.ctx);
+    expect(f.queue).toEqual([]);
+  });
+
+  it("catches up after twelve hours on an owner visit without duplicating work", async () => {
+    const f = await fixture();
+    bank();
+    await connect(f);
+    await f.drain();
+    f.raw.exec(
+      "UPDATE budget_connection SET last_active=0,last_try=unixepoch()-11*3600",
+    );
+    await autoSync(f.ctx, "visit");
+    expect(f.queue).toEqual([]);
+    f.raw.exec(
+      "UPDATE budget_connection SET last_active=0,last_try=unixepoch()-12*3600",
+    );
+    await autoSync({ ...f.ctx, actorId: "e", role: "editor" }, "visit");
+    expect(f.queue).toEqual([]);
+    await Promise.all([autoSync(f.ctx, "visit"), autoSync(f.ctx, "visit")]);
+    expect(f.queue).toHaveLength(1);
+    await f.drain();
+    await autoSync(f.ctx, "visit");
+    expect(f.queue).toEqual([]);
+  });
+
   it("finishes an already staged 45-day batch before switching to 44 days", async () => {
     const f = await fixture();
     const { requests } = bank();

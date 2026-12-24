@@ -123,6 +123,12 @@ private struct SimpleFINConnection: View {
                 if !current["error"].string.isEmpty { Text(current["error"].string).foregroundStyle(.secondary) }
                 if store.isOwner {
                     if !current["selected"].array.isEmpty {
+                        if current["syncHoursUtc"].array.count == 2 {
+                            schedulePicker(0)
+                            schedulePicker(1)
+                            Text("Local time, saved in UTC. Choose the same hour twice for one daily sync.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         Button("Sync Now", systemImage: "arrow.clockwise") {
                             Task { await mutate("/refresh", payload: [:]) }
                         }.disabled(current["status"].string == "syncing")
@@ -183,6 +189,26 @@ private struct SimpleFINConnection: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Imports stay in Budget. Also disconnect in SimpleFIN to revoke access.")
+        }
+    }
+
+    private func schedulePicker(_ index: Int) -> some View {
+        let hours = current["syncHoursUtc"].array
+        let generation = current["generation"]
+        let midnight = floor(Date().timeIntervalSince1970 / 86400) * 86400
+        return Picker(index == 0 ? "First Sync" : "Second Sync", selection: Binding(
+            get: { hours[index].int },
+            set: { value in
+                var next = hours
+                next[index] = .int(value)
+                Task {
+                    await mutate("/schedule", payload: ["generation": generation, "syncHoursUtc": .array(next)])
+                }
+            }
+        )) {
+            ForEach(0..<24, id: \.self) { hour in
+                Text(Date(timeIntervalSince1970: midnight + Double(hour * 3600)), style: .time).tag(hour)
+            }
         }
     }
 

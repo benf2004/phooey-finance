@@ -1107,6 +1107,53 @@ function AccountLinks({
   );
 }
 
+function BankSchedule({
+  hours,
+  busy,
+  save,
+}: {
+  hours: number[];
+  busy: boolean;
+  save: (hours: number[]) => void;
+}) {
+  const formatter = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+  const options = Array.from({ length: 24 }, (_, hour) => {
+    const date = new Date();
+    date.setUTCHours(hour, 0, 0, 0);
+    return { hour, label: formatter.format(date), order: date.getHours() };
+  }).sort((a, b) => a.order - b.order);
+  return (
+    <div className="bank-schedule" role="group" aria-label="Automatic sync">
+      <div>
+        <strong>Automatic sync</strong>
+        <small>
+          Local time, saved in UTC. Choose the same hour twice for one daily
+          sync.
+        </small>
+      </div>
+      {hours.map((current, index) => (
+        <select
+          key={index}
+          aria-label={index ? "Second sync time" : "First sync time"}
+          disabled={busy}
+          value={current}
+          onChange={(e) =>
+            save(
+              hours.map((h, i) => (i === index ? Number(e.target.value) : h)),
+            )
+          }
+        >
+          {options.map(({ hour, label }) => (
+            <option key={hour} value={hour}>
+              {label}
+            </option>
+          ))}
+        </select>
+      ))}
+    </div>
+  );
+}
+
 const bankLabels: Record<string, string> = {
   selecting: "Choose accounts",
   syncing: "Syncing",
@@ -1387,6 +1434,21 @@ function BankPanel() {
           {error}
         </p>
       )}
+      {connection?.connected &&
+        owner &&
+        count > 0 &&
+        mode === "summary" &&
+        connection.syncHoursUtc && (
+          <BankSchedule
+            hours={connection.syncHoursUtc}
+            busy={!!busy}
+            save={(hours) =>
+              void change("Saving…", () =>
+                api.schedule(connection.generation!, hours),
+              )
+            }
+          />
+        )}
       {connection?.connected && (
         <JobHistory
           key={connection.generation}

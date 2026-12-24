@@ -32,6 +32,12 @@ Budget requests up to 44 days at a time for all selected accounts together. It u
 
 If you see **Waiting**, Budget has saved your progress and will retry automatically at the time shown. For an older sync marked **Failed** with “Too many refreshes,” choose **Resume sync** once. Keep your existing account links.
 
+## Set automatic sync times
+
+In **Settings → Connections**, the Owner can change both **Automatic sync** times. Budget checks hourly and syncs during the selected hours. The defaults are 06:00 and 18:00 UTC. The controls show your device’s local time. The saved UTC hours stay fixed when daylight saving time changes. Choose the same hour twice for one scheduled sync per day.
+
+Scheduled bank updates pause after the Owner has been away from Budget for seven days. Opening Budget resumes the schedule. If the last attempt was at least 12 hours ago, Budget also checks for new transactions when the Owner returns. A sync already in progress keeps its place.
+
 ## Manage the connection
 
 - **Manage accounts** to change the selected accounts or **Find accounts again** after adding an institution in SimpleFIN.

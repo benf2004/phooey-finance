@@ -78,6 +78,8 @@ try {
       connections: status,
       connection: {
         connected: true,
+        generation: "test",
+        syncHoursUtc: [6, 18],
         status: "attention",
         selected: Array.from({ length: 7 }, (_, i) => String(i)),
         error: warning,
@@ -96,6 +98,12 @@ try {
         /^\/api\/(households\/home\/)?/,
         "",
       );
+      if (path === "connection/schedule" && req.method() === "POST") {
+        const body = req.postDataJSON();
+        assert.deepEqual(body, { generation: "test", syncHoursUtc: [10, 18] });
+        fixtures.connection.syncHoursUtc = body.syncHoursUtc;
+        return route.fulfill({ json: fixtures.connection });
+      }
       if (path === "connections" && req.method() === "POST") {
         const body = req.postDataJSON();
         submissions.push(body);
@@ -141,6 +149,17 @@ try {
         1,
       );
       await check("connections");
+      const firstSync = page.getByLabel("First sync time");
+      assert.equal(await firstSync.inputValue(), "6");
+      await firstSync.selectOption("10");
+      await page
+        .locator('select[aria-label="First sync time"]:enabled')
+        .waitFor();
+      assert.equal(await firstSync.inputValue(), "10");
+      assert.equal(
+        await page.getByLabel("Second sync time").inputValue(),
+        "18",
+      );
       await page.getByText("Earlier syncs (1)").click();
       await page.getByText("Bank sync · Complete").waitFor();
       await page.getByText("Recent activity").click();

@@ -45,6 +45,8 @@ type Connection = {
   error: string | null;
   last_success: number | null;
   last_try: number | null;
+  sync_hours: string;
+  last_active: number;
 };
 const providerID = z.string().min(1).max(512);
 const choice = z.object({
@@ -150,6 +152,7 @@ export async function bankStatus(ctx: JobContext) {
       ? {
           generation: c.generation,
           firstDay: c.first_day ?? undefined,
+          syncHoursUtc: JSON.parse(c.sync_hours) as number[],
           mappings: JSON.parse(c.mappings) as Record<string, string>,
           accounts: JSON.parse(c.options) as Choice[],
           selected: JSON.parse(c.selected) as string[],
@@ -355,7 +358,47 @@ async function discover(ctx: JobContext, c: Connection) {
   check(result.meta.changes, "Connection changed. Refresh to try again.", 409);
 }
 
-export async function syncJob(ctx: JobContext, c: Connection, start?: string) {
+// One request per window for the whole household. The hourly scheduler
+// uses UTC slots, while a returning owner can catch up after 12 hours.
+export async function autoSync(
+  ctx: JobContext,
+  trigger: "scheduled" | "visit",
+) {
+  if (trigger === "visit" && ctx.role !== "owner") return;
+  const time = now();
+  const c =
+    trigger === "visit"
+      ? await ctx.db
+          .prepare(
+            `UPDATE budget_connection SET last_active=?
+             WHERE singleton=1 AND actor=? AND (last_active<=?-3600
+               OR (last_try<=?-43200 AND status IN ('connected','attention'))) RETURNING *`,
+          )
+          .bind(time, ctx.actorId, time, time)
+          .first<Connection>()
+      : await connection(ctx);
+  if (!c?.first_day || !JSON.parse(c.selected).length || c.status === "syncing")
+    return;
+  if (trigger === "scheduled") {
+    const hour = new Date(time * 1000).getUTCHours();
+    const hours: number[] = JSON.parse(c.sync_hours);
+    if (
+      time - c.last_active > 7 * daySeconds ||
+      !hours.includes(hour) ||
+      (c.last_try ?? 0) >= time - (time % 3600)
+    )
+      return;
+  } else if (time - (c.last_try ?? 0) < 12 * 3600) return;
+  if ((await ctx.authorize(c.actor)) === "owner")
+    await syncJob(ctx, c, undefined, true);
+}
+
+async function syncJob(
+  ctx: JobContext,
+  c: Connection,
+  start?: string,
+  automatic = false,
+) {
   check(
     c.first_day && JSON.parse(c.selected).length,
     "Select at least one bank account first",
@@ -396,9 +439,17 @@ export async function syncJob(ctx: JobContext, c: Connection, start?: string) {
     ctx.db
       .prepare(
         `INSERT OR IGNORE INTO budget_jobs(id,kind,actor,generation,payload)
-      SELECT ?,'sync',actor,generation,? FROM budget_connection WHERE generation=?`,
+      SELECT ?,'sync',actor,generation,? FROM budget_connection WHERE generation=?
+        AND (?=0 OR (last_try IS ? AND sync_hours=?))`,
       )
-      .bind(id, JSON.stringify(payload), c.generation),
+      .bind(
+        id,
+        JSON.stringify(payload),
+        c.generation,
+        Number(automatic),
+        c.last_try,
+        c.sync_hours,
+      ),
     ctx.db
       .prepare(
         `UPDATE budget_jobs SET status='cancelled',error='Replaced by a newer refresh.'
@@ -413,6 +464,7 @@ export async function syncJob(ctx: JobContext, c: Connection, start?: string) {
       .bind(c.generation, id),
   ]);
   if (!insert.meta.changes) {
+    if (automatic) return;
     const old = await ctx.db
       .prepare(
         "SELECT id FROM budget_jobs WHERE generation=? AND status IN ('queued','running')",
@@ -538,7 +590,7 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     c.generation,
     ctx.db
       .prepare(
-        `UPDATE budget_connection SET generation=?,selected=?,mappings=?,first_day=?,last_success=NULL,last_try=NULL,status=?,error=NULL WHERE generation=?`,
+        `UPDATE budget_connection SET generation=?,selected=?,mappings=?,first_day=?,last_success=NULL,last_try=NULL,last_active=unixepoch(),status=?,error=NULL WHERE generation=?`,
       )
       .bind(
         generation,
@@ -573,6 +625,7 @@ export async function bankAction(
       "/connection/discover",
       "/connection/select",
       "/connection/refresh",
+      "/connection/schedule",
     ].includes(path),
     "Unknown bank operation.",
     404,
@@ -622,6 +675,27 @@ export async function bankAction(
     return bankStatus(ctx);
   }
   check(existing, "Connect a bank first.");
+  if (path === "/connection/schedule") {
+    const input = z
+      .object({
+        generation: z.string(),
+        syncHoursUtc: z.array(z.number().int().min(0).max(23)).length(2),
+      })
+      .parse(raw);
+    const result = await ctx.db
+      .prepare(
+        `UPDATE budget_connection
+      SET sync_hours=?,last_active=unixepoch() WHERE generation=? AND actor=?`,
+      )
+      .bind(JSON.stringify(input.syncHoursUtc), input.generation, ctx.actorId)
+      .run();
+    check(
+      result.meta.changes,
+      "Connection changed. Refresh to try again.",
+      409,
+    );
+    return bankStatus(ctx);
+  }
   if (path === "/connection/discover") {
     await discover(ctx, existing);
     return bankStatus(ctx);

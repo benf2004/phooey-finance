@@ -149,7 +149,7 @@ export async function resumeJob(ctx: JobContext, id: string) {
       .bind(ctx.actorId, id),
     ctx.db
       .prepare(
-        `UPDATE budget_connection SET status='syncing',error=NULL
+        `UPDATE budget_connection SET status='syncing',error=NULL,last_try=unixepoch()
           WHERE generation IN (SELECT generation FROM budget_jobs WHERE id=? AND kind='sync' AND status='queued')`,
       )
       .bind(id),

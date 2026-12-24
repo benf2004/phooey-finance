@@ -57,6 +57,28 @@
 .bank-state {
   flex: 1 1 305px;
 }
+.bank-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.bank-schedule > div {
+  flex: 1 1 245px;
+}
+.bank-schedule small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: inherit;
+}
+.bank-schedule select {
+  width: auto;
+  flex: 0 1 120px;
+}
 .bank-state strong::before {
   content: "";
   display: inline-block;
