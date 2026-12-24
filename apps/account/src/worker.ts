@@ -472,7 +472,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       if (env.MELODY) return startIdentity(env, req);
       if (providers.length) {
         const next = "?next=" + encodeURIComponent(destination);
-        return page(destination === "/cloud/budget" ? "Sign in to phooey! budget" : "Sign in to phooey! finance", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
+        return page(destination === "/cloud/budget" ? "Sign in to phooey! budget" : "Sign in to phooey!", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
       }
       if (!env.IDENTITY_CLIENT || !env.IDENTITY_SECRET)
         return page("Sign-up is temporarily unavailable", '<p>Please try again shortly or <a href="/cloud/contact">contact support</a>.</p>', 503);

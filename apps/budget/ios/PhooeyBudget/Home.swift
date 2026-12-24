@@ -173,7 +173,6 @@ struct HomeScreen: View {
         }
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.large)
-        .modifier(HouseholdSubtitle(name: store.data["settings"]["name"].string))
         .sheet(isPresented: $addingAccount) { AccountEditor() }
         .sheet(isPresented: $addingLimit) { LimitEditor(store: store) }
         .refreshable { await store.refresh() }
@@ -392,13 +391,6 @@ struct HomeScreen: View {
 @MainActor func spendingCaption(_ store: BudgetStore, _ totals: JSON) -> some View {
     Text("\(store.money(totals["spent"].int)) spent of \(store.money(totals["available"].int))")
         .font(.subheadline).foregroundStyle(Color("SupportingText")).fixedSize(horizontal: false, vertical: true)
-}
-
-private struct HouseholdSubtitle: ViewModifier {
-    let name: String
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.navigationSubtitle(name) } else { content }
-    }
 }
 
 struct CashSummary: View {

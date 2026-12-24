@@ -15,7 +15,7 @@ index e0fecfa..6864267 100644
      <head>
        <meta charset='utf-8' />
 -      <title>{localeConfig.common.documentTitle[locale]}</title>
-+      <title>phooey! finance</title>
++      <title>phooey!</title>
        <link
          rel='icon'
          type='image/x-icon'
@@ -56,7 +56,7 @@ index edfb527..e3f0ecf 100644
          expect(logo?.getAttribute('src')).toBe(dummyLogo)
 -        expect(logo?.getAttribute('alt')).toBe('Logo')
 +        expect(logo?.getAttribute('alt')).toBe('phooey!')
-+        expect(logo?.closest('a')?.textContent?.trim()).toBe('finance')
++        expect(logo?.closest('a')?.textContent?.trim()).toBe('')
        },
      )
  
@@ -119,7 +119,7 @@ index 4acd8b2..a412668 100644
 -    </section>
 +  <main className='finance-auth'>
 +    <header className='finance-brand'>
-+      <a className='finance-wordmark' href='https://getfinance.phooey.foo/'><img src={logoUrl} alt='phooey!' /> finance</a>
++      <a className='finance-wordmark' href='https://getfinance.phooey.foo/'><img src={logoUrl} alt='phooey!' /></a>
 +      {locales.length > 1 && <LocaleSelector locale={locale} locales={locales} onChange={onSwitchLocale} />}
 +    </header>
 +    <section className='finance-content'>{children}</section>
