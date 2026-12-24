@@ -57,19 +57,27 @@ export function TaxSchedule({
         className="tax-highlight"
         onClick={() => select("year")}
         aria-haspopup="dialog"
-        aria-label={
-          "Open " +
-          p.year +
-          " breakdown, unpaid estimate " +
-          usd(e.remainingFederal + e.remainingState)
-        }
+        aria-label={[
+          "Open " + p.year + " breakdown",
+          "Total unpaid " + usd(e.remainingFederal + e.remainingState),
+          "Federal unpaid " + usd(e.remainingFederal),
+          "State unpaid " + usd(e.remainingState),
+        ].join(", ")}
       >
         <span>
           <span className="tax-flex">
             <Banknote size={18} />
-            Unpaid estimate <ChevronRight size={16} />
+            Total unpaid <ChevronRight size={16} />
           </span>
           <strong>{usd(e.remainingFederal + e.remainingState)}</strong>
+          <span className="tax-unpaid">
+            <span>
+              Federal unpaid <b>{usd(e.remainingFederal)}</b>
+            </span>
+            <span>
+              State unpaid <b>{usd(e.remainingState)}</b>
+            </span>
+          </span>
           <span className="tax-dates">
             <CalendarDays size={15} /> Next federal ·{" "}
             {due(p.federalDueDates, p)}
@@ -120,23 +128,36 @@ export function TaxSchedule({
           </button>
         </div>
       </div>
+      <p className="tax-note">
+        Each estimate covers one quarter. Amounts owed include prior balances,
+        less withholding and payments through each due date. Total unpaid counts
+        all payments recorded for {p.year}.
+        {!state && " State income tax is turned off."}
+      </p>
       <div className={table ? "quarter-list" : "quarter-cards"}>
         {table && (
           <div className="quarter-head" aria-hidden="true">
             <span>Quarter</span>
             <span>Payment date</span>
             <span>Status</span>
-            <span>Est. payment</span>
+            <span>Quarterly estimate</span>
             <span>Paid</span>
+            <span>Federal owed</span>
+            <span>State owed</span>
+            <span>Total owed</span>
             <span />
           </div>
         )}
         {rows.map(
-          ({ federal, state: local, status, target, active, paid }, i) => {
+          (
+            { federal, state: local, status, target, active, paid, unpaid },
+            i,
+          ) => {
             const q = federal.quarter;
             const Icon = ["Paid", "Covered", "No payment"].includes(status)
               ? CheckCircle2
               : Clock3;
+            const amount = (value: number) => (active ? usd(value) : "—");
             const reduction = target < 0;
             const selectedRow =
               selected === q || (!selected && status === "Current");
@@ -152,9 +173,16 @@ export function TaxSchedule({
                   "Q" + q,
                   months[i],
                   status,
-                  reduction ? "Reduction" : "Est. payment",
+                  reduction ? "Reduction" : "Quarterly estimate",
                   active ? usd(Math.abs(target)) : "Future",
+                  active &&
+                    state &&
+                    "Federal tax change " + usd(federal.target),
+                  active && state && "State tax change " + usd(local.target),
                   "Paid " + usd(paid),
+                  active && "Federal owed " + usd(federal.shortfall),
+                  active && "State owed " + usd(local.shortfall),
+                  active && "Total owed " + usd(unpaid),
                   "Federal " + date(federal.due, p.year),
                   state ? "State " + date(local.due, p.year) : "",
                 ]
@@ -178,9 +206,19 @@ export function TaxSchedule({
                 </span>
                 <span className="quarter-value">
                   <small className={reduction ? "reduction" : ""}>
-                    {reduction ? "Reduction" : "Est. payment"}
+                    {reduction ? "Reduction" : "Quarterly estimate"}
                   </small>
-                  <strong>{active ? usd(Math.abs(target)) : "—"}</strong>
+                  <strong>{amount(Math.abs(target))}</strong>
+                  {state && (
+                    <span className="quarter-change">
+                      <span>
+                        Federal <b>{amount(federal.target)}</b>
+                      </span>
+                      <span>
+                        State <b>{amount(local.target)}</b>
+                      </span>
+                    </span>
+                  )}
                 </span>
                 {table && (
                   <span className="quarter-paid">
@@ -188,16 +226,24 @@ export function TaxSchedule({
                     {active || paid ? usd(paid) : "—"}
                   </span>
                 )}
+                <span className="quarter-owed federal">
+                  <small>Federal owed</small>
+                  <b>{amount(federal.shortfall)}</b>
+                </span>
+                <span className="quarter-owed state">
+                  <small>State owed</small>
+                  <b>{amount(local.shortfall)}</b>
+                </span>
+                <span className="quarter-owed total">
+                  <small>Total owed</small>
+                  <b>{amount(unpaid)}</b>
+                </span>
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             );
           },
         )}
       </div>
-      <p className="tax-note">
-        Estimated payments show each quarter’s change in tax. Open a quarter
-        to review unpaid amounts, payments, and withholding.
-      </p>
     </>
   );
 }
@@ -357,7 +403,9 @@ function QuarterCalculation({
           <Line label="Quarter profit" amount={row.period.profit} />
           <Line label="Prior unpaid" amount={row.prior} />
           <Line label="Paid" amount={row.paid} />
-          <Line label="Unpaid estimate" amount={row.unpaid} />
+          <Line label="Federal owed" amount={row.federal.shortfall} />
+          <Line label="State owed" amount={row.state.shortfall} />
+          <Line label="Total owed" amount={row.unpaid} />
           {row.target < 0 && (
             <p className="tax-note">
               This reduction lowers the estimate. It does not indicate a refund.
@@ -386,7 +434,7 @@ function QuarterCalculation({
             {row.active && (
               <>
                 <Line
-                  label={item.target < 0 ? "Reduction" : "Est. payment"}
+                  label={item.target < 0 ? "Reduction" : "Quarterly estimate"}
                   amount={Math.abs(item.target)}
                 />
                 <Line label="Cumulative tax" amount={item.cumulativeTarget} />
@@ -456,8 +504,8 @@ export function TaxBreakdown({
         {row
           ? row.target < 0
             ? "Reduction"
-            : "Est. payment"
-          : "Unpaid estimate"}
+            : "Quarterly estimate"
+          : "Total unpaid"}
         <strong>
           {row
             ? !row.active
@@ -498,7 +546,7 @@ export function TaxBreakdown({
           <Line label="Withheld" amount={p.withholding + p.stateWithholding} />
           <Line label="Paid" amount={e.paidFederal + e.paidState} />
           <Line label="Federal unpaid" amount={e.remainingFederal} />
-          {state && <Line label="State unpaid" amount={e.remainingState} />}
+          <Line label="State unpaid" amount={e.remainingState} />
           <Bands name="Federal" bands={e.federalBands} />
           {state && <Bands name="State" bands={e.stateBands} />}
         </>

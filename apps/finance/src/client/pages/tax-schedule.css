@@ -85,6 +85,19 @@
   align-items: center;
   gap: 7px;
 }
+.tax-unpaid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-bottom: 14px;
+  color: #f1e0ef;
+  font-size: 13px;
+}
+.tax-unpaid b {
+  display: block;
+  font-size: 18px;
+  color: white;
+}
 .tax-dates {
   font-size: 13px;
   line-height: 1.7;
@@ -162,8 +175,16 @@
   overflow-wrap: anywhere;
 }
 .quarter-cards .quarter-row {
-  grid-template-areas: "period next" "estimate estimate" "status status" "date date";
+  grid-template-areas:
+    "period next"
+    "estimate estimate"
+    "status status"
+    "federal federal"
+    "state state"
+    "total total"
+    "date date";
   grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 7px;
 }
 .quarter-period {
   grid-area: period;
@@ -214,6 +235,46 @@
 .quarter-paid {
   grid-area: paid;
 }
+.quarter-change {
+  display: grid;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.quarter-change > span,
+.quarter-cards .quarter-owed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.quarter-change b {
+  font-weight: 550;
+}
+.quarter-owed.federal {
+  grid-area: federal;
+}
+.quarter-owed.state {
+  grid-area: state;
+}
+.quarter-owed.total {
+  grid-area: total;
+  color: var(--green);
+}
+.quarter-cards .quarter-owed.federal {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.quarter-owed b {
+  font-weight: 550;
+}
+.quarter-owed.total b,
+.quarter-row .quarter-owed.total small {
+  color: var(--green);
+  font-weight: 700;
+}
 .quarter-row small {
   display: block;
   font-size: 12px;
@@ -242,8 +303,8 @@
   border: 0;
   border-radius: 0;
   padding: 12px;
-  grid-template-areas: "period date status estimate paid next";
-  grid-template-columns: 1fr 1.3fr 1fr 1fr 0.85fr 16px;
+  grid-template-areas: "period date status estimate paid federal state total next";
+  grid-template-columns: 1fr 1.55fr 0.9fr 1.45fr 0.85fr 1fr 1fr 1fr 16px;
 }
 .quarter-list .quarter-row {
   border-top: 1px solid var(--line);
@@ -255,7 +316,12 @@
   background: var(--surface-soft);
 }
 .quarter-list
-  :is(.quarter-value, .quarter-paid, .quarter-head span:nth-child(n + 4)) {
+  :is(
+    .quarter-value,
+    .quarter-paid,
+    .quarter-owed,
+    .quarter-head span:nth-child(n + 4)
+  ) {
   text-align: right;
 }
 .quarter-list small:not(.reduction) {
@@ -365,6 +431,8 @@
     text-align: left;
     padding: 0;
   }
+}
+@container (max-width:960px) {
   .quarter-list .quarter-head {
     display: none;
   }
@@ -372,15 +440,33 @@
     border-top: 0;
   }
   .quarter-list .quarter-row {
-    grid-template-areas: "period estimate paid next" "date status status next";
-    grid-template-columns: 1.1fr 1fr 0.8fr 14px;
-    gap: 6px;
+    grid-template-areas:
+      "period estimate paid status next"
+      "date federal state total next";
+    grid-template-columns: 1.35fr 1.2fr 1fr 1fr 16px;
   }
   .quarter-list small:not(.reduction) {
     display: block;
   }
   .quarter-list .quarter-status {
     justify-self: end;
+  }
+}
+@container (max-width:620px) {
+  .quarter-list .quarter-row {
+    grid-template-areas:
+      "period status status next"
+      "date estimate paid paid"
+      "federal state total total";
+    grid-template-columns: 1.2fr 1.1fr 0.8fr 16px;
+    gap: 10px 6px;
+  }
+  .quarter-list .quarter-owed {
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .quarter-list .quarter-row .quarter-owed.federal {
+    text-align: left;
   }
 }
 @container (max-width:540px) {
@@ -445,17 +531,33 @@
     flex: auto;
   }
 }
-@container (max-width:340px) {
-  .quarter-cards .quarter-row > svg {
-    display: none;
+@container (max-width:440px) {
+  .quarter-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
   .quarter-cards .quarter-row {
-    grid-template-columns: 1fr 0;
+    grid-template-areas:
+      "period status next"
+      "estimate federal federal"
+      "estimate state state"
+      "estimate total total"
+      "date date date";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px;
+    column-gap: 12px;
   }
-  .quarter-value strong {
-    font-size: 17px;
+  .quarter-cards .quarter-status {
+    justify-self: end;
   }
-  .quarter-cards .quarter-date svg {
+  .quarter-cards .quarter-owed.federal {
+    padding: 0;
+    border: 0;
+  }
+  .quarter-cards .quarter-date {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .quarter-date svg {
     display: none;
   }
 }

@@ -298,7 +298,7 @@ try {
   await review("tax-table-panel");
   await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { name: /Open .* breakdown, unpaid estimate/ })
+    .getByRole("button", { name: /Open .* breakdown, Total unpaid/ })
     .click();
   await expect(taxPanel.getByText("Federal calculation")).toBeVisible();
   await taxPanel.locator(".contribution").first().click();
@@ -312,7 +312,13 @@ try {
   await expect(quarters.last()).toContainText("Future");
   await page.getByText("Rates & payment dates", { exact: true }).click();
   await page.getByLabel("State tax structure").selectOption("flat");
+  await page.getByLabel("State flat rate (%)").fill("5");
   await page.getByLabel("Q1 state due").fill("2019-04-22");
+  await page.getByText("Income & deductions", { exact: true }).click();
+  await page.getByLabel("Other taxable income to date").fill("10000");
+  await page.getByLabel("Annual federal deduction").fill("0");
+  await page.getByLabel("Federal withholding to date").fill("40");
+  await page.getByLabel("State withholding to date").fill("20");
   await expect(quarters.first()).toContainText("Apr 22");
   await page
     .getByRole("button", { name: "Record payment", exact: true })
@@ -327,6 +333,35 @@ try {
     "$45.68",
   );
   await expect(quarters.first()).toContainText("Apr 22");
+  // Two started quarters. Only federal balances include the $45.68 payment.
+  for (const view of ["Table", "Cards"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(quarters.nth(1).locator(".quarter-change b")).toHaveText([
+      "$500",
+      "$250",
+    ]);
+    await expect(quarters.locator(".quarter-owed.federal b")).toHaveText([
+      "$434.32",
+      "$914.32",
+      "—",
+      "—",
+    ]);
+    await expect(quarters.locator(".quarter-owed.state b")).toHaveText([
+      "$240",
+      "$480",
+      "—",
+      "—",
+    ]);
+    await expect(quarters.locator(".quarter-owed.total b")).toHaveText([
+      "$674.32",
+      "$1,394.32",
+      "—",
+      "—",
+    ]);
+  }
+  await expect(page.locator(".tax-unpaid b")).toHaveText(["$914.32", "$480"]);
+  await expect(page.locator(".tax-highlight strong")).toHaveText("$1,394.32");
+  await page.getByRole("button", { name: "Table", exact: true }).click();
   await page
     .locator(".page-heading")
     .getByRole("button", { name: "Save plan" })
@@ -339,6 +374,7 @@ try {
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete payment" }).click();
   await expect(quarters.first().locator(".quarter-paid")).toContainText("$0");
+  await expect(page.locator(".tax-unpaid b")).toHaveText(["$960", "$480"]);
   await viewport(390);
   await review("mobile-tax-table");
   await viewport(1440);
