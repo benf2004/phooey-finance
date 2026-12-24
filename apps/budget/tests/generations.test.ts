@@ -22,7 +22,7 @@ function bank(n: number): Transaction {
     date,
     amount: -100 - n,
     type: "expense",
-    source: n % 2 ? "simplefin" : "lunchflow",
+    source: "simplefin",
     providerId: "tx-" + n,
   };
 }

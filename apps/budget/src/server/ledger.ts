@@ -75,7 +75,7 @@ export const ruleSchema = z.object({
   accountId: key.optional(),
   groupId: label.optional(),
   type: z.enum(["expense", "income"]).optional(),
-  source: z.enum(["manual", "csv", "simplefin", "lunchflow"]).optional(),
+  source: z.enum(["manual", "csv", "simplefin"]).optional(),
   day: z.number().int().min(1).max(31).optional(),
   minAmount: minor.nonnegative().optional(),
   maxAmount: minor.nonnegative().optional(),
@@ -226,11 +226,7 @@ function putTransaction(data: Data, input: Transaction) {
       previous.type !== t.type)
   )
     throw Error("Change all payment accounts together.");
-  if (
-    previous?.source === "simplefin" ||
-    previous?.source === "lunchflow" ||
-    previous?.providerId
-  ) {
+  if (previous?.source === "simplefin" || previous?.providerId) {
     if (
       previous.accountId !== t.accountId ||
       previous.amount !== t.amount ||

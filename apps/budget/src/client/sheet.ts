@@ -126,7 +126,7 @@ export function lockedCell(t: Transaction | undefined, key: Column) {
   if (t.type === "transfer" && (key === "type" || key === "categoryId"))
     return true;
   if (
-    (t.providerId || t.source === "lunchflow" || t.source === "simplefin") &&
+    (t.providerId || t.source === "simplefin") &&
     ["accountId", "date", "amount", "pending"].includes(key)
   )
     return true;
@@ -237,9 +237,7 @@ export function rowFromDraft(
     t.amount = -t.amount;
   if (
     original &&
-    (original.providerId ||
-      original.source === "lunchflow" ||
-      original.source === "simplefin") &&
+    (original.providerId || original.source === "simplefin") &&
     original.amount !== t.amount
   )
     throw Error("The bank controls the sign of this entry.");

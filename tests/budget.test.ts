@@ -641,27 +641,6 @@ describe("Budget product boundaries", () => {
     });
     expect((await request(handoff.headers.get("location")!)).status).toBe(403);
   });
-  it("returns Lunch Flow native authorizations only to the fixed app callback", async () => {
-    const { request } = hosting();
-    const state = "one.ios." + crypto.randomUUID();
-    const url =
-      origin +
-      "/auth/lunchflow?state=" +
-      state +
-      "&code=abc%2Bxyz&redirect=https://ignored.example";
-    const callback = new URL((await request(url)).headers.get("location")!);
-    expect(callback.protocol).toBe("phooeybudget:");
-    expect(callback.host).toBe("lunchflow");
-    expect(Object.fromEntries(callback.searchParams)).toEqual({
-      state,
-      code: "abc+xyz",
-    });
-    expect(
-      (await request(origin + "/auth/lunchflow?state=bad")).headers.get(
-        "location",
-      ),
-    ).toBe("/?lunchflow=failed#connections");
-  });
   it("isolates the same account and transaction IDs, replays requests safely and detects stale bindings", async () => {
     const { cookie, call, budget, a, b } = hosting();
     const owner = await cookie("owner"),

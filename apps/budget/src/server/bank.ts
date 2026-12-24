@@ -1,9 +1,7 @@
 import { autoMatchTransfers } from "../transfers";
 import { matchScheduled } from "../planned-postings";
-import { asset, price } from "../wealth";
-import { lunchFlow, LunchFlowError } from "../../../../packages/bank/lunchflow";
 import { currencyDigits, parseCurrency, supportedCurrency } from "../currency";
-import { bankCurrency, quotedAmount } from "../statement-money";
+import { bankCurrency } from "../statement-money";
 import { z } from "zod";
 import {
   bridgeURL,
@@ -20,7 +18,6 @@ import {
   check,
   JobError,
   now,
-  digest,
   limit,
   guard,
   permitted,
@@ -36,7 +33,6 @@ type Choice = {
   institution: string;
 };
 type Connection = {
-  singleton: number;
   actor: string;
   generation: string;
   secret: string;
@@ -75,24 +71,11 @@ const bankAccount = choice
     currency: z.string().regex(/^[A-Z]{3}$/),
     balance: money,
     "balance-date": providerTime,
-    holdings: z
-      .array(
-        z.object({
-          ref: z.string(),
-          name: z.string(),
-          symbol: z.string().optional(),
-          quantity: z.string(),
-          price: money,
-          cost: money,
-        }),
-      )
-      .optional(),
     transactions: z
       .array(
         z.object({
           id: providerID,
           posted: providerTime,
-          localDay: day.optional(),
           amount: money,
           description: z.string().max(500),
           payee: z.string().trim().max(500).nullish().catch(undefined),
@@ -110,11 +93,6 @@ const bankAccount = choice
       ...t,
       amount: parseCurrency(t.amount, a.currency),
     })),
-    holdings: a.holdings?.map((h) => ({
-      ...h,
-      price: quotedAmount(h.price, a.currency),
-      cost: quotedAmount(h.cost, a.currency),
-    })),
   }));
 type ProviderAccount = z.infer<typeof bankAccount>;
 type SyncPayload = {
@@ -126,24 +104,17 @@ type SyncPayload = {
   stageId?: string;
 };
 
-export async function connection(ctx: JobContext, slot = 1) {
+export async function connection(ctx: JobContext) {
   return ctx.db
-    .prepare("SELECT * FROM budget_connection WHERE singleton=?")
-    .bind(slot)
+    .prepare("SELECT * FROM budget_connection WHERE singleton=1")
     .first<Connection>();
 }
-export async function bankStatus(ctx: JobContext, slot = 1) {
-  const c = await connection(ctx, slot);
+export async function bankStatus(ctx: JobContext) {
+  const c = await connection(ctx);
   if (!c)
     return {
       connected: false,
       status: "disconnected",
-      platform:
-        slot === 2 && ctx.hosted
-          ? ctx.lunchFlow
-            ? "oauth"
-            : "disabled"
-          : undefined,
     };
   return {
     connected: true,
@@ -165,7 +136,7 @@ export async function bankStatus(ctx: JobContext, slot = 1) {
 }
 
 const utf8 = new TextEncoder();
-async function credentials(ctx: JobContext, slot: number) {
+async function credentials(ctx: JobContext) {
   check(
     ctx.secret?.length >= 32,
     "Configure the Budget encryption key before connecting a bank.",
@@ -173,10 +144,7 @@ async function credentials(ctx: JobContext, slot: number) {
   );
   const raw = await crypto.subtle.digest(
     "SHA-256",
-    utf8.encode(
-      (slot === 2 ? "budget/lunchflow/v1/" : "budget/simplefin/v1/") +
-        ctx.secret,
-    ),
+    utf8.encode("budget/simplefin/v1/" + ctx.secret),
   );
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
     "encrypt",
@@ -186,8 +154,8 @@ async function credentials(ctx: JobContext, slot: number) {
 }
 const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const bytes = (s: string) => Uint8Array.from(atob(s), (v) => v.charCodeAt(0));
-async function seal(ctx: JobContext, value: string, slot: number) {
-  const { key, additionalData } = await credentials(ctx, slot);
+async function seal(ctx: JobContext, value: string) {
+  const { key, additionalData } = await credentials(ctx);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData },
@@ -196,16 +164,8 @@ async function seal(ctx: JobContext, value: string, slot: number) {
   );
   return base64(iv) + "." + base64(new Uint8Array(ciphertext));
 }
-async function claim(ctx: JobContext, token: string, slot: number) {
-  await credentials(ctx, slot);
-  if (slot === 2) {
-    check(!ctx.hosted, "Use the Lunch Flow authorization screen.", 403);
-    check(
-      /^[!-~]{8,512}$/.test(token),
-      "Enter your Lunch Flow personal API key.",
-    );
-    return seal(ctx, token, slot);
-  }
+async function claim(ctx: JobContext, token: string) {
+  await credentials(ctx);
   let claimURL;
   try {
     claimURL = bridgeURL(atob(token.trim()));
@@ -231,84 +191,11 @@ async function claim(ctx: JobContext, token: string, slot: number) {
       value && url && url.username && url.password,
       "Invalid provider response",
     );
-    return await seal(ctx, value, slot);
+    return await seal(ctx, value);
   } catch {
     throw new JobError(
       "Could not claim this setup token. Revoke it in SimpleFIN and try a new one.",
     );
-  }
-}
-const platform = "https://www.lunchflow.app/api/platform/oauth/";
-async function exchange(
-  ctx: JobContext,
-  grant: { code: string } | { refresh_token: string },
-) {
-  const app = ctx.lunchFlow;
-  check(ctx.hosted && app, "Hosted Lunch Flow is not configured.", 503);
-  const data =
-    "code" in grant
-      ? {
-          grant_type: "authorization_code",
-          redirect_uri: app.origin + "/auth/lunchflow",
-          ...grant,
-        }
-      : { grant_type: "refresh_token", ...grant };
-  try {
-    const response = await fetch(platform + "token", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
-        ...data,
-        client_id: app.clientId,
-        client_secret: app.secret,
-      }),
-    });
-    if (!response.ok) throw Error();
-    const text = await readLimited(response, 20000);
-    const pair = z
-      .object({
-        access_token: z.string().min(1),
-        refresh_token: z.string().min(1),
-        expires_in: z.number().int().positive().default(3600),
-      })
-      .parse(JSON.parse(text ?? ""));
-    return {
-      access: pair.access_token,
-      refresh: pair.refresh_token,
-      expires: now() + pair.expires_in,
-    };
-  } catch {
-    throw new JobError(
-      "Lunch Flow authorization failed. Reconnect this provider.",
-      409,
-    );
-  }
-}
-async function platformKey(ctx: JobContext, c: Connection, raw: string) {
-  check(ctx.lunchFlow, "Configure Lunch Flow on the hosted service.", 503);
-  const pair = z
-    .object({ access: z.string(), refresh: z.string(), expires: z.number() })
-    .parse(JSON.parse(raw));
-  if (pair.expires > now() + 120) return { bearer: pair.access };
-  const lock = "lunchflow-rotate-" + c.generation;
-  await limit(ctx, lock, 1, 60);
-  try {
-    const next = await exchange(ctx, { refresh_token: pair.refresh });
-    const result = await ctx.db
-      .prepare(
-        "UPDATE budget_connection SET secret=? WHERE generation=? AND secret=?",
-      )
-      .bind(await seal(ctx, JSON.stringify(next), 2), c.generation, c.secret)
-      .run();
-    check(result.meta.changes, "Connection changed. Refresh again.", 409);
-    return { bearer: next.access };
-  } finally {
-    await ctx.db
-      .prepare("DELETE FROM budget_limits WHERE name=?")
-      .bind(lock)
-      .run();
   }
 }
 async function fetchBank(
@@ -316,24 +203,15 @@ async function fetchBank(
   c: Connection,
   params: URLSearchParams,
 ) {
-  await limit(ctx, c.singleton === 2 ? "lunchflow" : "simplefin", 20, 86400);
+  await limit(ctx, "simplefin", 20, 86400);
   try {
-    const { key, additionalData } = await credentials(ctx, c.singleton);
+    const { key, additionalData } = await credentials(ctx);
     const [iv, cipher] = c.secret.split(".");
     const raw = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: bytes(iv), additionalData },
       key,
       bytes(cipher),
     );
-    if (c.singleton === 2) {
-      const text = new TextDecoder().decode(raw);
-      return envelope.parse(
-        await lunchFlow(
-          ctx.hosted ? await platformKey(ctx, c, text) : text,
-          params,
-        ),
-      );
-    }
     const response = await requestAccounts(
       new TextDecoder().decode(raw),
       params,
@@ -355,16 +233,6 @@ async function fetchBank(
   } catch (error) {
     // Neither URLs nor provider errors belong in browser messages or logs.
     if (error instanceof JobError) throw error;
-    if (c.singleton === 2) {
-      if (error instanceof LunchFlowError && [401, 403].includes(error.status))
-        throw new JobError("Check your Lunch Flow API key and reconnect.", 409);
-      if (error instanceof LunchFlowError && error.status === 429)
-        throw new JobError("Lunch Flow rate limit reached. Try later.", 429);
-      throw new JobError(
-        "Lunch Flow did not return a usable statement. Retry later.",
-        502,
-      );
-    }
     throw new JobError(
       "SimpleFIN did not return a usable statement. Retry later.",
       502,
@@ -518,12 +386,7 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     "Refresh the account list first.",
     409,
   );
-  const slot = c.singleton;
   const selected = [...new Set(input.accountIds)];
-  check(
-    slot !== 2 || selected.length <= 20,
-    "Connect at most 20 Lunch Flow accounts at once.",
-  );
   const options = JSON.parse(c.options) as Choice[];
   const prior = new Map(
     Object.entries(JSON.parse(c.mappings) as Record<string, string>),
@@ -570,24 +433,13 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     new Set(mapped.values()).size === selected.length,
     "Choose a different link for each account.",
   );
-  const other = await connection(ctx, slot === 1 ? 2 : 1);
-  const activeLinks = new Set(
-    Object.values(JSON.parse(other?.mappings ?? "{}")),
-  );
-  check(
-    ![...mapped.values()].some((id) => activeLinks.has(id)),
-    "A selected account already syncs through another provider. Unlink it first.",
-    409,
-  );
   const generation = crypto.randomUUID();
   await replaceConnection(
     ctx,
     c.generation,
     ctx.db
       .prepare(
-        `UPDATE budget_connection SET generation=?,selected=?,mappings=?,first_day=?,last_success=NULL,last_try=NULL,status=?,error=NULL WHERE generation=?
-          AND NOT EXISTS(SELECT 1 FROM budget_connection other,json_each(other.mappings) old,json_each(?) fresh
-          WHERE other.singleton<>? AND old.value=fresh.value)`,
+        `UPDATE budget_connection SET generation=?,selected=?,mappings=?,first_day=?,last_success=NULL,last_try=NULL,status=?,error=NULL WHERE generation=?`,
       )
       .bind(
         generation,
@@ -596,12 +448,10 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
         start,
         selected.length ? "connected" : "paused",
         c.generation,
-        JSON.stringify(Object.fromEntries(mapped)),
-        slot,
       ),
   );
   if (selected.length) {
-    const next = await connection(ctx, slot);
+    const next = await connection(ctx);
     check(
       next && next.generation === generation,
       "Connection changed. Try again.",
@@ -609,7 +459,7 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     );
     return syncJob(ctx, next, start);
   }
-  return bankStatus(ctx, slot);
+  return bankStatus(ctx);
 }
 
 export async function bankAction(
@@ -618,11 +468,19 @@ export async function bankAction(
   method: string,
   raw: unknown,
 ) {
-  const slot = /^\/connection\/lunchflow(?:\/|$)/.test(path) ? 2 : 1;
-  if (slot === 2) path = path.replace("/connection/lunchflow", "/connection");
-  if (path === "/connection" && method === "GET") return bankStatus(ctx, slot);
+  check(
+    [
+      "/connection",
+      "/connection/discover",
+      "/connection/select",
+      "/connection/refresh",
+    ].includes(path),
+    "Unknown bank operation.",
+    404,
+  );
+  if (path === "/connection" && method === "GET") return bankStatus(ctx);
   check(ctx.role === "owner", "Only the Owner can manage bank sync.", 403);
-  const existing = await connection(ctx, slot);
+  const existing = await connection(ctx);
   if (path === "/connection" && method === "DELETE") {
     if (existing)
       await replaceConnection(
@@ -632,74 +490,16 @@ export async function bankAction(
           .prepare("DELETE FROM budget_connection WHERE generation=?")
           .bind(existing.generation),
       );
-    return bankStatus(ctx, slot);
+    return bankStatus(ctx);
   }
-  if (path === "/connection/authorize" && slot === 2 && method === "POST") {
-    check(!existing, "Disconnect this provider first.", 409);
-    check(
-      ctx.hosted && ctx.lunchFlow,
-      "Hosted Lunch Flow is not configured.",
-      503,
-    );
-    await limit(ctx, "lunchflow-grant", 5, 3600);
-    const { native } = z
-      .object({ native: z.boolean().optional() })
-      .parse(raw ?? {});
-    const state =
-      ctx.householdId + (native ? ".ios." : ".") + crypto.randomUUID();
-    const name = "lunchflow-state-" + ctx.actorId;
-    await ctx.db.batch([
-      ctx.db
-        .prepare("DELETE FROM budget_limits WHERE substr(name,1,?)=?")
-        .bind(name.length + 1, name + ":"),
-      ctx.db
-        .prepare(
-          "INSERT INTO budget_limits(name,attempts,expires) VALUES(?,1,unixepoch()+600)",
-        )
-        .bind(name + ":" + (await digest(state))),
-    ]);
-    const query = new URLSearchParams({
-      client_id: ctx.lunchFlow.clientId,
-      redirect_uri: ctx.lunchFlow.origin + "/auth/lunchflow",
-      state,
-    });
-    return { url: platform + "authorize?" + query };
-  }
-  const oauth = slot === 2 && path === "/connection/accept" && method === "GET";
-  check(oauth || method === "POST", "Use POST for this action.", 405);
-  if (path === "/connection" || oauth) {
+  check(method === "POST", "Use POST for this action.", 405);
+  if (path === "/connection") {
     check(!existing, "Disconnect the current bank connection first.", 409);
-    await limit(ctx, "claim" + slot, 5, 3600);
-    let secret;
-    if (oauth) {
-      const { code, state } = z
-        .object({
-          code: z.string().min(1).max(4000),
-          state: z.string().max(200),
-        })
-        .parse(raw);
-      const checkState = await ctx.db
-        .prepare(
-          "DELETE FROM budget_limits WHERE name=? AND expires>unixepoch()",
-        )
-        .bind("lunchflow-state-" + ctx.actorId + ":" + (await digest(state)))
-        .run();
-      check(
-        checkState.meta.changes && state.startsWith(ctx.householdId + "."),
-        "Expired authorization. Connect Lunch Flow again.",
-        403,
-      );
-      secret = await seal(
-        ctx,
-        JSON.stringify(await exchange(ctx, { code })),
-        2,
-      );
-    } else {
-      const { token } = z
-        .object({ token: z.string().min(1).max(8000) })
-        .parse(raw);
-      secret = await claim(ctx, token, slot);
-    }
+    await limit(ctx, "claim1", 5, 3600);
+    const { token } = z
+      .object({ token: z.string().min(1).max(8000) })
+      .parse(raw);
+    const secret = await claim(ctx, token);
     const generation = crypto.randomUUID();
     check(
       (await ctx.authorize(ctx.actorId)) === "owner",
@@ -708,29 +508,28 @@ export async function bankAction(
     );
     const result = await ctx.db
       .prepare(
-        "INSERT OR IGNORE INTO budget_connection(singleton,actor,generation,secret,status) SELECT ?,?,?,?,'selecting' WHERE EXISTS(SELECT 1 FROM budget_identity WHERE household=? AND version=1)",
+        "INSERT OR IGNORE INTO budget_connection(singleton,actor,generation,secret,status) SELECT 1,?,?,?,'selecting' WHERE EXISTS(SELECT 1 FROM budget_identity WHERE household=? AND version=1)",
       )
-      .bind(slot, ctx.actorId, generation, secret, ctx.householdId)
+      .bind(ctx.actorId, generation, secret, ctx.householdId)
       .run();
     check(
       result.meta.changes,
       "Another bank connection was created. Revoke the unused token.",
       409,
     );
-    const c = await connection(ctx, slot);
+    const c = await connection(ctx);
     check(c && c.generation === generation, "Connection changed.", 409);
     await discover(ctx, c);
-    return bankStatus(ctx, slot);
+    return bankStatus(ctx);
   }
   check(existing, "Connect a bank first.");
   if (path === "/connection/discover") {
     await discover(ctx, existing);
-    return bankStatus(ctx, slot);
+    return bankStatus(ctx);
   }
   if (path === "/connection/select") return selectAccounts(ctx, existing, raw);
-  check(path === "/connection/refresh", "Unknown bank operation.", 404);
   const { start } = z.object({ start: day.optional() }).parse(raw);
-  await limit(ctx, "manual" + slot, 4, 3600);
+  await limit(ctx, "manual1", 4, 3600);
   return syncJob(ctx, existing, start);
 }
 
@@ -739,7 +538,6 @@ function importAccounts(
   accounts: ProviderAccount[],
   map: Map<string, string>,
   local: (seconds: number) => string,
-  positions: boolean,
 ) {
   for (const account of accounts) {
     const accountId = map.get(account.id);
@@ -767,54 +565,6 @@ function importAccounts(
         precision: currencyDigits(account.currency),
         providerId: account.id,
       });
-    if (positions)
-      for (const item of account.holdings ?? []) {
-        const providerId = account.id + ":" + item.ref;
-        const prior = data.assets?.find(
-          (a) => a.accountId === accountId && a.providerId === providerId,
-        );
-        const holding = asset.safeParse({
-          kind: "holding",
-          name: item.name,
-          currency: account.currency,
-          date,
-          accountId,
-          providerId,
-          symbol: item.symbol,
-          id: crypto.randomUUID(),
-          ...prior,
-          units: item.quantity,
-          cost: item.cost,
-        });
-        if (
-          !holding.success ||
-          prior?.activity?.length ||
-          date < holding.data.date
-        )
-          continue;
-        const prices = (data.prices ??= []);
-        const previous = prices.find(
-          (p) =>
-            p.assetId === holding.data.id &&
-            p.date === date &&
-            p.source === "lunchflow",
-        );
-        const quote = price.safeParse({
-          id: previous?.id ?? crypto.randomUUID(),
-          assetId: holding.data.id,
-          date,
-          amount: item.price,
-          units: item.quantity,
-          cost: item.cost,
-          source: "lunchflow",
-        });
-        if (!quote.success) continue;
-        if (prior) Object.assign(prior, holding.data);
-        else (data.assets ??= []).push(holding.data);
-        if (!previous) prices.push(quote.data);
-        else if (previous.source === "lunchflow")
-          Object.assign(previous, quote.data);
-      }
     const observation = data.observations.find(
       (o) => o.accountId === accountId && o.date === date,
     );
@@ -824,7 +574,7 @@ function importAccounts(
 }
 
 type Entry = {
-  source: "simplefin" | "lunchflow";
+  source: "simplefin";
   accountId: string;
   date: string;
   providerId: string;
@@ -884,10 +634,7 @@ function mergeBankRecord(data: Data, item: Entry) {
 }
 
 export async function syncBatch(ctx: JobContext, job: Job) {
-  const c = await ctx.db
-    .prepare("SELECT * FROM budget_connection WHERE generation=?")
-    .bind(job.generation)
-    .first<Connection>();
+  const c = await connection(ctx);
   if (!c || c.generation !== job.generation) {
     await ctx.db
       .prepare(
@@ -922,7 +669,6 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       pending: "1",
     });
     for (const id of selected) params.append("account", id);
-    if (c.singleton === 2 && end === payload.end) params.set("positions", "1");
     const statement = await fetchBank(ctx, c, params);
     // Filter before staging. Never persist unselected balances, even with a provider that ignores filters.
     const accounts: ProviderAccount[] = [];
@@ -978,7 +724,7 @@ export async function syncBatch(ctx: JobContext, job: Job) {
   const local = (seconds: number) =>
     dateInZone(data.settings.timeZone, new Date(seconds * 1000));
   const offset = payload.offset ?? 0;
-  if (!offset) importAccounts(data, accounts, map, local, c.singleton === 2);
+  if (!offset) importAccounts(data, accounts, map, local);
   const records = accounts.flatMap((a) =>
     a.transactions.map((tx) => ({ a, tx })),
   );
@@ -997,16 +743,14 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     if (skip.has(index)) continue;
     const accountId = map.get(a.id);
     check(accountId, "Bank account mapping unavailable.", 409);
-    const date =
-      (c.singleton === 2 ? tx.localDay : undefined) ??
-      local(tx.posted || tx.transacted_at || a["balance-date"]);
+    const date = local(tx.posted || tx.transacted_at || a["balance-date"]);
     if (date < payload.start) continue;
     const description =
       tx.description.trim() || tx.memo || tx.payee || a.name || "Bank purchase";
     mergeBankRecord(data, {
       accountId,
       date,
-      source: c.singleton === 2 ? "lunchflow" : "simplefin",
+      source: "simplefin",
       providerId: tx.id,
       amount: tx.amount,
       ...statementPayee(data, tx.payee || description, description),
@@ -1058,10 +802,9 @@ export async function syncBatch(ctx: JobContext, job: Job) {
   if (!(await permitted(ctx, job))) return;
   if (done && !error && (await transferScanReady(ctx.db, job.id))) {
     const included = new Set(map.values());
-    const source = c.singleton === 2 ? "lunchflow" : "simplefin";
     const changed = data.transactions.filter(
       (t) =>
-        t.source === source &&
+        t.source === "simplefin" &&
         included.has(t.accountId) &&
         t.date >= payload.start,
     );

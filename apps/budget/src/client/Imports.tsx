@@ -32,9 +32,9 @@ import {
 import { digest } from "../server/jobs-common";
 import "./imports.css";
 
-function useRequests(slot = 1) {
+function useRequests() {
   const { household } = useBudget();
-  return useMemo(() => householdJobs(household.id, slot), [household.id, slot]);
+  return useMemo(() => householdJobs(household.id), [household.id]);
 }
 
 const jobLabels = {
@@ -51,16 +51,14 @@ function JobHistory({
   kind,
   watch,
   afterSync,
-  slot,
   connectionError,
 }: {
   kind: Job["kind"];
   watch?: string;
   afterSync?: () => Promise<void>;
-  slot?: number;
   connectionError?: string;
 }) {
-  const api = useRequests(slot);
+  const api = useRequests();
   const { refresh, owner } = useBudget();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState("");
@@ -1081,9 +1079,8 @@ const bankLabels: Record<string, string> = {
   attention: "Needs attention",
   paused: "Paused",
 };
-function BankPanel({ slot }: { slot: number }) {
-  const provider = slot === 2 ? "Lunch Flow" : "SimpleFIN";
-  const api = useRequests(slot);
+function BankPanel() {
+  const api = useRequests();
   const { owner } = useBudget();
   const [connection, setConnection] = useState<Connection>();
   const [mode, setMode] = useState<"summary" | "manage" | "remove">("summary");
@@ -1142,15 +1139,11 @@ function BankPanel({ slot }: { slot: number }) {
   const manage = connection?.status === "selecting" || mode === "manage";
   const tokenLink = (
     <a
-      href={
-        slot === 2
-          ? "https://www.lunchflow.app/docs/api/personal-api-overview"
-          : "https://bridge.simplefin.org/simplefin/create"
-      }
+      href="https://bridge.simplefin.org/simplefin/create"
       target="_blank"
       rel="noopener noreferrer"
     >
-      {slot === 2 ? "Lunch Flow" : "SimpleFIN Bridge"}{" "}
+      SimpleFIN Bridge
       <ExternalLink aria-hidden="true" />
     </a>
   );
@@ -1175,80 +1168,47 @@ function BankPanel({ slot }: { slot: number }) {
       {connection &&
         !connection.connected &&
         (owner ? (
-          connection.platform === "disabled" ? (
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const token = String(
+                new FormData(form).get("setup-token") ?? "",
+              ).trim();
+              form.reset();
+              if (!token) {
+                setError("Enter your SimpleFIN setup token.");
+                return;
+              }
+              void change("Connecting…", () => api.connect(token));
+            }}
+          >
             <p className="muted">
-              Lunch Flow needs a configured Platform app for this hosted
-              service.
+              Create a one-time setup token in {tokenLink}. You’ll choose which
+              accounts to share before Budget imports any transactions.
             </p>
-          ) : connection.platform === "oauth" ? (
-            <div className="stack">
-              <p>
-                Choose the accounts you want to share on Lunch Flow. Your
-                household can see imported records.
-              </p>
-              <button
-                className="primary"
-                disabled={!!busy}
-                onClick={() => {
-                  setBusy("Connecting…");
-                  api
-                    .authorize()
-                    .then(({ url }) => location.assign(url))
-                    .catch((e) => {
-                      setBusy("");
-                      setError(describeError(e));
-                    });
-                }}
-              >
-                {busy || "Connect Lunch Flow"}
+            <div className="bank-setup">
+              <label>
+                SimpleFIN setup token
+                <input
+                  name="setup-token"
+                  type="password"
+                  autoComplete="off"
+                  maxLength={8000}
+                  disabled={!!busy}
+                  spellCheck={false}
+                  required
+                />
+              </label>
+              <button className="primary" disabled={!!busy}>
+                {busy || "Connect SimpleFIN"}
               </button>
             </div>
-          ) : (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const token = String(
-                  new FormData(form).get("setup-token") ?? "",
-                ).trim();
-                form.reset();
-                if (!token) {
-                  setError("Enter your " + provider + " credentials.");
-                  return;
-                }
-                void change("Connecting…", () => api.connect(token));
-              }}
-            >
-              <p className="muted">
-                {slot === 2
-                  ? "Create a personal API key in "
-                  : "Create a one-time setup token in "}
-                {tokenLink}. You’ll choose which accounts to share before Budget
-                imports any transactions.
-              </p>
-              <div className="bank-setup">
-                <label>
-                  {slot === 2 ? "Lunch Flow API key" : "SimpleFIN setup token"}
-                  <input
-                    name="setup-token"
-                    type="password"
-                    autoComplete="off"
-                    maxLength={8000}
-                    disabled={!!busy}
-                    spellCheck={false}
-                    required
-                  />
-                </label>
-                <button className="primary" disabled={!!busy}>
-                  {busy || "Connect " + provider}
-                </button>
-              </div>
-            </form>
-          )
+          </form>
         ) : (
           <p className="muted">
-            The household Owner can connect {provider} to import bank
+            The household Owner can connect SimpleFIN to import bank
             transactions.
           </p>
         ))}
@@ -1288,7 +1248,7 @@ function BankPanel({ slot }: { slot: number }) {
               <div className="stack">
                 <p>
                   Disconnecting stops updates for the whole household. Imported
-                  records stay here. Revoke access in {provider} to retire the
+                  records stay here. Revoke access in SimpleFIN to retire the
                   old connection.
                 </p>
                 <div className="row">
@@ -1396,7 +1356,6 @@ function BankPanel({ slot }: { slot: number }) {
         <JobHistory
           key={connection.generation}
           kind="sync"
-          slot={slot}
           watch={watch}
           afterSync={load}
           connectionError={connection.error}
@@ -1407,16 +1366,6 @@ function BankPanel({ slot }: { slot: number }) {
 }
 
 export function Bank() {
-  const [callback] = useState(() =>
-    typeof location !== "undefined"
-      ? new URLSearchParams(location.search).get("lunchflow")
-      : null,
-  );
-  const [slot, setSlot] = useState(callback ? 2 : 1);
-  useEffect(() => {
-    if (callback)
-      history.replaceState(null, "", location.pathname + location.hash);
-  }, [callback]);
   const { demo } = useBudget();
   if (demo) return null;
   return (
@@ -1427,28 +1376,11 @@ export function Bank() {
       <div className="connection-heading">
         <h2>
           <Landmark aria-hidden />
-          Bank sync
+          SimpleFIN bank sync
         </h2>
-        <div className="bank-providers" role="group" aria-label="Bank provider">
-          {["SimpleFIN", "Lunch Flow"].map((name, i) => (
-            <button
-              type="button"
-              key={name}
-              aria-pressed={slot === i + 1}
-              onClick={() => setSlot(i + 1)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
       </div>
-      {slot === 2 && callback === "failed" && (
-        <p className="error" role="alert">
-          Lunch Flow could not finish connecting. Sign in and reconnect.
-        </p>
-      )}
       <div className="bank-panel">
-        <BankPanel slot={slot} key={slot} />
+        <BankPanel />
       </div>
     </section>
   );

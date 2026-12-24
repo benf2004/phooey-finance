@@ -254,7 +254,7 @@ struct WealthActivityEditor: View {
                 }
             }
             if kind == "price" {
-                Text("Manual prices take precedence over imported and provider prices from this date.").foregroundStyle(
+                Text("Manual prices take precedence over imported prices from this date.").foregroundStyle(
                     .secondary)
             }
         }

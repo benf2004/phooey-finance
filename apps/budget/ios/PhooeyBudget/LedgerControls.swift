@@ -238,7 +238,7 @@ extension JSON {
         self["type"].string == "expense" && self["amount"].int > 0 ? "refund" : self["type"].string
     }
     var bankEntry: Bool {
-        !self["providerId"].string.isEmpty || ["simplefin", "lunchflow"].contains(self["source"].string)
+        !self["providerId"].string.isEmpty || self["source"].string == "simplefin"
     }
     var ledgerOption: LedgerOption {
         let kind = self["kind"].string

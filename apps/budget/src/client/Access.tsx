@@ -128,7 +128,7 @@ export function Landing({
           {local
             ? "This installation stores your budget separately from Finance and Invoicer. Use your access key to sign in."
             : "For $19 a year, use Budget, Finance and Invoicer. Your household’s accounts stay separate from your business records."}{" "}
-          SimpleFIN and Lunch Flow are optional. Provider fees may apply.
+          SimpleFIN is optional and billed separately.
         </p>
         <div className="row">
           <a href={login}>Sign in</a>

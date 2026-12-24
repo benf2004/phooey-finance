@@ -251,7 +251,7 @@ describe("Budget ledger extensions", () => {
         type: "income",
         accountId: "card",
         providerId: "xyz",
-        source: "lunchflow",
+        source: "simplefin",
       },
     ];
     const original = structuredClone(d.transactions);
@@ -403,7 +403,7 @@ describe("Spreadsheet", () => {
     const bank: Transaction = {
       ...purchase,
       providerId: "bank",
-      source: "lunchflow",
+      source: "simplefin",
     };
     d.transactions = [bank];
     expect(() => rowFromDraft(d, bank, { amount: "-0.01" }, day)).toThrow(

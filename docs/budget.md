@@ -1,6 +1,6 @@
 # Operating phooey! budget
 
-Budget is a separate app in this repository. It shares parsers, a few bank transport helpers, and the hosted account and subscription with Finance. It never copies Finance entries, invoice payments, business names, categories, or bank credentials. A Budget household has one planning currency, one shared calendar and up to one connection each for SimpleFIN and Lunch Flow. Everyone in the household sees its full financial history.
+Budget is a separate app in this repository. It shares parsers, a few bank transport helpers, and the hosted account and subscription with Finance. It never copies Finance entries, invoice payments, business names, categories, or bank credentials. A Budget household has one planning currency, one shared calendar and one optional SimpleFIN connection. Everyone in the household sees its full financial history.
 
 | Deployment | Address | Identity | Storage |
 | --- | --- | --- | --- |
@@ -94,13 +94,11 @@ Set `budgetSourceUrl` to `https://github.com/OWNER/REPO/tree/FULL_40_CHARACTER_C
 
 ### Bank access
 
-Owners can discover, select, pause or disconnect a feed in Settings → Connections. Link a previously imported account when reconnecting. Remove the existing mapping before changing providers. The bank controls amounts, dates and balances. Imported transactions remain after a disconnection. Revoke credentials separately with the provider. Only share accounts you have permission to share. Bank services have their own subscription terms.
+In Settings → Connections, the Owner can connect SimpleFIN with a [Bridge setup token](https://bridge.simplefin.org/info/developers), choose accounts, pause sync or disconnect. Only share accounts you have permission to share. SimpleFIN bills separately. Preserve `BUDGET_SECRET` so Budget can read the encrypted connection.
 
-- SimpleFIN uses a [Bridge setup token](https://bridge.simplefin.org/info/developers). Existing encrypted connections remain in slot 1 after migration. Preserve `BUDGET_SECRET`.
-- For personal self-hosting, connect your own [Lunch Flow Personal API](https://www.lunchflow.app/docs/api/personal-api-overview) key. The key is encrypted in the household database. The hosted service rejects personal keys.
-- Hosted Lunch Flow needs an approved [Platform app](https://www.lunchflow.app/docs/api/platform-api-overview). New app registration was paused when this integration was prepared. Confirm partner eligibility and billing before enabling it. Register `https://YOUR-BUDGET-APP/auth/lunchflow` as the callback. Place `LUNCHFLOW_CLIENT_ID` and `LUNCHFLOW_CLIENT_SECRET` alongside `BUDGET_SECRET` in the private Budget secrets file, outside version control. Leave both absent to disable hosted Lunch Flow. The owner authorizes accounts on Lunch Flow and then selects which ones to import into Budget. [Provider terms](https://www.lunchflow.app/docs/guides/legal/terms) address personal access, use by businesses and sharing with others.
-- [Holdings](https://www.lunchflow.app/docs/api/personal-api/getAccountHoldings) are provider-dependent. The sync recognizes supported brokerage providers, positive quantities, same-currency quotes and symbols or security IDs. It leaves manually tracked activity and daily manual prices intact. Reconcile positions that disappear from the feed separately. The connector never infers sales or tax lots from missing holdings.
-- Rehearse with authorized nonproduction accounts before activation. Check pending and posted amounts, one-time consent, token refresh, revoked access, mapping conflicts, retry after a timeout and deletion during refresh. Automated tests use simulated responses.
+The bank controls amounts, dates and balances. Disconnecting keeps imported transactions in Budget. Revoke access separately in SimpleFIN. When reconnecting, link each account to its existing Budget account to keep its history together.
+
+Before activation, test with authorized nonproduction accounts. Check pending and posted amounts, setup tokens, revoked access, mapping conflicts, retry after a timeout and deletion during refresh. Automated tests use simulated responses.
 
 ### Hosted scheduling
 

@@ -137,9 +137,6 @@ export async function backups(req: Request, path: string, ctx: JobContext) {
       ctx.db.prepare("DELETE FROM budget_import_batches"),
       ctx.db.prepare("DELETE FROM budget_changes"),
       ctx.db.prepare("DELETE FROM budget_approvals"),
-      ctx.db.prepare(
-        "DELETE FROM budget_limits WHERE name LIKE 'lunchflow-state-%'",
-      ),
       ctx.db.prepare("UPDATE budget_generation SET generation=generation+1"),
       ...(input.mode === "replace"
         ? [ctx.db.prepare("DELETE FROM budget_bank_skips")]

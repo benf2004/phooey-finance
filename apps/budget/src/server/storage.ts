@@ -334,7 +334,7 @@ export function storage(
               `INSERT OR IGNORE INTO budget_bank_skips(account,provider)
             SELECT json_extract(o.body,'$.accountId'),json_extract(o.body,'$.providerId')
             FROM budget_records o WHERE o.ledger=? AND o.collection='transactions'
-            AND json_extract(o.body,'$.source') IN ('simplefin','lunchflow')
+            AND json_extract(o.body,'$.source') = 'simplefin'
             AND json_extract(o.body,'$.providerId') IS NOT NULL
             AND NOT EXISTS(SELECT 1 FROM budget_records n WHERE n.ledger=? AND n.collection='transactions'
               AND json_extract(n.body,'$.accountId')=json_extract(o.body,'$.accountId')

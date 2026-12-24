@@ -1,4 +1,3 @@
-import AuthenticationServices
 import SwiftUI
 
 struct BankConnections: View {
@@ -11,9 +10,7 @@ struct BankConnections: View {
                 ContentUnavailableView(
                     "You’re Offline", systemImage: "wifi.slash", description: Text("Reconnect to check for updates."))
             } else {
-                ForEach([false, true], id: \.self) { lunchFlow in
-                    BankProvider(lunchFlow: lunchFlow, statusVersion: revision)
-                }
+                SimpleFINConnection(statusVersion: revision)
             }
         }
         .navigationTitle("Bank Connections")
@@ -24,7 +21,6 @@ struct BankConnections: View {
 
 private struct ProviderHistory: View {
     @Environment(BudgetStore.self) private var store
-    let slot: Int
     let connectionError: String
     let revision: Int
     let updateStatus: () async -> Void
@@ -45,7 +41,7 @@ private struct ProviderHistory: View {
                 Text(issue).foregroundStyle(.secondary)
                 Button("Retry History") { refresh += 1 }
             }
-        }.task(id: "\(store.scope)-\(slot)-\(revision)-\(refresh)") { await monitor() }
+        }.task(id: "\(store.scope)-\(revision)-\(refresh)") { await monitor() }
     }
 
     private func jobRow(_ job: JSON, latest: Bool) -> some View {
@@ -70,7 +66,7 @@ private struct ProviderHistory: View {
         issue = nil
         do {
             repeat {
-                let updated = try await store.request("/jobs?kind=sync&slot=\(slot)")["jobs"].array
+                let updated = try await store.request("/jobs?kind=sync")["jobs"].array
                 try Task.checkCancellation()
                 let changed = jobs != updated
                 let running = updated.contains { ["running", "queued"].contains($0["status"].string) }
@@ -95,13 +91,10 @@ private struct ProviderHistory: View {
     }
 }
 
-private struct BankProvider: View {
+private struct SimpleFINConnection: View {
     @Environment(BudgetStore.self) private var store
-    let lunchFlow: Bool
     let statusVersion: Int
     @State private var revision = 0
-    private var name: String { lunchFlow ? "Lunch Flow" : "SimpleFIN" }
-    private var endpoint: String { lunchFlow ? "/connection/lunchflow" : "/connection" }
     @State private var current: JSON = .null
     @State private var token = ""
     @State private var issue: String?
@@ -134,31 +127,21 @@ private struct BankProvider: View {
                     Button("Disconnect", role: .destructive) { disconnecting = true }
                 }
                 ProviderHistory(
-                    slot: lunchFlow ? 2 : 1, connectionError: current["error"].string,
+                    connectionError: current["error"].string,
                     revision: revision + statusVersion, updateStatus: load
                 )
                 .id(current["generation"])
             } else if !store.isOwner {
-                Text("Ask the owner to connect \(name).").foregroundStyle(.secondary)
-            } else if lunchFlow && store.server.isHosted {
-                if current["platform"].string == "oauth" {
-                    Button("Connect Lunch Flow", systemImage: "arrow.up.forward.app") {
-                        Task { await authorize() }
-                    }
-                } else {
-                    Text("Lunch Flow is unavailable here.").foregroundStyle(.secondary)
-                }
+                Text("Ask the owner to connect SimpleFIN.").foregroundStyle(.secondary)
             } else {
-                if !lunchFlow {
-                    Link("Create Setup Token", destination: URL(string: "https://bridge.simplefin.org/simplefin/create")!)
-                }
+                Link("Create Setup Token", destination: URL(string: "https://bridge.simplefin.org/simplefin/create")!)
                 if !store.server.isHosted {
-                    Text("Budget sends your \(name) credentials to \(store.server.base).")
+                    Text("Budget sends your SimpleFIN credentials to \(store.server.base).")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
-                SecureField(lunchFlow ? "Lunch Flow API Key" : "SimpleFIN Setup Token", text: $token)
+                SecureField("SimpleFIN Setup Token", text: $token)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Connect \(name)") {
+                Button("Connect SimpleFIN") {
                     let secret = token.trimmingCharacters(in: .whitespacesAndNewlines)
                     token = ""
                     Task { await mutate("", payload: ["token": .string(secret)], manage: true) }
@@ -170,7 +153,7 @@ private struct BankProvider: View {
                 Button("Check Status") { Task { await load() } }
             }
         } header: {
-            Label(name, systemImage: "building.columns")
+            Label("SimpleFIN", systemImage: "building.columns")
         } footer: {
             if !current["connected"].bool && store.isOwner {
                 Text("Choose accounts after connecting. Fees may apply.")
@@ -179,18 +162,18 @@ private struct BankProvider: View {
         .disabled(busy || !store.online)
         .task(id: statusVersion) { await load() }
         .sheet(isPresented: $managing) {
-            BankSelection(name: name, endpoint: endpoint, initial: current, store: store) {
+            BankSelection(initial: current, store: store) {
                 Task {
                     await load()
                     revision += 1
                 }
             }
         }
-        .alert("Disconnect \(name)?", isPresented: $disconnecting) {
+        .alert("Disconnect SimpleFIN?", isPresented: $disconnecting) {
             Button("Disconnect", role: .destructive) { Task { await mutate("", payload: nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Imports stay in Budget. Also disconnect in \(name) to revoke access.")
+            Text("Imports stay in Budget. Also disconnect in SimpleFIN to revoke access.")
         }
     }
 
@@ -204,31 +187,9 @@ private struct BankProvider: View {
         guard !busy else { return }
         issue = nil
         do {
-            let status = try await store.request(endpoint)
+            let status = try await store.request("/connection")
             if !busy && !Task.isCancelled { current = status }
         } catch { if !Task.isCancelled { issue = error.localizedDescription } }
-    }
-
-    private func authorize() async {
-        guard !busy, store.isOwner, store.server.isHosted else { return }
-        let scope = store.scope
-        busy = true
-        issue = nil
-        defer { busy = false }
-        do {
-            let link = try await store.request(endpoint + "/authorize", method: "POST", body: ["native": true])
-            let response = try await BudgetSignIn().authorizeLunchFlow(link["url"].string)
-            guard scope == store.scope, store.isOwner else {
-                throw BudgetFailure("Household changed. Start again.")
-            }
-            current = try await store.request(endpoint + "/accept?" + response)
-            managing = true
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            return
-        } catch {
-            issue = error.localizedDescription
-            if scope == store.scope, let result = try? await store.request(endpoint) { current = result }
-        }
     }
 
     private func mutate(_ path: String, payload: JSON?, manage: Bool = false) async {
@@ -239,13 +200,13 @@ private struct BankProvider: View {
         defer { busy = false }
         do {
             let status = try await store.request(
-                endpoint + path, method: payload == nil ? "DELETE" : "POST", body: payload)
-            if !status["jobId"].isNull { current = try await store.request(endpoint) } else { current = status }
+                "/connection" + path, method: payload == nil ? "DELETE" : "POST", body: payload)
+            if !status["jobId"].isNull { current = try await store.request("/connection") } else { current = status }
             managing = manage
             revision += 1
         } catch {
             issue = error.localizedDescription
-            if scope == store.scope, let status = try? await store.request(endpoint) { current = status }
+            if scope == store.scope, let status = try? await store.request("/connection") { current = status }
         }
     }
 }
@@ -253,8 +214,6 @@ private struct BankProvider: View {
 private struct BankSelection: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let name: String
-    let endpoint: String
     let onSave: () -> Void
     @State private var selected: Set<String>
     @State private var links: [String: String]
@@ -264,9 +223,7 @@ private struct BankSelection: View {
     @State private var busy = false
     @State private var confirm = false
 
-    init(name: String, endpoint: String, initial: JSON, store: BudgetStore, onSave: @escaping () -> Void) {
-        self.name = name
-        self.endpoint = endpoint
+    init(initial: JSON, store: BudgetStore, onSave: @escaping () -> Void) {
         self.onSave = onSave
         _status = State(initialValue: initial)
         let options = initial["accounts"].array
@@ -303,7 +260,7 @@ private struct BankSelection: View {
                         "Choose an existing account to keep its history. Your bank sets amounts, balances and dates."
                     )
                 }
-                Section(name) {
+                Section("SimpleFIN") {
                     if status["accounts"].array.isEmpty {
                         Text("No accounts found. Check bank permissions and refresh.").foregroundStyle(
                             .secondary)
@@ -321,9 +278,6 @@ private struct BankSelection: View {
                     if duplicates {
                         Text("Choose a separate destination for each account.").foregroundStyle(.red)
                     }
-                    if selected.count > 20 && name == "Lunch Flow" {
-                        Text("Select up to 20 Lunch Flow accounts.").foregroundStyle(.red)
-                    }
                     if let issue { Text(issue).foregroundStyle(.red) }
                     if busy { ProgressView() }
                 }
@@ -335,9 +289,7 @@ private struct BankSelection: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if removed > 0 { confirm = true } else { Task { await update() } }
-                    }.disabled(
-                        busy || duplicates || !store.online || !store.isOwner
-                            || (name == "Lunch Flow" && selected.count > 20))
+                    }.disabled(busy || duplicates || !store.online || !store.isOwner)
                 }
             }
             .interactiveDismissDisabled(busy)
@@ -395,7 +347,7 @@ private struct BankSelection: View {
         defer { busy = false }
         do {
             if discover {
-                status = try await store.request(endpoint + "/discover", method: "POST", body: [:])
+                status = try await store.request("/connection/discover", method: "POST", body: [:])
                 selected.formIntersection(status["accounts"].array.map(\.id))
                 for account in store.data["accounts"].array where !account["providerId"].string.isEmpty {
                     links[account["providerId"].string] = account.id
@@ -403,7 +355,7 @@ private struct BankSelection: View {
             } else {
                 let mapping = links.filter { selected.contains($0.key) }.mapValues(JSON.string)
                 _ = try await store.request(
-                    endpoint + "/select", method: "POST",
+                    "/connection/select", method: "POST",
                     body: [
                         "generation": status["generation"], "start": .string(isoDay(start)),
                         "accountIds": .array(selected.sorted().map(JSON.string)), "mapping": .object(mapping),

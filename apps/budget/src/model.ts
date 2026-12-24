@@ -96,7 +96,7 @@ export type Transaction = {
   splits?: Split[];
   note?: string;
   providerId?: string;
-  source?: "manual" | "csv" | "simplefin" | "lunchflow";
+  source?: "manual" | "csv" | "simplefin";
   edited?: boolean;
   review?: boolean;
   occurrence?: string;

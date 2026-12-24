@@ -463,7 +463,6 @@ function RuleForm({ rule }: { rule?: Rule }) {
                   {!demo && (
                     <>
                       <option value="simplefin">SimpleFIN</option>
-                      <option value="lunchflow">Lunch Flow</option>
                     </>
                   )}
                 </select>

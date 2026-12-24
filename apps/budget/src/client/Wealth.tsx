@@ -1381,8 +1381,7 @@ function Prices({ day }: { day: string }) {
       <section className="worth-items">
         <h2>Prices and valuations</h2>
         <p>
-          Manual prices take priority over file and provider prices from their
-          effective date.
+          Manual prices take priority over imported prices from their effective date.
         </p>
         {edit && records.length > 0 && (
           <div className="row">

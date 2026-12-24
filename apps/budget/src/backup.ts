@@ -47,7 +47,7 @@ const account = z
   .refine((a) => supportedCurrency(a.currency, a.precision));
 const entry = entrySchema.extend({
   id: key,
-  source: z.enum(["manual", "simplefin", "lunchflow", "csv"]).optional(),
+  source: z.enum(["manual", "simplefin", "csv"]).optional(),
   providerId: z.string().min(1).max(512).optional(),
   transferId: key.optional(),
   dismissed: z.array(key).optional(),

@@ -653,7 +653,6 @@ private struct RuleEditor: View {
                 Text("Manual").tag("manual")
                 Text("CSV").tag("csv")
                 Text("SimpleFIN").tag("simplefin")
-                Text("Lunch Flow").tag("lunchflow")
             }
             LedgerField("Day of month", $day, hint: "1–31", keyboard: .numberPad)
             LedgerField("Minimum", $minimum, hint: unit, keyboard: .decimalPad)

@@ -192,8 +192,7 @@ export function TransactionForm({
   const source = data.accounts.find((a) => a.id === draft.accountId);
   const currency = source?.currency ?? data.settings.currency;
   const bank =
-    !!t &&
-    (t.source === "simplefin" || t.source === "lunchflow" || !!t.providerId);
+    !!t && (t.source === "simplefin" || !!t.providerId);
   const locked = bank || !!t?.paymentId;
   const destination = data.accounts.find((a) => a.id === draft.to);
   const cross = destination && destination.currency !== currency;

@@ -64,7 +64,7 @@ Use the email and password form, **Continue with Apple**, **Continue with Google
 
 Apple and Google sign in to an existing linked identity. To add a provider, sign in another way and connect it in Phooey Account. New users can choose **Sign up**. Email verification, password recovery, authenticator codes and second-factor security keys stay in the app. Open a Budget invitation directly or use **Sign up â†’ Use an invitation link**. Sign in with the invited address to accept or decline.
 
-On the hosted welcome screen, Budget prepares an anonymous Google sign-in challenge with Phooey Account. The app keeps it in memory for one use within two minutes and contacts Google only after a tap. Apple and Google send the Budget PKCE challenge and state with the provider options request. Email and passkey sign-in start at `/auth/mobile/start`. Budget validates the callback destination and state, then exchanges a short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is retained. The system browser used to connect Lunch Flow is independent of sign-in.
+On the hosted welcome screen, Budget prepares an anonymous Google sign-in challenge with Phooey Account. The app keeps it in memory for one use within two minutes and contacts Google only after a tap. Apple and Google send the Budget PKCE challenge and state with the provider options request. Email and passkey sign-in start at `/auth/mobile/start`. Budget validates the callback destination and state, then exchanges a short-lived code with its original verifier at `/auth/mobile/exchange`. Only the Budget session is retained.
 
 ### Configure a hosted release
 
@@ -87,7 +87,7 @@ To switch accounts or servers, resolve pending entries and choose **Household â†
 
 The household service checks the revision and both entries before saving a transfer match. After queued entries are resolved, an Owner or Editor opening a household can automatically match its earlier transactions. Viewers never trigger a write. A running import or sync defers this check.
 
-Bank connections and assistant access require a signed-in household and the appropriate role. Hosted Lunch Flow uses the system callback at `phooeybudget://lunchflow`. Self-hosted Lunch Flow uses an API key. SimpleFIN and Lunch Flow each show their own sync history, including partial results. Assistant tokens default to 90 days and can last 1 to 365 days. Write permissions allow bulk edits without a separate approval, including moving transactions to the trash.
+Bank connections and assistant access require a signed-in household and the appropriate role. SimpleFIN shows sync history, including partial results. Assistant tokens default to 90 days and can last 1 to 365 days. Write permissions allow bulk edits without a separate approval, including moving transactions to the trash.
 
 ## Home Screen widgets
 

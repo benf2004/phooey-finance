@@ -10,7 +10,6 @@ extension JSON {
         switch self["source"].string {
         case "manual": "Manual"
         case "ecb": "ECB"
-        case "lunchflow": "Lunch Flow"
         case "file": "File"
         default: self["source"].string
         }

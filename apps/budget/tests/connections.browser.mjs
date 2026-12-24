@@ -82,7 +82,6 @@ try {
         selected: Array.from({ length: 7 }, (_, i) => String(i)),
         error: warning,
       },
-      "connection/lunchflow": { connected: false, status: "disconnected" },
       jobs: {
         jobs: [
           { ...latest, id: "latest", error: warning },
@@ -147,12 +146,15 @@ try {
       await page.getByText("Recent activity").click();
       await page.getByText(/budget_accounts/).waitFor();
       await page.getByText("Recent activity").click();
-      await button("Lunch Flow").click();
-      await page.getByLabel("Lunch Flow API key").waitFor();
+      const connected = fixtures.connection;
+      fixtures.connection = { connected: false, status: "disconnected" };
+      await page.reload();
+      await page.getByLabel("SimpleFIN setup token").waitFor();
       assert.equal(await page.getByText(warning).count(), 0);
       await check("bank-setup");
       fixtures.jobs.jobs[0].error = "A different problem with this sync.";
-      await button("SimpleFIN").click();
+      fixtures.connection = connected;
+      await page.reload();
       await page.getByText(warning).first().waitFor();
       await page.getByText(fixtures.jobs.jobs[0].error).waitFor();
       fixtures.jobs.jobs[0].error = warning;

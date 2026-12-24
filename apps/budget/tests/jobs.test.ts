@@ -420,6 +420,13 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("rejects unknown connection paths without claiming a setup token", async () => {
+    const f = await fixture();
+    const { requests } = bank();
+    expect((await f.call("/connection/other")).status).toBe(404);
+    expect((await f.call("/connection/other", setup)).status).toBe(404);
+    expect(requests).toHaveLength(0);
+  });
   it("preserves separate payees and bank text, including on settlement", async () => {
     const f = await fixture();
     const { raw } = bank();
@@ -639,6 +646,7 @@ describe("SimpleFIN Bridge", () => {
     expect(f.files.size).toBe(1);
     await f.call("/connection", undefined, "o", "DELETE");
     expect(f.files.size).toBe(0);
+    expect((await f.call("/jobs?kind=sync")).data.jobs).toEqual([]);
     await f.drain();
     expect((await f.ctx.load()).transactions).toEqual(initial.transactions);
     const claim = await f.call("/connection", setup);
@@ -657,6 +665,7 @@ describe("SimpleFIN Bridge", () => {
     });
     await f.drain();
     const after = await f.ctx.load();
+    expect((await f.call("/jobs?kind=sync")).data.jobs).toHaveLength(1);
     expect(after.accounts).toHaveLength(2);
     expect(after.transactions).toHaveLength(1);
     expect(after.transactions[0].amount).toBe(-100);
@@ -817,163 +826,6 @@ describe("File history and recovery", () => {
     expect((await f.call("/backups")).data).toHaveLength(2);
   });
 });
-describe("Lunch Flow", () => {
-  it("keeps both feeds independent, scopes credentials and refreshes holdings once", async () => {
-    const f = await fixture();
-    bank();
-    await connect(f);
-    const token = "private-fixture-key";
-    const sf = globalThis.fetch;
-    const date = new Date().toISOString().slice(0, 10);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (value: URL, opts: RequestInit) => {
-        const url = new URL(value);
-        if (url.host === "bridge.simplefin.org") return sf(value, opts);
-        expect(url.origin).toBe("https://lunchflow.app");
-        expect(opts.redirect).toBe("manual");
-        expect(new Headers(opts.headers).get("x-api-key")).toBe(token);
-        if (url.pathname.endsWith("/balance"))
-          return Response.json({ balance: { amount: 150, currency: "USD" } });
-        if (url.pathname.endsWith("/transactions"))
-          return Response.json({
-            transactions: [
-              {
-                id: "tx",
-                date,
-                accountId: 7,
-                merchant: "Grocer",
-                description: "Debit at Grocer",
-                amount: -1.23,
-                isPending: false,
-              },
-            ],
-          });
-        if (url.pathname.endsWith("/holdings"))
-          return Response.json({
-            holdings: [
-              {
-                currency: "USD",
-                security: { tickerSymbol: "EX", name: "Example" },
-                price: 10,
-                quantity: 2,
-                costBasis: 17,
-              },
-            ],
-          });
-        return Response.json({
-          accounts: [
-            {
-              id: 7,
-              currency: "USD",
-              institution_name: "Bank",
-              provider: "snaptrade",
-              name: "Investments",
-            },
-          ],
-        });
-      }),
-    );
-    const path = "/connection/lunchflow";
-    expect((await f.call(path, { token }, "e")).status).toBe(403);
-    const discovered = await f.call(path, { token });
-    expect(discovered.status).toBe(200);
-    expect(JSON.stringify(discovered.data)).not.toContain(token);
-    expect(
-      f.raw
-        .prepare("SELECT secret FROM budget_connection WHERE singleton=2")
-        .get()?.secret,
-    ).not.toContain(token);
-    const select = {
-      generation: discovered.data.generation,
-      accountIds: ["lf:7"],
-      start: date,
-    };
-    expect((await f.call(path + "/select", select)).status).toBe(200);
-    expect(f.queue).toHaveLength(2);
-    await f.drain();
-    await f.call(path + "/refresh", {});
-    await f.drain();
-    const data = await f.ctx.load();
-    expect(
-      data.transactions.filter((t) => t.source === "simplefin"),
-    ).toHaveLength(1);
-    expect(
-      data.transactions.filter((t) => t.source === "lunchflow"),
-    ).toMatchObject([{ amount: -123, date, providerId: "lf:tx", payee: "Grocer", note: "Debit at Grocer" }]);
-    expect(data.assets).toMatchObject([{ symbol: "EX", units: "2" }]);
-    expect(data.prices).toMatchObject([{ source: "lunchflow", amount: 1000 }]);
-    expect((await f.call("/jobs?kind=sync&slot=1")).data.jobs).toHaveLength(1);
-    expect((await f.call("/jobs?kind=sync&slot=2")).data.jobs).toHaveLength(2);
-    expect((await f.call("/jobs?kind=sync")).data.jobs).toHaveLength(3);
-    await f.call(path, undefined, "o", "DELETE");
-    expect((await f.call("/connection")).data.connected).toBe(true);
-    expect((await f.call(path)).data.connected).toBe(false);
-  });
-});
-
-it("requires hosted Platform authorization, validates single-use state and rotates expired credentials", async () => {
-  const f = await fixture("one");
-  f.ctx.hosted = true;
-  const path = "/connection/lunchflow";
-  expect((await f.call(path)).data.platform).toBe("disabled");
-  expect((await f.call(path, { token: "private-api-user-key" })).status).toBe(
-    403,
-  );
-  f.ctx.lunchFlow = {
-    clientId: "test",
-    secret: "client-secret",
-    origin: "https://budget.example",
-  };
-  const start = await f.call(path + "/authorize", {});
-  const url = new URL(start.data.url);
-  expect(url.origin + url.pathname).toBe(
-    "https://www.lunchflow.app/api/platform/oauth/authorize",
-  );
-  expect(url.searchParams.get("redirect_uri")).toBe(
-    "https://budget.example/auth/lunchflow",
-  );
-  const state = url.searchParams.get("state");
-  const callback = (s: string) =>
-    handleJobs(
-      new Request("https://budget.example/callback?code=test&state=" + s),
-      path + "/accept",
-      f.ctx,
-    );
-  expect((await callback("invalid"))?.status).toBe(403);
-  let attempts = 0;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (value: string, options: RequestInit) => {
-      const uri = new URL(value);
-      expect(uri.origin).toBe("https://www.lunchflow.app");
-      expect(options.redirect).toBe("manual");
-      if (uri.pathname.endsWith("/token")) {
-        attempts++;
-        const body = JSON.parse(String(options.body));
-        expect(body.grant_type).toBe(
-          attempts === 1 ? "authorization_code" : "refresh_token",
-        );
-        return Response.json({
-          access_token: "test-access-" + attempts,
-          refresh_token: "test-refresh-" + attempts,
-          expires_in: attempts === 1 ? 1 : 3600,
-        });
-      }
-      expect(new Headers(options.headers).get("authorization")).toBe(
-        "Bearer test-access-2",
-      );
-      return Response.json({ accounts: [] });
-    }),
-  );
-  expect((await callback(state!))?.status).toBe(200);
-  expect(attempts).toBe(2);
-  expect((await f.call(path + "/discover", {})).status).toBe(200);
-  expect(attempts).toBe(2);
-  await f.call(path, undefined, "o", "DELETE");
-  expect((await callback(state!))?.status).toBe(403);
-});
-
 it("restores 100 rows or merges them with 30 later purchases, aborting safely if backup storage fails", async () => {
   const f = await fixture();
   await f.call("/imports", csv(100));
@@ -1061,96 +913,4 @@ describe("bank amounts by account currency", () => {
       expect(updated.transactions[0].amount).toBe(expected[1]);
     },
   );
-  it("converts mixed Lunch Flow accounts, valuations and dated cost snapshots with one rounding step", async () => {
-    const f = await fixture(),
-      date = new Date().toISOString().slice(0, 10);
-    const feeds = [
-      {
-        id: 1,
-        currency: "JPY",
-        balance: 1234,
-        debit: -706,
-        price: 8.5,
-        cost: 82,
-      },
-      {
-        id: 2,
-        currency: "BHD",
-        balance: 1.234,
-        debit: -0.706,
-        price: 0.0085,
-        cost: 0.082,
-      },
-    ];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) => {
-        const path = new URL(input).pathname;
-        const feed = feeds.find((a) => path.includes("/" + a.id + "/"));
-        if (!feed)
-          return Response.json({
-            accounts: feeds.map((a) => ({
-              id: a.id,
-              currency: a.currency,
-              name: "Investments " + a.currency,
-              provider: "snaptrade",
-            })),
-          });
-        const { id, currency, balance, debit, price, cost } = feed;
-        if (path.endsWith("/transactions"))
-          return Response.json({
-            transactions: [
-              {
-                id: "debit",
-                accountId: id,
-                amount: debit,
-                date,
-                description: "Market",
-                currency,
-              },
-            ],
-          });
-        if (path.endsWith("/balance"))
-          return Response.json({ balance: { amount: balance, currency } });
-        return Response.json({
-          holdings: [
-            {
-              currency,
-              security: { tickerSymbol: "EX" },
-              quantity: 10,
-              price,
-              costBasis: cost,
-            },
-          ],
-        });
-      }),
-    );
-    const prefix = "/connection/lunchflow";
-    const start = await f.call(prefix, { token: "test-fixture-key" });
-    const result = await f.call(prefix + "/select", {
-      generation: start.data.generation,
-      accountIds: ["lf:1", "lf:2"],
-      start: date,
-    });
-    expect(result.status).toBe(200);
-    await f.drain();
-    const d = await f.ctx.load();
-    expect(d.accounts.filter((a) => a.providerId)).toMatchObject([
-      { currency: "JPY", precision: 0, balance: 1234 },
-      { currency: "BHD", precision: 3, balance: 1234 },
-    ]);
-    expect(d.transactions.map((t) => t.amount)).toEqual([-706, -706]);
-    expect(d.assets).toMatchObject([
-      { currency: "JPY", cost: 82 },
-      { currency: "BHD", cost: 82 },
-    ]);
-    expect(d.prices).toHaveLength(2);
-    for (const point of d.prices ?? [])
-      expect(point).toMatchObject({
-        amount: 9,
-        cost: 82,
-        units: "10",
-        source: "lunchflow",
-      });
-  });
 });

@@ -24,7 +24,7 @@ CREATE UNIQUE INDEX budget_provider ON budget_records(ledger,json_extract(body,'
 -- Inactive generations are staging or garbage. Only an explicit removal from
 -- the live ledger opts out of future imports of a provider record.
 CREATE TRIGGER budget_skip_deleted AFTER DELETE ON budget_records
-  WHEN OLD.collection='transactions' AND json_extract(OLD.body,'$.source') IN ('simplefin','lunchflow')
+  WHEN OLD.collection='transactions' AND json_extract(OLD.body,'$.source') = 'simplefin'
     AND json_extract(OLD.body,'$.providerId') IS NOT NULL
     AND OLD.ledger=(SELECT active_ledger FROM budget_generation WHERE singleton=1)
     AND EXISTS(SELECT 1 FROM budget_identity WHERE version=1)

@@ -35,7 +35,7 @@
 .connection-heading .row {
   gap: 6px;
 }
-.connection-section :is(.secondary, .bank-providers button) {
+.connection-section .secondary {
   font-size: 13px;
   min-height: 36px;
   padding: 7px 12px;
@@ -43,24 +43,6 @@
 .connection-heading button[title] {
   color: var(--muted);
   padding: 9px;
-}
-.bank-providers {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--suite-control);
-  background: var(--canvas);
-}
-.bank-providers button {
-  color: var(--muted);
-  border: 1px solid transparent;
-  border-radius: calc(var(--suite-control) - 3px);
-}
-.bank-providers button[aria-pressed="true"] {
-  font-weight: 650;
-  color: var(--blue);
-  border-color: var(--line);
-  background: var(--paper);
 }
 .bank-panel {
   display: flex;
@@ -241,17 +223,10 @@ button.copy-connection {
     gap: 12px;
     margin-bottom: 14px;
   }
-  .connection-heading .row,
-  .bank-providers {
-    width: 100%;
-  }
   .connection-heading .row {
+    width: 100%;
     justify-content: space-between;
     flex-direction: row-reverse;
-  }
-  .bank-providers button {
-    flex: 1;
-    justify-content: center;
   }
   .bank-actions {
     width: 100%;

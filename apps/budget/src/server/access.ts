@@ -15,8 +15,6 @@ export interface Env {
   ADMIN_KEY?: string;
   RESEND_SENDER_ADDRESS?: string;
   RESEND_API_KEY?: string;
-  LUNCHFLOW_CLIENT_ID?: string;
-  LUNCHFLOW_CLIENT_SECRET?: string;
   BUDGET_ORIGIN?: string;
   BUDGET_PROMO_ORIGIN?: string;
   BUDGET_PAUSE_AUTOFUNDING?: string;

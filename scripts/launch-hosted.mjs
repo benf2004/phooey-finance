@@ -71,7 +71,7 @@ async function verifyBudgetSource(source) {
   const head=run("git",["rev-parse","HEAD"],true).trim();
   if(head!==sha||run("git",["status","--porcelain","--","apps/budget","packages","apps/account/src","apps/finance/public/business/budget","scripts"],true).trim())
     throw Error("Release from a clean Budget checkout matching the configured source commit.");
-  for(const path of ["apps/budget/src/worker.ts","apps/budget/package-lock.json","packages/bank/lunchflow.ts","packages/shared/csv.ts","LICENSE"]){
+  for(const path of ["apps/budget/src/worker.ts","apps/budget/package-lock.json","packages/bank/simplefin.ts","packages/shared/csv.ts","LICENSE"]){
     const url="https://raw.githubusercontent.com/"+repo+"/"+sha+"/"+path;
     const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000)});
     if(!res.ok||await res.text()!==await readFile(join(root,path),"utf8"))throw Error("Publish matching public release source for "+path+" before launch.");

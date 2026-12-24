@@ -10,7 +10,7 @@ Correcting a transaction in the register offers to save the category as the paye
 
 ## Statement descriptions
 
-Finance and Budget read the SimpleFIN payee separately from the statement description. Budget also keeps Lunch Flow’s merchant and description and can map both columns in CSV files. An explicit note wins. Otherwise, the register shows the original statement text as the note when the payee differs. Saved aliases take precedence over removing a location. For example, “Chili’s Orem UT” displays as “Chili's” with the original statement in Note. Location detection is a best effort for US city and state suffixes. It does not perform fuzzy matching against saved payees.
+Finance and Budget read the SimpleFIN payee separately from the statement description. Budget can also map both columns in CSV files. An explicit note wins. Otherwise, the register shows the original statement text as the note when the payee differs. Saved aliases take precedence over removing a location. For example, “Chili’s Orem UT” displays as “Chili's” with the original statement in Note. Location detection is a best effort for US city and state suffixes. It does not perform fuzzy matching against saved payees.
 
 ## Optional web logos
 

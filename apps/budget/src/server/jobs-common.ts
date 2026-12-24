@@ -3,7 +3,6 @@ import type { Data, Role } from "../model";
 export interface JobContext {
   hosted?: boolean;
   pauseAutofunding?: boolean;
-  lunchFlow?: { clientId: string; secret: string; origin: string };
   db: D1Database;
   files: R2Bucket;
   householdId: string;

@@ -48,7 +48,6 @@ export const asset = z.object({
   symbol: text.optional(),
   platform: text.optional(),
   status: text.optional(),
-  providerId: text.optional(),
   alert: money.optional(),
   annualRate: z.number().min(0).max(100).optional(),
   months: z.number().int().min(1).max(1200).optional(),
@@ -60,9 +59,7 @@ export const price = z.object({
   assetId: key,
   date: z.iso.date(),
   amount: money,
-  units: decimal.optional(),
-  cost: money.optional(),
-  source: z.enum(["manual", "lunchflow", "file"]),
+  source: z.enum(["manual", "file"]),
 });
 export const rate = z
   .object({
@@ -324,16 +321,7 @@ function position(a: Asset, day: string) {
   return { units, basis, realized, contributions };
 }
 export function valuation(d: Data, a: Asset, day: string) {
-  const snapshot = (d.prices ?? [])
-    .filter((p) => p.assetId === a.id && p.units && p.date <= day)
-    .sort((p, q) => p.date.localeCompare(q.date))
-    .at(-1);
-  const { units, basis, realized, contributions } = position(
-    snapshot
-      ? { ...a, units: snapshot.units, cost: snapshot.cost ?? a.cost }
-      : a,
-    day,
-  );
+  const { units, basis, realized, contributions } = position(a, day);
   const p = observation(
     (d.prices ?? []).filter((v) => v.assetId === a.id),
     day,

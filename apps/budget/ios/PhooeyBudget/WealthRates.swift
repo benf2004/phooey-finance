@@ -62,7 +62,7 @@ struct PriceBook: View {
                 Text("Prices on \(dayLabel(day))")
             } footer: {
                 Text(
-                    "Manual prices override imported and provider prices. For CSV imports, use Symbol, Date, Price, Currency in that order. Include up to 250 prices and use YYYY-MM-DD dates."
+                    "Manual prices override imported prices. For CSV imports, use Symbol, Date, Price, Currency in that order. Include up to 250 prices and use YYYY-MM-DD dates."
                 )
             }
             Section {

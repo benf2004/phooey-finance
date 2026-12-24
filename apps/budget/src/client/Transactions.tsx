@@ -353,7 +353,6 @@ export function Transactions({
           manual: "Manual",
           csv: "File",
           simplefin: "SimpleFIN",
-          lunchflow: "Lunch Flow",
         }[query.source],
       () => changes({ source: "" }),
     ],
@@ -702,7 +701,6 @@ export function Transactions({
                 {!demo && (
                   <>
                     <option value="simplefin">SimpleFIN</option>
-                    <option value="lunchflow">Lunch Flow</option>
                   </>
                 )}
               </select>

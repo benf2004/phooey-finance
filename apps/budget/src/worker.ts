@@ -54,17 +54,6 @@ async function context(
   await verify(db, h.id);
   return {
     db,
-    lunchFlow:
-      hosted(env) &&
-      env.LUNCHFLOW_CLIENT_ID &&
-      env.LUNCHFLOW_CLIENT_SECRET &&
-      env.BUDGET_ORIGIN
-        ? {
-            clientId: env.LUNCHFLOW_CLIENT_ID,
-            secret: env.LUNCHFLOW_CLIENT_SECRET,
-            origin: env.BUDGET_ORIGIN,
-          }
-        : undefined,
     hosted: hosted(env),
     pauseAutofunding: env.BUDGET_PAUSE_AUTOFUNDING === "1",
     actorId: actor,

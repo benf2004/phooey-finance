@@ -9,7 +9,6 @@ export type { Mapping, Decisions };
 import { parseCSV } from "../../../../packages/shared/csv";
 export type Connection = {
   connected: boolean;
-  platform?: "oauth" | "disabled";
   status: string;
   lastSuccess?: string;
   error?: string;
@@ -34,16 +33,10 @@ export type Job = {
   error?: string | null;
 };
 export type ImportPreview = ReturnType<typeof previewCSV>;
-export function householdJobs(id: string, slot = 1) {
+export function householdJobs(id: string) {
   const call = <T>(path: string, body?: unknown, method?: string) =>
-    api.request<T>(
-      id,
-      slot === 2 ? path.replace("/connection", "/connection/lunchflow") : path,
-      body,
-      method,
-    );
+    api.request<T>(id, path, body, method);
   return {
-    authorize: () => call<{ url: string }>("/connection/authorize", {}),
     connection: () => call<Connection>("/connection"),
     connect: (token: string) => call<Connection>("/connection", { token }),
     disconnect: () => call<Connection>("/connection", undefined, "DELETE"),
@@ -63,9 +56,7 @@ export function householdJobs(id: string, slot = 1) {
         start,
       }),
     list: (kind: Job["kind"]) =>
-      call<{ jobs: Job[] }>(
-        "/jobs?kind=" + kind + (kind === "sync" ? "&slot=" + slot : ""),
-      ).then((v) => v.jobs),
+      call<{ jobs: Job[] }>("/jobs?kind=" + kind).then((v) => v.jobs),
     resume: (jobId: string) =>
       call("/jobs/" + encodeURIComponent(jobId) + "/resume", {}),
     preview: (text: string, accountId: string, mapping?: Mapping) =>

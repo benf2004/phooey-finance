@@ -38,18 +38,14 @@ export async function handleJobs(
         .enum(["sync", "import"])
         .nullable()
         .parse(params.get("kind"));
-      const slot =
-        kind === "sync"
-          ? z.enum(["1", "2"]).nullable().parse(params.get("slot"))
-          : null;
       const list = await ctx.db
         .prepare(
           `SELECT id,kind,status,processed,total,error,updated FROM budget_jobs
            WHERE (? IS NULL OR kind=?)
-           AND (? IS NULL OR generation=(SELECT generation FROM budget_connection WHERE singleton=?))
+           AND (? IS NOT 'sync' OR generation=(SELECT generation FROM budget_connection WHERE singleton=1))
            ORDER BY updated DESC,rowid DESC LIMIT 50`,
         )
-        .bind(kind, kind, slot, slot)
+        .bind(kind, kind, kind)
         .all();
       return json({ jobs: list.results });
     }
@@ -79,12 +75,7 @@ export async function handleJobs(
       return json({ jobId: match[1] });
     }
     if (path === "/connection" || path.startsWith("/connection/")) {
-      const raw =
-        req.method === "POST"
-          ? await body(req)
-          : path === "/connection/lunchflow/accept"
-            ? Object.fromEntries(new URL(req.url).searchParams)
-            : undefined;
+      const raw = req.method === "POST" ? await body(req) : undefined;
       return json(await bankAction(ctx, path, req.method, raw));
     }
     check(
@@ -222,16 +213,14 @@ export async function scheduleSync(ctx: JobContext): Promise<void> {
         stage(ctx, row.id + "/" + payload.stageId, "sync"),
       );
   }
-  for (const slot of [1, 2]) {
-    const c = await connection(ctx, slot);
-    if (
-      c &&
-      c.first_day &&
-      JSON.parse(c.selected).length &&
-      (c.last_try ?? 0) < now() - 11 * 3600 &&
-      (await ctx.authorize(c.actor)) === "owner"
-    )
-      await syncJob(ctx, c);
-  }
+  const c = await connection(ctx);
+  if (
+    c &&
+    c.first_day &&
+    JSON.parse(c.selected).length &&
+    (c.last_try ?? 0) < now() - 11 * 3600 &&
+    (await ctx.authorize(c.actor)) === "owner"
+  )
+    await syncJob(ctx, c);
   await dailyBackup(ctx);
 }
