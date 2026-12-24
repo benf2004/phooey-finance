@@ -346,7 +346,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if (isApp && p === "/admin") {
     if (!c) return redirect("/cloud/start?next=/admin");
     assert(c.is_admin, 403, "Administrator access required.");
-    return adminRoute(env, req, c);
+    return adminRoute(env, req, c, ctx);
   }
   if (isPortal) {
     if (splitHost && isFinance) {

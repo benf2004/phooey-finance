@@ -955,14 +955,14 @@ button[data-action="setup-code"][aria-expanded="true"]:hover {
 .admin-directory table {
   table-layout: fixed;
   overflow-wrap: anywhere;
-  min-width: 540px;
+  min-width: 700px;
 }
 .directory-table {
   overflow: auto;
   max-width: 100%;
 }
 .admin-directory th:first-child {
-  width: 49%;
+  width: 38%;
 }
 .admin-directory tbody th {
   font-weight: 500;
@@ -974,6 +974,27 @@ button[data-action="setup-code"][aria-expanded="true"]:hover {
   display: block;
   font-size: 12px;
   margin-top: 4px;
+}
+/* Destructive account actions use the normal link rhythm in the directory,
+   then one clearly marked confirmation action on the separate review page. */
+.admin-delete-link {
+  color: #a33236;
+  font-weight: 600;
+}
+.admin-deletion-protected {
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-delete-review {
+  margin-top: 24px;
+}
+.admin-delete-review .admin-delete-button {
+  background: #a33236;
+  border-color: #a33236;
+  color: #fff;
+}
+.admin-delete-review a {
+  margin-left: 12px;
 }
 .admin-directory nav {
   margin-top: 16px;

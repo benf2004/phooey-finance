@@ -403,9 +403,10 @@ async function removeLogins(env: HostedEnv, customer: string) {
     ),
     db
       .prepare(
-        "DELETE FROM waitlist WHERE email=(SELECT email FROM customers WHERE id=?)",
+        `DELETE FROM waitlist WHERE email=(SELECT email FROM customers WHERE id=?)
+         AND NOT EXISTS(SELECT 1 FROM customers c WHERE c.id<>? AND c.email=waitlist.email COLLATE NOCASE)`,
       )
-      .bind(customer),
+      .bind(customer, customer),
     db
       .prepare("UPDATE suite_gifts SET buyer=NULL WHERE buyer=?")
       .bind(customer),
