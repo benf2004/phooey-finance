@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Data, Action } from "./model";
+import type { Data, Action, BalanceRecord } from "./model";
 import { currencyDigits } from "./currency";
 import { daysBetween } from "./engine-calendar";
 const key = z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/);
@@ -379,7 +379,11 @@ export function portfolio(
   d: Data,
   day: string,
   currency: string,
-  balances: { accountId: string; balance: number | null }[],
+  balances: {
+    accountId: string;
+    balance: number | null;
+    reconstructedFrom?: BalanceRecord;
+  }[],
   account?: string,
 ) {
   const assets = (d.assets ?? []).filter(
@@ -406,10 +410,12 @@ export function portfolio(
     .map((b) => ({
       account: d.accounts.find((a) => a.id === b.accountId)!,
       value: b.balance,
+      reconstructedFrom: b.reconstructedFrom,
     }));
   const rows = [
-    ...included.map(({ account, value }) => ({
+    ...included.map(({ account, value, reconstructedFrom }) => ({
       account,
+      reconstructedFrom,
       asset: undefined,
       name: account.name,
       currency: account.currency,

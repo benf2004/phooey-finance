@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { datedWealth } from "../src/client/wealth-view";
+import { reportCSV } from "../src/client/reports-data";
 import {
   addDays,
   calculate,
@@ -407,6 +409,123 @@ describe("reports and balances", () => {
       calculate(d, date, { categoryId: "uncategorized" }).report.expenses,
     ).toBe(6000);
   });
+  it("reconstructs history before a manual opening and recalculates edits without moving that opening", () => {
+    const d = blank();
+    d.accounts[0].date = "2027-03-01";
+    d.transactions = [
+      post(-1200, "2027-03-01"),
+      post(40000, "2027-02-06", { type: "income", source: "csv" }),
+      post(-3000, "2027-01-10"),
+      post(-2500, "2027-02-08", { excluded: true }),
+      post(-6000, "2027-01-02", { pending: true }),
+      post(500, "2027-02-08"),
+    ];
+    const before = structuredClone(d);
+    const result = calculate(d, "2027-03-10", {
+      start: "2026-12-01",
+      end: "2027-03-10",
+      payee: "unrelated",
+    });
+    expect(result.report.transactions).toEqual([]);
+    expect(result.trend.map((t) => t.netWorth)).toEqual([
+      null,
+      162000,
+      200000,
+      198800,
+    ]);
+    expect(reportCSV("Net worth", d, result)[2]).toEqual([
+      "2027-01-01",
+      "2027-01-31",
+      "USD",
+      1620,
+      1620,
+    ]);
+    expect(calculate(d, "2027-01-08").netWorth).toBeNull();
+    expect(calculate(d, "2027-01-09").cash).toBe(165000);
+    expect(calculate(d, "2027-01-10").cash).toBe(162000);
+    expect(calculate(d, "2027-02-06").cash).toBe(202000);
+    expect(calculate(d, "2027-02-08").cash).toBe(200000);
+    expect(result.cash).toBe(198800);
+    expect(d).toEqual(before);
+    d.transactions[1].amount = 50000;
+    expect(calculate(d, "2027-01-10").cash).toBe(152000);
+    expect(calculate(d, "2027-03-10").cash).toBe(198800);
+    d.transactions.splice(2, 1);
+    expect(calculate(d, "2027-01-10").netWorth).toBeNull();
+  });
+
+  it("undoes bank closing-day entries and respects later snapshots and paired transfers", () => {
+    const d = blank();
+    d.accounts.push({
+      id: "card",
+      kind: "credit",
+      currency: "USD",
+      name: "Card",
+      providerId: "bank",
+      balance: -30000,
+      date: "2027-04-01",
+    });
+    d.observations = [
+      { accountId: "card", date: "2027-03-01", balance: -12000 },
+      { accountId: "card", date: "2027-02-01", balance: -10000 },
+    ];
+    d.transactions = [
+      post(-4000, "2027-01-11", { accountId: "card" }),
+      post(-2000, "2027-02-01", { accountId: "card" }),
+      post(-1500, "2027-02-01", { accountId: "card", pending: true }),
+      post(-3000, "2027-01-20", { type: "transfer", transferId: "pair" }),
+      post(3000, "2027-01-20", {
+        accountId: "card",
+        type: "transfer",
+        transferId: "pair",
+      }),
+    ];
+    const jan = datedWealth(d, "2027-01-11");
+    expect(jan.total).toBe(189000);
+    const result = calculate(d, "2027-01-31");
+    expect(result.trend.at(-1)).toMatchObject({
+      cash: 197000,
+      netWorth: 189000,
+    });
+    expect(reportCSV("Net worth", d, result).at(-1)?.slice(-2)).toEqual([
+      1890, 1970,
+    ]);
+    expect(jan.rows.find((r) => r.account?.id === "card")).toMatchObject({
+      value: -11000,
+      reconstructedFrom: {
+        date: "2027-02-01",
+        balance: -10000,
+        opening: false,
+      },
+    });
+    expect(calculate(d, "2027-01-10").netWorth).toBe(193000);
+    expect(calculate(d, "2027-01-20")).toMatchObject({
+      cash: 197000,
+      netWorth: 189000,
+    });
+    expect(calculate(d, "2027-01-20", { accountId: "card" }).netWorth).toBe(
+      -8000,
+    );
+    expect(
+      calculate(d, "2027-04-01")
+        .trend.slice(-4)
+        .map((t) => t.netWorth),
+    ).toEqual([189000, 187000, 185000, 167000]);
+  });
+
+  it("uses the opening before a same-day reconciliation only for earlier dates", () => {
+    const d = blank();
+    d.observations.push({
+      accountId: "cash",
+      date: "2027-01-01",
+      balance: 140000,
+    });
+    d.transactions = [post(-2000, "2026-12-31"), post(-5000, "2027-01-01")];
+    expect(calculate(d, "2026-12-30").cash).toBe(202000);
+    expect(calculate(d, "2026-12-31").cash).toBe(200000);
+    expect(calculate(d, "2027-01-01").cash).toBe(140000);
+  });
+
   it("uses dated bank observations, flags missing balances, and counts opening-day manual entries", () => {
     const d = blank();
     d.accounts.push({

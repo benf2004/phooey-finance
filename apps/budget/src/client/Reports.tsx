@@ -748,6 +748,11 @@ function NetWorth({
 }) {
   const { data, go } = useBudget();
   const { currency, trend, netWorth } = result;
+  const [showCash, setShowCash] = useState(false);
+  const rows = accountRows(data, result);
+  const hasCash = rows.some((a) => a.kind === "cash");
+  const cashOnly = hasCash && showCash;
+  const metric = cashOnly ? "Cash balance" : "Net worth";
   const assets = (data.assets ?? []).filter(
     (a) =>
       a.kind !== "watch" &&
@@ -761,7 +766,7 @@ function NetWorth({
   );
   const linked = new Set(assets.map((a) => a.accountId));
   const accounts = [
-    ...accountRows(data, result)
+    ...rows
       .filter((a) => !linked.has(a.accountId))
       .map((a) => ({ ...a, asset: false })),
     ...assets.map((a) => {
@@ -792,7 +797,7 @@ function NetWorth({
     (n, r) => n - Math.min(0, r.balance ?? 0),
     0,
   );
-  const values = trend.map((t) => t.netWorth);
+  const values = trend.map((t) => (cashOnly ? t.cash : t.netWorth));
   return (
     <>
       <Metrics
@@ -810,21 +815,33 @@ function NetWorth({
       />
       <section>
         <div className="heading">
-          <h2>Net worth through {calendarDate(day, true)}</h2>
+          <h2>
+            {metric} through {calendarDate(day, true)}
+          </h2>
+          {hasCash && (
+            <select
+              aria-label="Chart balance"
+              value={cashOnly ? "cash" : "netWorth"}
+              onChange={(e) => setShowCash(e.target.value === "cash")}
+            >
+              <option value="netWorth">Net worth</option>
+              <option value="cash">Cash balance</option>
+            </select>
+          )}
         </div>
         <ReportChart
-          label="Net worth by period, exact amounts in the following table"
+          label={metric + " by period, exact amounts in the following table"}
           labels={trendLabels(trend)}
           currency={currency}
-          series={[{ name: "Net worth", token: "--blue", points: values }]}
+          series={[{ name: metric, token: "--blue", points: values }]}
         />
         <details className="rp-details">
-          <summary>Net worth by period</summary>
-          <table aria-label="Net worth by period">
+          <summary>{metric} by period</summary>
+          <table aria-label={metric + " by period"}>
             <thead>
               <tr>
                 <th>Period</th>
-                <th>Net worth</th>
+                <th>{metric}</th>
               </tr>
             </thead>
             <tbody>
@@ -834,16 +851,23 @@ function NetWorth({
                 .map((p) => (
                   <tr key={p.start}>
                     <th scope="row">{range(p)}</th>
-                    <td>{money(p.netWorth, currency)}</td>
+                    <td>{money(cashOnly ? p.cash : p.netWorth, currency)}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </details>
-        {values.some((v) => v === null) && (
+        {cashOnly ? (
           <p className="rp-note">
-            Gaps mean at least one account lacks a balance for that date.
+            Cash includes only accounts with a known or estimated cash balance
+            on that date.
           </p>
+        ) : (
+          values.some((v) => v === null) && (
+            <p className="rp-note">
+              Gaps mean at least one account lacks a balance for that date.
+            </p>
+          )
         )}
       </section>
       <section>
@@ -860,7 +884,7 @@ function NetWorth({
             <thead>
               <tr>
                 <th>Account</th>
-                <th>Last observation</th>
+                <th>Balance source</th>
                 <th>Balance</th>
               </tr>
             </thead>
@@ -885,6 +909,9 @@ function NetWorth({
                   </th>
                   <td>
                     {a.date ? calendarDate(a.date, true) : "Unknown"}
+                    {a.date && a.date > day && (
+                      <small>Estimated from this balance</small>
+                    )}
                     {a.date && daysBetween(a.date, day) > 30 && (
                       <small>Over 30 days old</small>
                     )}
@@ -902,8 +929,9 @@ function NetWorth({
           </table>
         </div>
         <p className="rp-note">
-          Balances include posted activity since each opening balance, bank
-          update or reconciliation. Archived accounts are excluded.
+          Budget estimates earlier balances by working backward from the first
+          recorded balance using posted transactions. Missing transactions can
+          affect these estimates. Archived accounts are excluded.
         </p>
       </section>
     </>

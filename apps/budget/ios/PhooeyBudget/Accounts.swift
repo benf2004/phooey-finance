@@ -496,7 +496,7 @@ struct AccountEditor: View {
                         "Opening date", selection: $item.ledgerDate("date", fallback: store.today),
                         displayedComponents: .date)
                 } footer: {
-                    Text("Balance before your first entry. Use a minus sign for debt.")
+                    Text("Use the balance before transactions on the opening date. Use a minus sign for debt.")
                 }
             }
             if item["kind"].string == "credit" {

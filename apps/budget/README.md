@@ -40,6 +40,8 @@ The GitHub source link provides code. Back up financial data separately. Export 
 
 In **Reports**, choose **This month**, **Last month**, **This quarter**, **This year**, or **Custom**. The presets follow the household’s calendar, even if you budget weekly. Custom includes both dates. Clearing filters keeps the date range. Forecasts start today when the range includes today, or on the nearest selected date.
 
+In **Reports → Net worth**, switch the chart to **Cash balance** to see cash by period. When you add or import posted transactions before an account’s first recorded balance, Budget works backward to the day before the earliest entry. For example, a $50 purchase before a $900 opening balance implies $950 before the purchase if there were no other transactions. Missing entries can affect the estimates. Pending entries stay out, and recorded balances stay fixed.
+
 In **Assets & debt**, select a date to see the accounts, assets and loans behind net worth. Open **Prices & rates** to review dated values and preview a price file. The **Growth & retirement** calculator uses the selected balance and leaves the ledger unchanged.
 
 Under **Settings → Data**, download an empty CSV or Excel template. Enter expenses as negative amounts and income as positive amounts. Leave Account blank to use the import selection, or enter another active account’s name. Review the matched columns, duplicates and errors before importing.

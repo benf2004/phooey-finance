@@ -18,7 +18,7 @@ import {
 } from "../../src/transfers";
 import { moneyFlow } from "../../src/client/flow";
 import { pathAt } from "../../src/planning";
-import { allocations } from "../../src/engine-reports";
+import { allocations, balancesAt, historicalOpenings } from "../../src/engine-reports";
 // The same pure ledger calculations and validation used by Budget on the web.
 // No network, DOM, or user-provided scripts enter this context.
 import { applyActions } from "../../src/actions";
@@ -49,7 +49,6 @@ import { paymentMatches } from "../../src/client/edits";
 import { previewPaste, cellText, rowFromDraft } from "../../src/client/sheet";
 import { baseValue } from "../../src/client/ledger-amount";
 import { currencyDigits } from "../../src/currency";
-import { balancesAt } from "../../src/engine-reports";
 import {
   accountImpact,
   valuation,
@@ -97,7 +96,16 @@ function cashHistory(data, period, today) {
   const posted = data.transactions.filter(
     (t) => !t.pending && ids.has(t.accountId),
   );
-  const opening = balancesAt({ ...data, assets: [] }, accounts, posted, before);
+  const openings = historicalOpenings(data, accounts, posted);
+  const opening = balancesAt(
+    { ...data, assets: [] },
+    accounts,
+    posted,
+    before,
+    data.settings.currency,
+    undefined,
+    openings,
+  );
   const current = new Map(
     opening.balances.map((b) => [b.accountId, b.balance]),
   );
@@ -105,6 +113,10 @@ function cashHistory(data, period, today) {
   function bucket(day) {
     if (!events.has(day)) events.set(day, { open: [], close: [], posted: [] });
     return events.get(day);
+  }
+  for (const [id, prior] of openings) {
+    if (prior.date > before && prior.date <= until)
+      bucket(prior.date).close.push([id, prior.balance]);
   }
   for (const a of accounts) {
     if (a.date > before && a.date <= until)

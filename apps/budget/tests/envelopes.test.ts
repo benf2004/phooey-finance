@@ -187,6 +187,13 @@ describe("real household cash", () => {
     expect(summary(d)).toMatchObject({ cash: 195000, held: 19000 });
     expect(d.plans[0]).toMatchObject({ accounts: ["checking"] });
   });
+  it("does not fund envelopes with a balance reconstructed from a future opening", () => {
+    const d = home();
+    d.accounts[0].date = later;
+    d.transactions.push(buy());
+    expect(summary(d).cash).toBe(0);
+    expect(summary(d, later).cash).toBe(56000);
+  });
   it("uses closing snapshots, detects a changed bank source and preserves reservations when scope shrinks", () => {
     const d = home();
     d.accounts[0].providerId = "bank-handle";
