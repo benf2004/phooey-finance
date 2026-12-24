@@ -331,11 +331,13 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     // A native form with form-action 'self' cannot reliably redirect to the
     // marketing host. Keep confirmation on the account origin and offer a
     // clear navigation link after revocation.
+    const separateBudget = c && p === "/cloud/logout" && await budgetLoginFor(env, c.id, "sponsor");
     const res = (p.startsWith("/api/") || p === "/invoicer/auth/logout")
       ? json({ ok: true })
       : page(c ? "Signed out everywhere" : "Signed out",
           (c ? '<p>All sessions for this Phooey account have ended. Sign in again to access your apps.</p>' +
-            '<p>Any separate Budget sign-in is a different account.</p>' :
+            '<p>Private API keys and MCP grants are unchanged.</p>' +
+            (separateBudget ? '<p>Your separate Budget sign-in is a different account.</p>' : "") :
             '<p>This browser is signed out. Sign in to manage sessions on your other devices.</p>') +
           '<div class="actions"><a class="button" href="/cloud/start?next=/cloud/account">Sign in</a><a href="' +
           escape(marketing(env) + "/") + '">Back to Phooey</a></div>');
