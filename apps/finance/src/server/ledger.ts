@@ -1,3 +1,8 @@
+import {
+  transactionCategories,
+  transactionPayment,
+  transactionTaxSchema,
+} from "../shared/transaction-tax";
 import { readPayees } from "./payees";
 import { defaults, matchKey, merchantName } from "../shared/payees";
 import { contributionQuery } from "./report-entries";
@@ -9,6 +14,7 @@ import {
   ruleSchema,
   filterSchema,
   tagsSchema,
+  type Payment,
   type Account,
   type Category,
   type Rule,
@@ -556,6 +562,12 @@ export class Ledger {
     ).results;
     return { ...withTags(tx), splits, history };
   }
+  linkedPayment(transactionId: string) {
+    return this.db
+      .prepare("SELECT * FROM tax_payments WHERE transaction_id=?")
+      .bind(transactionId)
+      .first<Payment>();
+  }
   async saveTransaction(
     input: unknown,
     options: {
@@ -566,6 +578,7 @@ export class Ledger {
       importId?: string;
       auto?: boolean;
       match?: { id: string; revision: number } | TransferAllocation;
+      taxPayment?: ReturnType<typeof transactionTaxSchema.parse>;
     } = {},
   ) {
     const data = transactionSchema.parse(input);
@@ -574,7 +587,10 @@ export class Ledger {
       .bind(data.account_id)
       .first<{ currency: string }>();
     assert(account, 400, "Choose an active account");
-    const categories = await this.categories();
+    const savedCategories = await this.categories();
+    const categories = options.taxPayment
+      ? transactionCategories(savedCategories)
+      : savedCategories;
     for (const c of [
       data.category_id,
       ...data.splits.map((s) => s.category_id),
@@ -593,6 +609,7 @@ export class Ledger {
         id: options.id ?? null,
         revision: options.revision ?? null,
         match: options.match,
+        taxPayment: options.taxPayment,
       }),
     );
     if (requestKey) {
@@ -616,6 +633,21 @@ export class Ledger {
       409,
       "This transaction changed. Refresh before saving.",
     );
+    if (
+      existing &&
+      !options.taxPayment &&
+      (data.amount !== existing.amount ||
+        data.pending ||
+        data.type === "transfer" ||
+        options.match ||
+        account.currency !== "USD")
+    ) {
+      assert(
+        !(await this.linkedPayment(existing.id)),
+        409,
+        "Unlink this transaction in Payment history before changing its amount, currency or posting status, or linking a transfer.",
+      );
+    }
     if (existing?.source === "simplefin")
       assert(
         existing.account_id === data.account_id,
@@ -690,6 +722,104 @@ export class Ledger {
     const key = options.id ?? id(),
       revision = (existing?.revision ?? 0) + 1;
     const statements: D1PreparedStatement[] = [];
+    const paymentWrites: D1PreparedStatement[] = [];
+    if (options.taxPayment) {
+      assert(!options.match, 400, "A tax payment cannot also be a transfer.");
+      const category = categories.find((c) => c.id === data.category_id);
+      const before = await this.linkedPayment(key);
+      const result = transactionPayment(
+        options.taxPayment,
+        { ...data, id: key },
+        category,
+        account.currency,
+        before,
+      );
+      assert(
+        result.payment && category,
+        before ? 409 : 400,
+        result.error ?? "Choose a tax payment category.",
+      );
+      const payment = result.payment;
+      if (!savedCategories.includes(category)) {
+        statements.push(
+          this.db
+            .prepare(
+              "INSERT INTO categories(id,name,type,tax_treatment,color) VALUES(?,?,?,?,?)",
+            )
+            .bind(
+              category.id,
+              category.name,
+              category.type,
+              category.tax_treatment,
+              category.color,
+            ),
+          this.auditStatement("category.save", category.id, null, category),
+        );
+      }
+      const paymentId = before?.id ?? id();
+      if (before) {
+        const token = id();
+        paymentWrites.push(
+          this.db
+            .prepare(
+              "INSERT INTO write_guards VALUES(?,EXISTS(SELECT 1 FROM tax_payments WHERE id=? AND transaction_id=? AND jurisdiction=? AND year=? AND amount=? AND paid_on=? AND notes=?))",
+            )
+            .bind(
+              token,
+              before.id,
+              key,
+              before.jurisdiction,
+              before.year,
+              before.amount,
+              before.paid_on,
+              before.notes,
+            ),
+          this.db
+            .prepare("UPDATE tax_payments SET year=?,jurisdiction=? WHERE id=?")
+            .bind(payment.year, payment.jurisdiction, paymentId),
+          this.db.prepare("DELETE FROM write_guards WHERE id=?").bind(token),
+        );
+      } else {
+        const duplicate = await this.db
+          .prepare(
+            "SELECT 1 FROM tax_payments WHERE transaction_id IS NULL AND year=? AND jurisdiction=? AND amount=? AND paid_on=?",
+          )
+          .bind(
+            payment.year,
+            payment.jurisdiction,
+            payment.amount,
+            payment.paid_on,
+          )
+          .first();
+        assert(
+          !duplicate,
+          409,
+          "A matching payment exists. Use Link transaction in Payment history to avoid counting it twice.",
+        );
+        paymentWrites.push(
+          this.db
+            .prepare(
+              "INSERT INTO tax_payments(id,year,jurisdiction,paid_on,amount,transaction_id) VALUES(?,?,?,?,?,?)",
+            )
+            .bind(
+              paymentId,
+              payment.year,
+              payment.jurisdiction,
+              payment.paid_on,
+              payment.amount,
+              key,
+            ),
+        );
+      }
+      paymentWrites.push(
+        this.auditStatement(
+          before ? "tax.payment.update" : "tax.payment",
+          paymentId,
+          before,
+          payment,
+        ),
+      );
+    }
     const guard = id();
     if (existing)
       statements.push(
@@ -775,6 +905,7 @@ export class Ledger {
             );
       statements.push(...link.statements);
     }
+    statements.push(...paymentWrites);
     const result = { id: key, revision: revision + (options.match ? 1 : 0) };
     if (requestKey)
       statements.push(
@@ -801,7 +932,10 @@ export class Ledger {
           return JSON.parse(prior.response) as typeof result;
         }
       }
-      if (String(e).includes("CHECK constraint"))
+      if (
+        String(e).includes("CHECK constraint") ||
+        (options.taxPayment && String(e).includes("UNIQUE constraint"))
+      )
         throw new AppError(
           409,
           "This transaction changed. Refresh before saving.",

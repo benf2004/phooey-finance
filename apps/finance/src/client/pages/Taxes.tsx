@@ -41,7 +41,6 @@ export default function Taxes() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
     [payment, setPayment] = useState<{ original?: Payment; link?: boolean }>(),
-    [table, setTable] = useState(true),
     [selected, select] = useState<TaxDetail>(),
     [transaction, edit] = useState<string>(),
     [revision, setRevision] = useState(0);
@@ -272,8 +271,6 @@ export default function Taxes() {
             profile={p}
             estimate={result}
             payments={state.data.payments}
-            table={table}
-            switchView={setTable}
             selected={selected}
             select={openDetail}
           />

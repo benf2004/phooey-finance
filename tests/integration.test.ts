@@ -589,4 +589,104 @@ describe("real Worker and D1 integration", () => {
       description: "Split order",
     });
   });
+  it("marks an expense for a prior tax year, retries safely and updates the same payment", async () => {
+    const tx = {
+      account_id: account,
+      description: "Installment",
+      type: "expense",
+      amount: -27436,
+      posted: "2027-01-07",
+      tags: ["Tax test"],
+    };
+    const created = await json("/api/transactions", "POST", tx);
+    const path = "/api/transactions/" + created.id;
+    const headers = { "Idempotency-Key": "apply-tax-payment" };
+    const transaction = { ...tx, category_id: "tax-payments" };
+    const taxPayment = { year: 2026, jurisdiction: "state", original: null };
+    const payload = { transaction, revision: created.revision, taxPayment };
+    for (const changes of [
+      { pending: true },
+      { amount: 10 },
+      { type: "transfer" },
+      { category_id: "office" },
+    ]) {
+      expect(
+        (
+          await req(path, "PUT", {
+            ...payload,
+            transaction: { ...transaction, ...changes },
+          })
+        ).status,
+      ).toBe(400);
+    }
+    expect((await json(path)).category_id).toBeNull();
+    expect((await json(path)).linkedPayment).toBeNull();
+    const ledger = "/api/taxes/2027/ledger?asOf=2027-12-31&tag=Tax%20test";
+    expect((await json(ledger)).profit).toBe(-27436);
+    const marked = await json(path, "PUT", payload, headers);
+    expect(await json(path, "PUT", payload, headers)).toEqual(marked);
+    expect((await json(ledger)).profit).toBe(0);
+    const saved = await json(path);
+    expect(saved.category_name).toBe("Tax payments");
+    const mismatch = await req(path, "PUT", {
+      revision: saved.revision,
+      transaction: { ...transaction, amount: -27400 },
+    });
+    expect(mismatch.status).toBe(409);
+    expect(saved.linkedPayment).toMatchObject({
+      transaction_id: created.id,
+      year: 2026,
+      jurisdiction: "state",
+      amount: 27436,
+      paid_on: tx.posted,
+    });
+    const linked = (year: number) =>
+      json("/api/taxes/" + year).then((t) =>
+        t.payments.filter(
+          (p: { transaction_id: string }) => p.transaction_id === created.id,
+        ),
+      );
+    expect(await linked(2026)).toEqual([saved.linkedPayment]);
+    const updated = {
+      ...payload,
+      revision: marked.revision,
+      taxPayment: {
+        jurisdiction: "federal",
+        year: 2027,
+        original: saved.linkedPayment,
+      },
+    };
+    expect((await req(path, "PUT", updated, headers)).status).toBe(409);
+    const edit = await json(path, "PUT", updated);
+    expect(await linked(2026)).toEqual([]);
+    expect(await linked(2027)).toEqual([
+      { ...saved.linkedPayment, year: 2027, jurisdiction: "federal" },
+    ]);
+    expect(
+      (await req(path, "PUT", { ...updated, revision: edit.revision })).status,
+    ).toBe(409);
+    const manual = {
+      year: 2027,
+      jurisdiction: "state",
+      amount: 27436,
+      paid_on: tx.posted,
+    };
+    await json("/api/tax-payments", "POST", manual);
+    const direct = {
+      ...transaction,
+      taxPayment: { ...taxPayment, year: 2027 },
+    };
+    expect((await req("/api/transactions", "POST", direct)).status).toBe(409);
+    const added = await json("/api/transactions", "POST", {
+      ...direct,
+      amount: -4300,
+    });
+    expect(
+      (await json("/api/transactions/" + added.id)).linkedPayment,
+    ).toMatchObject({
+      year: 2027,
+      jurisdiction: "state",
+      amount: 4300,
+    });
+  });
 });

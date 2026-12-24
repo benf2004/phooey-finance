@@ -1,3 +1,7 @@
+import {
+  transactionCategories,
+  isTaxCategory,
+} from "../shared/transaction-tax";
 import { extractedMerchant } from "../shared/payees";
 import { useState } from "react";
 import {
@@ -55,7 +59,7 @@ export function Register({
   items: Transaction[];
   selected: Set<string>;
   check: (next: Set<string>) => void;
-  open: (id: string, attachments?: boolean) => void;
+  open: (id: string, attachments?: boolean, taxCategory?: string) => void;
   findMatch?: (id: string) => void;
   editor: string | null;
   saved: (
@@ -69,7 +73,7 @@ export function Register({
   changeSort: (key: string) => void;
   expense: boolean;
 }) {
-  const { accounts, refresh } = useWorkspace();
+  const { accounts, categories, refresh } = useWorkspace();
   const nameFor = usePayeeName();
   const submit = useSubmit();
   const [busy, setBusy] = useState(false);
@@ -247,6 +251,7 @@ export function Register({
                       </button>
                     ) : (
                       <CategoryPicker
+                        includeTax
                         className="register-category"
                         label={
                           "Change category for " +
@@ -257,10 +262,16 @@ export function Register({
                         value={t.category_id ?? ""}
                         disabled={busy || editor === t.id}
                         onChange={(value) =>
-                          void patch(t, {
-                            field: "category_id",
-                            value: value || null,
-                          })
+                          isTaxCategory(
+                            transactionCategories(categories).find(
+                              (c) => c.id === value,
+                            ),
+                          )
+                            ? open(t.id, false, value)
+                            : void patch(t, {
+                                field: "category_id",
+                                value: value || null,
+                              })
                         }
                       />
                     )}

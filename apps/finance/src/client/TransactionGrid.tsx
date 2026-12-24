@@ -1,3 +1,10 @@
+import { useState } from "react";
+import { Modal, Button } from "./ui";
+import { TransactionTaxFields } from "./TransactionTaxFields";
+import {
+  transactionCategories,
+  isTaxCategory,
+} from "../shared/transaction-tax";
 import { ReceiptShortcut } from "./FinanceRegister";
 import type { useAttachmentUpload } from "./AttachmentUpload";
 import { useSubmit, api, post } from "./api";
@@ -22,7 +29,7 @@ export function TransactionGrid({
 }: {
   rows: Transaction[];
   tagsOnly: boolean;
-  open: (id: string, attachments?: boolean) => void;
+  open: (id: string, attachments?: boolean, taxCategory?: string) => void;
   findMatch?: (id: string) => void;
   upload: ReturnType<typeof useAttachmentUpload>;
   onSaved: (
@@ -33,6 +40,18 @@ export function TransactionGrid({
 }) {
   const { accounts, categories, refresh } = useWorkspace();
   const submit = useSubmit();
+  const choices = transactionCategories(categories);
+  type Selection = { jurisdiction: string; year: number; original: null };
+  const [prompt, setPrompt] = useState<{
+    description: string;
+    year: string;
+    jurisdiction: string;
+    finish: (value: Selection | null) => void;
+  }>();
+  function finishTax(value: Selection | null) {
+    prompt?.finish(value);
+    setPrompt(undefined);
+  }
   async function patch(row: Transaction, edit: TransactionFieldEdit) {
     try {
       const result = await submit<{ revision: number }>(
@@ -147,11 +166,15 @@ export function TransactionGrid({
       },
       options: [
         { value: "", label: "Uncategorized" },
-        ...categories.map((c) => ({ value: c.id, label: c.name })),
+        ...choices.map((c) => ({ value: c.id, label: c.name })),
       ],
       locked: (r) =>
         !!r.split_count || !!r.transfer_id || r.type === "transfer",
-      save: (r, v) => patch(r, { field: "category_id", value: v || null }),
+      save: async (r, v) => {
+        if (isTaxCategory(choices.find((c) => c.id === v)))
+          return open(r.id, false, v);
+        return patch(r, { field: "category_id", value: v || null });
+      },
     },
     {
       key: "merchant",
@@ -200,7 +223,7 @@ export function TransactionGrid({
         label="Tag assignments spreadsheet"
       />
     );
-  return (
+  const grid = (
     <CreatableLedgerGrid
       rows={rows}
       columns={cols}
@@ -234,11 +257,26 @@ export function TransactionGrid({
         },
         reload: (id) => api<Transaction>("/transactions/" + id),
         create: async (values, requestKey) => {
-          const transaction = transactionFromGrid(values, categories);
+          const transaction = transactionFromGrid(values, choices);
+          let taxPayment;
+          if (isTaxCategory(choices.find((c) => c.id === values.category))) {
+            taxPayment = await new Promise<Selection | null>((finish) =>
+              setPrompt({
+                year: transaction.posted.slice(0, 4),
+                jurisdiction: "",
+                description: transaction.description,
+                finish,
+              }),
+            );
+            if (!taxPayment)
+              throw Error(
+                "Payment canceled. Change the category or retry to save this row.",
+              );
+          }
           if (values.tags === '["Business"]') delete transaction.tags;
           const result = await post<{ id: string }>(
             "/transactions",
-            transaction,
+            { ...transaction, taxPayment },
             "POST",
             requestKey,
           );
@@ -248,5 +286,45 @@ export function TransactionGrid({
         },
       }}
     />
+  );
+  return (
+    <>
+      {grid}
+      {prompt && (
+        <Modal title="Record tax payment" onClose={() => finishTax(null)}>
+          <form
+            className="form-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              finishTax({
+                year: Number(prompt.year),
+                jurisdiction: prompt.jurisdiction,
+                original: null,
+              });
+            }}
+          >
+            <strong>{prompt.description}</strong>
+            <TransactionTaxFields
+              jurisdiction={prompt.jurisdiction}
+              year={prompt.year}
+              setJurisdiction={(jurisdiction) =>
+                setPrompt({ ...prompt, jurisdiction })
+              }
+              setTaxYear={(year) => setPrompt({ ...prompt, year })}
+            />
+            <div className="form-footer">
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => finishTax(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Save tax payment</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }

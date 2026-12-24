@@ -1,3 +1,4 @@
+import { transactionTaxSchema } from "../shared/transaction-tax";
 import { logoKey } from "../../../../packages/shared/logo-key";
 import { deleteAccount } from "./accounts";
 import { listAttachments, uploadAttachment, downloadAttachment, removeAttachment, cleanupAttachments } from "./attachments";
@@ -296,28 +297,37 @@ app.put("/api/categories/:id", async (c) =>
 app.get("/api/transactions", async (c) =>
   c.json(await c.get("ledger").transactions(c.req.query())),
 );
+const transactionOptions = z.object({
+  match: matchSchema.optional(),
+  taxPayment: transactionTaxSchema.optional(),
+});
 app.post("/api/transactions", async (c) => {
   const input = await readJSON(c.req.raw);
-  const { match } = z.object({ match: matchSchema.optional() }).parse(input);
+  const { match, taxPayment } = transactionOptions.parse(input);
   return c.json(
     await c.get("ledger").saveTransaction(input, {
       match,
+      taxPayment,
       requestKey: c.req.header("Idempotency-Key"),
     }),
   );
 });
 app.get("/api/transactions/:id", async (c) =>
-  c.json(await c.get("ledger").transaction(c.req.param("id"))),
+  c.json({
+    ...await c.get("ledger").transaction(c.req.param("id")),
+    linkedPayment: await c.get("ledger").linkedPayment(c.req.param("id")),
+  }),
 );
 app.put("/api/transactions/:id", async (c) => {
-  const data = z
-    .object({ transaction: z.unknown(), revision: z.number().int(), match: matchSchema.optional() })
+  const data = transactionOptions
+    .extend({ transaction: z.unknown(), revision: z.number().int() })
     .parse(await readJSON(c.req.raw));
   return c.json(
     await c.get("ledger").saveTransaction(data.transaction, {
       id: c.req.param("id"),
       revision: data.revision,
       match: data.match,
+      taxPayment: data.taxPayment,
       requestKey: c.req.header("Idempotency-Key"),
     }),
   );

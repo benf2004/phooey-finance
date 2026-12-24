@@ -68,7 +68,7 @@ try {
       ["overview", "", ".flow-categories button"],
       ["transactions", "transactions", ".transactions-table tbody tr"],
       ["payees", "payees", ".pf-table button"],
-      ["tax", "taxes", ".quarter-row"],
+      ["tax", "taxes", ".quarter-heading[aria-label]"],
     ]) {
       await viewport(1440);
       await page.goto(view ? url + "?view=" + view : url);
@@ -281,22 +281,51 @@ try {
   await page.getByRole("button", { name: "Page 2", exact: true }).click();
   await expect(page.locator(".ledger-pages")).toContainText("51–");
   await page.getByRole("button", { name: "List", exact: true }).click();
+  const software = page
+    .getByRole("button", { name: /Change category for Studio software/ })
+    .first();
+  await software.click();
+  await page.getByRole("option", { name: /Tax payments/ }).click();
+  const taxEditor = page.locator("dialog.transaction-editor");
+  await taxEditor.getByLabel("Jurisdiction").selectOption("state");
+  await taxEditor.getByLabel("Tax year").fill("2020");
+  await taxEditor.getByRole("button", { name: "Save tax payment" }).click();
+  await expect(taxEditor).not.toBeVisible();
+  const marked = page
+    .locator(".transactions-table tbody tr")
+    .filter({
+      has: page.getByRole("button", {
+        name: /Change category for .*Tax payments/,
+      }),
+    })
+    .first();
+  await marked.getByRole("button", { name: /^Open .* details/ }).click();
+  await expect(taxEditor.getByLabel("Jurisdiction")).toHaveValue("state");
+  await expect(taxEditor.getByLabel("Tax year")).toHaveValue("2020");
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Tax planner", exact: true }).click();
-  const quarters = page.locator(".quarter-row");
+  const quarters = page.locator(".quarter-heading[aria-label]");
   await expect(quarters).toHaveCount(4);
-  const values = await quarters
-    .locator(".quarter-owed.total b")
-    .allTextContents();
-  await page.getByRole("button", { name: "Cards", exact: true }).click();
-  await expect(quarters.locator(".quarter-owed.total b")).toHaveText(values);
-  await review("tax-cards");
+  const cells = (label) =>
+    page
+      .locator("#tax-summary tbody tr")
+      .filter({
+        has: page.getByRole("rowheader", { name: label, exact: true }),
+      })
+      .locator("td");
+  await expect(
+    page.getByRole("button", { name: "Cards", exact: true }),
+  ).toHaveCount(0);
+  await expect(cells("Net profit")).toHaveCount(5);
+  await expect(cells("Est. tax due")).toHaveCount(5);
+  await expect(cells("Tax payments")).toHaveCount(5);
+  await expect(cells("Income")).toHaveCount(0);
+  await review("tax-summary");
   await quarters.last().click();
   const taxPanel = page.locator(".tax-details");
   await expect(taxPanel).toContainText("Prior unpaid");
   await expect(taxPanel.getByText("Included transactions")).toBeVisible();
-  await page.getByRole("button", { name: "Table", exact: true }).click();
-  await expect(taxPanel).toBeVisible();
-  await expect(quarters.locator(".quarter-owed.total b")).toHaveText(values);
+
   await review("tax-table-panel");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Total unpaid.*breakdown/ }).click();
@@ -309,7 +338,7 @@ try {
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Calculate through")).toHaveValue("2019-12-31");
   await page.getByLabel("Calculate through").fill("2019-04-01");
-  await expect(quarters.last()).toContainText("Future");
+  await expect(quarters.last()).toHaveAccessibleName(/Future/);
   await page.getByText("Rates & payment dates", { exact: true }).click();
   await page.getByLabel("State tax structure").selectOption("flat");
   await page.getByLabel("State flat rate (%)").fill("5");
@@ -319,7 +348,21 @@ try {
   await page.getByLabel("Annual federal deduction").fill("0");
   await page.getByLabel("Federal withholding to date").fill("40");
   await page.getByLabel("State withholding to date").fill("20");
-  await expect(quarters.first()).toContainText("Apr 22");
+  await expect(cells("Est. tax due")).toHaveText([
+    "$750",
+    "$750",
+    "—",
+    "—",
+    "$1,500",
+  ]);
+  await expect(cells("Federal")).toHaveText([
+    "$500",
+    "$500",
+    "—",
+    "—",
+    "$1,000",
+  ]);
+  await expect(cells("State")).toHaveText(["$250", "$250", "—", "—", "$500"]);
   await page
     .getByRole("button", { name: "Record payment", exact: true })
     .click();
@@ -329,43 +372,50 @@ try {
   await payment
     .getByRole("button", { name: "Record payment", exact: true })
     .click();
-  await expect(quarters.first().locator(".quarter-paid")).toContainText(
-    "$45.68",
-  );
-  await expect(quarters.first()).toContainText("Apr 22");
-  // Two started quarters. Only federal balances include the $45.68 payment.
-  for (const view of ["Table", "Cards"]) {
-    await page.getByRole("button", { name: view, exact: true }).click();
-    await quarters.nth(1).click();
-    await expect(
-      taxPanel
-        .locator(".tax-line")
-        .filter({ hasText: "Quarterly estimate" })
-        .locator("b"),
-    ).toHaveText(["$750", "$500", "$250"]);
-    await page.keyboard.press("Escape");
-    await expect(quarters.locator(".quarter-owed.federal b")).toHaveText([
-      "$434",
-      "$914",
-      "—",
-      "—",
-    ]);
-    await expect(quarters.locator(".quarter-owed.state b")).toHaveText([
-      "$240",
-      "$480",
-      "—",
-      "—",
-    ]);
-    await expect(quarters.locator(".quarter-owed.total b")).toHaveText([
-      "$674",
-      "$1,394",
-      "—",
-      "—",
-    ]);
-  }
+  await expect(cells("Tax payments").first()).toHaveText("$45.68");
+  await expect(cells("Est. tax due")).toHaveText([
+    "$750",
+    "$750",
+    "—",
+    "—",
+    "$1,500",
+  ]);
+  await page.getByRole("button", { name: "More detail" }).click();
+  await expect(cells("State due date").first()).toHaveText("Apr 22");
+  await expect(cells("Federal paid").first()).toHaveText("$45.68");
+  await expect(cells("State paid").first()).toHaveText("$0");
+  await quarters.nth(1).click();
+  await expect(
+    taxPanel
+      .locator(".tax-line")
+      .filter({ hasText: "Quarterly estimate" })
+      .locator("b"),
+  ).toHaveText(["$750", "$500", "$250"]);
+  await page.keyboard.press("Escape");
+  await expect(cells("Federal unpaid")).toHaveText([
+    "$434",
+    "$914",
+    "—",
+    "—",
+    "$914",
+  ]);
+  await expect(cells("State unpaid")).toHaveText([
+    "$240",
+    "$480",
+    "—",
+    "—",
+    "$480",
+  ]);
+  await expect(cells("Unpaid to date")).toHaveText([
+    "$674",
+    "$1,394",
+    "—",
+    "—",
+    "$1,394",
+  ]);
   await expect(page.locator(".tax-unpaid b")).toHaveText(["$914", "$480"]);
   await expect(page.locator(".tax-highlight strong")).toHaveText("$1,394");
-  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await page.getByRole("button", { name: "Less detail" }).click();
   await page
     .locator(".page-heading")
     .getByRole("button", { name: "Save plan" })
@@ -405,7 +455,7 @@ try {
   await history.getByRole("button", { name: "Edit payment" }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete payment" }).click();
-  await expect(quarters.first().locator(".quarter-paid")).toContainText("$0");
+  await expect(cells("Tax payments").first()).toHaveText("$0");
   await expect(page.locator(".tax-unpaid b")).toHaveText(["$960", "$480"]);
   await viewport(390);
   await review("mobile-tax-table");

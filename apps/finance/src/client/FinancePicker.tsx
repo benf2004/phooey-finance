@@ -1,3 +1,4 @@
+import { transactionCategories } from "../shared/transaction-tax";
 import {
   useId,
   useLayoutEffect,
@@ -287,10 +288,13 @@ export function AccountPicker({
 export function CategoryPicker({
   empty = "Uncategorized",
   filter = false,
+  includeTax = false,
   ...props
-}: PickerProps & { empty?: string; filter?: boolean }) {
+}: PickerProps & { empty?: string; filter?: boolean; includeTax?: boolean }) {
   const { categories } = useWorkspace();
-  const choices: Choice[] = categories.map((c) => ({
+  const choices: Choice[] = (
+    includeTax ? transactionCategories(categories) : categories
+  ).map((c) => ({
     value: c.id,
     label: c.name,
     detail: formatEnumLabel(c.type),

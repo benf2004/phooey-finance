@@ -1,4 +1,9 @@
 import {
+  transactionCategories,
+  transactionPayment,
+  transactionTaxSchema,
+} from "../shared/transaction-tax";
+import {
   displayPayee,
   defaults,
   matchKey,
@@ -625,7 +630,8 @@ export function createPreviewApi(date: string) {
       const index = rows.findIndex((r) => r.id === match?.[1]);
       const row = rows[index];
       if (match && !row) throw Error("Transaction not found");
-      if (method === "GET") return transaction(row);
+      const linkedPayment = recorded.find((p) => p.transaction_id === row?.id);
+      if (method === "GET") return { ...transaction(row), linkedPayment };
       if (row && row.revision !== body.revision)
         throw Error("Reopen the transaction to see its latest changes.");
       if (method === "DELETE") {
@@ -652,6 +658,52 @@ export function createPreviewApi(date: string) {
         id: row?.id ?? crypto.randomUUID(),
         revision: (row?.revision ?? 0) + 1,
       };
+      if (
+        linkedPayment &&
+        !body.taxPayment &&
+        (saved.amount !== row.amount ||
+          saved.pending ||
+          saved.type === "transfer")
+      ) {
+        throw Error(
+          "Unlink this transaction in Payment history before changing its amount or posting status, or linking a transfer.",
+        );
+      }
+      if (body.taxPayment) {
+        const cat = transactionCategories(categories).find(
+          (c) => c.id === saved.category_id,
+        );
+        const result = transactionPayment(
+          transactionTaxSchema.parse(body.taxPayment),
+          saved,
+          cat,
+          "USD",
+          linkedPayment,
+        );
+        if (!result.payment || !cat) throw Error(result.error);
+        const payment = {
+          ...result.payment,
+          id: linkedPayment?.id ?? crypto.randomUUID(),
+        };
+        if (
+          !linkedPayment &&
+          recorded.some(
+            (p) =>
+              !p.transaction_id &&
+              p.year === payment.year &&
+              p.jurisdiction === payment.jurisdiction &&
+              p.paid_on === payment.paid_on &&
+              p.amount === payment.amount,
+          )
+        )
+          throw Error(
+            "A matching payment exists. Use Link transaction in Payment history to avoid counting it twice.",
+          );
+        if (!categories.includes(cat)) categories.push(cat);
+        if (linkedPayment) recorded[recorded.indexOf(linkedPayment)] = payment;
+        else recorded.push(payment);
+        recorded.sort((a, b) => a.paid_on.localeCompare(b.paid_on));
+      }
       if (row) rows[index] = saved;
       else rows.push(saved);
       return { id: saved.id, revision: saved.revision };

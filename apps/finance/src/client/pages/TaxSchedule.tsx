@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { FinancePanel, canLeaveTransaction } from "../FinancePanel";
 import { ErrorNotice, Loading, useAsync } from "../ui";
 import { CategorySymbol } from "../CategorySymbol";
@@ -30,21 +35,58 @@ export function TaxSchedule({
   profile: p,
   estimate: e,
   payments,
-  table,
-  switchView,
   selected,
   select,
 }: Plan & {
-  table: boolean;
-  switchView: (v: boolean) => void;
   selected?: TaxDetail;
   select: (q: TaxDetail) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const rows = quarterRows(p, e, payments);
+  const started = rows.filter((r) => r.active).length;
+  const periodTotal = (field: "income" | "expenses") =>
+    rows.reduce((sum, r) => sum + (r.active ? r.period[field] : 0), 0);
+  const line = (
+    label: string,
+    value: (r: Quarter) => string,
+    total: string,
+    style = "",
+    showFuture: boolean | "payments" = false,
+  ) => (
+    <tr className={style}>
+      <th scope="row">{label}</th>
+      {rows.map((r) => (
+        <td key={r.federal.quarter}>
+          {r.active ||
+          showFuture === true ||
+          (showFuture === "payments" && r.paid > 0)
+            ? value(r)
+            : "—"}
+        </td>
+      ))}
+      <td>{total}</td>
+    </tr>
+  );
+  const paymentLine = (kind: "federal" | "state") =>
+    line(
+      kind === "federal" ? "Federal paid" : "State paid",
+      (r) =>
+        usd(
+          r.history.reduce(
+            (sum, p) => sum + (p.jurisdiction === kind ? p.amount : 0),
+            0,
+          ),
+        ),
+      usd(kind === "federal" ? e.paidFederal : e.paidState),
+      "tax-subrow",
+      "payments",
+    );
   const state = p.stateMode !== "none";
   const federalDue = due(p.federalDueDates, p);
   const stateDue = due(p.stateDueDates, p);
   const separateDates = state && federalDue !== stateDue;
+  const differentDeadlines =
+    state && rows.some((r) => r.federal.due !== r.state.due);
   const stateLabel =
     state && p.stateName && p.stateName !== "My state"
       ? "State · " + p.stateName
@@ -91,141 +133,181 @@ export function TaxSchedule({
         </span>
       </button>
       <div className="tax-section">
-        <h2>Balances by due date</h2>
-        <div role="group" className="tax-switch" aria-label="Quarter view">
-          <button
-            type="button"
-            aria-pressed={table}
-            onClick={() => switchView(true)}
-          >
-            Table
-          </button>
-          <button
-            type="button"
-            aria-pressed={!table}
-            onClick={() => switchView(false)}
-          >
-            Cards
-          </button>
-        </div>
+        <h2 id="tax-summary-title">Profit &amp; tax payments</h2>
+        <button
+          type="button"
+          className="tax-expand"
+          aria-expanded={expanded}
+          aria-controls="tax-summary"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? "Less detail" : "More detail"} <ChevronDown size={15} />
+        </button>
       </div>
       <div
-        className={table ? "quarter-list" : "quarter-cards"}
-        data-state={state}
+        className="tax-sheet"
+        role="region"
+        aria-labelledby="tax-summary-title"
+        tabIndex={0}
       >
-        {table && (
-          <div className="quarter-head" aria-hidden="true">
-            <span>Quarter</span>
-            <span>Due date</span>
-            <span>Status</span>
-            <span className="quarter-paid">Paid</span>
-            {state && (
+        <table id="tax-summary" aria-labelledby="tax-summary-title">
+          <thead>
+            <tr>
+              <th scope="col">
+                {p.year}{" "}
+                <ArrowLeftRight
+                  aria-label="Scroll for more quarters"
+                  size={15}
+                />
+              </th>
+              {rows.map(({ federal, active, status }, i) => (
+                <th
+                  scope="col"
+                  key={federal.quarter}
+                  data-selected={selected === federal.quarter || undefined}
+                >
+                  <button
+                    type="button"
+                    className="quarter-heading"
+                    aria-haspopup="dialog"
+                    aria-label={[
+                      "Q" + federal.quarter,
+                      months[i],
+                      active ? status : "Future",
+                      "breakdown",
+                    ].join(", ")}
+                    onClick={() => select(federal.quarter as TaxDetail)}
+                  >
+                    Q{federal.quarter} <ChevronRight size={13} />
+                    <small>{months[i]}</small>
+                  </button>
+                </th>
+              ))}
+              <th scope="col">
+                <button
+                  type="button"
+                  className="quarter-heading"
+                  aria-haspopup="dialog"
+                  onClick={() => select("year")}
+                >
+                  YTD <ChevronRight size={13} />
+                  <small>Through {shortDate(p.asOf)}</small>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {expanded && (
               <>
-                <span className="federal">Federal owed</span>
-                <span className="state">State owed</span>
+                {line(
+                  differentDeadlines ? "Federal due date" : "Due date",
+                  (r) => date(r.federal.due, p.year),
+                  "—",
+                  "tax-subrow",
+                  true,
+                )}
+                {differentDeadlines &&
+                  line(
+                    "State due date",
+                    (r) => date(r.state.due, p.year),
+                    "—",
+                    "tax-subrow",
+                    true,
+                  )}
+                {line(
+                  "Income",
+                  (r) => usd(r.period.income),
+                  usd(periodTotal("income")),
+                  "tax-subrow",
+                )}
+                {line(
+                  "Expenses",
+                  (r) => usd(-r.period.expenses),
+                  usd(-periodTotal("expenses")),
+                  "tax-subrow",
+                )}
               </>
             )}
-            <span className="total">
-              {state ? "Total owed" : "Federal owed"}
-            </span>
-          </div>
-        )}
-        {rows.map(
-          ({ federal, state: local, status, active, paid, target }, i) => {
-            const q = federal.quarter;
-            const sameDate = !state || federal.due === local.due;
-            const deadline = date(federal.due, p.year);
-            const balances = [
-              ...(state
-                ? [
-                    {
-                      key: "federal",
-                      label: "Federal",
-                      value: owed(federal.shortfall),
-                    },
-                    {
-                      key: "state",
-                      label: "State",
-                      value: owed(local.shortfall),
-                    },
-                  ]
-                : []),
-              {
-                key: "total",
-                label: state ? "Total" : "Federal",
-                value: owed(federal.shortfall, local.shortfall),
-              },
-            ];
-            return (
-              <button
-                type="button"
-                key={q}
-                aria-haspopup="dialog"
-                onClick={() => select(q as TaxDetail)}
-                className="quarter-row"
-                data-selected={selected === q || undefined}
-                aria-label={[
-                  "Q" + q,
-                  months[i],
-                  status,
-                  "Federal due " + deadline,
-                  state && "State due " + date(local.due, p.year),
-                  active && "Paid " + usd(paid),
-                  active &&
-                    balances
-                      .map((b) => b.label + " owed " + b.value)
-                      .join(", "),
-                  active && target < 0 && "Reduction " + owed(-target),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              >
-                <span className="quarter-period">
-                  <strong>Q{q}</strong> <span>{months[i]}</span>
-                </span>
-                <span className="quarter-date">
-                  {sameDate ? (
-                    <span>
-                      <small>Due </small>
-                      {deadline}
-                    </span>
-                  ) : (
-                    <>
-                      <span>Federal · {deadline}</span>
-                      <span>State · {date(local.due, p.year)}</span>
-                    </>
-                  )}
-                </span>
-                <span className="quarter-status">
-                  {status}
-                  {active && target < 0 && (
-                    <small>Reduction {owed(-target)}</small>
-                  )}
-                </span>
-                {table && (
-                  <span className="quarter-paid">
-                    <small>Paid</small>
-                    {active || paid ? usd(paid) : "—"}
-                  </span>
+            {line("Net profit", (r) => usd(r.period.profit), usd(e.profit))}
+            {line(
+              "Est. tax due",
+              (r) => owed(r.federal.target, r.state.target),
+              owed(e.federalTotal, e.stateTotal),
+              "tax-emphasis",
+            )}
+            {line(
+              "Federal",
+              (r) => owed(r.federal.target),
+              owed(e.federalTotal),
+              "tax-subrow",
+            )}
+            {line(
+              state ? "State" : "State (off)",
+              (r) => (state ? owed(r.state.target) : "—"),
+              state ? owed(e.stateTotal) : "—",
+              "tax-subrow",
+            )}
+            {line(
+              "Tax payments",
+              (r) => usd(r.paid),
+              usd(e.paidFederal + e.paidState),
+              "tax-payments-total",
+              "payments",
+            )}
+            {expanded && (
+              <>
+                {(state || e.paidState > 0) && (
+                  <>
+                    {paymentLine("federal")}
+                    {paymentLine("state")}
+                  </>
                 )}
-                {balances.map((b) => (
-                  <span key={b.key} className={"quarter-owed " + b.key}>
-                    <small>
-                      {b.label}
-                      {b.key === "total" ? " owed" : ""}
-                    </small>
-                    <b>{active ? b.value : "—"}</b>
-                  </span>
-                ))}
-                <ChevronRight size={15} aria-hidden="true" />
-              </button>
-            );
-          },
-        )}
+                {!!(p.withholding || p.stateWithholding) &&
+                  line(
+                    "Withheld to date",
+                    (r) =>
+                      usd(
+                        Math.round(
+                          (p.withholding * r.federal.quarter) / started,
+                        ) +
+                          Math.round(
+                            (p.stateWithholding * r.state.quarter) / started,
+                          ),
+                      ),
+                    usd(p.withholding + p.stateWithholding),
+                    "tax-subrow",
+                  )}
+                {line(
+                  "Unpaid to date",
+                  (r) => owed(r.federal.shortfall, r.state.shortfall),
+                  owed(e.remainingFederal, e.remainingState),
+                  "tax-emphasis",
+                )}
+                {state && (
+                  <>
+                    {line(
+                      "Federal unpaid",
+                      (r) => owed(r.federal.shortfall),
+                      owed(e.remainingFederal),
+                      "tax-subrow",
+                    )}
+                    {line(
+                      "State unpaid",
+                      (r) => owed(r.state.shortfall),
+                      owed(e.remainingState),
+                      "tax-subrow",
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </tbody>
+        </table>
       </div>
       <p className="tax-note">
-        Balances include prior quarters and payments through each due date.
-        Amounts owed are rounded to the nearest dollar.
+        Estimates are shown before payments and withholding. Negative amounts
+        reduce the estimate.
+        {expanded && " Unpaid balances carry forward through each due date."}
       </p>
     </>
   );

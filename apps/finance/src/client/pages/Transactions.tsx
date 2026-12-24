@@ -1,3 +1,8 @@
+import { TransactionTaxFields } from "../TransactionTaxFields";
+import {
+  transactionCategories,
+  isTaxCategory,
+} from "../../shared/transaction-tax";
 import {
   TransactionFilters,
   criteria,
@@ -43,6 +48,7 @@ import {
 } from "../ui";
 import { formatMoney, today } from "../../shared/money";
 import type {
+  Payment,
   Transaction,
   TransactionFieldEdit,
   TransactionInput,
@@ -92,6 +98,7 @@ export function TransactionEditor({
   onClose,
   focusAttachments = false,
   startFinding = false,
+  taxCategory,
   onMatchSaved,
   back,
   preselected,
@@ -100,6 +107,7 @@ export function TransactionEditor({
   onClose: () => void;
   focusAttachments?: boolean;
   startFinding?: boolean;
+  taxCategory?: string;
   onMatchSaved?: (id: string) => void;
   back?: string;
   preselected?: Transaction[];
@@ -136,12 +144,24 @@ export function TransactionEditor({
     const tx = await api<
       Transaction & {
         splits: TransactionInput["splits"];
+        linkedPayment?: Payment | null;
         history: { action: string; actor: string; created_at: string }[];
       }
     >("/transactions/" + transactionId);
     return { ...tx, reviewed: !!tx.reviewed, pending: !!tx.pending };
   }, [transactionId, version, attempt]);
   const saved = details.data;
+  const choices = transactionCategories(categories);
+  const [jurisdiction, setJurisdiction] = useState<string>();
+  const [taxYear, setTaxYear] = useState<string>();
+  const [markPayment, setMarkPayment] = useState(!!taxCategory);
+  const initialTax = useRef(taxCategory);
+  useEffect(() => {
+    if (!saved || !initialTax.current) return;
+    update({ category_id: initialTax.current, type: "expense" });
+    initialTax.current = undefined;
+    setDirty(true);
+  }, [saved]);
   const revision = saved?.revision ?? 0;
   const linked = !!saved?.transfer_id;
   const history = saved?.history ?? [];
@@ -149,6 +169,14 @@ export function TransactionEditor({
   // and category, while unsaved notes and tags should survive that refresh.
   const base = saved ?? blank;
   const data = { ...base, ...draft };
+  const original = saved?.linkedPayment;
+  const taxSelected =
+    !data.splits.length &&
+    isTaxCategory(choices.find((c) => c.id === data.category_id));
+  const showTax = taxSelected && (markPayment || !!original);
+  const jurisdictionValue = jurisdiction ?? original?.jurisdiction ?? "";
+  const yearValue =
+    taxYear ?? String(original?.year ?? data.posted.slice(0, 4));
   const beforeEdit = useRef<Partial<TransactionInput>>({});
   const fields = Object.keys(draft) as (keyof TransactionInput)[];
   const transferChanged = fields.some(
@@ -240,6 +268,18 @@ export function TransactionEditor({
   const submission = useRef<{ json: string; key: string } | null>(null);
   async function save(allocation?: TransferAllocation) {
     if (busy || attachmentBusy || locked || confirmingLink) return;
+    if (
+      showTax &&
+      (data.pending ||
+        currency !== "USD" ||
+        data.amount >= 0 ||
+        data.type !== "expense")
+    ) {
+      setError(
+        "Choose a posted USD expense with a negative amount to record a tax payment.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     const match =
@@ -247,20 +287,44 @@ export function TransactionEditor({
       (candidate
         ? { id: candidate.id, revision: candidate.revision }
         : undefined);
-    const json = JSON.stringify({ data, revision, match });
+    const taxPayment =
+      showTax &&
+      (markPayment ||
+        jurisdiction !== undefined ||
+        taxYear !== undefined ||
+        data.amount !== saved?.amount)
+        ? {
+            year: Number(yearValue),
+            jurisdiction: jurisdictionValue,
+            original: original ?? null,
+          }
+        : undefined;
+    const json = JSON.stringify({ data, revision, match, taxPayment });
+
     if (submission.current?.json !== json)
       submission.current = { json, key: crypto.randomUUID() };
     try {
       const result = await post<{ id: string }>(
         transactionId ? "/transactions/" + transactionId : "/transactions",
         transactionId
-          ? { transaction: data, revision, match }
-          : { ...data, tags: tagsChanged ? data.tags : undefined, match },
+          ? { transaction: data, revision, match, taxPayment }
+          : {
+              ...data,
+              tags: tagsChanged ? data.tags : undefined,
+              match,
+              taxPayment,
+            },
         transactionId ? "PUT" : "POST",
         submission.current!.key,
       );
       refresh();
-      notify(match ? "Transfer linked" : "Transaction saved");
+      notify(
+        taxPayment
+          ? "Tax payment saved"
+          : match
+            ? "Transfer linked"
+            : "Transaction saved",
+      );
       if (canFindAfterSave && !allocation) {
         setDraft({});
         setCandidate(null);
@@ -292,6 +356,7 @@ export function TransactionEditor({
     linked,
   };
   const canAllocate =
+    !showTax &&
     !requestSignIn &&
     !linked &&
     !data.pending &&
@@ -447,6 +512,7 @@ export function TransactionEditor({
               {data.splits.length === 0 && (
                 <Field label="Category">
                   <CategoryPicker
+                    includeTax
                     value={data.category_id ?? ""}
                     disabled={linked}
                     empty={
@@ -458,7 +524,8 @@ export function TransactionEditor({
                     }
                     label="Category"
                     onChange={(value) => {
-                      const cat = categories.find((c) => c.id === value);
+                      const cat = choices.find((c) => c.id === value);
+                      setMarkPayment(isTaxCategory(cat));
                       setDirty(true);
                       update({
                         category_id: cat?.id ?? null,
@@ -468,6 +535,30 @@ export function TransactionEditor({
                   />
                 </Field>
               )}
+              {showTax ? (
+                <TransactionTaxFields
+                  jurisdiction={jurisdictionValue}
+                  year={yearValue}
+                  setJurisdiction={setJurisdiction}
+                  setTaxYear={setTaxYear}
+                />
+              ) : taxSelected ? (
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => {
+                    setMarkPayment(true);
+                    setDirty(true);
+                  }}
+                >
+                  Record tax payment
+                </button>
+              ) : original ? (
+                <span className="muted">
+                  Linked to a {original.year} {original.jurisdiction} payment.
+                  Manage the link in Payment history.
+                </span>
+              ) : null}
               <div className="actions">
                 <label className="checkbox-label">
                   <input
@@ -486,7 +577,7 @@ export function TransactionEditor({
                   />
                   Pending
                 </label>
-                {!linked && (
+                {!linked && !showTax && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -651,7 +742,8 @@ export function TransactionEditor({
               </section>
             )}
           </fieldset>
-          {(isTransfer || (saved && !requestSignIn)) &&
+          {!showTax &&
+            (isTransfer || (saved && !requestSignIn)) &&
             (!requestSignIn && (linked || !matchUnavailable) ? (
               <TransactionTransfer
                 key={draftTransfer ? "draft" : "saved"}
@@ -772,7 +864,9 @@ export function TransactionEditor({
               >
                 {canFindAfterSave
                   ? "Save and find a match"
-                  : "Save transaction"}
+                  : showTax
+                    ? "Save tax payment"
+                    : "Save transaction"}
               </Button>
             </div>
           )}
@@ -834,6 +928,7 @@ function TransactionLedger() {
     [editor, setEditor] = useState<string | null>(
       params.has("new") ? "new" : params.get("edit"),
     ),
+    [taxCategory, setTaxCategory] = useState<string>(),
     [focusAttachments, setFocusAttachments] = useState(false),
     [focusMatch, setFocusMatch] = useState(params.get("focus") === "match"),
     [importing, setImporting] = useState(false),
@@ -889,6 +984,7 @@ function TransactionLedger() {
     setFocusAttachments(false);
     setFocusMatch(params.get("focus") === "match");
     setPreselected(undefined);
+    setTaxCategory(undefined);
     setEditor(params.has("new") ? "new" : params.get("edit"));
     if (params.get("focus") === "search")
       document.querySelector<HTMLInputElement>("#transaction-search")?.focus();
@@ -932,6 +1028,7 @@ function TransactionLedger() {
   }
   function closeEditor() {
     setEditor(null);
+    setTaxCategory(undefined);
     setPreselected(undefined);
     setFocusAttachments(false);
     setFocusMatch(false);
@@ -943,14 +1040,16 @@ function TransactionLedger() {
       history.replaceState(history.state, "", next);
     }
   }
-  function openEditor(id: string, attachments = false) {
+  function openEditor(id: string, attachments = false, category?: string) {
     if (id === editor && !attachments) return;
     if (id !== editor && !canLeaveTransaction()) return;
+    setTaxCategory(category);
     setFocusAttachments(attachments);
     setFocusMatch(false);
     setEditor(id);
   }
   function openMatch(id: string) {
+    setTaxCategory(undefined);
     setFocusAttachments(false);
     setFocusMatch(true);
     setEditor(id);
@@ -1667,6 +1766,7 @@ function TransactionLedger() {
         <TransactionEditor
           key={JSON.stringify([editor, focusMatch])}
           preselected={preselected}
+          taxCategory={taxCategory}
           startFinding={focusMatch}
           onMatchSaved={openMatch}
           transactionId={editor === "new" ? undefined : editor}

@@ -11,7 +11,7 @@ it("rounds tax balances separately, including half dollars and reductions", () =
   expect(roundedTax(-49)).toBe(0);
 });
 
-it("keeps the quarter change separate from paid and carried estimates in both views", () => {
+it("keeps the quarter change separate from paid and carried estimates after payment", () => {
   const p = { ...defaultTaxProfile(2026), asOf: "2026-12-23" };
   const periods = taxPeriods(2026).map((q, i) => ({
     ...q,
@@ -40,6 +40,7 @@ it("keeps the quarter change separate from paid and carried estimates in both vi
     "Partial",
     "Current",
   ]);
+  expect(rows[0]).toMatchObject({ target: 297700, paid: 297700, unpaid: 0 });
   expect(rows[3]).toMatchObject({
     prior: 89300,
     paid: 0,
