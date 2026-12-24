@@ -473,7 +473,8 @@ async function maintainHousehold(env: Env, id: string) {
     const overdue = await ctx.db
       .prepare(
         `SELECT 1 FROM budget_connection WHERE status='attention' OR last_success<unixepoch()-86400
-UNION ALL SELECT 1 FROM budget_jobs WHERE status IN ('queued','running') AND updated < unixepoch()-3600 LIMIT 1`,
+UNION ALL SELECT 1 FROM budget_jobs WHERE status IN ('queued','running')
+AND max(updated,lease_until) < unixepoch()-3600 LIMIT 1`,
       )
       .first();
     if (overdue) console.error("budget.sync.overdue");

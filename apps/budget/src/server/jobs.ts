@@ -2,7 +2,13 @@ import { undoImport } from "./import-undo";
 import { fundScheduled } from "./funding";
 import { backups, dailyBackup } from "./backups";
 import { z } from "zod";
-import { connection, bankAction, syncBatch, syncJob } from "./bank";
+import {
+  connection,
+  bankAction,
+  syncBatch,
+  syncJob,
+  syncProgress,
+} from "./bank";
 import { body, HttpError } from "./helpers";
 import { importBatch, previewCSV, queueCSV } from "./imports";
 import {
@@ -12,6 +18,7 @@ import {
   check,
   now,
   permitted,
+  resumeJob,
   stage,
 } from "./jobs-common";
 export type { JobContext } from "./jobs-common";
@@ -40,14 +47,23 @@ export async function handleJobs(
         .parse(params.get("kind"));
       const list = await ctx.db
         .prepare(
-          `SELECT id,kind,status,processed,total,error,updated FROM budget_jobs
+          `SELECT id,kind,status,processed,total,error,updated,
+           CASE WHEN kind='sync' AND status IN ('running','queued') THEN payload END AS syncPayload,
+           CASE WHEN kind='sync' AND status='queued' AND lease_until>0 THEN lease_until END AS retryAt
+           FROM budget_jobs
            WHERE (? IS NULL OR kind=?)
            AND (? IS NOT 'sync' OR generation=(SELECT generation FROM budget_connection WHERE singleton=1))
            ORDER BY updated DESC,rowid DESC LIMIT 50`,
         )
         .bind(kind, kind, kind)
-        .all();
-      return json({ jobs: list.results });
+        .all<{ syncPayload: string | null }>();
+      return json({
+        jobs: list.results.map(({ syncPayload, ...job }) =>
+          syncPayload
+            ? { ...job, ...syncProgress(JSON.parse(syncPayload)) }
+            : job,
+        ),
+      });
     }
     if (path.startsWith("/jobs/")) {
       check(
@@ -57,21 +73,11 @@ export async function handleJobs(
       );
       const match = path.match(/^\/jobs\/([a-f0-9-]+)\/resume$/);
       check(match && req.method === "POST", "Unknown job operation.", 404);
-      const result = await ctx.db
-        .prepare(
-          `UPDATE budget_jobs SET status='queued',actor=?,attempts=0,lease=NULL,
-        lease_until=0,error=NULL,updated=unixepoch() WHERE id=? AND status IN ('paused','failed') AND
-        (kind='import' OR (EXISTS(SELECT 1 FROM budget_connection c WHERE c.generation=budget_jobs.generation)
-        AND NOT EXISTS(SELECT 1 FROM budget_jobs other WHERE other.generation=budget_jobs.generation AND kind='sync' AND status IN ('running','queued'))))`,
-        )
-        .bind(ctx.actorId, match[1])
-        .run();
       check(
-        result.meta.changes,
+        await resumeJob(ctx, match[1]),
         "This job cannot be resumed. Check the current connection or refresh.",
         409,
       );
-      await ctx.enqueue(match[1]);
       return json({ jobId: match[1] });
     }
     if (path === "/connection" || path.startsWith("/connection/")) {
@@ -127,7 +133,7 @@ export async function processJob(
     .prepare(
       `UPDATE budget_jobs SET status='running',lease=?,lease_until=unixepoch()+180,
     updated=unixepoch(),attempts=attempts+1 WHERE id=? AND
-    (status='queued' OR (status='running' AND lease_until<unixepoch())) RETURNING *`,
+    ((status='queued' AND lease_until<=unixepoch()) OR (status='running' AND lease_until<unixepoch())) RETURNING *`,
     )
     .bind(crypto.randomUUID(), jobId)
     .first<Job>();
@@ -145,8 +151,16 @@ export async function processJob(
         console.error("budget.funding.deferred"),
       );
   } catch (error) {
+    // For a queued sync, lease_until is the earliest permitted retry. An
+    // early duplicate delivery or a maintenance sweep must not bypass it.
+    const retryAt =
+      job.kind === "sync" && error instanceof JobError
+        ? error.retryAt
+        : undefined;
     const retry =
-      job.attempts < 4 && (!(error instanceof JobError) || error.status >= 500);
+      !!retryAt ||
+      (job.attempts < 4 &&
+        (!(error instanceof JobError) || error.status >= 500));
     const message =
       error instanceof JobError
         ? error.message
@@ -154,10 +168,11 @@ export async function processJob(
     const status = retry ? "queued" : "failed";
     const result = await ctx.db
       .prepare(
-        `UPDATE budget_jobs SET status=?,lease=NULL,lease_until=0,error=?,updated=unixepoch()
+        `UPDATE budget_jobs SET status=?,lease=NULL,lease_until=?,error=?,updated=unixepoch(),
+          attempts=attempts-?
         WHERE id=? AND lease=? AND status='running'`,
       )
-      .bind(status, message, job.id, job.lease)
+      .bind(status, retryAt ?? 0, message, retryAt ? 1 : 0, job.id, job.lease)
       .run();
     if (!result.meta.changes) {
       // A checkpoint can commit before its follow-up queue send fails. Retry
@@ -169,7 +184,9 @@ export async function processJob(
       if (waiting) throw new Error("Could not schedule the next batch.");
       return;
     }
-    if (retry)
+    if (retryAt)
+      await ctx.enqueue(job.id, Math.max(1, Math.min(86400, retryAt - now())));
+    else if (retry)
       await ctx.enqueue(job.id, Math.min(900, 15 * 2 ** (job.attempts - 1)));
     else if (job.kind === "sync")
       await ctx.db
@@ -186,7 +203,7 @@ export async function scheduleSync(ctx: JobContext): Promise<void> {
   const stale = await ctx.db
     .prepare(
       `SELECT id FROM budget_jobs WHERE
-      (status='queued' AND updated<unixepoch()-300) OR (status='running' AND lease_until<unixepoch()) LIMIT 20`,
+      (status='queued' AND lease_until<=unixepoch() AND updated<unixepoch()-300) OR (status='running' AND lease_until<unixepoch()) LIMIT 20`,
     )
     .all<{ id: string }>();
   for (const row of stale.results) await ctx.enqueue(row.id);

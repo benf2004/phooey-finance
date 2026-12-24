@@ -391,7 +391,12 @@ function bank() {
     auth: string | null;
     mode: RequestRedirect | undefined;
   }[] = [];
-  const state = { claim: 200, accounts: 200, intercept: () => {} };
+  const state = {
+    claim: 200,
+    accounts: 200,
+    headers: {} as Record<string, string>,
+    intercept: () => {},
+  };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (value: URL, options: RequestInit) => {
@@ -404,7 +409,10 @@ function bank() {
       if (url.pathname.includes("/claim/"))
         return new Response(access, { status: state.claim });
       if (!url.searchParams.has("balances-only")) state.intercept();
-      return Response.json(raw, { status: state.accounts });
+      return Response.json(raw, {
+        status: state.accounts,
+        headers: state.headers,
+      });
     }),
   );
   return { requests, state, raw };
@@ -420,6 +428,234 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("finishes an already staged 45-day batch before switching to 44 days", async () => {
+    const f = await fixture();
+    const { requests } = bank();
+    await connect(f);
+    await f.consume();
+    const cursor = Math.floor(Date.now() / 1000) - 100 * 86400;
+    f.raw
+      .prepare(
+        "UPDATE budget_jobs SET payload=json_remove(json_set(payload,'$.cursor',?),'$.windowSeconds')",
+      )
+      .run(cursor);
+    await f.drain();
+    expect(
+      requests.slice(3).map(({ url }) => Number(url.searchParams.get("start-date"))),
+    ).toEqual([cursor + 45 * 86400, cursor + 89 * 86400]);
+  });
+
+  it("imports a large pair of accounts in 100-row pages from one shared statement", async () => {
+    const f = await fixture();
+    const { requests, raw } = bank();
+    const first = await f.call("/connection", setup);
+    for (const account of raw.accounts) {
+      account.transactions = Array.from({ length: 537 }, (_, i) => ({
+        ...account.transactions[0],
+        id: "trade-" + i,
+      }));
+    }
+    await f.call("/connection/select", {
+      generation: first.data.generation,
+      accountIds: raw.accounts.map((a) => a.id),
+      start: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
+    });
+    await f.consume();
+    for (let page = 1; page <= 11; page++) {
+      await f.consume();
+      expect((await f.call("/jobs")).data.jobs[0].processed).toBe(
+        Math.min(page * 100, 1074),
+      );
+    }
+    expect(requests).toHaveLength(3); // Claim, discovery, one history request.
+    expect(f.queue).toEqual([]);
+    expect(f.files.size).toBe(0);
+    const data = await f.ctx.load();
+    for (const a of data.accounts.filter((a) => a.providerId)) {
+      expect(
+        data.transactions.filter((tx) => tx.accountId === a.id),
+      ).toHaveLength(537);
+    }
+    expect(data.transactions).toHaveLength(1074);
+  });
+
+  it("backs off on a Bridge quota warning without exposing the message or advancing history", async () => {
+    const f = await fixture();
+    const { raw, requests } = bank();
+    await connect(f);
+    raw.errors.push("Too many requests for a private connection");
+    await f.consume();
+    const job = (await f.call("/jobs")).data.jobs[0];
+    expect(job.retryAt).toBeGreaterThan(Date.now() / 1000 + 3500);
+    expect(job.error).not.toContain("private");
+    expect(job.processed).toBe(0);
+    await f.call("/connection", undefined, "o", "DELETE");
+    await f.drain();
+    expect(requests).toHaveLength(3);
+    expect((await f.ctx.load()).transactions).toEqual([]);
+  });
+
+  it("recovers a legacy rate-limited job on refresh without restarting or skipping a day", async () => {
+    const f = await fixture();
+    const { requests } = bank();
+    const { jobId } = (await connect(f)).data;
+    f.queue.length = 0;
+    const end = Math.floor(Date.now() / 1000);
+    const cursor = end - 65 * 86400;
+    const legacy = {
+      start: new Date((cursor - 45 * 86400) * 1000).toISOString().slice(0, 10),
+      cursor,
+      end,
+    };
+    const error = "Too many refreshes. Try again later.";
+    f.raw
+      .prepare(
+        "UPDATE budget_jobs SET payload=?,status='failed',error=?,processed=15,total=15",
+      )
+      .run(JSON.stringify(legacy), error);
+    f.raw
+      .prepare(
+        "UPDATE budget_connection SET status='attention',error=?,first_day=?",
+      )
+      .run(error, legacy.start);
+    expect((await f.call("/connection/refresh", {})).data.jobId).toBe(jobId);
+    expect((await f.call("/connection")).data.status).toBe("syncing");
+    await f.drain();
+    expect(
+      requests
+        .slice(2)
+        .map(({ url }) => Number(url.searchParams.get("start-date"))),
+    ).toEqual([cursor, cursor + 44 * 86400]);
+    expect((await f.call("/jobs")).data.jobs[0]).toMatchObject({
+      processed: 17,
+      status: "complete",
+    });
+  });
+
+  it("batches both accounts together, waits at the local limit and resumes the same cursor", async () => {
+    const f = await fixture();
+    const { requests, raw } = bank();
+    const first = await f.call("/connection", setup);
+    const selection = {
+      accountIds: raw.accounts.map((a) => a.id),
+      generation: first.data.generation,
+      start: new Date(Date.now() - 145 * 86400000).toISOString().slice(0, 10),
+    };
+    const { jobId } = (await f.call("/connection/select", selection)).data;
+    const history = () => requests.slice(2).map(({ url }) => url.searchParams);
+    const status = async () => (await f.call("/jobs?kind=sync")).data.jobs[0];
+    const enqueue = vi.spyOn(f.ctx, "enqueue");
+    f.raw.exec(
+      "UPDATE budget_limits SET attempts=19,expires=unixepoch()+7200 WHERE name='simplefin'",
+    );
+    await f.consume();
+    await f.consume();
+    await f.consume();
+    const waiting = await status();
+    expect(waiting).toMatchObject({
+      id: jobId,
+      status: "queued",
+      completedBatches: 1,
+      totalBatches: 4,
+      processed: 2,
+      retryAt: expect.any(Number),
+      error: expect.stringContaining("Budget"),
+    });
+    expect(waiting).not.toHaveProperty("syncPayload");
+    expect(enqueue.mock.calls.at(-1)?.[1]).toBeGreaterThan(7190);
+    const c = (await f.call("/connection")).data;
+    expect(c.status).toBe("syncing");
+    expect(c.lastSuccess).toBeUndefined();
+    expect(
+      (
+        await f.call("/connection/select", {
+          ...selection,
+          generation: c.generation,
+        })
+      ).data.jobId,
+    ).toBe(jobId);
+    expect((await f.call("/connection/refresh", {})).data.jobId).toBe(jobId);
+    f.raw.exec("UPDATE budget_jobs SET updated=0");
+    await scheduleSync(f.ctx);
+    await processJob(jobId, f.ctx);
+    expect(f.queue).toEqual([jobId]);
+    expect(history()).toHaveLength(1);
+    expect(
+      f.raw.prepare("SELECT attempts FROM budget_jobs").get()?.attempts,
+    ).toBe(0);
+    f.raw.exec(
+      "UPDATE budget_limits SET expires=0; UPDATE budget_jobs SET lease_until=0",
+    );
+    await f.drain();
+    expect(history()).toHaveLength(4);
+    history().forEach((params, i, all) => {
+      expect(params.getAll("account")).toEqual(selection.accountIds);
+      const start = Number(params.get("start-date"));
+      const end = Number(params.get("end-date"));
+      expect(end - start).toBeGreaterThan(0);
+      expect(end - start).toBeLessThanOrEqual(44 * 86400);
+      if (i) expect(start).toBe(Number(all[i - 1].get("end-date")));
+      expect(params.has("pending")).toBe(i === all.length - 1);
+    });
+    expect((await status()).status).toBe("complete");
+    expect((await f.call("/connection")).data.status).toBe("connected");
+    // The provider repeated the same ID on both accounts and in every window.
+    expect((await f.ctx.load()).transactions).toHaveLength(2);
+    await f.call("/connection/select", {
+      ...selection,
+      generation: c.generation,
+    });
+    await f.drain();
+    expect(history()).toHaveLength(5);
+  });
+
+  it("honors Bridge Retry-After across jobs and discovery without burning retries", async () => {
+    const f = await fixture();
+    const { state, requests } = bank();
+    await connect(f);
+    state.accounts = 429;
+    state.headers["Retry-After"] = "1800";
+    const enqueue = vi.spyOn(f.ctx, "enqueue");
+    await f.consume();
+    expect(enqueue.mock.calls[0][1]).toBeGreaterThan(1790);
+    expect((await f.call("/jobs")).data.jobs[0]).toMatchObject({
+      status: "queued",
+      error: expect.stringContaining("SimpleFIN"),
+      processed: 0,
+    });
+    expect((await f.call("/connection/discover", {})).status).toBe(429);
+    expect(requests).toHaveLength(3);
+    f.raw.exec(
+      "UPDATE budget_limits SET expires=0; UPDATE budget_jobs SET lease_until=0",
+    );
+    state.accounts = 200;
+    await f.drain();
+    expect(requests[3].url.href).toBe(requests[2].url.href);
+    expect((await f.ctx.load()).transactions).toHaveLength(1);
+  });
+
+  it("shrinks an oversized statement before staging and never skips its first date", async () => {
+    const f = await fixture();
+    const { raw, requests } = bank();
+    await connect(f);
+    const oversized = { ...raw, padding: "x".repeat(8_000_000) };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json(oversized));
+    const start = () => requests.at(-1)!.url.searchParams.get("start-date");
+    const before = JSON.parse(
+      String(f.raw.prepare("SELECT payload FROM budget_jobs").get()?.payload),
+    );
+    await f.consume();
+    expect(f.files.size).toBe(0);
+    await f.consume();
+    expect(Number(start())).toBe(before.cursor);
+    const middle = Number(requests.at(-1)!.url.searchParams.get("end-date"));
+    expect(middle).toBeLessThan(before.end);
+    await f.drain();
+    expect(Number(requests[3].url.searchParams.get("start-date"))).toBe(middle);
+    expect((await f.ctx.load()).transactions).toHaveLength(1);
+    expect((await f.call("/connection")).data.status).toBe("connected");
+  });
+
   it("rejects unknown connection paths without claiming a setup token", async () => {
     const f = await fixture();
     const { requests } = bank();

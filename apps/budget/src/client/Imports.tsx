@@ -87,8 +87,14 @@ function JobHistory({
           await refresh();
           if (live && afterSync && !next.some(inProgress)) await afterSync();
         }
-        if (live && next.some(inProgress))
-          timer = window.setTimeout(poll, document.hidden ? 15000 : 2500);
+        const active = next.find(inProgress);
+        if (live && active) {
+          const wait = (active.retryAt ?? 0) * 1000 - Date.now();
+          timer = window.setTimeout(
+            poll,
+            Math.max(document.hidden ? 15000 : 2500, Math.min(wait, 60000)),
+          );
+        }
       } catch (e) {
         if (live) setError(describeError(e));
       }
@@ -103,6 +109,7 @@ function JobHistory({
     setPending(id);
     try {
       await api.resume(id);
+      await afterSync?.();
       retry((n) => n + 1);
     } catch (e) {
       setError(describeError(e));
@@ -121,9 +128,12 @@ function JobHistory({
   const older = jobs.filter((job) => !visible.includes(job));
   function entry(job: Job) {
     const latest = kind === "sync" && job === jobs[0];
+    const batches =
+      job.totalBatches && job.totalBatches > 1 ? job.totalBatches : 0;
     const label = kind === "sync" ? "Bank sync" : "CSV import";
-    const status =
-      kind === "sync" && job.status === "complete" && job.error
+    const status = job.retryAt
+      ? "Waiting"
+      : kind === "sync" && job.status === "complete" && job.error
         ? "Partial"
         : jobLabels[job.status];
     return (
@@ -141,17 +151,24 @@ function JobHistory({
           </small>
         </div>
         <div>
-          {job.total > 0 && (
+          {batches > 0 ? (
             <span>
-              {job.processed} of {job.total} {job.total === 1 ? "row" : "rows"}{" "}
-              processed
+              {job.completedBatches} of {batches} batches complete ·{" "}
+              {job.processed} rows processed
             </span>
+          ) : (
+            job.total > 0 && (
+              <span>
+                {job.processed} of {job.total}{" "}
+                {job.total === 1 ? "row" : "rows"} processed
+              </span>
+            )
           )}
-          {job.total > 0 && inProgress(job) && (
+          {(batches > 0 || job.total > 0) && inProgress(job) && (
             <progress
               aria-label={label + " progress"}
-              max={job.total}
-              value={job.processed}
+              max={batches || job.total}
+              value={batches ? job.completedBatches : job.processed}
             />
           )}
         </div>
@@ -166,10 +183,22 @@ function JobHistory({
               : "Resume " + (kind === "sync" ? "sync" : "import")}
           </button>
         )}
-        {job.error && !(latest && job.error === connectionError) && (
-          <p className={job.status === "cancelled" ? "muted" : "error"}>
-            {job.error}
+        {job.retryAt ? (
+          <p className="muted">
+            {job.error} Budget will retry automatically at{" "}
+            {new Date(job.retryAt * 1000).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+            .
           </p>
+        ) : (
+          job.error &&
+          !(latest && job.error === connectionError) && (
+            <p className={job.status === "cancelled" ? "muted" : "error"}>
+              {job.error}
+            </p>
+          )
         )}
       </div>
     );
@@ -1045,6 +1074,12 @@ function AccountLinks({
               onChange={(e) => setStart(e.target.value)}
             />
           </label>
+        )}
+        {selected.size > 0 && (
+          <small>
+            Budget imports up to 44 days at a time. If it reaches a request
+            limit, it resumes automatically.
+          </small>
         )}
         {(!!selected.size || !!previous.length || cancel) && (
           <div className="row">

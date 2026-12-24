@@ -28,6 +28,10 @@ Choose **Start importing on**. Budget defaults to approximately 90 days ago; how
 
 Select **Save and sync**, then check your accounts and recent transactions. All household members can see the imported records, subject to their access.
 
+Budget requests up to 44 days at a time for all selected accounts together. It uses shorter batches if a response is too large. **Latest sync** shows how many batches have finished. You can close the page while the import runs.
+
+If you see **Waiting**, Budget has saved your progress and will retry automatically at the time shown. For an older sync marked **Failed** with “Too many refreshes,” choose **Resume sync** once. Keep your existing account links.
+
 ## Manage the connection
 
 - **Manage accounts** to change the selected accounts or **Find accounts again** after adding an institution in SimpleFIN.

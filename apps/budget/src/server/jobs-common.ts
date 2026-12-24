@@ -34,6 +34,7 @@ export class JobError extends Error {
   constructor(
     message: string,
     public status = 400,
+    public retryAt?: number,
   ) {
     super(message);
   }
@@ -121,13 +122,39 @@ export async function limit(
       `INSERT INTO budget_limits(name,attempts,expires) VALUES(?,1,unixepoch()+?)
     ON CONFLICT(name) DO UPDATE SET
       attempts=CASE WHEN expires<=unixepoch() THEN 1 ELSE attempts+1 END,
-      expires=CASE WHEN expires<=unixepoch() THEN excluded.expires ELSE expires END RETURNING attempts`,
+      expires=CASE WHEN expires<=unixepoch() THEN excluded.expires ELSE expires END RETURNING attempts,expires`,
     )
     .bind(name, ttl)
-    .first<{ attempts: number }>();
-  check(
-    row && row.attempts <= max,
-    "Too many refreshes. Try again later.",
-    429,
-  );
+    .first<{ attempts: number; expires: number }>();
+  check(row, "Could not check the request limit.", 503);
+  if (row.attempts > max)
+    throw new JobError(
+      name === "simplefin"
+        ? "Budget reached its daily SimpleFIN request limit."
+        : "Too many requests. Try again later.",
+      429,
+      row.expires,
+    );
+}
+
+export async function resumeJob(ctx: JobContext, id: string) {
+  const [result] = await ctx.db.batch([
+    ctx.db
+      .prepare(
+        `UPDATE budget_jobs SET status='queued',actor=?,attempts=0,lease=NULL,
+        lease_until=0,error=NULL,updated=unixepoch() WHERE id=? AND status IN ('paused','failed') AND
+        (kind='import' OR (EXISTS(SELECT 1 FROM budget_connection c WHERE c.generation=budget_jobs.generation)
+        AND NOT EXISTS(SELECT 1 FROM budget_jobs other WHERE other.generation=budget_jobs.generation AND kind='sync' AND status IN ('running','queued'))))`,
+      )
+      .bind(ctx.actorId, id),
+    ctx.db
+      .prepare(
+        `UPDATE budget_connection SET status='syncing',error=NULL
+          WHERE generation IN (SELECT generation FROM budget_jobs WHERE id=? AND kind='sync' AND status='queued')`,
+      )
+      .bind(id),
+  ]);
+  if (!result.meta.changes) return false;
+  await ctx.enqueue(id);
+  return true;
 }

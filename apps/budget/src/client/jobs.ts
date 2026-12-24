@@ -29,6 +29,9 @@ export type Job = {
   status: "queued" | "running" | "complete" | "paused" | "failed" | "cancelled";
   processed: number;
   total: number;
+  completedBatches?: number;
+  totalBatches?: number;
+  retryAt?: number | null;
   updated: number;
   error?: string | null;
 };

@@ -47,14 +47,21 @@ private struct ProviderHistory: View {
     private func jobRow(_ job: JSON, latest: Bool) -> some View {
         let error = job["error"].string
         let status = job["status"].string
-        let label = status == "complete" && !error.isEmpty ? "Partial" : status.capitalized
+        let waiting = job["retryAt"].int > 0
+        let label = waiting ? "Waiting" : (status == "complete" && !error.isEmpty ? "Partial" : status.capitalized)
         return VStack(alignment: .leading, spacing: 6) {
             LabeledContent(latest ? "Latest Sync" : "Sync", value: label)
             Text(settingsDate(job["updated"])).font(.subheadline).foregroundStyle(Color("SupportingText"))
-            if job["total"].int > 0 {
+            if job["totalBatches"].int > 1 {
+                Text("\(job["completedBatches"].int) of \(job["totalBatches"].int) batches complete · \(job["processed"].int) rows processed")
+                    .font(.subheadline).monospacedDigit()
+            } else if job["total"].int > 0 {
                 Text("\(job["processed"].int) of \(job["total"].int) records").font(.subheadline).monospacedDigit()
             }
             if !error.isEmpty && (!latest || error != connectionError) { Text(error).font(.subheadline) }
+            if waiting {
+                Text("Budget will retry automatically at \(settingsDate(job["retryAt"])).").font(.subheadline)
+            }
             if store.isOwner && ["paused", "failed"].contains(status) {
                 Button("Resume Sync") { Task { await resume(job.id) } }.buttonStyle(.borderless).disabled(resuming)
             }
@@ -76,7 +83,8 @@ private struct ProviderHistory: View {
                     await store.refresh()
                 }
                 if !running { return }
-                try await Task.sleep(for: .seconds(3))
+                let wait = (updated.first?["retryAt"].double ?? 0) - Date().timeIntervalSince1970
+                try await Task.sleep(for: .seconds(max(3, min(wait, 60))))
             } while !Task.isCancelled
         } catch { if !Task.isCancelled { issue = error.localizedDescription } }
     }
@@ -86,6 +94,7 @@ private struct ProviderHistory: View {
         defer { resuming = false }
         do {
             _ = try await store.request("/jobs/\(id)/resume", method: "POST", body: [:])
+            await updateStatus()
             refresh += 1
         } catch { issue = error.localizedDescription }
     }
@@ -228,7 +237,9 @@ private struct BankSelection: View {
         _status = State(initialValue: initial)
         let options = initial["accounts"].array
         _selected = State(initialValue: Set(initial["selected"].array.map(\.string)).intersection(options.map(\.id)))
-        var mappings = initial["mappings"].object.mapValues(\.string)
+        // An unimported account has a reserved ID but no picker option yet.
+        let destinations = Set(store.data["accounts"].array.map(\.id))
+        var mappings = initial["mappings"].object.mapValues(\.string).filter { destinations.contains($0.value) }
         for account in store.data["accounts"].array where !account["providerId"].string.isEmpty {
             mappings[account["providerId"].string] = account.id
         }
@@ -257,7 +268,7 @@ private struct BankSelection: View {
                     }
                 } footer: {
                     Text(
-                        "Choose an existing account to keep its history. Your bank sets amounts, balances and dates."
+                        "Choose an existing account to keep its history. Budget imports up to 44 days at a time and resumes automatically after a request limit."
                     )
                 }
                 Section("SimpleFIN") {

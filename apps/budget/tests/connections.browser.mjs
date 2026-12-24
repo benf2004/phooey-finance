@@ -159,6 +159,33 @@ try {
       await page.getByText(fixtures.jobs.jobs[0].error).waitFor();
       fixtures.jobs.jobs[0].error = warning;
 
+      const previous = fixtures.jobs.jobs[0];
+      fixtures.connection = { ...connected, status: "syncing", error: null };
+      fixtures.jobs.jobs[0] = {
+        ...previous,
+        status: "queued",
+        error: "Budget reached its daily SimpleFIN request limit.",
+        retryAt: now + 3600,
+        completedBatches: 1,
+        totalBatches: 4,
+      };
+      await page.reload();
+      await page.getByText("Latest sync · Waiting").waitFor();
+      await page.getByText(/retry automatically/).waitFor();
+      await page.getByText(/1 of 4 batches complete/).waitFor();
+      assert.equal(await button("Refresh now").isDisabled(), true);
+      assert.equal(await button("Resume sync").count(), 0);
+      assert.equal(
+        await page
+          .getByRole("progressbar", { name: "Bank sync progress" })
+          .getAttribute("max"),
+        "4",
+      );
+      await check("waiting");
+      fixtures.jobs.jobs[0] = previous;
+      fixtures.connection = connected;
+      await page.reload();
+
       await button("New token").click();
       assert.equal(await days.inputValue(), "90");
       assert.equal(await days.getAttribute("min"), "1");

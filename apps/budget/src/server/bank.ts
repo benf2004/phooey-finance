@@ -21,6 +21,7 @@ import {
   limit,
   guard,
   permitted,
+  resumeJob,
   transferScanReady,
   stage,
   stageRows,
@@ -99,10 +100,32 @@ type SyncPayload = {
   start: string;
   cursor: number;
   end: number;
+  windowSeconds?: number;
+  completedBatches?: number;
   offset?: number;
   warning?: boolean;
   stageId?: string;
 };
+
+const daySeconds = 86400;
+// Stay below Bridge's 45-day warning. A staged pre-upgrade window must
+// still advance by its original width, even when resumed after deployment.
+const windowSeconds = 44 * daySeconds;
+function batchWidth(payload: SyncPayload) {
+  return (
+    payload.windowSeconds ?? (payload.stageId ? 45 * daySeconds : windowSeconds)
+  );
+}
+
+export function syncProgress(payload: SyncPayload) {
+  const completedBatches = payload.completedBatches ?? 0;
+  return {
+    completedBatches,
+    totalBatches:
+      completedBatches +
+      Math.ceil((payload.end - payload.cursor) / batchWidth(payload)),
+  };
+}
 
 export async function connection(ctx: JobContext) {
   return ctx.db
@@ -198,12 +221,43 @@ async function claim(ctx: JobContext, token: string) {
     );
   }
 }
+const throttled = "SimpleFIN is limiting requests.";
+async function deferBridge(ctx: JobContext, retryAfter: string | null) {
+  const time = now();
+  const requested =
+    retryAfter && /^\d+$/.test(retryAfter)
+      ? time + Number(retryAfter)
+      : Math.ceil(Date.parse(retryAfter ?? "") / 1000);
+  const until =
+    Number.isSafeInteger(requested) &&
+    requested > time &&
+    requested <= 253402300799
+      ? Math.max(time + 60, requested)
+      : time + 3600;
+  // Also protect discovery and replacement jobs during a provider cooldown.
+  await ctx.db
+    .prepare(
+      `INSERT INTO budget_limits(name,attempts,expires)
+    VALUES('simplefin-cooldown',0,?) ON CONFLICT(name) DO UPDATE SET
+    expires=max(expires,excluded.expires)`,
+    )
+    .bind(until)
+    .run();
+  throw new JobError(throttled, 429, until);
+}
+
 async function fetchBank(
   ctx: JobContext,
   c: Connection,
   params: URLSearchParams,
 ) {
-  await limit(ctx, "simplefin", 20, 86400);
+  const cooldown = await ctx.db
+    .prepare(
+      "SELECT expires FROM budget_limits WHERE name='simplefin-cooldown' AND expires>unixepoch()",
+    )
+    .first<{ expires: number }>();
+  if (cooldown) throw new JobError(throttled, 429, cooldown.expires);
+  await limit(ctx, "simplefin", 20, daySeconds);
   try {
     const { key, additionalData } = await credentials(ctx);
     const [iv, cipher] = c.secret.split(".");
@@ -216,6 +270,9 @@ async function fetchBank(
       new TextDecoder().decode(raw),
       params,
     );
+    if (response.status === 429)
+      await deferBridge(ctx, response.headers.get("Retry-After"));
+    check(response.status !== 413, "The SimpleFIN response is too large.", 413);
     check(
       response.status !== 403,
       "Connection revoked. Reconnect SimpleFIN.",
@@ -224,12 +281,29 @@ async function fetchBank(
     check(response.status !== 402, "Check your SimpleFIN subscription.", 409);
     check(response.ok, "Bank refresh unavailable. Retry later.", 502);
     const text = await readLimited(response);
-    check(
-      text,
-      "The response is too large or empty. Try a shorter history.",
-      502,
-    );
-    return envelope.parse(JSON.parse(text));
+    check(text !== null, "The SimpleFIN response is too large.", 413);
+    check(text, "The SimpleFIN response was empty. Try again later.", 502);
+    const statement = envelope.parse(JSON.parse(text));
+    // Bridge can return a quota warning in a successful response. Back off
+    // before sending another request, without logging provider text.
+    const warnings = [
+      ...(statement.errors ?? []),
+      ...(statement.errlist ?? []),
+    ];
+    if (
+      warnings.some((warning) => {
+        const msg =
+          warning && typeof warning === "object" && "msg" in warning
+            ? warning.msg
+            : warning;
+        return (
+          typeof msg === "string" &&
+          /rate limit|too many requests|request quota/i.test(msg)
+        );
+      })
+    )
+      await deferBridge(ctx, response.headers.get("Retry-After"));
+    return statement;
   } catch (error) {
     // Neither URLs nor provider errors belong in browser messages or logs.
     if (error instanceof JobError) throw error;
@@ -286,12 +360,28 @@ export async function syncJob(ctx: JobContext, c: Connection, start?: string) {
     c.first_day && JSON.parse(c.selected).length,
     "Select at least one bank account first",
   );
+  // Before automatic deferral, hitting the local cap failed a sync even
+  // though it still had a valid checkpoint. Keep it on the next refresh.
+  if (
+    start === undefined &&
+    c.error === "Too many refreshes. Try again later."
+  ) {
+    const prior = await ctx.db
+      .prepare(
+        `SELECT id FROM budget_jobs WHERE generation=? AND kind='sync' AND status='failed'
+       AND error=? ORDER BY updated DESC,rowid DESC LIMIT 1`,
+      )
+      .bind(c.generation, c.error)
+      .first<{ id: string }>();
+    if (prior && (await resumeJob(ctx, prior.id))) return { jobId: prior.id };
+  }
   const end = now() + 1;
   const initial = start ?? c.first_day;
   const first = Math.floor(Date.parse(initial) / 1000);
   check(first < end + 86400 && first > 0, "Choose a valid start date");
   const payload: SyncPayload = {
     start: initial,
+    windowSeconds,
     // Include the previous UTC day to cover the household's local midnight.
     cursor: Math.max(
       first - 86400,
@@ -433,6 +523,15 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     new Set(mapped.values()).size === selected.length,
     "Choose a different link for each account.",
   );
+  // Re-saving an unchanged selection should join an active backfill or
+  // refresh incrementally. Rotating the generation would lose its cursor.
+  if (
+    selected.length &&
+    start === c.first_day &&
+    selected.length === prior.size &&
+    selected.every((id) => mapped.get(id) === prior.get(id))
+  )
+    return syncJob(ctx, c);
   const generation = crypto.randomUUID();
   await replaceConnection(
     ctx,
@@ -645,7 +744,7 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     return;
   }
   const payload: SyncPayload = JSON.parse(job.payload);
-  const end = Math.min(payload.end, payload.cursor + 45 * 86400);
+  const end = Math.min(payload.end, payload.cursor + batchWidth(payload));
   const selected = new Set<string>(JSON.parse(c.selected));
   const object = payload.stageId
     ? await ctx.files.get(stage(ctx, job.id + "/" + payload.stageId, "sync"))
@@ -662,14 +761,46 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     );
     const processed = job.processed - (payload.offset ?? 0);
     delete payload.offset;
+    // Both a smaller retry and a successful upload checkpoint the next
+    // queue message under the same lease and account selection.
+    async function checkpoint(total: number, attempts: number) {
+      if (!(await permitted(ctx, job))) return false;
+      await ctx.db.batch([
+        ...guard(ctx, job),
+        ctx.db
+          .prepare(
+            `UPDATE budget_jobs SET status='queued',payload=?,total=?,processed=?,
+             updated=unixepoch(),lease=NULL,lease_until=0,attempts=?,error=NULL WHERE id=?`,
+          )
+          .bind(JSON.stringify(payload), total, processed, attempts, job.id),
+      ]);
+      return true;
+    }
     const params = new URLSearchParams({
       version: "2",
       "start-date": String(payload.cursor),
       "end-date": String(end),
-      pending: "1",
     });
+    if (end === payload.end) params.set("pending", "1");
     for (const id of selected) params.append("account", id);
-    const statement = await fetchBank(ctx, c, params);
+    let statement;
+    try {
+      statement = await fetchBank(ctx, c, params);
+    } catch (error) {
+      if (!(error instanceof JobError) || error.status !== 413) throw error;
+      const span = end - payload.cursor;
+      check(
+        span > daySeconds,
+        "One day of bank data is too large. Select fewer accounts.",
+        413,
+      );
+      // Retry the same start with a smaller span. Keep that width for
+      // subsequent windows instead of paying for another oversized response.
+      payload.windowSeconds = Math.max(daySeconds, Math.floor(span / 2));
+      delete payload.stageId;
+      if (await checkpoint(processed, 0)) await ctx.enqueue(job.id, 60);
+      return;
+    }
     // Filter before staging. Never persist unselected balances, even with a provider that ignores filters.
     const accounts: ProviderAccount[] = [];
     for (const source of statement.accounts) {
@@ -685,30 +816,16 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       !!statement.errors?.length ||
       !!statement.errlist?.length ||
       [...selected].some((id) => !accounts.some((a) => a.id === id));
+    // A pre-upgrade job may already have a 45-day page on disk. For any
+    // newly fetched statement remember the exact width before staging.
+    payload.windowSeconds ??= batchWidth(payload);
     payload.stageId = job.lease;
     const path = stage(ctx, job.id + "/" + job.lease, "sync");
-    const saved = await stageRows(ctx, path, accounts, async () => {
-      if (!(await permitted(ctx, job))) return false;
-      const total =
-        processed + accounts.reduce((n, a) => n + a.transactions.length, 0);
-      await ctx.db.batch([
-        ...guard(ctx, job),
-        ctx.db
-          .prepare(
-            `UPDATE budget_jobs SET status='queued',payload=?,total=?,processed=?,
-      updated=unixepoch(),lease=NULL,lease_until=0,attempts=?,error=NULL WHERE id=?`,
-          )
-          .bind(
-            JSON.stringify(payload),
-            total,
-            processed,
-            expired ? job.attempts : 0,
-            job.id,
-          ),
-      ]);
-
-      return true;
-    });
+    const total =
+      processed + accounts.reduce((n, a) => n + a.transactions.length, 0);
+    const saved = await stageRows(ctx, path, accounts, () =>
+      checkpoint(total, expired ? job.attempts : 0),
+    );
     if (!saved) return;
     await ctx.enqueue(job.id);
     return;
@@ -725,11 +842,18 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     dateInZone(data.settings.timeZone, new Date(seconds * 1000));
   const offset = payload.offset ?? 0;
   if (!offset) importAccounts(data, accounts, map, local);
-  const records = accounts.flatMap((a) =>
-    a.transactions.map((tx) => ({ a, tx })),
-  );
-  const limit = Math.min(offset + 100, records.length);
-  const batch = records.slice(offset, limit);
+  // Only allocate wrappers for the 100 rows being applied, even when a
+  // large statement spans many pages and the page crosses accounts.
+  let count = 0;
+  const batch = accounts.flatMap((a) => {
+    const start = count;
+    count += a.transactions.length;
+    if (count <= offset || start >= offset + 100) return [];
+    return a.transactions
+      .slice(Math.max(0, offset - start), offset + 100 - start)
+      .map((tx) => ({ a, tx }));
+  });
+  const limit = offset + batch.length;
   const keys = batch.map(({ a, tx }) => [map.get(a.id), tx.id]);
   const skips = await ctx.db
     .prepare(
@@ -758,10 +882,12 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     });
   }
   matchScheduled(data);
-  const windowDone = limit === records.length,
+  const windowDone = limit === count,
     done = windowDone && end === payload.end;
   if (windowDone) {
     payload.cursor = end;
+    payload.windowSeconds = Math.min(batchWidth(payload), windowSeconds);
+    payload.completedBatches = (payload.completedBatches ?? 0) + 1;
     delete payload.stageId;
     delete payload.offset;
   } else payload.offset = limit;
