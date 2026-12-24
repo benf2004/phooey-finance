@@ -723,11 +723,15 @@ function ItemDetails({ row, day }: { row: WealthRow; day: string }) {
   const v = a && valuation(data, a, day);
   const linked = data.accounts.find((x) => x.id === a?.accountId);
   const fmt = (n: number | null) => money(n, row.currency);
-  const source = account
-    ? data.observations
-        .filter((o) => o.accountId === account.id && o.date <= day)
-        .sort((a, b) => b.date.localeCompare(a.date))[0]
-    : undefined;
+  const prior = row.account && row.reconstructedFrom;
+  const source =
+    prior ??
+    (account
+      ? data.observations
+          .filter((o) => o.accountId === account.id && o.date <= day)
+          .sort((a, b) => b.date.localeCompare(a.date))[0]
+      : undefined);
+  const opening = prior?.opening ?? (!source && !account?.providerId);
   const breakdown =
     a && a.kind !== "watch"
       ? valueChange(data, a, addDays(periodAt(data, day).start, -1), day, c)
@@ -766,13 +770,16 @@ function ItemDetails({ row, day }: { row: WealthRow; day: string }) {
       {account && (
         <>
           <p>
-            {source
-              ? "Balance recorded on " + displayDate(source.date)
-              : "Opening balance on " + displayDate(account.date)}{" "}
-            · {fmt(source?.balance ?? account.balance)}
+            {opening ? "Opening balance on " : "Balance recorded on "}
+            {displayDate(source?.date ?? account.date)} ·{" "}
+            {fmt(source?.balance ?? account.balance)}
           </p>
           <small>
-            Includes posted transactions through {displayDate(day)}.
+            {prior
+              ? "Estimated by working backward from this balance using posted transactions."
+              : "Includes posted transactions through " +
+                displayDate(day) +
+                "."}
           </small>
           <div className="row">
             <button

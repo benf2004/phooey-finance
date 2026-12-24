@@ -198,8 +198,9 @@ describe("Report views", () => {
       19.8,
       99,
     ]);
-    expect(reportCSV("Net worth", data, result).at(-2)?.at(-1)).toBe("");
-    expect(reportCSV("Net worth", data, result).at(-1)?.at(-1)).toBe(114.8);
+    const balances = reportCSV("Net worth", data, result);
+    expect(balances.at(-2)?.slice(-2)).toEqual(["", ""]);
+    expect(balances.at(-1)?.slice(-2)).toEqual([114.8, 114.8]);
     const rows = reportCSV("Forecast", data, result);
     expect(rows).toHaveLength(15);
     // The $27.50 plan and $10 net refund leave $37.50 across 19 days.

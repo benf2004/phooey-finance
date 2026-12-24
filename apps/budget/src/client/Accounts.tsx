@@ -144,8 +144,8 @@ export function AccountForm({ account }: { account?: Account }) {
             </label>
           </div>
           <small>
-            Use the balance before the first transaction. Enter debt as a
-            negative amount.
+            Use the balance before transactions on the opening date. Enter debt
+            as a negative amount.
           </small>
         </>
       )}

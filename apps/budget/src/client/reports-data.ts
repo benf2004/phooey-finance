@@ -184,12 +184,13 @@ export function reportCSV(
     ];
   if (view === "Net worth")
     return [
-      ["Start", "End", "Currency", "Net worth"],
+      ["Start", "End", "Currency", "Net worth", "Cash balance"],
       ...trend.map((t) => [
         t.start,
         addDays(t.end, -1),
         currency,
         amount(t.netWorth),
+        amount(t.cash),
       ]),
     ];
   if (view === "Forecast")

@@ -516,22 +516,38 @@ private struct FlowReport: View {
 private struct WorthReport: View {
     @Environment(BudgetStore.self) var store
     let result: JSON
+    @State private var showCash = false
+
     var body: some View {
-        Section("Net worth by period") {
-            let trend = result["trend"].array
-            Chart(trend.filter { !$0["netWorth"].isNull }, id: \.self) { row in
+        let trend = result["trend"].array
+        let hasCash = trend.contains { !$0["cash"].isNull }
+        let cashOnly = hasCash && showCash
+        let metric = cashOnly ? "cash" : "netWorth"
+        let name = cashOnly ? "Cash balance" : "Net worth"
+        Section("\(name) by period") {
+            if hasCash {
+                Picker("Chart balance", selection: $showCash) {
+                    Text("Net worth").tag(false)
+                    Text("Cash balance").tag(true)
+                }.pickerStyle(.segmented)
+            }
+            Chart(trend.filter { !$0[metric].isNull }, id: \.self) { row in
                 LineMark(
                     x: .value("Date", dayDate(row["start"].string)),
-                    y: .value("Net worth", units(row["netWorth"].int, result["currency"].string))
+                    y: .value(name, units(row[metric].int, result["currency"].string))
                 )
                 .symbol(.circle).foregroundStyle(Color.accentColor)
-                .accessibilityValue(store.money(row["netWorth"].int, result["currency"].string))
+                .accessibilityValue(store.money(row[metric].int, result["currency"].string))
             }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 170)
             ForEach(trend.reversed(), id: \.self) { row in
                 LabeledContent(
                     dayLabel(row["start"].string),
-                    value: row["netWorth"].isNull
-                        ? "Unavailable" : store.money(row["netWorth"].int, result["currency"].string))
+                    value: row[metric].isNull
+                        ? "Unavailable" : store.money(row[metric].int, result["currency"].string))
+            }
+            if cashOnly {
+                Text("Cash includes accounts with a known or estimated balance on that date.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             NavigationLink("Review Assets & Debt") { WealthScreen() }
         }

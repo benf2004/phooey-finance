@@ -61,7 +61,7 @@ export function fundingCash(data: Data, today: string) {
     if (unconfirmed)
       issues.add("Confirm the account type for " + account.name + ".");
     const current = balances.find((b) => b.accountId === id);
-    if (current?.balance == null || !current.date) {
+    if (current?.balance == null || !current.date || current.date > today) {
       issues.add("Check the missing balance for " + account.name + ".");
       continue;
     }

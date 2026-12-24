@@ -43,6 +43,31 @@ final class CashHistoryTests: XCTestCase {
         XCTAssertTrue(try engine.call("cashHistory", [none, period, "2026-03-03"]).array.isEmpty)
     }
 
+    func testOlderEntriesStartHistoryMidPeriodAndCarryIntoNextPeriod() throws {
+        let engine = LedgerEngine()
+        let data: JSON = [
+            "settings": ["currency": "USD"],
+            "accounts": [
+                ["id": "feed", "kind": "cash", "currency": "USD", "balance": 10000,
+                 "date": "2026-03-03", "providerId": "bank"]
+            ],
+            "observations": [],
+            "transactions": [
+                ["accountId": "feed", "amount": -500, "date": "2026-03-03"],
+                ["accountId": "feed", "amount": -300, "date": "2026-02-27"],
+                ["accountId": "feed", "amount": 2000, "date": "2026-03-01"],
+                ["accountId": "feed", "amount": -800, "date": "2026-02-12", "pending": true],
+            ],
+        ]
+        let feb: JSON = ["start": "2026-02-01", "end": "2026-03-01"]
+        let mar: JSON = ["start": "2026-03-01", "end": "2026-04-01"]
+        let early = try engine.call("cashHistory", [data, feb, "2026-03-03"]).array
+        XCTAssertEqual(early.first?["day"].string, "2026-02-26")
+        XCTAssertEqual(early.map { $0["balance"].int }, [8800, 8500, 8500])
+        let later = try engine.call("cashHistory", [data, mar, "2026-03-03"]).array
+        XCTAssertEqual(later.map { $0["balance"].int }, [8500, 10500, 10500, 10000])
+    }
+
     func testMatchesEngineAtEachSample() throws {
         let engine = LedgerEngine()
         let ledger = try TestHousehold.load(includeTransfers: true)

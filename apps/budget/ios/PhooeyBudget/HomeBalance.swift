@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// The first point is the opening balance, when known. No synthetic values
-/// precede an account's first snapshot or follow the household's current day.
+/// The opening point can be reconstructed from posted activity before the
+/// first recorded balance. The series ends by the household's current day.
 struct HomeBalance: View {
     @Environment(BudgetStore.self) private var store
     @Environment(\.dynamicTypeSize) private var textSize

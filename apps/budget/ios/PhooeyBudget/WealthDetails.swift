@@ -38,6 +38,7 @@ struct WealthAccountDetail: View {
     @State private var row: JSON = .null
     @State private var editing = false
     private var account: JSON { store.account(id) }
+    private var prior: JSON { row["reconstructedFrom"] }
     private var observation: JSON {
         store.data["observations"].array.filter { $0["accountId"].string == id && $0.wealthDate <= day }
             .max { $0.wealthDate < $1.wealthDate } ?? account
@@ -52,12 +53,17 @@ struct WealthAccountDetail: View {
         List {
             DatedValue(item: account, day: day, amount: row["value"], converted: row["amount"])
             Section {
-                let source = observation
-                LabeledContent(source == account ? "Opening date" : "Last recorded", value: dayLabel(source.wealthDate))
+                let source = prior.isNull ? observation : prior
+                let opening = prior.isNull ? source == account : prior["opening"].bool
+                LabeledContent(opening ? "Opening date" : "Balance recorded", value: dayLabel(source.wealthDate))
                 PlanValue("Balance on record", source["balance"].int, account.assetCurrency)
                 if store.canEdit { Button("Edit Account") { editing = true } }
             } footer: {
-                Text("The balance above includes posted transactions through \(dayLabel(day)).")
+                if prior.isNull {
+                    Text("The balance above includes posted transactions through \(dayLabel(day)).")
+                } else {
+                    Text("Estimated by working backward from this balance using posted transactions.")
+                }
             }
             Section("Posted Transactions") {
                 ForEach(recent) { row in

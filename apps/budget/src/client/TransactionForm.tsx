@@ -819,8 +819,8 @@ export function TransactionForm({
           </label>
           {source && draft.date && draft.date < source.date && (
             <p className="muted">
-              This date is before the opening balance. It will affect spending
-              history only.
+              Budget uses older posted transactions to estimate past balances.
+              The recorded balance stays the same.
             </p>
           )}
           {transfer ? (

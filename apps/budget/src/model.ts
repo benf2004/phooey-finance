@@ -39,6 +39,7 @@ export type Account = {
   archived?: boolean;
   providerId?: string;
 };
+export type BalanceRecord = { date: string; balance: number; opening: boolean };
 export type Observation = { accountId: string; date: string; balance: number };
 export type Category = {
   id: string;
@@ -360,11 +361,12 @@ export type Result = {
     payees: Flow[];
     transactions: Transaction[];
   };
-  trend: (Period & Totals & { netWorth: number | null })[];
+  trend: (Period & Totals & { netWorth: number | null; cash: number | null })[];
   balances: {
     accountId: string;
     balance: number | null;
     date: string | null;
+    reconstructedFrom?: BalanceRecord;
   }[];
   netWorth: number | null;
   cash: number;
