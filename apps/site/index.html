@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ben Finch — phooey!</title>
+    <meta name="description" content="Explore Ben Finch’s projects, including phooey! finance, invoicer, and budget, plus browser extensions, games, and BYU class notes.">
+    <link rel="canonical" href="https://www.phooey.foo/">
+    <link rel="icon" href="assets/phooey-brand/icon.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/phooey-brand/nunito-black.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/phooey-brand/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      // Set the palette before first paint. Follow the system until a visitor chooses.
+      (() => {
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        const root = document.documentElement;
+        const key = 'phooey-theme';
+        let choice;
+        try {
+          choice = localStorage.getItem(key);
+        } catch {
+          // Storage may be unavailable in private browsing.
+        }
+        const preferred = () => system.matches ? 'dark' : 'light';
+        root.dataset.theme = choice || preferred();
+
+        document.addEventListener('DOMContentLoaded', () => {
+          const button = document.querySelector('.theme-toggle');
+          function update() {
+            root.dataset.theme = choice || preferred();
+            const dark = root.dataset.theme === 'dark';
+            button.title = dark ? 'Switch to light mode' : 'Switch to dark mode (Midnight)';
+            button.setAttribute('aria-label', button.title);
+          }
+          button.addEventListener('click', () => {
+            choice = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            update();
+            try {
+              localStorage.setItem(key, choice);
+            } catch {
+              // The choice still applies to this page.
+            }
+          });
+          system.addEventListener('change', update);
+          update();
+          button.hidden = false;
+        });
+      })();
+    </script>
+    <!-- Refresh each version with the first 8 SHA-256 digits when that file changes. -->
+    <link rel="stylesheet" href="style.css?v=a0032a68">
+    <script defer src="jelly.js?v=a7496da2"></script>
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="out" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M6 5h13v13"/>
+      </symbol>
+    </svg>
+
+    <header class="page-header wrap">
+      <a id="title" class="brand" href="#top" aria-label="phooey! home">
+        <img class="light-only" src="assets/phooey-brand/phooey.svg?v=74639da6" alt="phooey!" width="122" height="42">
+        <img class="dark-only" src="assets/phooey-brand/phooey-dark.svg?v=ac4698f8" alt="phooey!" width="122" height="42">
+      </a>
+      <nav aria-label="Main">
+        <a href="#projects">Projects</a>
+        <a href="#about">About me</a>
+        <a class="email" href="mailto:ben@phooey.foo">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="3"/>
+            <path d="m3.5 6.5 7.4 5.6q1.1.85 2.2 0l7.4-5.6"/>
+          </svg>
+          <span>Email me</span>
+        </a>
+        <button type="button" class="theme-toggle" hidden>
+          <svg class="icon light-only" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M20.7 13.4A9 9 0 0 1 10.6 3.3 9 9 0 1 0 20.7 13.4Z"/>
+          </svg>
+          <svg class="icon dark-only" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main class="wrap" id="main">
+      <section class="intro" aria-labelledby="greeting">
+        <h1 id="greeting">Hi, I’m Ben<span>.</span></h1>
+        <div class="jelly-slot">
+          <img class="jelly-poster" src="assets/phooey-brand/jelly.webp?v=9f66aee2" alt="phooey!" width="900" height="330" draggable="false">
+          <div class="jelly-layer" role="group" aria-label="phooey! letters" hidden></div>
+          <span id="jelly-help" hidden>Drag and throw individual letters. Drag a letter near its original spot to snap it back. Tap or press Enter to toss a letter or bring it back. Use arrow keys to launch it in a direction. Escape resets the word.</span>
+          <span class="jelly-cue" aria-hidden="true" hidden>Throw me
+            <svg class="icon" viewBox="0 0 38 30"><path d="M2 24Q29 29 32 4m-9 6 9-7 4 10"/></svg>
+          </span>
+        </div>
+      </section>
+
+      <section id="projects" aria-labelledby="projects-heading">
+        <div class="section-header">
+          <h2 id="projects-heading">Projects</h2>
+          <fieldset class="view-switch">
+            <legend class="visually-hidden">Project layout</legend>
+            <label title="Grid view">
+              <input type="radio" name="view" value="grid" aria-label="Grid view" checked>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1.3"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.3"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.3"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.3"/>
+              </svg>
+            </label>
+            <label title="List view">
+              <input type="radio" name="view" value="list" aria-label="List view">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/>
+              </svg>
+            </label>
+          </fieldset>
+        </div>
+
+        <ul class="projects" role="list">
+          <li>
+            <a class="project" href="https://getfinance.phooey.foo/">
+              <div class="preview finance">
+                <img src="assets/phooey-brand/finance.webp?v=29da7c49" alt="" width="852" height="732">
+              </div>
+              <svg class="app-icon finance" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M13 2.5a9.5 9.5 0 0 1 8.5 8.5H13zM9 4a9 9 0 1 0 11 11H9z"/>
+              </svg>
+              <h3>phooey! finance</h3>
+              <p>Track business profit, save receipts, and estimate quarterly taxes.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getinvoicer.phooey.foo/">
+              <div class="preview invoicer">
+                <img src="assets/phooey-brand/invoice.webp?v=aa382ffe" alt="" width="852" height="693">
+                <img src="assets/phooey-brand/invoicer.webp?v=afa37419" alt="" width="852" height="795">
+              </div>
+              <svg class="app-icon invoicer" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6m-6 4h6"/>
+              </svg>
+              <h3>phooey! invoicer</h3>
+              <p>Create branded PDF invoices and see which payments are overdue.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getbudget.phooey.foo/">
+              <div class="preview budget">
+                <img src="assets/phooey-brand/budget.webp?v=4d9085b7" alt="" width="852" height="672">
+              </div>
+              <svg class="app-icon budget" aria-hidden="true" viewBox="0 0 24 24" width="44" height="44">
+                <path d="M18 7V4H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6M21 12h-4a2 2 0 0 0 0 4h4"/>
+              </svg>
+              <h3>phooey! budget</h3>
+              <p>Set spending limits, schedule bills, and share a household budget.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://jparty.phooey.foo/">
+              <div class="preview jparty">
+                <img src="assets/jparty-brand/board.webp" alt="" width="950" height="567" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/jparty-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>JParty!</h3>
+              <p>Host trivia. Friends buzz in by phone. <span class="availability">Public access coming soon...</span></p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://adsonbread.com/">
+              <div class="preview bread">
+                <img src="assets/adsonbread-brand/wordmark.webp" alt="" width="740" height="125" loading="lazy">
+                <img src="assets/adsonbread-brand/banner.webp" alt="" width="912" height="176" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/adsonbread-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>AdsOnBread</h3>
+              <p>Reach people through ads in the browser extensions they use.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://www.aipromptgenius.app/">
+              <div class="preview genius">
+                <img src="assets/ai-prompt-genius-brand/popup.webp" alt="" width="604" height="424" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/ai-prompt-genius-brand/icon.png" alt="" width="44" height="44">
+              <h3>AI Prompt Genius</h3>
+              <p>Save, organize, and reuse your favorite AI prompts right in your browser.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://getdue.phooey.foo/">
+              <div class="preview due">
+                <img src="assets/due-brand/dark.webp" alt="" width="460" height="709" loading="lazy">
+                <img src="assets/due-brand/upcoming.webp" alt="" width="460" height="709" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/due-brand/icon.svg" alt="" width="44" height="44">
+              <h3>Due What is Right</h3>
+              <p>Plan your week at BYU with Canvas, Learning Suite, and personal tasks in one place.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://wormy.phooey.foo/">
+              <div class="preview wormy">
+                <img src="assets/wormy-brand/levels.webp" alt="" width="1040" height="621" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/wormy-brand/icon.webp" alt="" width="44" height="44">
+              <h3>Squirmy Wormy</h3>
+              <p>Guide Wormy to the green snacks and grow to the target length before time runs out.<br>Made with ❤️ by the Finch Family.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="project" href="https://notes.phooey.foo/">
+              <div class="preview notes">
+                <img src="assets/notes-brand/merge-sort.webp" alt="" width="940" height="673" loading="lazy">
+              </div>
+              <img class="app-icon" src="assets/notes-brand/favicon.svg" alt="" width="44" height="44">
+              <h3>Ben’s Notes</h3>
+              <p>Browse my class notes from BYU.</p>
+              <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section id="about" aria-labelledby="about-heading">
+        <img class="portrait" src="assets/ben.webp" alt="Ben Finch" width="144" height="144" loading="lazy">
+        <div>
+          <h2 id="about-heading">About me</h2>
+          <p>I’m a software developer studying Information Systems at Brigham Young University. I build software for small businesses, busy students, and friends who take trivia a little too seriously.</p>
+          <div class="socials">
+            <a href="https://www.linkedin.com/in/finch-ben/">
+              <img src="assets/adsonbread-brand/linkedin.svg" alt="" width="19" height="19">LinkedIn
+            </a>
+            <a href="https://github.com/benf2004">
+              <img src="assets/adsonbread-brand/github.svg" alt="" width="20" height="20">GitHub
+            </a>
+            <a href="https://ko-fi.com/bennyfi">
+              <img class="cup" src="assets/ko-fi-brand/cup.png" alt="" width="25" height="20">Donate
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <a href="mailto:ben@phooey.foo">ben@phooey.foo</a>
+    </footer>
+  </body>
+</html>

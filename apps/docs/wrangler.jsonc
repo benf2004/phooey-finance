@@ -1,0 +1,13 @@
+{
+  "name": "phooey-docs",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "docs.phooey.foo", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
