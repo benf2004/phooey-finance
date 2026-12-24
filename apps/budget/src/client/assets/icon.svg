@@ -1,17 +1,1 @@
-<svg role="img" aria-label="phooey! budget" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="background" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0" stop-color="#C1D8FF"/>
-      <stop offset="1" stop-color="#F0F6FF"/>
-    </linearGradient>
-  </defs>
-  <rect rx="226" width="1024" height="1024" fill="url(#background)"/>
-  <path fill="#0F286A" d="M158 395 Q158 320 203 287 Q235 270 271 270 H711 C787 270 820 303 820 379 V678 H158 Z"/>
-  <rect x="183" y="322" width="497" height="268" rx="49" fill="#FF875E" transform="rotate(-19 183 322)"/>
-  <rect x="222" y="340" width="555" height="253" rx="46" fill="#FFCC67" transform="rotate(-10 222 340)"/>
-  <path fill="#2056D9" d="M145 384 C145 339 166 307 203 287 C175 333 196 379 261 379 H724 C813 379 858 424 858 513 V689 C858 780 812 826 721 826 H282 C191 826 145 780 145 689 Z"/>
-  <path fill="#A2C8FF" d="M304 512 H341 Q350 512 348 521 L327 613 Q325 621 317 621 H297 Q288 621 288 612 L291 524 Q291 512 304 512 Z"/>
-  <circle cx="301" cy="665" r="24" fill="#A2C8FF"/>
-  <path fill="#102D87" d="M717 510 H845 Q889 510 889 554 V652 Q889 696 845 696 H717 A93 93 0 0 1 717 510 Z"/>
-  <circle cx="719" cy="603" r="36" fill="#FFB279"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="phooey!"><rect width="64" height="64" rx="13" fill="#4b2948"/><g transform="translate(23 9)" fill="#e9997f"><path d="M4 0h11l-5 31H3z"/><circle cx="5" cy="40" r="5"/></g></svg>
