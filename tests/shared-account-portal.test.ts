@@ -74,6 +74,28 @@ describe("optional shared account host", () => {
       expect((await request(location(revokedGrant), { headers: { Cookie: cookie(revokedStart) } })).status).toBe(403);
     } finally { db.raw.close(); }
   });
+  it("keeps the isolated complimentary reviewer and owner routed to their own workspace services", async () => {
+    const {db,env,request}=gatewayFixture();
+    try {
+      env.ACCOUNT_ORIGIN=account;env.INVOICER_ORIGIN="https://invoicer.phooey.foo";
+      db.raw.prepare("INSERT INTO customers(id,email,subject) VALUES(?,?,?)").run("reviewer","reviewer@example.test","reviewer-subject");
+      db.raw.prepare("INSERT INTO workspaces VALUES(?,?,?)").run("reviewer01","https://reviewer.example.test","reviewer");
+      db.raw.prepare("INSERT INTO account_admins(customer) VALUES(?)").run("owner");
+      db.raw.prepare("INSERT INTO free_accounts(customer,granted_by) VALUES(?,?)").run("reviewer","owner");
+      (env as any).WORKSPACE_SERVICE_one={fetch:async()=>Response.json({workspace:"owner"})};
+      (env as any).WORKSPACE_SERVICE_reviewer01={fetch:async()=>Response.json({workspace:"reviewer"})};
+      for(const product of [app,env.INVOICER_ORIGIN]){
+        const endpoint=product+"/api/test";
+        for(const principal of ["owner","reviewer"]){
+          const session=(await issueSession(env,principal,product)).split(";")[0];
+          expect(await(await request(endpoint,{headers:{Cookie:session}})).json()).toEqual({workspace:principal});
+        }
+      }
+      const accountSession=(await issueSession(env,"reviewer",account)).split(";")[0];
+      expect((await request(account+"/admin",{headers:{Cookie:accountSession}})).status).toBe(403);
+      expect(db.raw.prepare("SELECT owner FROM workspaces WHERE id='reviewer01'").get()).toEqual({owner:"reviewer"});
+    } finally {db.raw.close();}
+  });
   it("hands Budget and Invoicer distinct audience sessions through the account host", async () => {
     const { db, env, request, service } = gatewayFixture();
     try {
