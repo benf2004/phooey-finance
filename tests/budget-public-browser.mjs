@@ -83,6 +83,8 @@ try {
       html,
       /self[ -]host|host it myself|host the apps|own Cloudflare account/i,
     );
+    await expect(page.locator(".hero, .intro")).toContainText("30 days");
+    assert.doesNotMatch(html, /14[- ]days?/i);
     const pricing = name.endsWith("pricing");
     const syncPrice = page.locator(pricing ? ".pitch .sync-price" : "#pricing .sync-price");
     if (name.startsWith("invoicer")) {

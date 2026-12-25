@@ -22,7 +22,7 @@ node scripts/setup-social.mjs google /path/to/google-client.json
 node scripts/setup-social.mjs apple /path/to/AuthKey.p8 TEAM_ID KEY_ID SERVICES_ID
 ```
 
-The signup link opens `https://finance.phooey.foo/cloud/signup`. New subscribers start a 14-day trial in Stripe Checkout without a card. Enable payment method updates and subscription cancellation in the Stripe customer portal so customers can use **Manage billing**. [Stripe cancels the subscription](https://docs.stripe.com/payments/checkout/free-trials?ui=full-page) at trial end if there’s no payment method. Otherwise, billing starts at the selected annual rate unless the customer cancels.
+The signup link opens `https://finance.phooey.foo/cloud/signup`. New subscribers start a 30-day trial in Stripe Checkout without a card. Enable payment method updates and subscription cancellation in the Stripe customer portal so customers can use **Manage billing**. [Stripe cancels the subscription](https://docs.stripe.com/payments/checkout/free-trials?ui=full-page) at trial end if there’s no payment method. Otherwise, billing starts at the selected annual rate unless the customer cancels.
 
 For an existing deployment, retain the $19 bundle ID in `stripePrice`. Set `stripeFinancePrice` ($15) and `stripeBudgetPrice` ($10) in the private manifest and corresponding provider inputs. The launch script saves the previous ID in `previousStripePrices` in the resource manifest so existing subscriptions continue to receive renewal and cancellation updates. Only new checkouts use the new price.
 

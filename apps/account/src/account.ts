@@ -23,7 +23,7 @@ import {
   socialAccounts,
   socialLogins,
 } from "./identities";
-import { annualPrices, isPlan, type Plan } from "./pricing";
+import { trialDays, annualPrices, isPlan, type Plan } from "./pricing";
 import { budgetEmailPath } from "./budget-email-change";
 import { budgetInvitesEnabled,pendingBudgetInvite,invitePath } from "./budget-invites";
 import { budgetLoginFor,dedicatedBudgetEnabled } from "./suite-identities";
@@ -132,8 +132,8 @@ function workspacePanel(c: Customer, links: Links | null, selected: Plan, env: H
       ${c.is_admin && !links ? '<p class="form-error" role="status">All hosted workspaces are assigned. Add an empty workspace to open your dashboard.</p>' : ""}
       ${!active ? `
         ${plan === "budget" ? "<p>Enter transactions by hand, import CSV files or use your own separately billed SimpleFIN subscription.</p>" : ""}
-        ${trial ? `<p>Try it for 14 days without a card. Add a payment method to continue for $${price}/year plus applicable tax.</p>` : ""}
-        ${form("/cloud/checkout?plan=" + plan, trial ? "Start my 14-day free trial" : "Continue to billing")}
+        ${trial ? `<p>Try it for ${trialDays} days without a card. Add a payment method to continue for $${price}/year plus applicable tax.</p>` : ""}
+        ${form("/cloud/checkout?plan=" + plan, trial ? `Start my ${trialDays}-day free trial` : "Continue to billing")}
         ${budgetOrigin && plan === "finance" ? `<a href="/cloud/account?plan=bundle">Add Budget for $${extra}/year</a>` : ""}
         ${plan === "bundle" ? '<a href="/cloud/account?plan=finance">Remove Budget</a>' : ""}
         ${budgetOrigin && plan !== "budget" ? `<a href="/cloud/account?plan=budget">Budget only · $${annualPrices.budget}/year</a>` : ""}

@@ -12,7 +12,7 @@ import {
   type HostedEnv,
 } from "./control";
 import { providerOf, socialAccounts } from "./identities";
-import { annualPrices } from "./pricing";
+import { trialDays, annualPrices } from "./pricing";
 import { escape, page } from "./html";
 import {
   budgetInvitesEnabled,
@@ -195,7 +195,7 @@ export async function finishSignup(req: Request, env: HostedEnv) {
   return page(
     "Finish creating your account",
     `<p class="security-account"><span>${provider ? socialAccounts[provider].name : "Verified email"}</span> <strong>${escape(email)}</strong></p>
-    <p>${offer} after a 14-day free trial. No card required.</p>
+    <p>${offer} after a ${trialDays}-day free trial. No card required.</p>
     <form method="post" action="/cloud/signup/profile" class="signup-profile">
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}

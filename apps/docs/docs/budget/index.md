@@ -2,7 +2,7 @@
 
 [Open Phooey Budget](https://budget.phooey.foo/) to organize your personal or household finances.
 
-[Hosted Budget](https://getbudget.phooey.foo/pricing/) costs **$10/year**. Enter transactions manually, import CSV files or use your own separately billed [SimpleFIN subscription](../simplefin.md). New subscribers can try Budget for 14 days without a card.
+[Hosted Budget](https://getbudget.phooey.foo/pricing/) costs **$10/year**. Enter transactions manually, import CSV files or use your own separately billed [SimpleFIN subscription](../simplefin.md). New subscribers can try Budget for 30 days without a card.
 
 ![Budget accounts with Accounts and Add account highlighted](../assets/budget-accounts.png)
 

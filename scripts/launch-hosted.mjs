@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareProducts } from "./release-products.mjs";
-import { annualPrices, isAnnualPrice } from "../apps/account/src/pricing.ts";
+import { annualPrices, isAnnualPrice, trialDays } from "../apps/account/src/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = join(root, ".private/launch");
@@ -440,7 +440,7 @@ async function main() {
     signal: AbortSignal.timeout(15000),
   });
   const landingHtml = await landing.text();
-  if (!landing.ok || !landingHtml.includes(identity + "/cloud/signup") || !landingHtml.includes("14 days free. No credit card required."))
+  if (!landing.ok || !landingHtml.includes(identity + "/cloud/signup") || !landingHtml.includes(`${trialDays} days free`) || !landingHtml.includes("No card required"))
     throw Error("Check the free trial signup link on the marketing homepage.");
   await verifyRedirect(market + "/cloud/start", identity + "/cloud/start");
   await verifyRedirect(m.invoicerOrigin + "/", m.invoicerMarketingOrigin + "/");

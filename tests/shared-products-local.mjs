@@ -176,6 +176,7 @@ try {
     assert.ok(html.includes("<title>" + name + " pricing"), name + " pricing page");
     assert.ok(html.includes("<b>$" + amount + "</b>"));
     for (const page of [home, html]) {
+      assert.ok(page.includes("30 days"), name + " trial duration");
       assert.equal(page.includes("SimpleFIN bank sync <strong>+$1.50/month"), name !== "Invoicer");
       if (name !== "Invoicer")
         assert.ok(page.includes("https://docs.phooey.foo/" + name.toLowerCase() + "/mcp/"));

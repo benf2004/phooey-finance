@@ -1,6 +1,6 @@
 import { assert, id, now, readText } from "../../finance/src/server/util";
 import { portal, reserve, type Customer, type HostedEnv } from "./control";
-import { annualPrices, isAnnualPrice, isPlan, type Plan } from "./pricing";
+import { trialDays, annualPrices, isAnnualPrice, isPlan, type Plan } from "./pricing";
 import { reconcileGift } from "./gifts";
 
 import { stripe } from "./stripe-call";
@@ -8,7 +8,7 @@ export const eligibleForTrial = (c: Customer) =>
   !c.subscription && !c.paid_until && !c.trial_ends_at;
 // Version both reusable sessions and Stripe retries when trial terms change.
 const checkoutOffer = (c: Customer) =>
-  eligibleForTrial(c) ? "finance-14-days-no-card" : undefined;
+  eligibleForTrial(c) ? `finance-${trialDays}-days-no-card` : undefined;
 
 export async function refreshCheckout(env: HostedEnv, c: Customer) {
   if (!c.checkout_id || !c.stripe_customer) return;
@@ -251,7 +251,7 @@ export async function checkout(env: HostedEnv, c: Customer, plan: unknown) {
       mode: "subscription",
       ...(offer
         ? {
-            "subscription_data[trial_period_days]": "14",
+            "subscription_data[trial_period_days]": String(trialDays),
             "subscription_data[trial_settings][end_behavior][missing_payment_method]":
               "cancel",
             "metadata[offer]": offer,

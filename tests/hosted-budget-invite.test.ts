@@ -162,7 +162,7 @@ describe("optional signup invitation", () => {
   ])("keeps the %s offer from verified signup through checkout selection", async (plan, label) => {
     const f = host();
     const { html, confirm } = await f.profile(plan);
-    expect(html).toContain(label);
+    expect(html).toContain(label + " after a 30-day free trial. No card required.");
     expect(html.includes('name="budgetSeparate"')).toBe(plan === "bundle");
     expect(html.includes('name="businessName"')).toBe(plan !== "budget");
     const done = await confirm();

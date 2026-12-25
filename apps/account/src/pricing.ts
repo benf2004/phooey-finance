@@ -1,3 +1,4 @@
+export const trialDays = 30;
 export const annualPrices = { budget: 10, finance: 15, bundle: 19 } as const;
 export type Plan = keyof typeof annualPrices;
 export const isPlan = (value: unknown): value is Plan =>

@@ -490,7 +490,7 @@ describe("subscriber workspace", () => {
       await request(app + "/cloud/account", { headers })
     ).text();
     expect(account).toContain("Complimentary account");
-    expect(account).not.toContain("Start my 14-day free trial");
+    expect(account).not.toContain("Start my 30-day free trial");
     expect(
       (await request(app + "/cloud/open", { headers })).headers.get("location"),
     ).toBe("https://free.example.test/cloud/enter");
@@ -556,7 +556,8 @@ describe("subscriber workspace", () => {
     }
   });
   it.each([
-    { stale: "old price", offer: "finance-14-days-no-card", price: "price_old" },
+    { stale: "old price", offer: "finance-30-days-no-card", price: "price_old" },
+    { stale: "trial duration", offer: "finance-14-days-no-card", price: "price_year" },
     { stale: "card requirement", offer: "finance-14-days", price: "price_year" },
   ])("replaces Checkout with an obsolete $stale, grants a card-free trial and requires payment for the year", async ({ offer, price }) => {
     const { env, db, request } = fixture();
@@ -582,7 +583,7 @@ describe("subscriber workspace", () => {
       db.raw
         .prepare("SELECT * FROM customers WHERE id='owner'")
         .get() as unknown as Customer;
-    const trialEnd = Math.floor(Date.now() / 1000) + 14 * 86400;
+    const trialEnd = Math.floor(Date.now() / 1000) + 30 * 86400;
     const yearEnd = trialEnd + 365 * 86400;
     const forms: URLSearchParams[] = [];
     let unitAmount = 2000;
@@ -650,7 +651,7 @@ describe("subscriber workspace", () => {
       });
     try {
       const signup = await (await request(app + "/cloud/account?plan=bundle", { headers })).text();
-      expect(signup).toContain("Start my 14-day free trial");
+      expect(signup).toContain("Start my 30-day free trial");
       expect(signup).toContain("without a card");
       expect(signup).toContain("$19/year");
       expect((await start()).status).toBe(503);
@@ -662,7 +663,8 @@ describe("subscriber workspace", () => {
         );
       expect(expired).toBe(true);
       expect(forms).toHaveLength(1);
-      expect(forms[0].get("subscription_data[trial_period_days]")).toBe("14");
+      expect(forms[0].get("subscription_data[trial_period_days]")).toBe("30");
+      expect(forms[0].get("metadata[offer]")).toBe("finance-30-days-no-card");
       expect(forms[0].get("payment_method_collection")).toBe("if_required");
       expect(forms[0].get("subscription_data[trial_settings][end_behavior][missing_payment_method]")).toBe("cancel");
       expect(forms[0].get("line_items[0][price]")).toBe("price_year");
@@ -762,7 +764,7 @@ describe("subscriber workspace", () => {
       expect((await open()).headers.get("location")).toBe("/cloud/account");
       const account = await (await request(app + "/cloud/account", { headers })).text();
       expect(account).toContain("Continue to billing");
-      expect(account).not.toContain("Start my 14-day free trial");
+      expect(account).not.toContain("Start my 30-day free trial");
     } finally {
       mock.mockRestore();
     }
