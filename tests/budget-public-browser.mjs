@@ -89,6 +89,10 @@ try {
     for (const selector of [pricing ? ".wordmark" : ".identity", ".signature"]) {
       await expect(page.locator(selector)).toHaveAttribute("href", "https://phooey.foo/");
     }
+    const footerLogo = page.locator("footer .signature img");
+    await expect(footerLogo).toHaveAttribute("alt", "phooey!");
+    await expect(footerLogo).toBeVisible();
+    await footerLogo.evaluate((img) => img.decode());
     const syncPrice = page.locator(pricing ? ".pitch .sync-price" : "#pricing .sync-price");
     if (name.startsWith("invoicer")) {
       await expect(syncPrice).toHaveCount(0);
