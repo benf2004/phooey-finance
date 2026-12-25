@@ -56,9 +56,9 @@
   gap: 5px;
   font-weight: 520;
 }
-.suite-brand:hover,
-.login-wordmark:hover {
-  text-decoration: none;
+:is(.suite-brand, .login-wordmark) > a {
+  display: flex;
+  color: inherit;
 }
 .suite-brand img {
   width: 80px;

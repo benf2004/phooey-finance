@@ -96,6 +96,7 @@ try {
       "href",
       "https://phooey.foo/",
     );
+    await expect(page.getByRole("link", { name: "invoicer", exact: true })).toHaveAttribute("href", "../");
     await page.getByRole("link", { name: "Back to Phooey Invoicer" }).click();
     await expect(page).toHaveURL(base);
     await page.locator('label[for="view-editor"]').click();

@@ -1777,9 +1777,14 @@ td small {
   color: var(--ink);
   white-space: nowrap;
 }
+.brand-lockup > a {
+  align-self: center;
+}
+.brand-lockup a:hover {
+  text-decoration: underline;
+}
 .brand-lockup picture {
   display: block;
-  align-self: center;
   flex-shrink: 0;
 }
 .brand-lockup img {

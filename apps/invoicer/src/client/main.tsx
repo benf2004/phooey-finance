@@ -209,6 +209,9 @@ function App() {
     setPath(next);
     setMobileMenu(false);
   }
+  function goHome() {
+    if (canLeaveDraft()) navigate("/");
+  }
   const editor = path === "/new" || path.startsWith("/invoices/");
   const current = editor ? "/" : path;
   useLayoutEffect(() => {
@@ -329,7 +332,7 @@ function App() {
         >
           <aside className="suite-nav">
             <div className="nav-heading">
-              <Wordmark />
+              <Wordmark onHome={goHome} />
               <button
                 className="icon-button"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -361,7 +364,7 @@ function App() {
           </aside>
           <div className="invoice-main">
             <header className="workspace-context">
-              <Wordmark />
+              <Wordmark onHome={goHome} />
               <label className="business-switcher" title={selectedBusiness}>
                 <Building2 size={17} />
                 <strong>{selectedBusiness}</strong>
@@ -595,15 +598,25 @@ function App() {
     </>
   );
 }
-function Wordmark({ login = false }: { login?: boolean }) {
+function Wordmark({ onHome }: { onHome?: () => void }) {
   return (
-    <a
-      className={login ? "login-wordmark" : "suite-brand"}
-      href="https://phooey.foo/"
-      aria-label="Phooey home"
-    >
-      <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" /> invoicer
-    </a>
+    <div className={onHome ? "suite-brand" : "login-wordmark"}>
+      <a href="https://phooey.foo/" aria-label="Phooey home">
+        <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" />
+      </a>
+      <a
+        href={invoicePath("/")}
+        onClick={(event) => {
+          if (!onHome) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+            return;
+          event.preventDefault();
+          onHome();
+        }}
+      >
+        invoicer
+      </a>
+    </div>
   );
 }
 
@@ -634,7 +647,7 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
     return (
       <main className="invoice-login">
         <div className="login-form">
-          <Wordmark login />
+          <Wordmark />
           <h1>Sign in to Invoicer</h1>
           <a className="button primary" href={loginUrl}>
             Continue to sign in <ArrowRight size={17} />
@@ -645,7 +658,7 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
   return (
     <main className="invoice-login">
       <form className="login-form" onSubmit={(e) => void login(e)}>
-        <Wordmark login />
+        <Wordmark />
         <h1>Sign in to Invoicer</h1>
         <p>Create invoices, download PDFs, and track payments.</p>
         <label className="field">

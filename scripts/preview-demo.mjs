@@ -176,7 +176,7 @@ async function asset(request) {
             '$&<a href="/business/budget/">Budget</a>',
           ),
       );
-    if (productRoot !== "/business/" && extname(file) === ".html")
+    if (pathname.startsWith("/business/") && extname(file) === ".html")
       bytes = Buffer.from(
         bytes
           .toString()

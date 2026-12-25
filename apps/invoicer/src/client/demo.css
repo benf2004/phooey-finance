@@ -20,8 +20,11 @@ body {
   flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
 }
-.demo-heading a {
+.demo-brand {
+  display: flex;
   gap: 5px;
+}
+.demo-heading a {
   min-height: 44px;
   color: var(--ink);
   font-size: 19px;

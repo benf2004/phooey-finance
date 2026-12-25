@@ -78,20 +78,33 @@ const nav = [
   { path: "/tags", name: "Tags", icon: Tags },
   { path: "/taxes", name: "Tax planner", icon: Calculator },
 ];
-function Wordmark() {
+function Wordmark({ onHome }: { onHome?: () => void }) {
   return (
-    <a className="wordmark" href="https://phooey.foo/" aria-label="Phooey home">
+    <div className="wordmark">
       <div className="brand-lockup">
-        <picture>
-          <source
-            media="(prefers-color-scheme: dark)"
-            srcSet="/business/assets/phooey-dark.svg"
-          />
-          <img src="/business/assets/phooey.svg" alt="phooey!" />
-        </picture>{" "}
-        finance
+        <a href="https://phooey.foo/" aria-label="Phooey home">
+          <picture>
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcSet="/business/assets/phooey-dark.svg"
+            />
+            <img src="/business/assets/phooey.svg" alt="phooey!" />
+          </picture>
+        </a>
+        <a
+          href={workspaceHref("/")}
+          onClick={(event) => {
+            if (!onHome) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+              return;
+            event.preventDefault();
+            onHome();
+          }}
+        >
+          finance
+        </a>
       </div>
-    </a>
+    </div>
   );
 }
 function Login({ onLogin }: { onLogin: () => void }) {
@@ -609,7 +622,7 @@ function App() {
             className={`sidebar ${mobile ? "open" : ""}`}
           >
             <div className="sidebar-header">
-              <Wordmark />
+              <Wordmark onHome={() => navigate("/")} />
               <button
                 type="button"
                 className="icon-button sidebar-toggle"

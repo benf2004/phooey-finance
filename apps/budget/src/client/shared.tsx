@@ -10,12 +10,31 @@ import type { Schedule } from "../model";
 import { describeError } from "./format";
 import logo from "./assets/phooey.svg";
 
-export function Brand() {
+export function Brand({
+  home = "#",
+  onHome,
+}: {
+  home?: string;
+  onHome?: () => void;
+}) {
   return (
-    <a className="brand" href="https://phooey.foo/" aria-label="Phooey home">
-      <img src={logo} alt="phooey!" />
-      budget
-    </a>
+    <div className="brand">
+      <a href="https://phooey.foo/" aria-label="Phooey home">
+        <img src={logo} alt="phooey!" />
+      </a>
+      <a
+        href={home}
+        onClick={(event) => {
+          if (!onHome) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+            return;
+          event.preventDefault();
+          onHome();
+        }}
+      >
+        budget
+      </a>
+    </div>
   );
 }
 

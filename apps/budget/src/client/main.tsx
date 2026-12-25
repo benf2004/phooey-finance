@@ -388,7 +388,10 @@ function Frame({
       <div className={collapsed ? "shell collapsed" : "shell"} data-view={page}>
         <aside className={menu ? "expanded" : ""}>
           <div className="sidebar-top">
-            <Brand />
+            <Brand
+              home={demo ? "#demo/budget" : "#budget"}
+              onHome={() => go("budget")}
+            />
             {demo && <span className="sample">Sample data</span>}
             <button
               className="sidebar-toggle"
