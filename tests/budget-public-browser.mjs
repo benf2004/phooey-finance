@@ -83,6 +83,13 @@ try {
       /self[ -]host|host it myself|host the apps|own Cloudflare account/i,
     );
     const pricing = name.endsWith("pricing");
+    const syncPrice = page.locator(pricing ? ".pitch .sync-price" : "#pricing .sync-price");
+    if (name.startsWith("invoicer")) {
+      await expect(syncPrice).toHaveCount(0);
+    } else {
+      await expect(syncPrice).toHaveText("Managed bank sync +$1.50/month (unavailable)");
+      await expect(syncPrice.locator("a, button")).toHaveCount(0);
+    }
     const featured = pricing ? ".art .balance b" : "h1";
     await expect(page.locator(featured)).toHaveText(summary);
     if (name === "budget") {
@@ -135,6 +142,7 @@ try {
         colorScheme: width === 1280 || width === 390 ? "dark" : "light",
       });
       await checkWidth(width);
+      if (!name.startsWith("invoicer")) await expect(syncPrice).toBeVisible();
       // Leave room for Chrome's toolbar so the whole page fits in one frame.
       // Otherwise Chrome can repeat tiles when stitching tall screenshots.
       const height = await page.evaluate(

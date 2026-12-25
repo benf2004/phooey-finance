@@ -21,7 +21,7 @@ Go to [SimpleFIN Bridge](https://beta-bridge.simplefin.org/). Before subscribing
 
 SimpleFIN bills you directly. Phooey adds no fee for connecting your own SimpleFIN subscription. Manual entry and CSV imports are included.
 
-**Managed bank sync is unavailable.** Its proposed price is $5/year for up to two bank connections across your whole subscription, then $5/year for each additional connection. A single bank login counts once even if it includes checking, savings and credit cards. Three logins would cost $10/year. Your own SimpleFIN connections don’t count toward this total.
+**Managed bank sync is unavailable.** The proposed fee is +$1.50/month for up to two bank logins across Budget and Finance. Each extra login adds $5/year. One login counts once, even with multiple accounts. SimpleFIN connections are separate.
 
 ## 2. Connect your financial institution
 

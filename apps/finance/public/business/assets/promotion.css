@@ -516,6 +516,15 @@ footer .signature {
   letter-spacing: -0.025em;
   color: var(--mark);
 }
+.sync-price {
+  text-wrap: balance;
+}
+.sync-price strong {
+  white-space: nowrap;
+}
+.sync-price span {
+  font-size: 0.88em;
+}
 .plan-offer .trial {
   display: grid;
   gap: 0.65rem;

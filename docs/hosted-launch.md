@@ -22,7 +22,7 @@ Apply CONTROL migration `0020_product_plans.sql` after 0019. Release the updated
 
 Keep general billing management limited to payment methods and cancellation. For existing paid Finance subscribers, the optional manifest key `stripeUpgradePortal` sets `STRIPE_UPGRADE_PORTAL` to a dedicated Stripe portal configuration ID. Allow the bundle price for [subscription update confirmation](https://docs.stripe.com/customer-management/portal-deep-links) and invoice prorations immediately. Leave this unset until tested. The gateway checks account ownership and Budget capacity before opening confirmation. Payment reconciliation controls access. New customers can choose the bundle at checkout without this setting.
 
-Managed sync is unavailable. Do not create a sync line item. The quote counts distinct active Plaid Item IDs across the entire subscription. One or two cost $5/year total, then each additional Item costs $5/year. Customer-owned SimpleFIN remains independently billed.
+Managed sync is unavailable. Do not create a sync line item. The quote counts distinct active Plaid Item IDs across the entire subscription. One or two cost $1.50/month total. Each extra Item costs $5/year. Customer-owned SimpleFIN remains independently billed.
 
 ## Updating production
 

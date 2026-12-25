@@ -4,21 +4,26 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueSession } from "../apps/account/src/control";
 import { isAnnualPrice } from "../apps/account/src/pricing";
-import { managedSyncAnnualUsd } from "../packages/shared/managed-sync";
+import { managedSyncAnnualUsd, managedSyncQuote, managedSyncNotice } from "../packages/shared/managed-sync";
 import { app, gatewayFixture } from "./fixtures/hosted";
 
 afterEach(() => vi.restoreAllMocks());
 
-it("quotes managed sync once per bank login across the subscription", () => {
+it("quotes monthly sync once across both apps and annual extras per distinct login", () => {
   // Repeated IDs represent accounts from one Item, including use in both apps.
-  for (const [items, total] of [
-    [[], 0],
-    [["a"], 5],
-    [["a", "a", "b"], 5],
-    [["a", "a", "b", "c", "c"], 10],
-    [["a", "b", "c", "d"], 15],
-  ] as const)
+  for (const [items, monthlyUsd, extraAnnualUsd, total] of [
+    [[], 0, 0, 0],
+    [["a"], 1.5, 0, 18],
+    [["a", "a", "b"], 1.5, 0, 18],
+    [["a", "a", "b", "c", "c"], 1.5, 5, 23],
+    [["a", "b", "c", "d"], 1.5, 10, 28],
+  ] as const) {
+    expect(managedSyncQuote(items)).toEqual({ monthlyUsd, extraAnnualUsd });
     expect(managedSyncAnnualUsd(items)).toBe(total);
+  }
+  expect(managedSyncNotice).toContain("+$1.50/month");
+  expect(managedSyncNotice).toContain("$5/year");
+  expect(managedSyncNotice).toContain("unavailable");
 });
 
 it("requires the exact active USD annual price for each plan", () => {

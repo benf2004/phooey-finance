@@ -84,6 +84,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     env.INVOICER_MARKETING_ORIGIN + "/",
     source,
     "$10 a year",
+    "+$1.50/month",
   ])
     expect(html).toContain(link);
   const links = Array.from(html.matchAll(/href="([^"]+)"/g), (m) => m[1]);
@@ -102,6 +103,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     const body = await pricing.text();
     expect(body).toContain("Budget pricing");
     expect(body).toContain("$10 a year");
+    expect(body).toContain("+$1.50/month");
     expect(body).toContain(budget + "/auth/login?signup=1");
     expect(body).not.toMatch(/\$19|all three apps|Add Budget|\{\{|<script|<form/);
   }

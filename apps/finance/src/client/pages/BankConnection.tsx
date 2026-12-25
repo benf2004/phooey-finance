@@ -104,7 +104,7 @@ export function BankConnection({
         });
       }}
     >
-      <p>Use your own SimpleFIN subscription. SimpleFIN bills you separately.</p>
+      <p>SimpleFIN bills you separately.</p>
       {hosted && <p className="muted">{managedSyncNotice}</p>}
       <Field label="SimpleFIN setup token">
         <input

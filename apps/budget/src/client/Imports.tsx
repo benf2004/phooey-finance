@@ -1268,8 +1268,8 @@ function BankPanel() {
             }}
           >
             <p className="muted">
-              Use your own separately billed subscription to create a one-time setup token in {tokenLink}. You’ll choose which
-              accounts to share before Budget imports any transactions.
+              Create a one-time token in {tokenLink}. SimpleFIN bills you separately.
+              Choose accounts before importing.
             </p>
             {session.hosted && <p className="muted">{managedSyncNotice}</p>}
             <div className="bank-setup">
