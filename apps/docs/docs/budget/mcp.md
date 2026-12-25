@@ -2,6 +2,8 @@
 
 Ask an AI assistant to summarize spending, find transactions, review a budget, or propose categorization changes.
 
+Phooey charges no extra fee for transaction sync through MCP. A compatible client can add or update transactions from a source you provide with your permission. Automatic bank imports use a separate [SimpleFIN subscription](../simplefin.md).
+
 ## Connect to Budget
 
 1. Open [Budget](https://budget.phooey.foo/) and select the household you want to connect.

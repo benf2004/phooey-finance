@@ -2,6 +2,8 @@
 
 Connect an AI assistant to search your business ledger, summarize transactions or help categorize expenses.
 
+Phooey charges no extra fee for transaction sync through MCP. A compatible client can add or update transactions from a source you provide with your permission. Automatic bank imports use a separate [SimpleFIN subscription](../simplefin.md).
+
 ## Connect to Finance
 
 1. Open [Finance](https://finance.phooey.foo/) and sign in to your business ledger.

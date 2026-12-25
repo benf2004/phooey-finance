@@ -175,8 +175,11 @@ try {
     const html = await response.text();
     assert.ok(html.includes("<title>" + name + " pricing"), name + " pricing page");
     assert.ok(html.includes("<b>$" + amount + "</b>"));
-    for (const page of [home, html])
-      assert.equal(page.includes("+$1.50/month"), name !== "Invoicer");
+    for (const page of [home, html]) {
+      assert.equal(page.includes("SimpleFIN bank sync <strong>+$1.50/month"), name !== "Invoicer");
+      if (name !== "Invoicer")
+        assert.ok(page.includes("https://docs.phooey.foo/" + name.toLowerCase() + "/mcp/"));
+    }
     if (name === "Budget") {
       assert.ok(html.includes(manifest.budgetOrigin + "/auth/login?signup=1"));
       assert.doesNotMatch(html, /\$19|Add Budget|all three apps/);

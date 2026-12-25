@@ -13,6 +13,7 @@ const pages = [
 ];
 const origins = {
   budget: "https://budget.test",
+  docs: "https://docs.phooey.foo",
   portal: "https://finance.test",
   marketing: "https://getfinance.test",
   invoicer: "https://getinvoicer.test",
@@ -87,14 +88,17 @@ try {
     if (name.startsWith("invoicer")) {
       await expect(syncPrice).toHaveCount(0);
     } else {
-      await expect(syncPrice).toHaveText("Managed bank sync +$1.50/month (unavailable)");
+      await expect(syncPrice).toHaveText("SimpleFIN bank sync +$1.50/month (billed separately)");
+      const product = name.startsWith("budget") ? "budget" : "finance";
+      const mcp = page.locator(pricing ? ".pitch .mcp-sync" : "#pricing .mcp-sync");
+      await expect(mcp).toHaveText("Sync transactions free via our MCP server.");
+      await expect(mcp.locator("a")).toHaveAttribute("href", origins.docs + "/" + product + "/mcp/");
       await expect(syncPrice.locator("a, button")).toHaveCount(0);
     }
     const featured = pricing ? ".art .balance b" : "h1";
     await expect(page.locator(featured)).toHaveText(summary);
     if (name === "budget") {
       await expect(page.locator("#pricing .price")).toHaveText("$10 a year");
-      await expect(page.locator("#pricing")).toContainText("SimpleFIN bills you separately");
       assert.doesNotMatch(html, /\$19|all three apps|Add Budget/);
     }
     if (name === "finance" || name === "pricing") {

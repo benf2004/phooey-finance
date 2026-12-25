@@ -516,6 +516,12 @@ footer .signature {
   letter-spacing: -0.025em;
   color: var(--mark);
 }
+.mcp-sync + .sync-price {
+  margin-top: 0.3rem;
+}
+.mcp-sync a {
+  white-space: nowrap;
+}
 .sync-price {
   text-wrap: balance;
 }

@@ -171,9 +171,9 @@ private struct SimpleFINConnection: View {
             Label("SimpleFIN", systemImage: "building.columns")
         } footer: {
             if !current["connected"].bool && store.isOwner {
-                Text("SimpleFIN bills you separately. Choose accounts after connecting.")
+                Text("SimpleFIN bills you separately ($1.50/month). Choose accounts after connecting.")
                 if store.server.isHosted {
-                    Text("Managed bank sync (unavailable) · +$1.50/month for up to 2 bank logins across both apps. Each extra login adds $5/year. Multiple accounts under one login count once.")
+                    Text("Managed bank sync (unavailable) · $5/year for up to 2 bank logins across your subscription. Each extra login adds $5/year. Multiple accounts under one login count once.")
                 }
             }
         }

@@ -1268,7 +1268,7 @@ function BankPanel() {
             }}
           >
             <p className="muted">
-              Create a one-time token in {tokenLink}. SimpleFIN bills you separately.
+              Create a one-time token in {tokenLink}. SimpleFIN bills you separately ($1.50/month).
               Choose accounts before importing.
             </p>
             {session.hosted && <p className="muted">{managedSyncNotice}</p>}

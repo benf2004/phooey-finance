@@ -104,7 +104,7 @@ export function BankConnection({
         });
       }}
     >
-      <p>SimpleFIN bills you separately.</p>
+      <p>SimpleFIN bills you separately ($1.50/month).</p>
       {hosted && <p className="muted">{managedSyncNotice}</p>}
       <Field label="SimpleFIN setup token">
         <input

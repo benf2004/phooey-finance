@@ -19,9 +19,11 @@ Go to [SimpleFIN Bridge](https://beta-bridge.simplefin.org/). Before subscribing
 
 3. After signing in, review SimpleFIN’s prices and choose a Bridge subscription.
 
-SimpleFIN bills you directly. Phooey adds no fee for connecting your own SimpleFIN subscription. Manual entry and CSV imports are included.
+SimpleFIN bills you directly for [SimpleFIN Bridge](https://beta-bridge.simplefin.org/) at **$1.50/month** or $15/year plus tax. Phooey adds no fee.
 
-**Managed bank sync is unavailable.** The proposed fee is +$1.50/month for up to two bank logins across Budget and Finance. Each extra login adds $5/year. One login counts once, even with multiple accounts. SimpleFIN connections are separate.
+You can also sync transactions through the [Budget MCP server](budget/mcp.md) or [Finance MCP server](finance/mcp.md) for free using a compatible client and your own data source.
+
+**Managed bank sync is unavailable.** The proposed fee is $5/year for up to two bank logins across Budget and Finance. Each extra login adds $5/year. One login counts once, even with multiple accounts. SimpleFIN connections are separate.
 
 ## 2. Connect your financial institution
 
