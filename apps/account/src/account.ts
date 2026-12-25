@@ -7,9 +7,11 @@ import {
   changeCredential,
   passwordLogin,
 } from "./account-credentials";
-import { eligibleForTrial } from "./billing";
+import { canAddBudget, eligibleForTrial } from "./billing";
 import {
   hasAccess,
+  hasBudget,
+  hasFinance,
   readCookie,
   type Customer,
   type HostedEnv,
@@ -21,7 +23,7 @@ import {
   socialAccounts,
   socialLogins,
 } from "./identities";
-import { annualPriceUsd } from "./pricing";
+import { annualPrices, isPlan, type Plan } from "./pricing";
 import { budgetEmailPath } from "./budget-email-change";
 import { budgetInvitesEnabled,pendingBudgetInvite,invitePath } from "./budget-invites";
 import { budgetLoginFor,dedicatedBudgetEnabled } from "./suite-identities";
@@ -96,9 +98,18 @@ export async function accountUpdate(req: Request, env: HostedEnv, c: Customer) {
 }
 
 type Links = { dashboard: string; invoicer: string };
-function workspacePanel(c: Customer, links: Links | null, budgetOrigin?: string) {
-  const products = budgetOrigin ? "Finance, Invoicer, and Budget" : "Finance and Invoicer";
+function workspacePanel(c: Customer, links: Links | null, selected: Plan, env: HostedEnv) {
+  const budgetOrigin = env.BUDGET_ORIGIN;
+  const names = {
+    budget: "Budget",
+    finance: "Finance with Invoicer",
+    bundle: "Finance, Invoicer and Budget",
+  };
   const active = hasAccess(c);
+  const gift = c.gift_from <= now() && c.gift_until > now();
+  const plan = active ? (gift ? "bundle" : c.plan) : selected;
+  const price = annualPrices[plan];
+  const extra = annualPrices.bundle - annualPrices.finance;
   const inTrial =
     !c.is_admin && !c.complimentary && active && c.trial_ends_at > now();
   const status = c.is_admin
@@ -117,23 +128,26 @@ function workspacePanel(c: Customer, links: Links | null, budgetOrigin?: string)
     <h2 id="workspace-title">Workspace</h2>
     <div class="settings-panel">
       <p class="plan-status">${status}</p>
+      ${c.is_admin || c.complimentary ? "" : `<strong>${names[plan]}${gift ? " · Gift" : " · $" + price + "/year"}</strong>`}
       ${c.is_admin && !links ? '<p class="form-error" role="status">All hosted workspaces are assigned. Add an empty workspace to open your dashboard.</p>' : ""}
-      ${
-        !active
-          ? trial
-            ? `<p>Try ${products} without a card. Add a payment method to continue for $${annualPriceUsd}/year after the trial.</p>` +
-              form("/cloud/checkout", "Start my 14-day free trial")
-            : `<p>${products} cost $${annualPriceUsd}/year. Optional bank syncing is billed separately.</p>` +
-              form("/cloud/checkout", "Continue to billing")
-          : ""
-      }
+      ${!active ? `
+        ${plan === "budget" ? "<p>Enter transactions by hand, import CSV files or use your own separately billed SimpleFIN subscription.</p>" : ""}
+        ${trial ? `<p>Try it for 14 days without a card. Add a payment method to continue for $${price}/year plus applicable tax.</p>` : ""}
+        ${form("/cloud/checkout?plan=" + plan, trial ? "Start my 14-day free trial" : "Continue to billing")}
+        ${budgetOrigin && plan === "finance" ? `<a href="/cloud/account?plan=bundle">Add Budget for $${extra}/year</a>` : ""}
+        ${plan === "bundle" ? '<a href="/cloud/account?plan=finance">Remove Budget</a>' : ""}
+        ${budgetOrigin && plan !== "budget" ? `<a href="/cloud/account?plan=budget">Budget only · $${annualPrices.budget}/year</a>` : ""}
+        ${plan === "budget" ? '<a href="/cloud/account?plan=finance">View Finance with Invoicer</a>' : ""}
+      ` : ""}
       ${
         links
           ? `<a class="button${active ? "" : " button-secondary"}" href="${escape(links.dashboard)}">Open Finance dashboard</a>
         <a class="button button-secondary" href="${escape(links.invoicer)}">Open Invoicer</a>`
           : ""
       }
-      ${budgetOrigin ? `<a class="button button-secondary" href="${escape(budgetOrigin)}/auth/login">Open Budget</a>` : ""}
+      ${budgetOrigin && hasBudget(c) ? `<a class="button button-secondary" href="${escape(budgetOrigin)}/auth/login">Open Budget</a>` : ""}
+      ${canAddBudget(env, c) ? form("/cloud/add-budget", `Add Budget for $${extra}/year`) +
+        `<p>Review the change to $${annualPrices.bundle}/year and any prorated charge before confirming in Stripe.</p>` : ""}
       ${inTrial ? "<p>Use Manage billing to add a card or cancel. Without a payment method, your subscription ends automatically after the trial.</p>" : ""}
       ${c.stripe_customer ? form("/cloud/billing", "Manage billing") : ""}
       ${c.is_admin ? '<a class="admin-link" href="/admin">Manage hosted accounts <span aria-hidden="true">↗</span></a>' : ""}
@@ -261,6 +275,11 @@ export async function accountPage(
   const budgetLogin = dedicatedBudgetEnabled(env) ? await budgetLoginFor(env,c.id,"sponsor") : null;
   const budgetInvite=budgetInvitesEnabled(env)?await pendingBudgetInvite(env,c.id):null;
   const budgetEmail=budgetLogin?await env.CONTROL.prepare("SELECT email FROM customers WHERE id=?").bind(budgetLogin.personal).first<{email:string}>():null;
+  const requested = new URL(req.url).searchParams.get("plan");
+  const previousPlan = c.paid_until ? c.plan : budgetLogin || budgetInvite ? "bundle" : "finance";
+  const selected = !env.BUDGET_ORIGIN
+    ? "finance"
+    : isPlan(requested) ? requested : c.checkout_plan ?? previousPlan;
   const name = c.display_name || "";
   const initials = (name || c.email)
     .split(/\s+/)
@@ -282,7 +301,7 @@ export async function accountPage(
   return page(
     "Account settings",
     `
-    ${readCookie(req, "mobile") && links && hasAccess(c) ? form("/cloud/mobile/authorize", "Open workspace on iPhone") : ""}
+    ${readCookie(req, "mobile") && links && hasFinance(c) ? form("/cloud/mobile/authorize", "Open workspace on iPhone") : ""}
     <p id="account-notice" role="status" aria-live="polite"></p>
     <div class="account-grid${hasAccess(c) ? "" : " needs-plan"}">
       <div class="account-fields">
@@ -328,7 +347,7 @@ export async function accountPage(
           </div>
         </section>
       </div>
-      ${workspacePanel(c, links, env.BUDGET_ORIGIN)}
+      ${workspacePanel(c, links, selected, env)}
     </div>
     <dialog id="editor" aria-labelledby="edit-title" aria-describedby="edit-help"
       data-name="${escape(name)}" data-email="${escape(login?.email || c.email)}"

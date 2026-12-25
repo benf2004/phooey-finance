@@ -15,6 +15,7 @@ import {
   consume,
   cookie,
   customer,
+  hasAccess,
   pkceChallenge,
   portal,
   readCookie,
@@ -49,13 +50,21 @@ export async function budgetHandoff(req: Request, env: HostedEnv) {
       "/cloud/start?next=/cloud/budget&budgetOnly=1",
       cookie("budget_nonce", nonce, 600),
     );
-  if (!account)
-    return redirect(
-      singleParam(params, "signup") === "1"
+  const signup = singleParam(params, "signup") === "1";
+  if (!account) {
+    const response = redirect(
+      signup
         ? "/cloud/signup?next=/cloud/budget"
         : "/cloud/start?next=/cloud/budget",
       cookie("budget_nonce", nonce, 600),
     );
+    if (signup) response.headers.append("Set-Cookie", cookie("budget_signup", nonce, 600));
+    return response;
+  }
+  // A signup starts on Budget's offer. Ordinary sign-ins, invitations and
+  // native handoffs keep their existing destinations.
+  if (!scoped && !hasAccess(account) && (signup || readCookie(req, "budget_signup") === nonce))
+    return redirect("/cloud/account?plan=budget", cookie("budget_signup", "", 0));
   const ticket = await challenge(
     env,
     "budget-login",

@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Plans and pricing · phooey!</title>
+    <title>Finance pricing · phooey! finance</title>
     <meta
       name="description"
-      content="Try Phooey free for 14 days without a card. Continue for $19 a year. See the cost of optional bank sync."
+      content="Finance includes Invoicer for $15/year. Add Budget for $4/year. Try Finance free for 14 days without a card."
     />
-    <meta property="og:title" content="Plans and pricing · phooey!" />
+    <meta property="og:title" content="Finance pricing · phooey! finance" />
     <meta
       property="og:description"
-      content="Try Phooey free for 14 days without a card. Continue for $19 a year. See the cost of optional bank sync."
+      content="Finance includes Invoicer for $15/year. Add Budget for $4/year. Try Finance free for 14 days without a card."
     />
     <link rel="icon" href="/business/assets/icon.svg" />
     <link
@@ -63,7 +63,7 @@
       </nav>
       <nav aria-label="Main navigation">
         <a href="/dashboard-preview">Dashboard preview</a><a href="#faq">FAQ</a
-        ><a href="/business/pricing/" aria-current="page">Pricing</a
+        ><a href="/pricing/" aria-current="page">Pricing</a
         ><a class="login" href="/dashboard">Sign in</a>
       </nav>
     </header>
@@ -71,13 +71,14 @@
       <section class="hero">
         <div class="pitch pricing-intro">
           <a class="wordmark" href="/business/"
-            ><span role="img" aria-label="phooey!"></span>pricing</a
+            ><span role="img" aria-label="phooey!"></span>finance</a
           >
-          <h1>What does <em>$19 a year</em> cover?</h1>
-          <h2>Finance + Invoicer</h2>
+          <h1>Finance for <em>$15 a year</em></h1>
+          <h2>Invoicer included</h2>
           <p>
             Track income and expenses, create branded PDF invoices and record
-            payments. Use one account for the included apps.
+            payments. Enter transactions by hand or import CSV files at no extra
+            cost.
           </p>
           <div class="actions">
             <a class="button" href="/cloud/signup"
@@ -129,7 +130,7 @@
                     stroke-width="3"
                   />
                   <path
-                    d="M146 47l6-5v24M163 42h14v12h-14zM177 54v12h-14"
+                    d="M146 47l6-5v24M177 42h-14v12h14v12h-14"
                     stroke="var(--pen)"
                     stroke-width="3"
                   />
@@ -179,20 +180,29 @@
                 /></svg
               ><strong>Annual cost</strong>
             </div>
-            <div class="line"><span>Phooey apps</span><b>$19</b></div>
+            <div class="line"><span>Finance + Invoicer</span><b>$15</b></div>
             <div class="line">
               <span>Manual entry &amp; CSV</span><b>Included</b>
             </div>
-            <div class="balance"><span>Before tax</span><b>$19</b></div>
+            <div class="balance"><span>Before tax</span><b>$15</b></div>
           </div>
         </div>
       </section>
       <section class="price-explainer">
         <div>
-          <h2>Which costs are optional?</h2>
+          <h2>Optional extras</h2>
+          <p class="budget-option" id="budget">
+            <a
+              class="budget-option"
+              href="/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"
+              >Add Budget for $4/year</a
+            >
+            to plan household spending separately from your business. All three
+            apps cost $19/year total.
+          </p>
           <p>
-            Enter transactions by hand or import CSV files at no extra cost. Add
-            a bank connection if it saves you time.
+            Bank sync is optional. You can always enter transactions or import
+            CSV files.
           </p>
         </div>
         <div>
@@ -216,8 +226,7 @@
                 <a href="https://beta-bridge.simplefin.org/"
                   >SimpleFIN Bridge</a
                 >
-                bills $15/year separately. With a $19 Phooey subscription,
-                that’s <strong>$34/year</strong> before tax. Check that your
+                bills you separately for your own subscription. Check that your
                 bank supports the accounts you want to connect.
               </p>
               <a
@@ -248,8 +257,9 @@
             <summary>When will I be charged?</summary>
             <p>
               Start with 14 days free. If you add a payment method, Stripe
-              charges $19 plus applicable taxes when the trial ends, then
-              yearly. Without a payment method your trial ends automatically.
+              charges the annual price of your plan plus applicable taxes when
+              the trial ends, then yearly. Without a payment method your trial
+              ends automatically.
             </p>
           </details>
           <details>

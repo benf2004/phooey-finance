@@ -83,7 +83,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     `href="${budget}/auth/login"`,
     env.INVOICER_MARKETING_ORIGIN + "/",
     source,
-    "$19 a year",
+    "$10 a year",
   ])
     expect(html).toContain(link);
   const links = Array.from(html.matchAll(/href="([^"]+)"/g), (m) => m[1]);
@@ -91,9 +91,21 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     links.filter((href) => href === budget + "/auth/login?signup=1"),
   ).toHaveLength(3);
   expect(html).not.toContain(app + "/cloud/signup");
+  expect(html).not.toMatch(/\$19|all three apps|Add Budget/);
   expect(html).not.toContain("{{");
   expect(html).not.toContain("source.tar.gz");
   expect(html).not.toMatch(/<script|<iframe|<form|\son\w+=/i);
+  for (const path of ["/pricing", "/pricing/", "/pricing/index.html"]) {
+    const pricing = await request(promo + path + "?private=1", {headers: {Cookie: "session=private"}});
+    expect(pricing.status).toBe(200);
+    expect(pricing.headers.has("Set-Cookie")).toBe(false);
+    const body = await pricing.text();
+    expect(body).toContain("Budget pricing");
+    expect(body).toContain("$10 a year");
+    expect(body).toContain(budget + "/auth/login?signup=1");
+    expect(body).not.toMatch(/\$19|all three apps|Add Budget|\{\{|<script|<form/);
+  }
+  expect((await request(promo + "/pricing/", {method:"POST"})).status).toBe(405);
   for (const name of ["preview", "tool", "sorting"])
     expect(html).toContain('name="' + name + '"');
   expect(html).toContain("/business/assets/household.png");
@@ -105,6 +117,7 @@ it("serves only public Budget assets on the promo domain without cookies or app 
   for (const path of [
     "/business/budget/style.css",
     "/business/assets/promotion.css",
+    "/business/assets/pricing.css",
     "/business/assets/showcase.css",
     "/business/assets/household.png",
     "/business/assets/household-mobile.png",

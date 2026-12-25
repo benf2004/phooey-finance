@@ -17,9 +17,11 @@ Go to [SimpleFIN Bridge](https://beta-bridge.simplefin.org/). Before subscribing
 
 **Where to click:** ① Email address → ② Send sign-in email.
 
-3. After signing in, choose a Bridge subscription. SimpleFIN currently advertises $1.50/month or $15/year, plus applicable tax. Review its live pricing and billing details before subscribing.
+3. After signing in, review SimpleFIN’s prices and choose a Bridge subscription.
 
-SimpleFIN charges separately from any Phooey hosted subscription. You don't need bank syncing to use manual transactions or CSV import.
+SimpleFIN bills you directly. Phooey adds no fee for connecting your own SimpleFIN subscription. Manual entry and CSV imports are included.
+
+**Managed bank sync is unavailable.** Its proposed price is $5/year for up to two bank connections across your whole subscription, then $5/year for each additional connection. A single bank login counts once even if it includes checking, savings and credit cards. Three logins would cost $10/year. Your own SimpleFIN connections don’t count toward this total.
 
 ## 2. Connect your financial institution
 

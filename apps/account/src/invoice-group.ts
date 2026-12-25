@@ -1,6 +1,6 @@
 import app from "../../invoicer/src/worker/index";
 import { keyMatches } from "../../invoicer/src/worker/auth";
-import { hasAccess } from "./control";
+import { hasFinance } from "./control";
 import {
   assignment,
   type Group,
@@ -55,7 +55,7 @@ export default {
         );
       } else {
         requireBinding(
-          hasAccess(row) &&
+          hasFinance(row) &&
             (url.origin === row.origin ||
               url.origin === env.INVOICER_ORIGIN ||
               (row.origin === "@" + id && url.origin === env.APP_ORIGIN)),

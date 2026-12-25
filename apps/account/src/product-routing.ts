@@ -11,7 +11,7 @@ type Route = {
   fingerprint: string;
   origin: string;
   owner: string | null;
-  paid_until: number;
+  finance_until: number;
   is_admin: number;
   complimentary: number;
 };
@@ -110,7 +110,7 @@ export async function assignment(env: Group, id: string, product: Product) {
   requireBinding(Object.hasOwn(env.MEMBERS, id));
   const row = await env.CONTROL.prepare(
     `
-    SELECT r.*,w.origin,w.owner,c.paid_until,c.complimentary,c.is_admin
+    SELECT r.*,w.origin,w.owner,c.finance_until,c.complimentary,c.is_admin
     FROM product_routes r JOIN workspaces w ON w.id=r.workspace
     LEFT JOIN hosted_accounts c ON c.id=w.owner
     WHERE r.workspace=? AND r.product=? AND r.state IN ('shared','dedicated')

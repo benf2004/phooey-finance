@@ -55,6 +55,9 @@ Object.assign(base.vars, {
   IDENTITY_ORIGIN: m.identityOrigin ? origin(m.identityOrigin) : "",
   IDENTITY_CLIENT: m.identityClient,
   STRIPE_PRICE: m.stripePrice,
+  STRIPE_FINANCE_PRICE: m.stripeFinancePrice || "",
+  STRIPE_UPGRADE_PORTAL: m.stripeUpgradePortal || "",
+  STRIPE_BUDGET_PRICE: m.stripeBudgetPrice || "",
   STRIPE_PREVIOUS_PRICES: (m.previousStripePrices ?? []).join(","),
   SUPPORT_EMAIL: m.supportEmail || "",
 });

@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareProducts } from "./release-products.mjs";
-import { annualPriceUsd, isAnnualPrice } from "../apps/account/src/pricing.ts";
+import { annualPrices, isAnnualPrice } from "../apps/account/src/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = join(root, ".private/launch");
@@ -130,6 +130,8 @@ async function main() {
     RESEND_API_KEY: "",
     RESEND_SENDER_ADDRESS: "",
     stripePrice: m.stripePrice || "",
+    stripeFinancePrice: m.stripeFinancePrice || "",
+    ...(m.budgetOrigin ? { stripeBudgetPrice: m.stripeBudgetPrice || "" } : {}),
   };
   for (const name of secrets) providerDefaults[name] = "";
   await writePrivate(inputs, providerDefaults, true);
@@ -238,6 +240,8 @@ async function main() {
     googleLoginClient: "",
     appleLoginClient: "",
     stripePrice: p.stripePrice,
+    stripeFinancePrice: p.stripeFinancePrice,
+    ...(m.budgetOrigin ? { stripeBudgetPrice: p.stripeBudgetPrice } : {}),
   });
   if (mode === "cutover") {
     await verifyRedirect(market + "/cloud/start", identity + "/cloud/start");
@@ -247,18 +251,24 @@ async function main() {
     if (!secrets.every(name => liveSecrets.some(secret => secret.name === name)))
       throw Error("Deploy the paid bundle before moving the app domain.");
   }
-  const price = await fetch(
-    "https://api.stripe.com/v1/prices/" + encodeURIComponent(p.stripePrice),
-    {
-      headers: { Authorization: "Bearer " + p.STRIPE_SECRET },
-      signal: AbortSignal.timeout(15000),
-      redirect: "error",
-    },
-  );
-  if (!price.ok) throw Error("Stripe could not verify the configured price.");
-  const item = await price.json();
-  if (!item.livemode || !isAnnualPrice(item))
-    throw Error(`The live bundle requires an active USD ${annualPriceUsd}.00 annual price.`);
+  const plans = { bundle: p.stripePrice, finance: p.stripeFinancePrice };
+  if (m.budgetOrigin) plans.budget = p.stripeBudgetPrice;
+  for (const [plan, priceId] of Object.entries(plans)) {
+    if (plan !== "bundle" && m.previousStripePrices?.includes(priceId))
+      throw Error("A historical bundle price cannot be used for another plan.");
+    const price = await fetch(
+      "https://api.stripe.com/v1/prices/" + encodeURIComponent(priceId),
+      {
+        headers: { Authorization: "Bearer " + p.STRIPE_SECRET },
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+      },
+    );
+    if (!price.ok) throw Error("Stripe could not verify the configured price.");
+    const item = await price.json();
+    if (!item.livemode || !isAnnualPrice(item, plan))
+      throw Error(`The live ${plan} plan requires an active USD ${annualPrices[plan]}.00 annual price.`);
+  }
   for (const slot of m.slots) {
     const prefix = "phooey-hosted-" + slot.id;
     if (!bound(prefix + "-ledger", slot.databaseId))

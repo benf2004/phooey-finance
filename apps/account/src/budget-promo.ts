@@ -5,6 +5,7 @@ const permitted = new Set([
   "/business/assets/icon.svg",
   "/business/assets/phooey.svg",
   "/business/assets/promotion.css",
+  "/business/assets/pricing.css",
   "/business/assets/showcase.css",
   "/business/assets/household.png",
   "/business/assets/household-mobile.png",
@@ -29,13 +30,14 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
       status: 405,
       headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
     });
-  const landing = url.pathname === "/" || url.pathname === "/index.html";
+  const pricing = /^\/pricing(?:\/index\.html)?\/?$/.test(url.pathname);
+  const landing = pricing || url.pathname === "/" || url.pathname === "/index.html";
   if (!landing && !permitted.has(url.pathname))
     return new Response(null, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
-  const path = landing ? "/business/budget/" : url.pathname;
+  const path = pricing ? "/business/budget/pricing/" : landing ? "/business/budget/" : url.pathname;
   const file = await env.ASSETS.fetch(new Request(new URL(path, url.origin)));
   if (!file.ok)
     return new Response(null, {

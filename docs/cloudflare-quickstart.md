@@ -13,7 +13,7 @@ Fill in the settings below in `.private/launch/providers.json`. Keep this file p
 | Google | `googleLoginClient` (Web application client ID) | Authorized JavaScript origin `https://finance.phooey.foo` |
 | Apple | `appleLoginClient` (Services ID) and `APPLE_LOGIN_SECRET` (signed JWT) | Domain `finance.phooey.foo` and return URL `https://finance.phooey.foo/identity/v1/authorize-apple` |
 | Resend | `RESEND_API_KEY` and `RESEND_SENDER_ADDRESS` | Verify the sending domain for signup verification and password resets |
-| Stripe | `stripePrice`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Create a USD **$19/year** recurring price, enable the billing portal, and send events to `https://finance.phooey.foo/cloud/webhook` |
+| Stripe | `stripePrice`, `stripeFinancePrice`, `stripeBudgetPrice`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Configure the [annual USD prices](hosted-launch.md#product-plans), enable the billing portal, and send events to `https://finance.phooey.foo/cloud/webhook` |
 
 To import Google's downloaded Web client JSON and generate the Apple JWT locally, run:
 
@@ -22,9 +22,9 @@ node scripts/setup-social.mjs google /path/to/google-client.json
 node scripts/setup-social.mjs apple /path/to/AuthKey.p8 TEAM_ID KEY_ID SERVICES_ID
 ```
 
-The signup link opens `https://finance.phooey.foo/cloud/signup`. New subscribers start a 14-day trial in Stripe Checkout without a card. Enable payment method updates and subscription cancellation in the Stripe customer portal so customers can use **Manage billing**. [Stripe cancels the subscription](https://docs.stripe.com/payments/checkout/free-trials?ui=full-page) at trial end if there’s no payment method. Otherwise, billing starts at $19/year unless the customer cancels.
+The signup link opens `https://finance.phooey.foo/cloud/signup`. New subscribers start a 14-day trial in Stripe Checkout without a card. Enable payment method updates and subscription cancellation in the Stripe customer portal so customers can use **Manage billing**. [Stripe cancels the subscription](https://docs.stripe.com/payments/checkout/free-trials?ui=full-page) at trial end if there’s no payment method. Otherwise, billing starts at the selected annual rate unless the customer cancels.
 
-For an existing deployment, set `stripePrice` in `.private/launch/providers.json` to the new $19 annual Stripe price ID. The launch script saves the previous ID in `previousStripePrices` in the resource manifest so existing subscriptions continue to receive renewal and cancellation updates. Only new checkouts use the new price.
+For an existing deployment, retain the $19 bundle ID in `stripePrice`. Set `stripeFinancePrice` ($15) and `stripeBudgetPrice` ($10) in the private manifest and corresponding provider inputs. The launch script saves the previous ID in `previousStripePrices` in the resource manifest so existing subscriptions continue to receive renewal and cancellation updates. Only new checkouts use the new price.
 
 Melody returns the browser to `https://finance.phooey.foo/cloud/callback`. The launch command registers this Finance client automatically. Renew the Apple JWT before the expiry date printed by the setup script.
 

@@ -35,6 +35,9 @@
     "IDENTITY_CLIENT": "",
     "GOOGLE_CLIENT": "",
     "STRIPE_PRICE": "",
+    "STRIPE_FINANCE_PRICE": "",
+    "STRIPE_UPGRADE_PORTAL": "",
+    "STRIPE_BUDGET_PRICE": "",
     "SUPPORT_EMAIL": "support@example.com",
     "SOURCE_URL": "https://github.com/benf2004/phooey-finance"
   },

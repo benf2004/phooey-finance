@@ -57,8 +57,9 @@ function host() {
       return Response.json({ ok: true });
     },
   } as Fetcher;
-  async function signup(preview = false) {
-    const initial = await f.request(app + "/cloud/signup");
+  async function profile(plan: string) {
+    const initial = await f.request(app + "/cloud/signup?next=" +
+      encodeURIComponent("/cloud/account?plan=" + plan));
     expect(initial.status).toBe(303);
     const state = new URL(initial.headers.get("Location")!).searchParams.get(
       "state",
@@ -74,6 +75,16 @@ function host() {
       headers: { Cookie: proof },
     });
     const html = await page.text();
+    const confirm = async (extra: Record<string, string> = {}) =>
+      f.request(
+        app + "/cloud/signup/profile",
+        post({ displayName: "Work", flow, ...extra }, proof),
+      );
+    return { confirm, proof, html };
+  }
+  async function signup() {
+    const { html, confirm, proof } = await profile("bundle");
+    expect(html).toContain("Finance, Invoicer and Budget · $19/year");
     expect(html).toContain(
       'name="budgetSeparate" id="budget-separate" aria-label="Use a different login for Budget">',
     );
@@ -94,11 +105,6 @@ function host() {
       writeFileSync(
         process.env.PHOOEY_INVITE_PREVIEW_DIR + "/signup.html",
         html,
-      );
-    const confirm = async (extra: Record<string, string> = {}) =>
-      f.request(
-        app + "/cloud/signup/profile",
-        post({ displayName: "Work", flow, ...extra }, proof),
       );
     return { confirm, proof };
   }
@@ -138,6 +144,7 @@ function host() {
   return {
     ...f,
     messages,
+    profile,
     signup,
     invited,
     open,
@@ -148,6 +155,25 @@ function host() {
   };
 }
 describe("optional signup invitation", () => {
+  it.each([
+    ["budget", "Budget · $10/year"],
+    ["finance", "Finance with Invoicer · $15/year"],
+    ["bundle", "Finance, Invoicer and Budget · $19/year"],
+  ])("keeps the %s offer from verified signup through checkout selection", async (plan, label) => {
+    const f = host();
+    const { html, confirm } = await f.profile(plan);
+    expect(html).toContain(label);
+    expect(html.includes('name="budgetSeparate"')).toBe(plan === "bundle");
+    expect(html.includes('name="businessName"')).toBe(plan !== "budget");
+    const done = await confirm();
+    const destination = app + "/cloud/account?plan=" + plan;
+    expect(done.headers.get("Location")).toBe(destination);
+    const account = await f.request(destination, {
+      headers: { Cookie: cookie(done, "session") },
+    });
+    expect(await account.text()).toContain("/cloud/checkout?plan=" + plan);
+  });
+
   it("leaves ordinary signup unchanged when unchecked; does not send mail", async () => {
     const f = host();
     const signup = await f.signup();

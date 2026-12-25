@@ -1,3 +1,4 @@
+import type { Plan } from "./pricing";
 import { z } from "zod";
 import { workspacePages } from "../../finance/src/shared/workspace-return";
 import {
@@ -47,6 +48,9 @@ export type HostedEnv = AppEnv & {
   STRIPE_SECRET: string;
   STRIPE_WEBHOOK_SECRET: string;
   STRIPE_PRICE: string;
+  STRIPE_BUDGET_PRICE?: string;
+  STRIPE_FINANCE_PRICE?: string;
+  STRIPE_UPGRADE_PORTAL?: string;
   STRIPE_PREVIOUS_PRICES?: string;
   SUPPORT_EMAIL: string;
   OPS_ALERT_URL?: string;
@@ -70,6 +74,12 @@ export type Customer = {
   is_admin: number;
   stripe_customer: string | null;
   subscription: string | null;
+  plan: Plan;
+  checkout_plan: Plan | null;
+  finance_until: number;
+  budget_until: number;
+  gift_until: number;
+  gift_from: number;
   paid_until: number;
   trial_ends_at: number;
   billing_revision: number;
@@ -81,6 +91,11 @@ export const hasAccess = (
 ) =>
   Boolean(account.is_admin || account.complimentary) ||
   account.paid_until > now();
+export type BusinessAccess = Pick<Customer, "finance_until" | "complimentary" | "is_admin">;
+export const hasFinance = (account: BusinessAccess) =>
+  Boolean(account.is_admin || account.complimentary) || account.finance_until > now();
+export const hasBudget = (account: Customer) =>
+  Boolean(account.is_admin || account.complimentary) || account.budget_until > now();
 export type Slot = { id: string; origin: string; owner: string | null };
 // Managed slots without a legacy hostname use a unique non-URL registry key.
 export const canonicalOnly = (slot: Slot) => slot.origin === "@" + slot.id;
@@ -118,6 +133,9 @@ export const setupReturnDestination = (value?: string) =>
   value === "/cloud/signup/budget-invite/manage" ||
   value === budgetEmailPath ||
   value === "/cloud/account" ||
+  value === "/cloud/account?plan=finance" ||
+  value === "/cloud/account?plan=budget" ||
+  value === "/cloud/account?plan=bundle" ||
   value === "/cloud/account?checkout=complete" ||
   value === "/cloud/budget" ||
   value === "/cloud/finance" ||
@@ -250,11 +268,11 @@ export async function workspace(env: HostedEnv, customerId: string) {
     .bind(customerId)
     .first<Slot>();
 }
-export async function reserve(env: HostedEnv, customerId: string) {
+export async function reserve(env: HostedEnv, customerId: string, needsBudget = true) {
   assert(!(await pendingBudgetInvite(env,customerId)),409,"Finish or cancel your Budget invitation before activating the plan.");
   let slot = await workspace(env, customerId);
   if (slot) return slot;
-  const ready = env.BUDGET_ORIGIN
+  const ready = needsBudget && env.BUDGET_ORIGIN
     ? "AND EXISTS(SELECT 1 FROM budget_households h WHERE h.id=workspaces.id AND h.state='ready' AND h.owner IS NULL)"
     : "";
   await env.CONTROL.prepare(

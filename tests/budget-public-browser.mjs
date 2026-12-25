@@ -7,7 +7,9 @@ const pages = [
   ["budget", "budget/", "Track your spending. See what’s left."],
   ["invoicer", "invoicer/", "Create invoices. Track payments."],
   ["finance", "", "See your profit. Plan for taxes."],
-  ["pricing", "pricing/", "$19"],
+  ["pricing", "pricing/", "$15"],
+  ["budget-pricing", "budget/pricing/", "$10"],
+  ["invoicer-pricing", "invoicer/pricing/", "$15"],
 ];
 const origins = {
   budget: "https://budget.test",
@@ -71,7 +73,7 @@ try {
       if (url.pathname === "/")
         return route.fulfill({ contentType: "text/html", body: html });
       if (!url.pathname.startsWith("/business/")) return route.abort();
-      return route.fulfill({ path: "public" + url.pathname });
+      return route.fulfill({ path: "apps/finance/public" + url.pathname });
     });
     await page.goto("https://promo.test/");
     await page.evaluate(() => document.fonts.ready);
@@ -80,9 +82,40 @@ try {
       html,
       /self[ -]host|host it myself|host the apps|own Cloudflare account/i,
     );
-    const featured = name === "pricing" ? ".art .balance b" : "h1";
+    const pricing = name.endsWith("pricing");
+    const featured = pricing ? ".art .balance b" : "h1";
     await expect(page.locator(featured)).toHaveText(summary);
-    if (name !== "pricing") {
+    if (name === "budget") {
+      await expect(page.locator("#pricing .price")).toHaveText("$10 a year");
+      await expect(page.locator("#pricing")).toContainText("SimpleFIN bills you separately");
+      assert.doesNotMatch(html, /\$19|all three apps|Add Budget/);
+    }
+    if (name === "finance" || name === "pricing") {
+      const add = page.getByRole("link", { name: "Add Budget for $4/year" });
+      await expect(add).toHaveAttribute("href", "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
+    }
+    if (name === "finance" || name === "invoicer")
+      await expect(page.locator("#pricing .price")).toHaveText("$15 a year");
+    if (name === "invoicer") {
+      await expect(page.locator("#pricing h2")).toHaveText("Included with Finance");
+      await expect(page.locator("#pricing .button")).toHaveAttribute("href", "https://getfinance.phooey.foo/pricing/");
+      assert.doesNotMatch(html, /cloud\/signup/);
+    }
+    if (pricing) {
+      const cta = page.locator(".hero .button");
+      if (name === "budget-pricing") {
+        await expect(cta).toHaveAttribute("href", origins.budget + "/auth/login?signup=1");
+        assert.doesNotMatch(html, /\$19|all three apps|Add Budget/);
+      } else if (name === "invoicer-pricing") {
+        await expect(cta).toHaveAttribute("href", "https://getfinance.phooey.foo/pricing/");
+        assert.doesNotMatch(html, /cloud\/signup/);
+      } else {
+        await expect(cta).toHaveAttribute("href", "/cloud/signup");
+        await expect(page.locator("#budget")).toContainText("$19/year total");
+      }
+    } else {
+      await expect(page.locator('header a[href="/pricing/"]')).toHaveText("Pricing");
+      await expect(page.locator('#pricing a[href="/pricing/"]')).toBeVisible();
       const screen = page.locator(".screen img:visible");
       await expect(screen).toHaveAttribute("alt", /.+/);
       await screen.evaluate(async (img) => {

@@ -1,3 +1,4 @@
+import { managedSyncNotice } from "../../../../../packages/shared/managed-sync";
 import { isPreview, privateLink, requestSignIn } from "../preview";
 import { DeleteAccountButton } from "./DeleteAccount";
 import { BankHistoryCheck } from "./BankHistoryCheck";
@@ -31,7 +32,7 @@ export function BankConnection({
   connection: BankConnectionState | null | undefined;
   syncing?: boolean;
 }) {
-  const { refresh, notify } = useWorkspace();
+  const { refresh, notify, hosted } = useWorkspace();
   const imported = connection?.importedAccounts ?? [];
   const [token, setToken] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -103,6 +104,8 @@ export function BankConnection({
         });
       }}
     >
+      <p>Use your own SimpleFIN subscription. SimpleFIN bills you separately.</p>
+      {hosted && <p className="muted">{managedSyncNotice}</p>}
       <Field label="SimpleFIN setup token">
         <input
           type="password"

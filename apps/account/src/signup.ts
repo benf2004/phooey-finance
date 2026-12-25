@@ -12,6 +12,7 @@ import {
   type HostedEnv,
 } from "./control";
 import { providerOf, socialAccounts } from "./identities";
+import { annualPrices } from "./pricing";
 import { escape, page } from "./html";
 import {
   budgetInvitesEnabled,
@@ -107,8 +108,12 @@ export async function finishSignup(req: Request, env: HostedEnv) {
     destination,
     setupMfa: requestedMfa,
   } = JSON.parse(pending.payload);
-  const budget = destination === "/cloud/budget" && !!env.BUDGET_ORIGIN;
-  const inviteChoice = budgetInvitesEnabled(env) && !budget;
+  const budget = !!env.BUDGET_ORIGIN && (destination === "/cloud/budget" || destination === "/cloud/account?plan=budget");
+  const bundle = !!env.BUDGET_ORIGIN && destination === "/cloud/account?plan=bundle";
+  const inviteChoice = budgetInvitesEnabled(env) && bundle;
+  const offer = budget ? `Budget · $${annualPrices.budget}/year` :
+    bundle ? `Finance, Invoicer and Budget · $${annualPrices.bundle}/year` :
+    `Finance with Invoicer · $${annualPrices.finance}/year`;
   let budgetSeparate = false,
     budgetEmail = "";
   let displayName = "";
@@ -190,6 +195,7 @@ export async function finishSignup(req: Request, env: HostedEnv) {
   return page(
     "Finish creating your account",
     `<p class="security-account"><span>${provider ? socialAccounts[provider].name : "Verified email"}</span> <strong>${escape(email)}</strong></p>
+    <p>${offer} after a 14-day free trial. No card required.</p>
     <form method="post" action="/cloud/signup/profile" class="signup-profile">
       <input type="hidden" name="flow" value="${digest}">
       ${error ? `<p class="form-error" role="alert" id="profile-error">${escape(error)}</p>` : ""}

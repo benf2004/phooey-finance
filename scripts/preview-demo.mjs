@@ -150,11 +150,15 @@ async function asset(request) {
   }
   try {
     let bytes = await readFile(file);
-    if (file === resolve(assets, "business/budget/index.html"))
+    const productRoot = pathname.startsWith("/business/budget/")
+      ? "/business/budget/"
+      : pathname.startsWith("/business/invoicer/")
+        ? "/business/invoicer/"
+        : "/business/";
+    if (productRoot === "/business/budget/" && extname(file) === ".html")
       bytes = Buffer.from(
         bytes
           .toString()
-          .replaceAll('href="/"', 'href="/business/budget/"')
           .replaceAll("{{budget}}/auth/login", "/budget/#demo/budget")
           .replaceAll("{{budget}}", "/budget")
           .replaceAll("{{portal}}", "")
@@ -170,16 +174,21 @@ async function asset(request) {
           .replace(
             /<nav class="products"[^>]*>/,
             '$&<a href="/business/budget/">Budget</a>',
-          )
-          .replace(
-            /(<(?:section|div) class="(?:plan-offer|pricing-intro)"[^>]*>[\s\S]*?<h2>[^<]*)<\/h2>/,
-            "$1 + Budget</h2>",
           ),
+      );
+    if (productRoot !== "/business/" && extname(file) === ".html")
+      bytes = Buffer.from(
+        bytes
+          .toString()
+          .replaceAll('href="/"', `href="${productRoot}"`)
+          .replaceAll('href="/demo/"', `href="${productRoot}demo/"`),
       );
     if (extname(file) === ".html")
       bytes = Buffer.from(
         bytes
           .toString()
+          .replaceAll('href="/pricing/"', `href="${productRoot}pricing/"`)
+          .replaceAll("https://getfinance.phooey.foo/pricing/", "/business/pricing/")
           .replaceAll("https://getinvoicer.phooey.foo/", "/business/invoicer/")
           .replaceAll("https://getfinance.phooey.foo/business/", "/business/")
           .replaceAll("https://getfinance.phooey.foo/", "/business/")
@@ -435,6 +444,9 @@ for (const path of [
   `/invoicer/api/v1/invoices/${sampleInvoices[0].id}/pdf`,
   "/business/",
   "/business/budget/",
+  "/business/budget/pricing/",
+  "/business/invoicer/pricing/",
+  "/business/pricing/",
   "/budget/",
   "/business/invoicer/",
   "/business/invoicer/demo/",

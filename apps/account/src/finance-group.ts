@@ -1,7 +1,7 @@
 import { recoverJobs } from "../../finance/src/server/index";
 import { bucketMarker } from "../../finance/src/server/file-identity";
 import { hash, now } from "../../finance/src/server/util";
-import { hasAccess, type HostedEnv } from "./control";
+import { hasFinance, type HostedEnv } from "./control";
 import {
   assignment,
   forward,
@@ -165,7 +165,7 @@ async function runDue(env: FinanceGroup) {
     try {
       const selected = await scope(env, id, String(generation));
       if (task === "recover") {
-        if (selected.row.owner && hasAccess(selected.row))
+        if (selected.row.owner && hasFinance(selected.row))
           await recoverJobs(selected.env);
         await env.CONTROL.prepare(
           "DELETE FROM product_schedule WHERE workspace=? AND task='recover' AND lease=?",
@@ -243,7 +243,7 @@ export default {
                 body.generation === selected.row.generation)),
         );
       }
-      if (!selected.row.owner || !hasAccess(selected.row))
+      if (!selected.row.owner || !hasFinance(selected.row))
         return batch.ackAll();
       await workspace.queue(batch, selected.env);
     } catch {

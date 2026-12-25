@@ -3,7 +3,7 @@ import {
   currentPath,
   bundled,
   loginUrl,
-  budgetUrl,
+  budgetUrl as configuredBudgetUrl,
   financeUrl,
 } from "./paths";
 import {
@@ -66,6 +66,7 @@ const themeChoices = [
 
 function App() {
   const [authenticated, setAuthenticated] = useState(false);
+  const [budgetUrl, setBudgetUrl] = useState("");
   const [accountUrl, setAccountUrl] = useState("");
   const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>(
     [],
@@ -146,10 +147,11 @@ function App() {
   }, [toast]);
   useEffect(() => {
     history.replaceState({ ...history.state, invoiceEntry: entry.current }, "");
-    api<{ csrfToken: string; accountUrl?: string }>("/auth/session")
+    api<{ csrfToken: string; accountUrl?: string; budgetAccess?: boolean }>("/auth/session")
       .then((r) => {
         setCsrf(r.csrfToken);
         setAccountUrl(r.accountUrl ?? "");
+        setBudgetUrl(!r.accountUrl || r.budgetAccess ? configuredBudgetUrl : "");
         setAuthenticated(true);
       })
       .catch(() => {})

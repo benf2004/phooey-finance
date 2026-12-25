@@ -171,7 +171,10 @@ private struct SimpleFINConnection: View {
             Label("SimpleFIN", systemImage: "building.columns")
         } footer: {
             if !current["connected"].bool && store.isOwner {
-                Text("Choose accounts after connecting. Fees may apply.")
+                Text("Use your own separately billed SimpleFIN subscription. Choose accounts after connecting.")
+                if store.server.isHosted {
+                    Text("Managed bank sync is unavailable. It would cost $5/year for up to two connections across your subscription, plus $5/year for each additional connection. One bank login counts once, even if it covers several accounts.")
+                }
             }
         }
         .disabled(busy || !store.online)

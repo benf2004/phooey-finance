@@ -205,6 +205,9 @@ export async function accessList(env: Env, person: string, id?: string) {
 }
 export async function session(env: Env, actor: Actor): Promise<Session> {
   let ownUnavailable = false;
+  const finance = hosted(env) && await registry(env)
+    .prepare("SELECT 1 FROM hosted_accounts WHERE id=? AND (finance_until>unixepoch() OR complimentary OR is_admin)")
+    .bind(actor.id).first();
   const budgetOnly = hosted(env) && !!(await registry(env)
     .prepare("SELECT 1 FROM suite_budget_logins WHERE personal=?")
     .bind(actor.id).first());
@@ -244,8 +247,8 @@ export async function session(env: Env, actor: Actor): Promise<Session> {
     hosted: hosted(env),
     portal: env.PORTAL,
     budgetOnly,
-    accountUrl: env.PORTAL ? env.PORTAL + (budgetOnly ? "/cloud/signup/budget-email" : "/cloud/account") : undefined,
-    financeUrl: budgetOnly ? undefined : env.FINANCE_ORIGIN,
+    accountUrl: env.PORTAL ? env.PORTAL + (budgetOnly ? "/cloud/signup/budget-email" : "/cloud/account?plan=budget") : undefined,
+    financeUrl: finance && !budgetOnly ? env.FINANCE_ORIGIN || env.PORTAL : undefined,
     households: (await accessList(env, actor.id)).map((h) => ({
       id: h.id,
       name: h.label,

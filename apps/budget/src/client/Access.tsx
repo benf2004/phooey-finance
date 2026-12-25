@@ -74,8 +74,8 @@ export function Landing({
               Try a sample budget <ArrowRight />
             </a>
             {config?.portal && config.hosted && (
-              <a className="secondary" href={config.loginUrl}>
-                Get the suite · $19/year
+              <a className="secondary" href="/auth/login?signup=1">
+                Try Budget · $10/year
               </a>
             )}
           </div>
@@ -122,12 +122,12 @@ export function Landing({
         <h2>
           {local
             ? "Your self-hosted budget"
-            : "One subscription for the phooey! suite"}
+            : "Budget for $10/year"}
         </h2>
         <p>
           {local
             ? "This installation stores your budget separately from Finance and Invoicer. Use your access key to sign in."
-            : "For $19 a year, use Budget, Finance and Invoicer. Your household’s accounts stay separate from your business records."}{" "}
+            : "Enter transactions by hand, import CSV files or use your own SimpleFIN subscription."}{" "}
           SimpleFIN is optional and billed separately.
         </p>
         <div className="row">

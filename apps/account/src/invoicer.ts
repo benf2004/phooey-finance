@@ -13,6 +13,7 @@ export async function forwardInvoice(
   req: Request,
   authenticated: boolean,
   externalKey = false,
+  budgetAccess = false,
 ) {
   assert(env.INVOICER, 404, "Invoicer is unavailable.");
   const url = new URL(req.url);
@@ -46,7 +47,7 @@ export async function forwardInvoice(
     );
     if (url.pathname === "/auth/session")
       return Response.json(
-        { csrfToken: "", accountUrl: accountUrl(env) },
+        { csrfToken: "", accountUrl: accountUrl(env), budgetAccess },
         { headers: { "Cache-Control": "no-store" } },
       );
     assert(

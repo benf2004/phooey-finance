@@ -6,6 +6,24 @@ For the existing Phooey Cloudflare account, start with the [three-step productio
 
 Use the [shared product runbook](shared-products-runbook.md) for new capacity and any slot with a `shared` entry. Omit the individual hostname for new managed slots. Keep every existing origin intact. Apply CONTROL migration 0019 before deploying the new Budget scheduler. The dedicated instructions below apply to unmigrated slots. A managed slot's DB descriptors are for migrations only. Keep the private resource manifest, use the existing targets for the compatibility release and never use launch preparation to rediscover an installation.
 
+## Product plans
+
+Each marketing origin serves its own `/pricing/` page. Budget starts a Budget signup, Finance offers Finance with Invoicer or the bundle, and Invoicer links to Finance pricing. Verify all three handoffs with the configured origins before rollout.
+
+Use the existing private resource manifest and keep the corresponding launch provider inputs in sync. Set distinct fixed USD prices with an interval of one year. The gateway checks the selected price before opening Checkout. A missing standalone ID disables that checkout. Keep prior bundle IDs in `previousStripePrices` for renewal and cancellation events.
+
+| Manifest key | Worker variable | Annual access |
+| --- | --- | --- |
+| `stripeBudgetPrice` | `STRIPE_BUDGET_PRICE` | $10 for Budget on installations with a Budget origin |
+| `stripeFinancePrice` | `STRIPE_FINANCE_PRICE` | $15 for Finance and Invoicer |
+| `stripePrice` | `STRIPE_PRICE` | Existing $19 price for all three apps |
+
+Apply CONTROL migration `0020_product_plans.sql` after 0019. Release the updated account gateway, dedicated workspaces, shared groups and Budget service before enabling standalone checkouts. Older Finance workers treat any paid term as business access. Existing subscriptions and trials retain the bundle. A separate Budget login continues to use its sponsor’s entitlement. Each plan uses the existing paired storage assignment.
+
+Keep general billing management limited to payment methods and cancellation. For existing paid Finance subscribers, the optional manifest key `stripeUpgradePortal` sets `STRIPE_UPGRADE_PORTAL` to a dedicated Stripe portal configuration ID. Allow the bundle price for [subscription update confirmation](https://docs.stripe.com/customer-management/portal-deep-links) and invoice prorations immediately. Leave this unset until tested. The gateway checks account ownership and Budget capacity before opening confirmation. Payment reconciliation controls access. New customers can choose the bundle at checkout without this setting.
+
+Managed sync is unavailable. Do not create a sync line item. The quote counts distinct active Plaid Item IDs across the entire subscription. One or two cost $5/year total, then each additional Item costs $5/year. Customer-owned SimpleFIN remains independently billed.
+
 ## Updating production
 
 Build the portal, workspace and Invoicer from the same clean checkout of the latest `origin/main`. Run `npm run check`, then `npm run build` and `npm --prefix apps/invoicer run build:hosted` to replace the self-hosted test assets with the hosted builds. Use that checkout for any Melody updates too.
@@ -50,7 +68,7 @@ Start in Stripe test mode and a dedicated Cloudflare environment. Use Node 24.11
 
 1. Create the commercial D1 database named phooey-hosted-control. For each beta slot such as beta01, create D1 phooey-hosted-beta01-ledger, private R2 bucket phooey-hosted-beta01-files, and Queue phooey-hosted-beta01-jobs. Use verified custom hostnames distinct from the existing personal domain.
 2. Deploy the dedicated Melody Auth Worker using the production quickstart. The portal reaches it through the MELODY service binding. Only the Finance app domain serves its sign-in UI. The portal completes the PKCE exchange through the private binding.
-3. Create a Stripe recurring USD $19.00 annual price. Enable payment method updates and cancellation at period end in the customer portal. For Stripe Tax, configure registrations and product tax codes, then set automaticTax to true in the private manifest. Configure Stripe branding, business identity, receipt email, taxes that apply to the business, and support details. The bank service has no Stripe price in Phooey.
+3. Configure the [product plans](#product-plans). Enable payment method updates and cancellation at period end in the customer portal. For Stripe Tax, configure registrations and product tax codes, then set automaticTax to true in the private manifest. Configure Stripe branding, business identity, receipt email, taxes that apply to the business, and support details. The bank service has no Stripe price in Phooey.
 4. Create a new Invoicer D1 database for each slot. Build its private Worker assets with npm ci and npm run build:hosted inside invoicer. The ordinary npm run build there produces the standalone self-hosted edition.
 5. Create a private resource manifest as below, then run npm run hosted:configure -- .private/hosted-resources.json. Generated configs contain resource IDs, origins, and public client IDs. Install runtime secrets separately.
 
@@ -59,7 +77,9 @@ Start in Stripe test mode and a dedicated Cloudflare environment. Use Node 24.11
   "portalOrigin":"https://getfinance.phooey.foo",
   "appOrigin":"https://finance.phooey.foo",
   "melodyClient":"phooey-finance",
-  "stripePrice":"your-annual-price-id",
+  "stripePrice":"your-existing-bundle-price-id",
+  "stripeFinancePrice":"your-finance-price-id",
+  "stripeBudgetPrice":"your-budget-price-id",
   "supportEmail":"your-real-support-mailbox@example.com",
   "controlDatabaseId":"your-control-database-uuid",
   "slots":[{"id":"beta01","origin":"https://beta01.books.example.com","databaseId":"your-ledger-database-uuid","invoiceDatabaseId":"your-invoice-database-uuid"}]
@@ -85,7 +105,7 @@ Point the Stripe webhook at `https://finance.phooey.foo/cloud/webhook` for check
 
 ## Release rehearsal
 
-- Start a 14-day trial without a card. Verify that it ends without a charge and the account can subscribe later without a second trial. On another trial, add a test card through **Manage billing** and verify the $19 annual term starts after payment.
+- Start a 14-day trial without a card. Verify that it ends without a charge and the account can subscribe later without a second trial. On another trial, add a test card through **Manage billing** and verify the selected annual term starts after payment. Check all three options, including direct API access to excluded products.
 - Use two separate customer identities and independent provisioned slots. Check dashboard, workbook, attachments, exports, MCP tokens, background jobs, Google revocation, and subscription expiry. Complete a Stripe test renewal and cancellation. Verify support email delivery and provider-hosted recovery/passkey flows.
 - Compare ledger totals, refunds, splits, excluded personal allocations, transfers, and quarterly estimates with the workbook. Try sorting, pasting, disconnecting Google, denying consent, and saving an obsolete revision. Check Apps Script quotas and try a 5,000-row institution export with realistic notes.
 - Restore a staging workspace to a fresh ledger from its database backup and copy its private file bucket to a new private bucket. Restore its encryption key in protected configuration. Compare account totals, receipt bytes, and the tax profile before reconnecting providers. Use a separate staging control database and disable schedules during the rehearsal. A JSON export covers supported ledger records and excludes attachment binaries and provider credentials.

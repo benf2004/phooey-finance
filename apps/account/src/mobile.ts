@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assert, hash } from "../../finance/src/server/util";
 import {
-  hasAccess,
+  hasFinance,
   canonicalOnly,
   financeOrigin,
   challenge,
@@ -51,7 +51,7 @@ export async function authorizeMobile(
   c: Customer,
 ) {
   const slot = await workspace(env, c.id);
-  assert(slot && hasAccess(c), 403, "An active workspace is required.");
+  assert(slot && hasFinance(c), 403, "An active workspace is required.");
   const pending = await consume(
     env,
     "mobile-browser",

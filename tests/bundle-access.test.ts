@@ -562,6 +562,9 @@ describe("subscriber workspace", () => {
     const { env, db, request } = fixture();
     env.STRIPE_SECRET = "test";
     env.STRIPE_PRICE = "price_year";
+    env.BUDGET_ORIGIN = "https://budget.example.test";
+    env.BUDGET = { fetch: async () => new Response(null, {status: 204}) } as unknown as Fetcher;
+    db.raw.exec("INSERT INTO budget_households(id,binding,state) VALUES('one','BUDGET_DB_one','ready')");
     db.raw.exec(
       "UPDATE customers SET paid_until=0, stripe_customer='cus_owner', checkout_id='cs_old'",
     );
@@ -572,7 +575,7 @@ describe("subscriber workspace", () => {
     const account = () =>
       request(app + "/cloud/account", { headers }).then((res) => res.text());
     const start = () =>
-      request(app + "/cloud/checkout", { method: "POST", headers });
+      request(app + "/cloud/checkout?plan=bundle", { method: "POST", headers });
     const sync = () =>
       request(app + "/cloud/account?checkout=complete", { headers });
     const owner = () =>
@@ -596,12 +599,14 @@ describe("subscriber workspace", () => {
           return Response.json({
             active: true,
             currency: "usd",
+            id: env.STRIPE_PRICE,
             unit_amount: unitAmount,
             recurring: { interval: "year", interval_count: 1 },
           });
         if (path === "/v1/checkout/sessions/cs_old")
           return Response.json({
             status: "open",
+            customer: "cus_owner",
             metadata: { offer, price },
             url: "https://checkout.example/old",
           });
@@ -635,7 +640,7 @@ describe("subscriber workspace", () => {
             ended_at: status === "canceled" ? trialEnd : null,
             trial_end: trialEnd,
             current_period_end: yearEnd,
-            items: { data: [{ price: { id: "price_year" } }] },
+            items: { data: [{ quantity: 1, price: { id: "price_year", currency: "usd", unit_amount: 1900, recurring: {interval: "year", interval_count: 1} } }] },
             latest_invoice: {
               status: invoiceStatus,
               billing_reason: invoiceReason,
@@ -644,7 +649,7 @@ describe("subscriber workspace", () => {
         throw Error("Unexpected Stripe request " + path);
       });
     try {
-      const signup = await account();
+      const signup = await (await request(app + "/cloud/account?plan=bundle", { headers })).text();
       expect(signup).toContain("Start my 14-day free trial");
       expect(signup).toContain("without a card");
       expect(signup).toContain("$19/year");
@@ -742,7 +747,7 @@ describe("subscriber workspace", () => {
         status: "canceled",
         trial_end: end,
         ended_at: end,
-        items: { data: [{ price: { id: "price_year" } }] },
+        items: { data: [{ quantity: 1, price: { id: "price_year", currency: "usd", unit_amount: 1900, recurring: {interval: "year", interval_count: 1} } }] },
       }),
     );
     try {
@@ -1456,9 +1461,11 @@ describe('Invoicer own-domain gateway', () => {
   });
   it("keeps direct pricing links on the Invoicer site", async () => {
     const { request, env } = invoiceFixture();
-    for (const path of ["/pricing", "/business/pricing/", "/business/pricing/index.html"]) {
+    env.ASSETS = {fetch: async (req: Request) => new Response(new URL(req.url).pathname)} as unknown as Fetcher;
+    for (const path of ["/pricing", "/pricing/", "/business/pricing/", "/business/pricing/index.html"]) {
       const response = await request(env.INVOICER_MARKETING_ORIGIN + path);
-      expect(response.headers.get("location")).toBe("/#pricing");
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("/business/invoicer/pricing/");
     }
     const css = await request(env.INVOICER_MARKETING_ORIGIN + "/business/assets/pricing.css");
     expect(css.status).toBe(200);

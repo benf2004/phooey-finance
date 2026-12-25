@@ -49,6 +49,7 @@ function config(slot?: string): V4WorkerOptions {
       GOOGLE_CLIENT: "client",
       GOOGLE_SECRET: "secret",
       STRIPE_PRICE: "price_19",
+      STRIPE_FINANCE_PRICE: "price_15",
       STRIPE_SECRET: "test",
       STRIPE_WEBHOOK_SECRET: "whsec_test",
       ENCRYPTION_KEY: randomBytes(32).toString("base64"),
@@ -72,7 +73,8 @@ function config(slot?: string): V4WorkerOptions {
           return Response.json({
             active: true,
             currency: "usd",
-            unit_amount: 1900,
+            id: "price_15",
+            unit_amount: 1500,
             recurring: { interval: "year", interval_count: 1 },
           });
         if (p === "/v1/customers") return Response.json({ id: "cus_a" });
@@ -87,6 +89,7 @@ function config(slot?: string): V4WorkerOptions {
           }
           return Response.json({
             id: "cs_a",
+            customer: "cus_a",
             url: "https://checkout.stripe.test/session",
             status: "open",
             metadata: checkoutMetadata,
@@ -99,7 +102,8 @@ function config(slot?: string): V4WorkerOptions {
             status: subscribed ? "active" : "canceled",
             ended_at: subscribed ? null : timestamp() - 1,
             current_period_end: yearsEnd,
-            items: { data: [{ price: { id: "price_19" } }] },
+            latest_invoice: {status: "paid", billing_reason: "subscription_cycle"},
+            items: { data: [{ quantity: 1, price: { id: "price_15", currency: "usd", unit_amount: 1500, recurring: {interval: "year", interval_count: 1} } }] },
           });
       }
       throw Error("Unexpected external request " + u.host + p);
@@ -371,7 +375,7 @@ it("reuses checkout, verifies webhook signatures and reconciles current subscrip
   await control.prepare("UPDATE customers SET paid_until=0 WHERE id='a'").run();
   const cookie = "__Host-phooey_session=portal-session";
   for (let i = 0; i < 2; i++) {
-    const checkout = await call(portalWorker, portal, "/cloud/checkout", {
+    const checkout = await call(portalWorker, portal, "/cloud/checkout?plan=finance", {
       cookie,
       data: {},
     });

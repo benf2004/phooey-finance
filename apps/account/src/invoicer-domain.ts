@@ -1,6 +1,6 @@
 import { workspaceService } from "./product-routing";
 import { assert, randomToken, hash } from '../../finance/src/server/util';
-import { accountUrl, challenge, consume, cookie, customer, hasAccess, issueHandoffSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
+import { accountUrl, challenge, consume, cookie, customer, hasBudget, hasFinance, issueHandoffSession, portal, readCookie, redirect, workspace, type HostedEnv } from './control';
 
 export const invoiceOrigin = (env: HostedEnv) => env.INVOICER_ORIGIN || '';
 export const invoiceEntry = (env: HostedEnv) =>
@@ -47,7 +47,7 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
     const nonce = randomToken();
     return redirect(portal(env)+'/cloud/invoicer?nonce='+nonce,cookie('invoice_enter',nonce,300));
   }
-  assert(hasAccess(account),402,'Open your Phooey account to renew your subscription.');
+  assert(hasFinance(account),402,'Invoicer requires Finance. Check your plan in your Phooey account.');
   if (read && p === '/auth/login') return redirect('/');
   if (p === '/auth/logout' && req.method === 'POST') {
     assert(req.headers.get('Origin') === origin,403,'Use the Invoicer app.');
@@ -56,7 +56,7 @@ export async function invoiceDomain(req: Request, env: HostedEnv): Promise<Respo
   }
   const slot = await workspace(env,account.id), service = slot && invoiceService(env,slot.id);
   assert(service,503,'Your Invoicer workspace is temporarily unavailable.');
-  if (read && p === '/auth/session') return Response.json({csrfToken:'',accountUrl:accountUrl(env)},{headers:{'Cache-Control':'no-store'}});
+  if (read && p === '/auth/session') return Response.json({csrfToken:'',accountUrl:accountUrl(env),budgetAccess:hasBudget(account)},{headers:{'Cache-Control':'no-store'}});
   return service.fetch(new Request(new URL('/invoicer'+p+url.search,origin),req));
 }
 export async function invoiceHandoff(req: Request, env: HostedEnv) {
@@ -64,7 +64,7 @@ export async function invoiceHandoff(req: Request, env: HostedEnv) {
   assert(/^[A-Za-z0-9_-]{43}$/.test(nonce),400,'Open Invoicer to start sign-in.');
   const account = await customer(env,req);
   if (!account) return redirect('/cloud/start?next=/cloud/invoicer',cookie('invoice_nonce',nonce,300));
-  assert(hasAccess(account),402,'Open your Phooey account to renew your subscription.');
+  assert(hasFinance(account),402,'Invoicer requires Finance. Check your plan in your Phooey account.');
   const ticket = await challenge(env,'invoice-login',{customer:account.id,nonce,session:await hash(readCookie(req,'session'))},90);
   return redirect(invoiceOrigin(env)+'/auth/accept?ticket='+ticket,cookie('invoice_nonce','',0));
 }

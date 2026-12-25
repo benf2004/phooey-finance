@@ -14,4 +14,9 @@ SELECT substr(paid,1,7) AS cohort,COUNT(*) AS paid_customers,
   SUM(CASE WHEN paid<=date('now','-30 days') THEN 1 ELSE 0 END) AS eligible_30d,
   SUM(CASE WHEN paid<=date('now','-30 days') THEN returned ELSE 0 END) AS returned_30d
 FROM outcomes GROUP BY cohort ORDER BY cohort;
-SELECT COUNT(*) AS active_subscribers, COUNT(*)*19 AS gross_annual_recurring_usd FROM customers WHERE paid_until>unixepoch();
+-- List-price estimate. Exclude trials and gifts. Use Stripe for actual receipts.
+SELECT plan, COUNT(*) AS active_subscribers,
+  SUM(CASE plan WHEN 'budget' THEN 10 WHEN 'finance' THEN 15 WHEN 'bundle' THEN 19 END) AS gross_annual_recurring_usd
+FROM customers WHERE subscription IS NOT NULL AND paid_until>unixepoch()
+  AND trial_ends_at=0 AND NOT (gift_from<=unixepoch() AND gift_until>unixepoch())
+GROUP BY plan;

@@ -7,7 +7,7 @@ import {
   type Customer,
   type HostedEnv,
 } from "./control";
-import { annualPriceUsd } from "./pricing";
+import { annualPrices } from "./pricing";
 import { escape, form, page } from "./html";
 import { stripe } from "./stripe-call";
 
@@ -48,7 +48,7 @@ export async function reconcileGift(env: HostedEnv, checkout: string) {
     return;
   assert(
     session.currency === "usd" &&
-      session.amount_subtotal === annualPriceUsd * 100 &&
+      session.amount_subtotal === annualPrices.bundle * 100 &&
       typeof session.payment_intent === "string" &&
       session.payment_intent,
     502,
@@ -88,7 +88,7 @@ async function buy(env: HostedEnv, c: Customer): Promise<Response> {
         env.STRIPE_AUTOMATIC_TAX === "true" ? "true" : "false",
       "metadata[suite_gift]": gift.id,
       "line_items[0][price_data][currency]": "usd",
-      "line_items[0][price_data][unit_amount]": String(annualPriceUsd * 100),
+      "line_items[0][price_data][unit_amount]": String(annualPrices.bundle * 100),
       "line_items[0][price_data][product_data][name]":
         "phooey! suite · One year gift",
       "line_items[0][quantity]": "1",
@@ -281,7 +281,7 @@ export async function giftPage(req: Request, env: HostedEnv, c: Customer) {
   const end = Math.max(now(), c.paid_until);
   const purchase = checkoutEnabled
     ? "<p>One year of Finance, Invoicer and Budget for $" +
-      annualPriceUsd +
+      annualPrices.bundle +
       ". A gift is a one-time payment.</p>" +
       form(
         "/cloud/gifts/buy",

@@ -245,18 +245,19 @@ function hosting() {
   };
 }
 describe("feature-gated separate Budget login, real hosted routes", () => {
-  it("keeps old signup behavior flag off; presents two clear choices when enabled", async () => {
+  it("offers separate sign-ins for the bundle only when enabled", async () => {
     const f = hosting();
     f.env.SEPARATE_SIGNINS = undefined;
     const old = await f.request(app + "/cloud/signup?next=/cloud/budget");
     expect(old.status).toBe(303);
     f.env.SEPARATE_SIGNINS = "true";
-    const page = await f.request(app + "/cloud/signup?next=/cloud/budget");
+    expect((await f.request(app + "/cloud/signup?next=/cloud/budget")).status).toBe(303);
+    const page = await f.request(app + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain("One sign-in");
     expect(html).toContain("Separate sign-ins");
-    expect(html).toContain("next=%2Fcloud%2Fbudget");
+    expect(html).toContain("next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
     expect(html).toContain("next=/cloud/signup/separate");
   });
   it("requires two verified identities and explicit confirmation; no extra slot or billing", async () => {
@@ -766,7 +767,7 @@ if (process.env.PHOOEY_SIGNIN_PREVIEW_DIR)
     const f = hosting();
     await write(
       "01-choice",
-      await f.request(app + "/cloud/signup?next=/cloud/budget"),
+      await f.request(app + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"),
     );
     const { work } = await f.start();
     await write(

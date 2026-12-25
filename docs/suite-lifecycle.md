@@ -4,7 +4,7 @@ The suite portal owns identity, paid access and closure receipts. Finance and In
 
 ## Before releasing
 
-1. Apply hosted control migrations through 0019, including the Budget registry tables even on installations where Budget is disabled.
+1. Apply hosted control migrations through 0020, including the Budget registry tables even on installations where Budget is disabled.
 2. Generate the hosted Worker configuration again. Confirm that each Finance slot has its own ledger and R2 bucket and that its private Invoicer service has the same slot namespace. The portal needs a binding per dedicated Finance slot or shared Finance group. A draining workspace blocks closure and an active closure blocks a switch. Completion quarantines both routes and removes scheduled work. The generated configuration records the Finance bucket name and whether Invoicer is assigned. Older deployments without these values keep closure pending.
 3. Release the private identity adapter and Invoicer Worker together with the portal and workspace Workers. Keep the internal service hosts private. Deploy the Budget cleanup consumer and scheduled handlers before allowing closure. Verify billing notifications and gift Checkout with a Stripe test account before accepting payments.
 4. Run the hosted lifecycle tests using disposable databases. These cover retry after a failed cleanup, repeated payment delivery, one gift claim, a stale preview and restored workspace data. The Melody adapter has its own fixture in the external identity build.
@@ -15,7 +15,7 @@ Open the shared account settings page to review sessions. A session identifies t
 
 Gift purchases default to off. After verifying Stripe Checkout and webhooks with a test account, set `"giftCheckout": true` in the private resource manifest, regenerate the hosted configuration and redeploy the portal. This sets `SUITE_GIFT_CHECKOUT` to `"true"` on the portal alone. Disabling purchases preserves payment reconciliation, code issuance and redemption.
 
-The gift page offers a one-time $19 payment for 365 days of suite access. The recipient enters a single-use code. An existing subscriber needs to disable automatic renewal in the billing portal before redeeming so that the next renewal does not charge during the gift period. An open checkout must finish or expire first. The gift begins at the end of earned access or today, whichever is later. The code is shown only on issue. Replacing it invalidates the previous code.
+The gift page offers a one-time $19 payment for 365 days of suite access. The recipient enters a single-use code. An existing subscriber needs to disable automatic renewal in the billing portal before redeeming so that the next renewal does not charge during the gift period. An open checkout must finish or expire first. The gift begins at the end of earned access or today, whichever is later. The gift covers all three apps even when the preceding subscription covered only Budget or only Finance and Invoicer. The code is shown only on issue. Replacing it invalidates the previous code.
 
 Stripe Checkout creates the gift in payment mode. The portal verifies the session, amount, currency and payment status against the Stripe API before enabling code issuance. Unique payment IDs and checkout IDs prevent a second grant. A conditional update and database trigger apply the extension once. Subscription notifications preserve gifted access until its recorded end date. Review payment disputes and refunds with support. There is no automatic reversal of a redeemed gift.
 

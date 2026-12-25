@@ -14,7 +14,10 @@ import {
   readJSON,
 } from "../../finance/src/server/util";
 import {
-  hasAccess as active,
+  hasFinance as active,
+  hasAccess,
+  hasBudget,
+  type BusinessAccess,
   canonicalOnly,
   marketing,
   milestone,
@@ -45,7 +48,7 @@ import {budgetDomain, budgetHandoff} from "./budget-domain";
 import { invoiceAlias, invoiceDomain, invoiceEntry, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
 import { forwardInvoice, publicInvoiceRead } from "./invoicer";
 import { socialProviders, startSocial, finishSocial } from "./social";
-import { checkout, billingPortal, webhook, refreshCheckout } from "./billing";
+import { addBudget, checkout, billingPortal, webhook, refreshCheckout } from "./billing";
 import { accountPage, accountUpdate, saveHostedName } from "./account";
 import { finishSignup, signupBody } from "./signup";
 import { readAccountPreferences } from "../../finance/src/server/preferences";
@@ -74,10 +77,10 @@ async function dedicatedActive(env:HostedEnv) {
 }
 async function ownerSlot(env: HostedEnv) {
   return env.CONTROL.prepare(
-    "SELECT w.*,c.paid_until,c.complimentary,c.is_admin FROM workspaces w LEFT JOIN hosted_accounts c ON w.owner=c.id WHERE w.id=?",
+    "SELECT w.*,c.finance_until,c.complimentary,c.is_admin FROM workspaces w LEFT JOIN hosted_accounts c ON w.owner=c.id WHERE w.id=?",
   )
     .bind(env.WORKSPACE_ID)
-    .first<Slot & Pick<Customer, "paid_until" | "complimentary" | "is_admin">>();
+    .first<Slot & BusinessAccess>();
 }
 function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
   if (invoice && invoiceOrigin(env)) return invoiceEntry(env);
@@ -86,20 +89,21 @@ function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
 function suiteOffer(env: HostedEnv, response: Response) {
-  if (env.ACCOUNT_ORIGIN && response.headers.get("content-type")?.includes("text/html"))
-    response = new HTMLRewriter().on('a[href="https://finance.phooey.foo/cloud/signup"]', { element(link) { link.setAttribute("href", portal(env) + "/cloud/signup"); } }).transform(response);
-  if (!env.BUDGET_ORIGIN || !response.headers.get("content-type")?.includes("text/html")) return response;
+  if (!response.headers.get("content-type")?.includes("text/html")) return response;
+  const links = new HTMLRewriter().on('a[href="https://getfinance.phooey.foo/pricing/"]', {
+    element(el) { el.setAttribute("href", marketing(env) + "/pricing/"); },
+  });
+  if (!env.BUDGET_ORIGIN) return links.on(".budget-option", {
+    element(el) { el.remove(); },
+  }).transform(response);
   const href = escape(env.BUDGET_PROMO_ORIGIN || env.BUDGET_ORIGIN) + "/";
   const wallet = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5M21 12h-4a1.5 1.5 0 0 0 0 3h4"/></svg>';
-  return new HTMLRewriter()
+  return links
     .on("nav.products", {
       element(el) { el.prepend(`<a href="${href}">${wallet}Budget</a>`, { html: true }); },
     })
-    .on(".plan-offer h2, .pricing-intro h2", {
-      element(el) { el.append(` + <a href="${href}">Budget</a>`, { html: true }); },
-    })
-    .on(".pricing-intro p", {
-      element(el) { el.append(" Plan household spending in Budget, with separate records for home and business."); },
+    .on("a.budget-option", {
+      element(el) { el.setAttribute("href", portal(env) + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"); },
     })
     .on(".preview-links", {
       element(el) { el.append(` You can also <a href="${escape(env.BUDGET_ORIGIN!)}/#demo/budget">open a sample budget</a>.`, { html: true }); },
@@ -112,7 +116,9 @@ async function marketingPage(env: HostedEnv, req: Request) {
   if (!res.headers.get("content-type")?.includes("text/html")) return res;
   return new HTMLRewriter().on('a[href="/dashboard"], a[href="/cloud/signup"]', {
     element(link) {
-      link.setAttribute("href", portal(env) + link.getAttribute("href"));
+      const path = link.getAttribute("href");
+      link.setAttribute("href", portal(env) + (path === "/cloud/signup"
+        ? "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dfinance" : path));
     },
   }).transform(suiteOffer(env, res));
 }
@@ -137,7 +143,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if (p === "/demo" || p === "/demo/index.html") return redirect("/demo/");
     if (p === "/demo/") return env.ASSETS.fetch(new Request(new URL("/business/invoicer/demo/", url), { method: req.method }));
     if (/^\/(?:business\/)?pricing(?:\/index\.html)?\/?$/.test(p))
-      return redirect("/" + url.search + "#pricing");
+      return suiteOffer(env, await env.ASSETS.fetch(new Request(new URL("/business/invoicer/pricing/", url), { method: req.method })));
     if (p.startsWith("/business/")) return env.ASSETS.fetch(req);
     return new Response("Not found",{status:404});
   }
@@ -200,6 +206,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   if ((isMarketing || isApp) && (p === "/waitlist" || p === "/cloud/waitlist") && (read || req.method === "POST"))
     return redirect(portal(env) + "/cloud/signup");
   if (isMarketing) {
+    if (read && /^\/pricing(?:\/index\.html)?\/?$/.test(p))
+      return marketingPage(env, new Request(new URL("/business/pricing/", url), { method: req.method }));
     if (p === "/" && read)
       return marketingPage(env, new Request(new URL("/business/", req.url), req));
     if (p.startsWith("/assets/") && read) return env.ASSETS.fetch(req);
@@ -290,7 +298,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       // No workspace host to scope the ticket. Verify the server-issued
       // assignment, its entitlement and both routes before minting a cookie.
       const assigned = await env.CONTROL.prepare(
-        `SELECT c.paid_until,c.complimentary,c.is_admin FROM workspaces w
+        `SELECT c.finance_until,c.complimentary,c.is_admin FROM workspaces w
          JOIN hosted_accounts c ON c.id=w.owner JOIN routable_workspaces r ON r.workspace=w.id
          WHERE w.id=? AND w.owner=? AND w.origin='@'||w.id`,
       ).bind(grant.workspace ?? null, grant.customer).first<Customer>();
@@ -353,7 +361,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
             '<p>This browser is signed out. Sign in to manage sessions on your other devices.</p>') +
           '<div class="actions"><a class="button" href="/cloud/start?next=/cloud/account">Sign in</a><a href="' +
           escape(marketing(env) + "/") + '">Back to Phooey</a></div>');
-    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple", "invoice_nonce", "finance_start", "mobile", "budget_nonce", "budget_review", "budget_email_review"])
+    for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple", "invoice_nonce", "finance_start", "mobile", "budget_nonce", "budget_signup", "budget_review", "budget_email_review"])
       res.headers.append("Set-Cookie", cookie(name, "", 0));
     return res;
   }
@@ -436,7 +444,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       const destination = signInDestination(url.searchParams.get("next") ?? undefined);
       const mode = url.searchParams.get("signins");
       if (dedicatedBudgetEnabled(env) && !budgetInvitesEnabled(env) && p === "/cloud/signup" && !c &&
-          mode !== "shared" && mode !== "separate")
+          destination === "/cloud/account?plan=bundle" && mode !== "shared" && mode !== "separate")
         return signupChoices(req);
       const budgetOnly = dedicatedBudgetEnabled(env) && p === "/cloud/start" &&
         destination === "/cloud/budget" && url.searchParams.get("budgetOnly") === "1";
@@ -467,8 +475,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
       return accountUpdate(req, env, c);
     }
     if (!c && p === "/cloud/account" && read) {
-      const next = url.searchParams.get("checkout") === "complete"
-        ? "/cloud/account?checkout=complete" : "/cloud/account";
+      const next = signInDestination(p + url.search) === p + url.search ? p + url.search : p;
       return redirect("/cloud/start?next=" + encodeURIComponent(next));
     }
     if (!c) return redirect("/cloud/start");
@@ -476,8 +483,12 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if(isApp&&(p==="/cloud/gifts"||p.startsWith("/cloud/gifts/")))return giftPage(req,env,c);
     if(isApp&&p==="/cloud/closure")return closurePage(req,env,c,ctx);
     if (p === "/cloud/mobile/authorize" && req.method === "POST") return authorizeMobile(env, req, c);
-    if (p === "/cloud/checkout" && req.method === "POST")
-      return redirect(c.is_admin ? "/cloud/open" : await checkout(env, c));
+    if (p === "/cloud/checkout" && req.method === "POST") {
+      const plan = url.searchParams.size === 1 ? url.searchParams.get("plan") : null;
+      return redirect(c.is_admin ? "/cloud/open" : await checkout(env, c, plan));
+    }
+    if (p === "/cloud/add-budget" && req.method === "POST")
+      return redirect(await addBudget(env, c));
     if (p === "/cloud/billing" && req.method === "POST")
       return redirect(await billingPortal(env, c));
     const slot = await workspace(env, c.id);
@@ -503,7 +514,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     }
     if (p === "/cloud/account") {
       assert(read, 405, "Use GET.");
-      if (url.searchParams.get("checkout") === "complete" && !active(c) && c.checkout_id) {
+      if (url.searchParams.get("checkout") === "complete" && !hasAccess(c) && c.checkout_id) {
         await refreshCheckout(env, c);
         return redirect("/cloud/account");
       }
@@ -518,7 +529,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
           c.display_name = data?.displayName ?? null;
         }
       }
-      const links = slot && (active(c) || c.paid_until > now() - 30 * 86400)
+      const links = slot && (active(c) || c.finance_until > now() - 30 * 86400)
         ? { dashboard: workspaceLink(env, slot), invoicer: workspaceLink(env, slot, true) }
         : null;
       return accountPage(req, env, c, links);
@@ -572,7 +583,13 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return redirect(marketing(env) + "/");
   }
   if (!active(c)) {
-    const canExport = c.paid_until > now() - 30 * 86400;
+    if (hasAccess(c)) {
+      const reason = "Your Budget plan does not include Finance or Invoicer.";
+      return p.startsWith("/api/") || p.startsWith("/invoicer/api/")
+        ? jsonError(reason, 402)
+        : page("Finance subscription required", `<p>${reason}</p><a href="${escape(accountUrl(env))}">Open your account</a>`, 402);
+    }
+    const canExport = c.finance_until > now() - 30 * 86400;
     if (!(
       canExport &&
       req.method === "GET" &&
@@ -601,7 +618,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     const invoiceRequest = appWorkspace && !canonicalOnly(slot) && url.origin !== invoiceOrigin(env)
       ? new Request(new URL(p + url.search, slot.origin), req)
       : req;
-    return forwardInvoice(env, invoiceRequest, true);
+    return forwardInvoice(env, invoiceRequest, true, false, hasBudget(c));
   }
   if (p === "/api/settings/profile" && req.method === "POST")
     return json(await saveHostedName(env, c, await readJSON(req, 2000)));
@@ -622,7 +639,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   );
   return legacy.fetch(
     req as Parameters<typeof legacy.fetch>[0],
-    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? invoiceEntry(env) : undefined, accountUrl: accountUrl(env), mcpUrl: (env.CANONICAL_APP === "true" ? financeOrigin(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
+    { ...env, hostedCustomer: c.id, budgetUrl: env.BUDGET_ORIGIN && hasBudget(c) ? env.BUDGET_ORIGIN + "/auth/login" : undefined, hostedDisplayName: c.display_name ?? undefined, invoicerUrl: env.INVOICER ? invoiceEntry(env) : undefined, accountUrl: accountUrl(env), mcpUrl: (env.CANONICAL_APP === "true" ? financeOrigin(env) : slot.origin) + "/mcp", ADMIN_USERNAME: c.email },
     ctx,
   );
 }

@@ -50,6 +50,11 @@ const manifest = {
   appOrigin,
   invoicerOrigin,
   portalOrigin: "https://portal.example.test",
+  budgetPromoOrigin: "https://getbudget.example.test",
+  invoicerMarketingOrigin: "https://getinvoicer.example.test",
+  stripePrice: "price_suite",
+  stripeBudgetPrice: "price_budget",
+  stripeFinancePrice: "price_finance",
   budgetOrigin: "https://budget.example.test",
   controlDatabaseId: randomUUID(),
   slots,
@@ -106,6 +111,10 @@ function bundle(file, product) {
         ? {
             ASSETS: (req) => {
               const path = new URL(req.url).pathname;
+              if (file === "portal" && /^\/business\/(?:budget\/|invoicer\/)?(?:pricing\/)?$/.test(path))
+                return new Response(readFileSync(join(c.assets.directory, path, "index.html")), {
+                  headers: { "content-type": "text/html; charset=utf-8" },
+                });
               if (/^\/fonts\/[\w.-]+$/.test(path))
                 return new Response(
                   readFileSync(join(c.assets.directory, path)),
@@ -151,6 +160,33 @@ try {
     ...plan.aliases.map((file) => bundle(file)),
   ];
   mf = new Miniflare(convertV4MiniflareOptions({ cf: false, workers }));
+  assert.equal(config("portal").vars.STRIPE_PRICE, "price_suite");
+  assert.equal(config("portal").vars.STRIPE_BUDGET_PRICE, "price_budget");
+  assert.equal(config("portal").vars.STRIPE_FINANCE_PRICE, "price_finance");
+  for (const [host, name, amount] of [
+    [manifest.budgetPromoOrigin, "Budget", 10],
+    [manifest.invoicerMarketingOrigin, "Invoicer", 15],
+    [manifest.portalOrigin, "Finance", 15],
+  ]) {
+    const home = await (await mf.dispatchFetch(host + "/")).text();
+    assert.ok(home.includes('href="/pricing/"'), name + " pricing link");
+    const response = await mf.dispatchFetch(host + "/pricing/");
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.ok(html.includes("<title>" + name + " pricing"), name + " pricing page");
+    assert.ok(html.includes("<b>$" + amount + "</b>"));
+    if (name === "Budget") {
+      assert.ok(html.includes(manifest.budgetOrigin + "/auth/login?signup=1"));
+      assert.doesNotMatch(html, /\$19|Add Budget|all three apps/);
+    } else if (name === "Invoicer") {
+      assert.ok(html.includes(manifest.portalOrigin + "/pricing/"));
+      assert.doesNotMatch(html, /cloud\/signup/);
+    } else {
+      for (const plan of ["finance","bundle"])
+        assert.ok(html.includes(appOrigin + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3D" + plan));
+    }
+  }
+  console.log("Verified Budget, Finance and Invoicer pricing pages and signup destinations in workerd.");
   const control = await database(
     "CONTROL",
     workers[0].name,

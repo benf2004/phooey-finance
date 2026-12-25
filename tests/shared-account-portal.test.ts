@@ -135,12 +135,12 @@ describe("optional shared account host", () => {
   });
   it("uses the account host for Stripe checkout success, cancel and billing portal return without a real charge",async()=>{
     const {db,env,request}=gatewayFixture();
-    env.ACCOUNT_ORIGIN=account;env.STRIPE_SECRET="synthetic-test-key";env.STRIPE_PRICE="price_synthetic";
+    env.ACCOUNT_ORIGIN=account;env.STRIPE_SECRET="synthetic-test-key";env.STRIPE_PRICE="price_bundle";env.STRIPE_FINANCE_PRICE="price_synthetic";
     db.raw.exec("UPDATE customers SET paid_until=0,stripe_customer='cus_fiction' WHERE id='owner'");
     const calls=new Map<string,URLSearchParams>();
     const mock=vi.spyOn(globalThis,"fetch").mockImplementation(async(input,init)=>{
       const u=new URL(String(input));expect(u.origin).toBe("https://api.stripe.com");
-      if(u.pathname==="/v1/prices/price_synthetic")return Response.json({active:true,currency:"usd",unit_amount:1900,recurring:{interval:"year",interval_count:1}});
+      if(u.pathname==="/v1/prices/price_synthetic")return Response.json({id:"price_synthetic",active:true,currency:"usd",unit_amount:1500,recurring:{interval:"year",interval_count:1}});
       calls.set(u.pathname,new URLSearchParams(String(init?.body)));
       if(u.pathname==="/v1/checkout/sessions")return Response.json({id:"cs_fiction",url:"https://checkout.example.test/fiction"});
       if(u.pathname==="/v1/billing_portal/sessions")return Response.json({url:"https://billing.example.test/fiction"});
@@ -148,10 +148,10 @@ describe("optional shared account host", () => {
     });
     try{
       const headers={Origin:account,Cookie:(await issueSession(env,"owner",account)).split(";")[0]};
-      expect((await request(account+"/cloud/checkout",{method:"POST",headers})).headers.get("location")).toBe("https://checkout.example.test/fiction");
+      expect((await request(account+"/cloud/checkout?plan=finance",{method:"POST",headers})).headers.get("location")).toBe("https://checkout.example.test/fiction");
       const checkout=calls.get("/v1/checkout/sessions")!;
       expect(checkout.get("success_url")).toBe(account+"/cloud/account?checkout=complete");
-      expect(checkout.get("cancel_url")).toBe(account+"/cloud/account");
+      expect(checkout.get("cancel_url")).toBe(account+"/cloud/account?plan=finance");
       expect((await request(account+"/cloud/billing",{method:"POST",headers})).headers.get("location")).toBe("https://billing.example.test/fiction");
       expect(calls.get("/v1/billing_portal/sessions")!.get("return_url")).toBe(account+"/cloud/account");
     }finally{mock.mockRestore();db.raw.close()}

@@ -1,3 +1,4 @@
+import { managedSyncNotice } from "../../../../packages/shared/managed-sync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Data } from "../model";
 import {
@@ -1163,7 +1164,7 @@ const bankLabels: Record<string, string> = {
 };
 function BankPanel() {
   const api = useRequests();
-  const { owner } = useBudget();
+  const { owner, session } = useBudget();
   const [connection, setConnection] = useState<Connection>();
   const [mode, setMode] = useState<"summary" | "manage" | "remove">("summary");
   const [busy, setBusy] = useState("");
@@ -1267,9 +1268,10 @@ function BankPanel() {
             }}
           >
             <p className="muted">
-              Create a one-time setup token in {tokenLink}. You’ll choose which
+              Use your own separately billed subscription to create a one-time setup token in {tokenLink}. You’ll choose which
               accounts to share before Budget imports any transactions.
             </p>
+            {session.hosted && <p className="muted">{managedSyncNotice}</p>}
             <div className="bank-setup">
               <label>
                 SimpleFIN setup token

@@ -1,6 +1,6 @@
 import { assert, id, now, readText } from "../../finance/src/server/util";
 import { portal, reserve, type Customer, type HostedEnv } from "./control";
-import { annualPriceUsd, isAnnualPrice } from "./pricing";
+import { annualPrices, isAnnualPrice, isPlan, type Plan } from "./pricing";
 import { reconcileGift } from "./gifts";
 
 import { stripe } from "./stripe-call";
@@ -24,37 +24,49 @@ export async function refreshCheckout(env: HostedEnv, c: Customer) {
     await reconcile(env, session.subscription);
 }
 
-export async function checkout(env: HostedEnv, c: Customer) {
-  assert(
-    !c.is_admin,
-    409,
-    "Administrator accounts already include dashboard access.",
+function prices(env: HostedEnv) {
+  return {
+    finance: env.STRIPE_FINANCE_PRICE,
+    budget: env.STRIPE_BUDGET_PRICE,
+    bundle: env.STRIPE_PRICE,
+  };
+}
+
+// Price IDs are server configuration. Historical IDs only ever bought the suite.
+function planForPrice(env: HostedEnv, id: unknown): Plan | undefined {
+  if (typeof id !== "string" || !id) return;
+  const current = prices(env);
+  const matches = (Object.keys(current) as Plan[]).filter(
+    (plan) => current[plan] === id,
   );
+  if (
+    env.STRIPE_PREVIOUS_PRICES?.split(",").includes(id) &&
+    !matches.includes("bundle")
+  )
+    matches.push("bundle");
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+async function preparePlan(env: HostedEnv, c: Customer, plan: Plan) {
   assert(
-    !c.complimentary,
-    409,
-    "Your account already has complimentary access.",
-  );
-  assert(c.paid_until <= now(), 409, "Your subscription is already active.");
-  if (c.subscription) {
-    const previous = await stripe(
-      env,
-      "subscriptions/" + encodeURIComponent(c.subscription),
-    );
-    if (!["canceled", "incomplete_expired"].includes(previous.status))
-      return billingPortal(env, c);
-  }
-  const price = await stripe(
-    env,
-    "prices/" + encodeURIComponent(env.STRIPE_PRICE),
-  );
-  assert(
-    isAnnualPrice(price),
+    plan === "finance" || env.BUDGET_ORIGIN,
     503,
-    `The $${annualPriceUsd} annual price is unavailable.`,
+    "Budget is unavailable.",
   );
-  const reserved = await reserve(env, c.id);
-  if (env.BUDGET_ORIGIN) {
+  const priceId = prices(env)[plan];
+  assert(
+    priceId && planForPrice(env, priceId) === plan,
+    503,
+    "This plan is awaiting payment configuration.",
+  );
+  const price = await stripe(env, "prices/" + encodeURIComponent(priceId));
+  assert(
+    price.id === priceId && isAnnualPrice(price, plan),
+    503,
+    `The $${annualPrices[plan]} annual price is unavailable.`,
+  );
+  const reserved = await reserve(env, c.id, plan !== "finance");
+  if (plan !== "finance") {
     const ready = await env.CONTROL.prepare(
       `SELECT 1 FROM budget_households WHERE id=? AND binding=?
        AND ((state='ready' AND owner IS NULL) OR (state='active' AND owner=(SELECT storage_owner FROM budget_entitlements e WHERE e.household=budget_households.id AND e.sponsor=?)))`,
@@ -76,6 +88,89 @@ export async function checkout(env: HostedEnv, c: Customer) {
       "Budget capacity is temporarily unavailable. No charge was made.",
     );
   }
+  return priceId;
+}
+
+// Keep plan changes out of the general billing portal. An upgrade requires
+// explicit confirmation on Stripe and a reconciled payment before access.
+export const canAddBudget = (env: HostedEnv, c: Customer) =>
+  !!(
+    env.STRIPE_UPGRADE_PORTAL &&
+    env.BUDGET_ORIGIN &&
+    c.stripe_customer &&
+    c.subscription &&
+    c.plan === "finance" &&
+    c.paid_until > now() &&
+    c.gift_until <= now() &&
+    c.trial_ends_at <= now() &&
+    !c.complimentary &&
+    !c.is_admin
+  );
+
+export async function addBudget(env: HostedEnv, c: Customer) {
+  assert(
+    canAddBudget(env, c),
+    409,
+    "This subscription cannot be upgraded here.",
+  );
+  const sub = await stripe(
+    env,
+    "subscriptions/" + encodeURIComponent(c.subscription!),
+  );
+  const item = sub.items?.data?.[0];
+  assert(
+    sub.id === c.subscription &&
+      sub.customer === c.stripe_customer &&
+      sub.status === "active" &&
+      !sub.cancel_at_period_end &&
+      !sub.cancel_at &&
+      item?.id &&
+      item.quantity === 1 &&
+      sub.items.data.length === 1 &&
+      !sub.items.has_more &&
+      planForPrice(env, item.price?.id) === "finance",
+    409,
+    "Review your current subscription in Manage billing.",
+  );
+  const price = await preparePlan(env, c, "bundle");
+  const back = portal(env) + "/cloud/account";
+  const session = await stripe(env, "billing_portal/sessions", {
+    configuration: env.STRIPE_UPGRADE_PORTAL!,
+    customer: c.stripe_customer!,
+    return_url: back,
+    "flow_data[type]": "subscription_update_confirm",
+    "flow_data[subscription_update_confirm][subscription]": sub.id,
+    "flow_data[subscription_update_confirm][items][0][id]": item.id,
+    "flow_data[subscription_update_confirm][items][0][price]": price,
+    "flow_data[subscription_update_confirm][items][0][quantity]": "1",
+    "flow_data[after_completion][type]": "redirect",
+    "flow_data[after_completion][redirect][return_url]": back,
+  });
+  return session.url as string;
+}
+
+export async function checkout(env: HostedEnv, c: Customer, plan: unknown) {
+  assert(
+    !c.is_admin,
+    409,
+    "Administrator accounts already include dashboard access.",
+  );
+  assert(
+    !c.complimentary,
+    409,
+    "Your account already has complimentary access.",
+  );
+  assert(c.paid_until <= now(), 409, "Your subscription is already active.");
+  assert(isPlan(plan), 400, "Choose Budget, Finance or Finance with Budget.");
+  if (c.subscription) {
+    const previous = await stripe(
+      env,
+      "subscriptions/" + encodeURIComponent(c.subscription),
+    );
+    if (!["canceled", "incomplete_expired"].includes(previous.status))
+      return billingPortal(env, c);
+  }
+  const priceId = await preparePlan(env, c, plan);
   if (!c.stripe_customer) {
     const account = await stripe(
       env,
@@ -97,9 +192,14 @@ export async function checkout(env: HostedEnv, c: Customer) {
       env,
       "checkout/sessions/" + encodeURIComponent(c.checkout_id),
     );
+    assert(
+      prior.customer === c.stripe_customer,
+      409,
+      "Check the billing assignment.",
+    );
     if (prior.status === "open") {
       if (
-        prior.metadata?.price === env.STRIPE_PRICE &&
+        prior.metadata?.price === priceId &&
         prior.metadata.offer === checkoutOffer(c)
       )
         return prior.url as string;
@@ -119,17 +219,28 @@ export async function checkout(env: HostedEnv, c: Customer) {
         .bind(c.id)
         .first<{ paid_until: number }>();
       if (after!.paid_until > now()) return portal(env) + "/cloud/account";
+      assert(
+        prior.subscription === c.subscription,
+        409,
+        "Your previous checkout is still being verified.",
+      );
     }
     await env.CONTROL.prepare(
-      "UPDATE customers SET checkout_id=NULL,checkout_attempt=NULL WHERE id=? AND checkout_id=?",
+      "UPDATE customers SET checkout_id=NULL,checkout_attempt=NULL,checkout_plan=NULL WHERE id=? AND checkout_id=?",
     )
       .bind(c.id, c.checkout_id)
       .run();
   }
   const attempt = await env.CONTROL.prepare(
-    "UPDATE customers SET checkout_attempt=COALESCE(checkout_attempt,?) WHERE id=? AND paid_until<=? AND NOT EXISTS(SELECT 1 FROM free_accounts WHERE customer=customers.id) AND NOT EXISTS(SELECT 1 FROM account_admins WHERE customer=customers.id) RETURNING *",
+    `UPDATE customers SET checkout_attempt=COALESCE(checkout_attempt,?),checkout_plan=?
+     WHERE id=? AND paid_until<=? AND checkout_id IS NULL
+       AND (checkout_plan IS NULL OR checkout_plan=?)
+       AND NOT EXISTS(SELECT 1 FROM suite_closures WHERE customer=customers.id)
+       AND NOT EXISTS(SELECT 1 FROM free_accounts WHERE customer=customers.id)
+       AND NOT EXISTS(SELECT 1 FROM account_admins WHERE customer=customers.id)
+     RETURNING *`,
   )
-    .bind(id(), c.id, now())
+    .bind(id(), plan, c.id, now(), plan)
     .first<Customer>();
   assert(attempt, 409, "The subscription has changed. Refresh your account.");
   const offer = checkoutOffer(attempt);
@@ -154,17 +265,18 @@ export async function checkout(env: HostedEnv, c: Customer) {
         ? { "customer_update[address]": "auto" }
         : {}),
       customer: c.stripe_customer!,
-      "metadata[price]": env.STRIPE_PRICE,
-      "line_items[0][price]": env.STRIPE_PRICE,
+      "metadata[price]": priceId,
+      "metadata[plan]": plan,
+      "line_items[0][price]": priceId,
       "line_items[0][quantity]": "1",
       success_url: portal(env) + "/cloud/account?checkout=complete",
-      cancel_url: portal(env) + "/cloud/account",
+      cancel_url: portal(env) + "/cloud/account?plan=" + plan,
     },
     (offer ? offer + "-" : "") +
       "checkout-" +
       attempt.checkout_attempt +
       "-" +
-      env.STRIPE_PRICE,
+      priceId,
   );
   await env.CONTROL.prepare(
     "UPDATE customers SET checkout_id=? WHERE id=? AND checkout_attempt=?",
@@ -206,14 +318,22 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
       encodeURIComponent(subscriptionId) +
       "?expand[]=latest_invoice",
   );
-  const previousPrices = env.STRIPE_PREVIOUS_PRICES?.split(",") ?? [];
+  const items = sub.items?.data;
   if (
-    !sub.items?.data.some(
-      (item: any) =>
-        item.price.id === env.STRIPE_PRICE ||
-        previousPrices.includes(item.price.id),
-    )
+    sub.customer !== customer.stripe_customer ||
+    sub.id !== subscriptionId ||
+    !Array.isArray(items) ||
+    items.length !== 1 ||
+    sub.items.has_more ||
+    items[0]?.quantity !== 1
   )
+    return;
+  const price = items[0].price;
+  const plan = planForPrice(env, price?.id);
+  if (!plan) return;
+  // An archived Stripe price can still renew. Only the historical suite
+  // allowlist may differ from today's annual amounts.
+  if (price.id === prices(env)[plan] && !isAnnualPrice(price, plan, true))
     return;
   if (
     customer.subscription &&
@@ -224,9 +344,8 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
   const invoice = sub.latest_invoice;
   const active =
     sub.status === "active" &&
-    (!sub.trial_end ||
-      (invoice?.status === "paid" &&
-        invoice.billing_reason !== "subscription_create"));
+    invoice?.status === "paid" &&
+    (!sub.trial_end || invoice.billing_reason !== "subscription_create");
   // Failed renewals must not grant a fresh unpaid year. Keep only an already earned term.
   const trialEnd = sub.status === "trialing" ? sub.trial_end : 0;
   if (sub.status === "trialing")
@@ -241,9 +360,16 @@ async function reconcile(env: HostedEnv, subscriptionId: string) {
       ? sub.current_period_end
       : Math.min(customer.paid_until, sub.ended_at ?? customer.paid_until));
   const result = await env.CONTROL.prepare(
-    "UPDATE customers SET subscription=?,paid_until=MAX(?,gift_until),trial_ends_at=?,billing_revision=billing_revision+1 WHERE id=? AND billing_revision=?",
+    "UPDATE customers SET subscription=?,plan=?,paid_until=MAX(?,gift_until),trial_ends_at=?,billing_revision=billing_revision+1 WHERE id=? AND billing_revision=?",
   )
-    .bind(sub.id, until, trialEnd, customer.id, customer.billing_revision)
+    .bind(
+      sub.id,
+      active || trialEnd ? plan : customer.plan,
+      until,
+      trialEnd,
+      customer.id,
+      customer.billing_revision,
+    )
     .run();
   assert(result.meta.changes === 1, 503, "Concurrent billing update. Retry.");
   if (active)

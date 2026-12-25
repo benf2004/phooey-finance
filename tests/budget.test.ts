@@ -249,17 +249,42 @@ describe("Budget product boundaries", () => {
       planned: { target: 25000, spent: 4250, remaining: 20750 },
     });
   });
-  it("opens the suite account page, preserves the annual offer and omits business fields on Budget signup", async () => {
+  it("keeps Budget signup on the $10 offer while ordinary guest sign-ins still reach Budget", async () => {
+    const { request, cookie } = hosting();
+    const { route } = await startBudgetLogin(request, "?signup=1");
+    const prompt = await request(route.href);
+    const Cookie = [...prompt.headers.getSetCookie().map(c => c.split(";")[0]), await cookie("guest",app)].join("; ");
+    const resumed = await request(app + "/cloud/budget", {headers:{Cookie}});
+    expect(resumed.headers.get("Location")).toBe("/cloud/account?plan=budget");
+    const ordinary = await startBudgetLogin(request, "");
+    const regular = await request(ordinary.route.href, {headers:{Cookie}});
+    expect(regular.headers.get("Location")).toContain(origin + "/auth/accept");
+  });
+  it("enforces the sponsor's Budget term for activation, household access and existing members", async () => {
+    const { db, call, cookie } = hosting();
+    const owner = await cookie("owner"), guest = await cookie("guest");
+    db.raw.exec("UPDATE customers SET plan='finance' WHERE id='owner'");
+    expect(await (await call(owner, "/session")).json()).toMatchObject({households: []});
+    expect(db.raw.prepare("SELECT state FROM budget_households WHERE id='one'").get()?.state).toBe("ready");
+    db.raw.exec("UPDATE customers SET plan='budget' WHERE id='owner'");
+    const session = await (await call(owner,"/session")).json<{financeUrl?:string}>();
+    expect(session.financeUrl).toBeUndefined();
+    db.raw.exec("INSERT INTO budget_members(household,person,name,role) VALUES('one','guest','Guest','viewer')");
+    for (const token of [owner, guest]) expect((await call(token,"/households/one/data")).status).toBe(200);
+    db.raw.exec("UPDATE customers SET plan='finance' WHERE id='owner'");
+    for (const token of [owner, guest]) expect((await call(token,"/households/one/data")).status).toBe(404);
+  });
+  it("shows the standalone Budget offer and omits business fields on Budget signup", async () => {
     const { env, cookie, request } = hosting();
     const cookieHeader = await cookie("guest", app);
     const settings = await (
-      await request(app + "/cloud/account", {
+      await request(app + "/cloud/account?plan=budget", {
         headers: { Cookie: cookieHeader },
       })
     ).text();
-    expect(settings).toContain(origin + "/auth/login");
-    expect(settings).toContain("Finance, Invoicer, and Budget");
-    expect(settings).toContain("$19/year");
+    expect(settings).toContain("/cloud/checkout?plan=budget");
+    expect(settings).toContain("$10/year");
+    expect(settings).not.toContain("$19/year");
     env.MELODY = {} as Fetcher;
     const ticket = await challenge(env, "signup", {
       email: "budget@example.test",
