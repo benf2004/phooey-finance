@@ -72,6 +72,8 @@ aside {
 }
 .brand {
   display: flex;
+  color: var(--ink);
+  text-decoration: none;
   gap: 4px;
   align-items: center;
   font-size: 20px;
@@ -741,11 +743,9 @@ button.line:hover {
 .gate .brand,
 .welcome .brand {
   padding-left: 0;
-  color: var(--ink);
 }
-.gate > a:first-child {
+.gate > .brand {
   display: inline-flex;
-  text-decoration: none;
   margin-bottom: 42px;
 }
 .gate h1 {

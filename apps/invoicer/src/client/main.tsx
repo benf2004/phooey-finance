@@ -256,19 +256,6 @@ function App() {
       )}
     </nav>
   );
-  const wordmark = (
-    <a
-      className="suite-brand"
-      href={invoicePath("/")}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        if (canLeaveDraft()) navigate("/");
-      }}
-    >
-      <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" /> invoicer
-    </a>
-  );
   const signOut = (
     <button
       className="logout"
@@ -342,7 +329,7 @@ function App() {
         >
           <aside className="suite-nav">
             <div className="nav-heading">
-              {wordmark}
+              <Wordmark />
               <button
                 className="icon-button"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -374,7 +361,7 @@ function App() {
           </aside>
           <div className="invoice-main">
             <header className="workspace-context">
-              {wordmark}
+              <Wordmark />
               <label className="business-switcher" title={selectedBusiness}>
                 <Building2 size={17} />
                 <strong>{selectedBusiness}</strong>
@@ -608,6 +595,18 @@ function App() {
     </>
   );
 }
+function Wordmark({ login = false }: { login?: boolean }) {
+  return (
+    <a
+      className={login ? "login-wordmark" : "suite-brand"}
+      href="https://phooey.foo/"
+      aria-label="Phooey home"
+    >
+      <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" /> invoicer
+    </a>
+  );
+}
+
 function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
   const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);
@@ -635,10 +634,7 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
     return (
       <main className="invoice-login">
         <div className="login-form">
-          <div className="login-wordmark">
-            <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" />{" "}
-            invoicer
-          </div>
+          <Wordmark login />
           <h1>Sign in to Invoicer</h1>
           <a className="button primary" href={loginUrl}>
             Continue to sign in <ArrowRight size={17} />
@@ -649,10 +645,7 @@ function Login({ onLogin }: { onLogin: (csrf: string) => void }) {
   return (
     <main className="invoice-login">
       <form className="login-form" onSubmit={(e) => void login(e)}>
-        <div className="login-wordmark">
-          <img src={invoicePath("/phooey-wordmark.svg")} alt="phooey!" />{" "}
-          invoicer
-        </div>
+        <Wordmark login />
         <h1>Sign in to Invoicer</h1>
         <p>Create invoices, download PDFs, and track payments.</p>
         <label className="field">

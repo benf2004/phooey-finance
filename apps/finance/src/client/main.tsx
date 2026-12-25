@@ -80,16 +80,18 @@ const nav = [
 ];
 function Wordmark() {
   return (
-    <div className="brand-lockup">
-      <picture>
-        <source
-          media="(prefers-color-scheme: dark)"
-          srcSet="/business/assets/phooey-dark.svg"
-        />
-        <img src="/business/assets/phooey.svg" alt="phooey!" />
-      </picture>{" "}
-      finance
-    </div>
+    <a className="wordmark" href="https://phooey.foo/" aria-label="Phooey home">
+      <div className="brand-lockup">
+        <picture>
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcSet="/business/assets/phooey-dark.svg"
+          />
+          <img src="/business/assets/phooey.svg" alt="phooey!" />
+        </picture>{" "}
+        finance
+      </div>
+    </a>
   );
 }
 function Login({ onLogin }: { onLogin: () => void }) {
@@ -106,9 +108,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
     <main className="login-page">
       <div className="login-form">
         <div className="login-box">
-          <a className="wordmark" href="/">
-            <Wordmark />
-          </a>
+          <Wordmark />
           <h2>Sign in</h2>
           <form
             onSubmit={async (e) => {
@@ -609,18 +609,7 @@ function App() {
             className={`sidebar ${mobile ? "open" : ""}`}
           >
             <div className="sidebar-header">
-              <a
-                className="wordmark"
-                href={workspaceHref("/")}
-                aria-label="phooey! finance home"
-                title="phooey! finance home"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate("/");
-                }}
-              >
-                <Wordmark />
-              </a>
+              <Wordmark />
               <button
                 type="button"
                 className="icon-button sidebar-toggle"

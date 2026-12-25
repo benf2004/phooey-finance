@@ -50,17 +50,18 @@ diff --git a/server/src/pages/blocks/Layout.test.tsx b/server/src/pages/blocks/L
 index edfb527..e3f0ecf 100644
 --- a/server/src/pages/blocks/Layout.test.tsx
 +++ b/server/src/pages/blocks/Layout.test.tsx
-@@ -59,7 +59,8 @@ describe(
+@@ -59,7 +59,9 @@ describe(
          const logo = container.querySelector('img')
          expect(logo).toBeDefined()
          expect(logo?.getAttribute('src')).toBe(dummyLogo)
 -        expect(logo?.getAttribute('alt')).toBe('Logo')
 +        expect(logo?.getAttribute('alt')).toBe('phooey!')
 +        expect(logo?.closest('a')?.textContent?.trim()).toBe('')
++        expect(logo?.closest('a')?.getAttribute('href')).toBe('https://phooey.foo/')
        },
      )
  
-@@ -67,7 +68,7 @@ describe(
+@@ -67,7 +69,7 @@ describe(
        'renders LocaleSelector when multiple locales are provided',
        () => {
          const container = setup()
@@ -69,7 +70,7 @@ index edfb527..e3f0ecf 100644
          expect(localeSelectorDiv).toBeDefined()
        },
      )
-@@ -76,7 +77,7 @@ describe(
+@@ -76,7 +78,7 @@ describe(
        'does not render LocaleSelector when only one locale is provided',
        () => {
          const container = setup({ locales: singleLocale })
@@ -119,7 +120,7 @@ index 4acd8b2..a412668 100644
 -    </section>
 +  <main className='finance-auth'>
 +    <header className='finance-brand'>
-+      <a className='finance-wordmark' href='https://getfinance.phooey.foo/'><img src={logoUrl} alt='phooey!' /></a>
++      <a className='finance-wordmark' href='https://phooey.foo/'><img src={logoUrl} alt='phooey!' /></a>
 +      {locales.length > 1 && <LocaleSelector locale={locale} locales={locales} onChange={onSwitchLocale} />}
 +    </header>
 +    <section className='finance-content'>{children}</section>

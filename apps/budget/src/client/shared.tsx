@@ -12,10 +12,10 @@ import logo from "./assets/phooey.svg";
 
 export function Brand() {
   return (
-    <div className="brand">
+    <a className="brand" href="https://phooey.foo/" aria-label="Phooey home">
       <img src={logo} alt="phooey!" />
       budget
-    </div>
+    </a>
   );
 }
 

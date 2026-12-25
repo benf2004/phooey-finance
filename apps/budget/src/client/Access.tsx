@@ -20,9 +20,7 @@ export function Gate({
 }) {
   return (
     <main className="gate">
-      <a href="#" aria-label="Budget home">
-        <Brand />
-      </a>
+      <Brand />
       <div className="stack">
         <h1>{title}</h1>
         {children}

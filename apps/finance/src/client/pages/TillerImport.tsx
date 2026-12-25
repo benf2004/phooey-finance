@@ -18,7 +18,7 @@ const quote = (s: string) => '"' + s.replaceAll('"', '""') + '"';
 export function PublicTillerPreview() {
   return (
     <main className="content">
-      <a href="/business/">phooey! finance</a>
+      <a href="https://phooey.foo/">phooey! finance</a>
       <h1>Preview a transactions CSV</h1>
       <p>
         Your file stays in this browser. Choose destination accounts and check

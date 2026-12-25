@@ -25,7 +25,7 @@ export function page(
         ? '<a class="account-back" href="/cloud/account">Back to account <span aria-hidden="true">↗</span></a>'
         : "";
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Phooey Account</title><link rel="stylesheet" href="/business/brand.css">${stylesheet}<body class="account-page${layout === "account" ? "" : " " + layout + "-page"}"><header><a class="finance-wordmark" href="/business/"><img src="/business/assets/phooey.svg" alt="phooey!"> account</a>${extra}</header><main class="account-main"><h1>${escape(title)}</h1>${content}</main></body></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Phooey Account</title><link rel="stylesheet" href="/business/brand.css">${stylesheet}<body class="account-page${layout === "account" ? "" : " " + layout + "-page"}"><header><a class="finance-wordmark" href="https://phooey.foo/"><img src="/business/assets/phooey.svg" alt="phooey!"> account</a>${extra}</header><main class="account-main"><h1>${escape(title)}</h1>${content}</main></body></html>`,
     {
       status,
       headers: {

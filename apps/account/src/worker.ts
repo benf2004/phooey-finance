@@ -359,8 +359,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
             '<p>Private API keys and MCP grants are unchanged.</p>' +
             (separateBudget ? '<p>Your separate Budget sign-in is a different account.</p>' : "") :
             '<p>This browser is signed out. Sign in to manage sessions on your other devices.</p>') +
-          '<div class="actions"><a class="button" href="/cloud/start?next=/cloud/account">Sign in</a><a href="' +
-          escape(marketing(env) + "/") + '">Back to Phooey</a></div>');
+          '<div class="actions"><a class="button" href="/cloud/start?next=/cloud/account">Sign in</a><a href="https://phooey.foo/">Back to Phooey</a></div>');
     for (const name of ["session", "dashboard", "sheets", "pending", "ceremony", "login", "review", "social_google", "social_apple", "invoice_nonce", "finance_start", "mobile", "budget_nonce", "budget_signup", "budget_review", "budget_email_review"])
       res.headers.append("Set-Cookie", cookie(name, "", 0));
     return res;

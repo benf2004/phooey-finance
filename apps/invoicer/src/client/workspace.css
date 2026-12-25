@@ -56,7 +56,8 @@
   gap: 5px;
   font-weight: 520;
 }
-.suite-brand:hover {
+.suite-brand:hover,
+.login-wordmark:hover {
   text-decoration: none;
 }
 .suite-brand img {

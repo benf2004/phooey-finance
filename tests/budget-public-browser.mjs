@@ -86,6 +86,9 @@ try {
     await expect(page.locator(".hero, .intro")).toContainText("30 days");
     assert.doesNotMatch(html, /14[- ]days?/i);
     const pricing = name.endsWith("pricing");
+    for (const selector of [pricing ? ".wordmark" : ".identity", ".signature"]) {
+      await expect(page.locator(selector)).toHaveAttribute("href", "https://phooey.foo/");
+    }
     const syncPrice = page.locator(pricing ? ".pitch .sync-price" : "#pricing .sync-price");
     if (name.startsWith("invoicer")) {
       await expect(syncPrice).toHaveCount(0);

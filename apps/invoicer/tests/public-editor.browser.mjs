@@ -92,6 +92,10 @@ try {
     await page.goForward();
     await expect(page).toHaveURL(demo);
     await expect(field("Item 1 quantity")).toHaveValue("8");
+    await expect(page.getByRole("link", { name: "Phooey home" })).toHaveAttribute(
+      "href",
+      "https://phooey.foo/",
+    );
     await page.getByRole("link", { name: "Back to Phooey Invoicer" }).click();
     await expect(page).toHaveURL(base);
     await page.locator('label[for="view-editor"]').click();
