@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareProducts } from "./release-products.mjs";
+import { capacityDirectory, prepareProducts } from "./release-products.mjs";
 import { annualPrices, isAnnualPrice, trialDays } from "../apps/account/src/pricing.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -12,7 +12,7 @@ const dir = join(root, ".private/launch");
 const market = "https://getfinance.phooey.foo";
 const app = "https://finance.phooey.foo";
 const inputs = join(dir, "providers.json");
-const resources = join(dir, "resources.json");
+const resources = join(await capacityDirectory(dir), "resources.json");
 const cfg = (name) => join(dir, name + ".json");
 const secrets = [
   "STRIPE_SECRET",

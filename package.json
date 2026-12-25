@@ -14,7 +14,7 @@
     "build": "vite build && node scripts/build-source.mjs && node scripts/bundle-hosted.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm --prefix apps/invoicer run typecheck && npm run build && node tests/budget-provider-worker.mjs && npm run build:self-hosted && npm test && npm --prefix apps/invoicer test && npm run check:budget",
+    "check": "npm run typecheck && npm --prefix apps/invoicer run typecheck && node tests/hosted-spares.mjs && npm run build && node tests/budget-provider-worker.mjs && npm run build:self-hosted && npm test && npm --prefix apps/invoicer test && npm run check:budget",
     "db:migrate": "wrangler d1 migrations apply phooey-finance --local",
     "setup:local": "node scripts/setup-local.mjs",
     "cf:types": "wrangler types",
@@ -33,7 +33,7 @@
     "migrate:suite:local": "wrangler d1 migrations apply DB --local --config wrangler.suite.jsonc && wrangler d1 migrations apply INVOICER_DB --local --config wrangler.suite.jsonc && wrangler d1 migrations apply BUDGET_DB --local --config wrangler.suite.jsonc",
     "migrate:suite:remote": "wrangler d1 migrations apply DB --remote --config wrangler.suite.jsonc && wrangler d1 migrations apply INVOICER_DB --remote --config wrangler.suite.jsonc && wrangler d1 migrations apply BUDGET_DB --remote --config wrangler.suite.jsonc",
     "deploy:suite": "npm run build:suite && npm run migrate:suite:remote && wrangler deploy --config wrangler.suite.jsonc",
-    "test:hosted:capacity": "node tests/hosted-capacity.mjs",
+    "test:hosted:capacity": "node tests/hosted-capacity.mjs && node tests/hosted-spares.mjs",
     "test:shared-products": "npm run build && npm --prefix apps/invoicer run build:hosted && npm --prefix apps/budget run build:hosted && node tests/shared-products-local.mjs",
     "test:budget:browser": "npm --prefix apps/budget run test:integration -- --browser && npm --prefix apps/budget run test:integration -- --browser --suite",
     "test:budget:integration": "npm --prefix apps/budget run test:integration && npm --prefix apps/budget run test:integration -- --suite"

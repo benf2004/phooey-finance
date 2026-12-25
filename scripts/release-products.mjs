@@ -1,8 +1,25 @@
 // Called only by the explicitly authorized hosted launcher, after it has
 // verified the account and D1 names. Route changes are separate from deploy.
 import { join } from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, readlink, realpath } from "node:fs/promises";
 import { groupSecrets } from "./product-groups.mjs";
+
+// Keep atomic manifest replacements and generated spare keys together even
+// when a background runner stores them outside the release checkout.
+export async function capacityDirectory(dir) {
+  const manifest = join(dir, "resources.json");
+  try {
+    if ((await readlink(manifest)) !== "capacity-state/resources.json")
+      throw Error("Unexpected hosted manifest link");
+  } catch (error) {
+    if (["ENOENT", "EINVAL"].includes(error.code)) return dir;
+    throw error;
+  }
+  const state = await realpath(join(dir, "capacity-state"));
+  if ((await realpath(manifest)) !== join(state, "resources.json"))
+    throw Error("Unexpected capacity manifest target");
+  return state;
+}
 
 export async function prepareProducts({
   m,
@@ -13,14 +30,20 @@ export async function prepareProducts({
   logo,
 }) {
   if (!m.slots.some((s) => s.shared)) return null;
+  const state = await capacityDirectory(dir);
   const cfg = (name) => join(dir, name + ".json");
   const plan = await read(cfg("product.manifest")),
     keys = new Map();
   for (const slot of m.slots.filter((s) => s.shared)) {
     const id = slot.id,
       shared = slot.shared;
-    const { ENCRYPTION_KEY: finance } = await read(cfg(id + "-finance-secret"));
-    const { ADMIN_KEY: invoice } = await read(cfg(id + "-invoice-secret"));
+    const keyDir = shared.group === "spares" ? state : dir;
+    const { ENCRYPTION_KEY: finance } = await read(
+      join(keyDir, id + "-finance-secret.json"),
+    );
+    const { ADMIN_KEY: invoice } = await read(
+      join(keyDir, id + "-invoice-secret.json"),
+    );
     keys.set(id, { finance, invoice, shared });
     const query = `SELECT r.product,r.state,r.target,r.resource,r.generation,r.fingerprint,w.origin FROM product_routes r JOIN workspaces w ON w.id=r.workspace WHERE r.workspace='${id}'`;
     const rows = JSON.parse(

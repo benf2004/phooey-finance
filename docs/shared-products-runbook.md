@@ -19,6 +19,22 @@ The [isolation tests](../tests/shared-products.test.ts) exercise route changes, 
 
 The [capacity check](../tests/hosted-capacity.mjs) compiles a temporary 5,000-workspace manifest and applies its generated switches in SQLite. The [scheduler test](../tests/budget-dispatch.test.ts) simulates an hour of claims and completions, using a stub for per-household work. These tests measure routing and scheduling correctness. Verify real queue throughput, provider latency and Worker metadata in staging. Budget still binds each household database. At 5,000 households its 5,001 D1 bindings including CONTROL are near [Cloudflare’s approximate binding limit](https://developers.cloudflare.com/d1/platform/limits/). Check the actual upload size and plan additional Budget Workers before exhausting that capacity.
 
+## Automatic workspace refill
+
+The operator job in [hosted-spares.mjs](../scripts/hosted-spares.mjs) counts unassigned, routable workspaces with a ready Budget household. Below two free workspaces it restores the reserve to four. The `spares` group is capped at 12 total, including assigned and quarantined slots. Each new slot gets three databases, one bucket, one queue and independent keys. Only the private group Workers and Budget are redeployed. New routes stay unavailable until migrations, identity checks, deployments, bindings and queue checks pass.
+
+Run from a protected copy of the approved release with Node 24, Wrangler authentication, the built clients, migrations and Worker sources. The operator account needs resource creation and deployment permissions. Keep these out of public Workers. The macOS LaunchAgent `foo.phooey.workspace-capacity` runs every 900 seconds while the operator is logged in. Sleep, network outages and expired credentials delay refills. Inspect the exit status with `launchctl print "gui/$(id -u)/foo.phooey.workspace-capacity"` and check the runner's `capacity.log` and `error.log`.
+
+Use the absolute private state directory. The installed job uses `~/.local/share/phooey-capacity/state`. Back up this directory securely, including the actual targets of links under `.private/launch`. The release directory's `capacity-state` points there and `resources.json` links to `capacity-state/resources.json`. Keep the per-slot keys with that manifest. Never commit state, generated files or logs.
+
+Before a manual deployment, stop scheduling, wait for any active run to finish and verify there is no pending batch. Rebuild the pinned runner from the approved release. Verify the live inventory and update private `spare-pool/active.json` with the source commit (`sha`), CONTROL database ID (`control`), SHA-256 of `JSON.stringify(manifest)` (`manifestHash`) and independently verified 100% Worker version IDs (`versions`, keyed by `portal` and the three exported `targets`). Run the read-only check from that runner before resuming the scheduled `--refill` command.
+
+```sh
+node scripts/hosted-spares.mjs --check "$HOME/.local/share/phooey-capacity/state"
+```
+
+If a run fails, inspect `spare-pool/pending.json` and its private run directory. Reconcile the provision journal, resource identities, keys, live versions and CONTROL routes before clearing a pending batch or stale lock. Never recycle IDs or regenerate missing keys. At the group limit, review capacity before expanding it. The synthetic refill and recovery tests run under `npm run test:hosted:capacity`.
+
 ## Prepare a compatibility release
 
 1. Verify the existing private manifest against independent inventory. Record owners, origins, D1 names and IDs, buckets, queues, consumers, schedules, Worker versions and key references. Preserve the identity issuer, callbacks, Account edge, mail service and Budget targets. Recover each original Finance encryption key and paired invoice service key. If either is unavailable, leave that workspace on its existing deployment.
