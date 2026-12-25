@@ -36,13 +36,7 @@ struct HouseholdSettings: View {
                     HouseholdProfile(initial: store.data["settings"])
                 } label: {
                     Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(store.data["settings"]["name"].string).font(.title3.weight(.semibold))
-                            Text(
-                                "\(store.session["name"].string) · \(store.household["role"].string.capitalized)"
-                            )
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        }
+                        Text(store.data["settings"]["name"].string).font(.title3.weight(.semibold))
                     } icon: {
                         Image(systemName: "house.circle.fill").font(.title).foregroundStyle(.tint)
                     }.padding(.vertical, 4)

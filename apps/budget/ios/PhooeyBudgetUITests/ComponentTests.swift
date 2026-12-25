@@ -25,6 +25,8 @@ final class ComponentTests: XCTestCase {
         app.buttons["Household Settings"].firstMatch.tap()
         let prefs = app.buttons["Preferences"].firstMatch
         XCTAssertTrue(prefs.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["River household"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "· Owner")).firstMatch.exists)
         record(app, "Settings")
         prefs.tap()
         XCTAssertTrue(app.navigationBars["Preferences"].waitForExistence(timeout: 5))
