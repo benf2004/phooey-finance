@@ -20,7 +20,7 @@ export const countSql = `SELECT count(*) AS total, count(*) FILTER(WHERE w.owner
  AND w.id IN (SELECT workspace FROM routable_workspaces)) AS free
  FROM workspaces w LEFT JOIN budget_households h ON h.id=w.id`;
 
-export function verifyPool(manifest, guard, counts) {
+export function verifyPool(manifest, guard, counts, mode) {
   assert.equal(
     fingerprint(JSON.stringify(manifest)),
     guard.manifestHash,
@@ -50,7 +50,11 @@ export function verifyPool(manifest, guard, counts) {
       ),
     "Unexpected route configuration",
   );
-  return additions(manifest.slots, counts.free);
+  if (manifest.cloudReserve) {
+    assert.equal(mode, "--check", "Cloudflare manages this reserve");
+    return [];
+  }
+  return additions(manifest.slots, counts.free, mode === "--stage");
 }
 
 export function verifyBindings(config, bindings) {
@@ -86,8 +90,10 @@ export function verifyBindings(config, bindings) {
 
 export async function replenish(mode, dir, simulate) {
   assert(
-    ["--check", "--refill"].includes(mode) && dir && resolve(dir) === dir,
-    "Use --check or --refill with an absolute private launch directory",
+    ["--check", "--refill", "--stage"].includes(mode) &&
+      dir &&
+      resolve(dir) === dir,
+    "Use --check, --stage or --refill with an absolute private launch directory",
   );
   process.umask(0o077);
   process.chdir(root);
@@ -201,7 +207,7 @@ export async function replenish(mode, dir, simulate) {
     );
     generate(manifest);
     const counts = (await query(countSql))[0];
-    const ids = verifyPool(manifest, guard, counts);
+    const ids = verifyPool(manifest, guard, counts, mode);
     console.log(
       new Date().toISOString(),
       "unassigned:",
@@ -225,7 +231,7 @@ export async function replenish(mode, dir, simulate) {
         );
       }
     }
-    if (mode === "--check")
+    if (mode === "--check" || mode === "--stage")
       for (const name of ["portal", ...targets])
         await inspect(name, guard.versions[name]);
     if (mode === "--check" || !ids.length) {
@@ -332,19 +338,30 @@ export async function replenish(mode, dir, simulate) {
         "Missing queue consumer",
       );
     }
-    await query(ids.map((id) => readText(id + ".activate.sql")).join("\n"));
+    // Only offer verified, still-fenced slots to the Cloudflare scheduler.
+    const staging = mode === "--stage";
+    if (!staging)
+      await query(ids.map((id) => readText(id + ".activate.sql")).join("\n"));
     const rows = await query(
       "SELECT count(*) n FROM product_routes WHERE workspace IN (" +
         selected +
-        ") AND generation=1 AND state='shared' AND target='phooey-group-'||product||'-spares'",
+        ") AND " +
+        (staging
+          ? "generation=0 AND state='draining' AND target IS NULL AND resource IS NULL AND fingerprint IS NULL"
+          : "generation=1 AND state='shared' AND target='phooey-group-'||product||'-spares'"),
     );
     assert.equal(rows[0].n, ids.length * 2);
+    if (staging) candidate.cloudReserve = ids;
     checkManifest();
     replace(join(dir, "resources.json"), candidate);
     guard.manifestHash = fingerprint(JSON.stringify(candidate));
     replace(file("active.json"), guard);
     fs.renameSync(pending, join(work, "completed.json"));
-    console.log(new Date().toISOString(), "activated:", ids.length);
+    console.log(
+      new Date().toISOString(),
+      staging ? "staged:" : "activated:",
+      ids.length,
+    );
   } finally {
     fs.rmdirSync(lock);
   }

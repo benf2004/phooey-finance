@@ -3,13 +3,13 @@
 import { randomBytes } from "node:crypto";
 import { fingerprint } from "./product-groups.mjs";
 
-export function additions(slots, free) {
+export function additions(slots, free, stage = false) {
   if (!Number.isSafeInteger(free) || free < 0 || free > slots.length)
     throw Error("Invalid spare count");
-  if (free >= 2) return [];
+  if (!stage && free >= 2) return [];
   // Never recycle a closed or quarantined ID. Include those in the limit.
   const used = slots.filter((s) => s.shared?.group === "spares").length;
-  const count = Math.min(4 - free, 12 - used);
+  const count = stage ? 12 - used : Math.min(4 - free, 12 - used);
   if (count <= 0) throw Error("Spare group reached its configured limit");
   const ids = Array.from(
     { length: count },

@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["apps/finance/src", "apps/account/src", "packages/suite", "tests", "vite.config.ts", "worker-configuration.d.ts"]
+  "include": ["apps/finance/src", "apps/account/src", "deployment/workspace-capacity", "packages/suite", "tests", "vite.config.ts", "worker-configuration.d.ts"]
 }

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { countSql, replenish, targets } from "../scripts/hosted-spares.mjs";
 import { fingerprint } from "../scripts/product-groups.mjs";
+import { testScheduler } from "./cloud-capacity.mjs";
 import { additions } from "../scripts/spare-resources.mjs";
 import {
   capacityDirectory,
@@ -121,8 +122,8 @@ const run = async (...args) => {
   if (args[0] === "deploy") {
     assert(targets.includes(key));
     if (args.includes("--dry-run")) return "";
-    assert.equal(control.prepare(countSql).get().free, 1);
-    assert.equal(markers.size, 3);
+    assert.equal(control.prepare(countSql).get().free, changes === 9 ? 1 : 4);
+    assert.equal(markers.size, changes / 3);
     if (key !== "budget")
       assert(Object.keys(read(option("--secrets-file"))).length >= 4);
     return (versions[key] = randomUUID());
@@ -236,11 +237,42 @@ try {
     if (args.includes(countSql)) return results([{ total: 4, free: 1 }]);
     return run(...args);
   };
+  const broken = join(dir, "interrupted");
+  fs.mkdirSync(join(broken, "spare-pool"), { recursive: true });
+  for (const file of [
+    "resources.json",
+    "spare-pool/active.json",
+    ...fs.readdirSync(dir).filter((name) => name.endsWith("-secret.json")),
+  ])
+    fs.copyFileSync(join(dir, file), join(broken, file));
   await assert.rejects(
-    replenish("--refill", dir, interrupt),
+    replenish("--refill", broken, interrupt),
     /Interrupted create/,
   );
-  await assert.rejects(replenish("--refill", dir, run), /Unfinished/);
+  await assert.rejects(replenish("--refill", broken, run), /Unfinished/);
+  await replenish("--stage", dir, run);
+  const staged = read(join(dir, "resources.json"));
+  assert.equal(staged.cloudReserve.length, 8);
+  assert.equal(staged.slots.length, 12);
+  assert.equal(control.prepare(countSql).get().free, 4);
+  assert.equal(
+    control
+      .prepare("SELECT count(*) n FROM product_routes WHERE state='draining'")
+      .get().n,
+    16,
+  );
+  await replenish("--check", dir, run);
+  for (const mode of ["--stage", "--refill"])
+    await assert.rejects(replenish(mode, dir, run), /Cloudflare manages/);
+  assert.equal(changes, 33);
+  const stagedRun = fs
+    .readdirSync(pool)
+    .map((name) => join(pool, name))
+    .find(
+      (path) =>
+        path !== completed && fs.existsSync(join(path, "completed.json")),
+    );
+  await testScheduler(staged, read(join(pool, "active.json")), stagedRun);
   console.log(
     "Verified refill, deployment drift, bounded growth, binding checks, replay and failure lock.",
   );

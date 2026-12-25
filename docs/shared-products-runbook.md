@@ -21,19 +21,26 @@ The [capacity check](../tests/hosted-capacity.mjs) compiles a temporary 5,000-wo
 
 ## Automatic workspace refill
 
-The operator job in [hosted-spares.mjs](../scripts/hosted-spares.mjs) counts unassigned, routable workspaces with a ready Budget household. Below two free workspaces it restores the reserve to four. The `spares` group is capped at 12 total, including assigned and quarantined slots. Each new slot gets three databases, one bucket, one queue and independent keys. Only the private group Workers and Budget are redeployed. New routes stay unavailable until migrations, identity checks, deployments, bindings and queue checks pass.
+The private [capacity Worker](../deployment/workspace-capacity/worker.ts) runs on Cloudflare at 01:52, 07:52, 13:52 and 19:52 UTC. It has only a CONTROL binding and a verified list of reserve slots. It has no HTTP handler, public routes, cloud management credentials or tenant keys. It counts unassigned, routable workspaces with a ready Budget household. Below two free workspaces it releases enough reserve slots to restore four, up to the remaining reserve. One D1 transaction checks ownership and routing, activates each pair through `product_switch` and reports ready, staged and activated counts. Repeated or overlapping ticks cannot overfill the pool.
 
-Run from a protected copy of the approved release with Node 24, Wrangler authentication, the built clients, migrations and Worker sources. The operator account needs resource creation and deployment permissions. Keep these out of public Workers. The macOS LaunchAgent `foo.phooey.workspace-capacity` runs every 900 seconds while the operator is logged in. Sleep, network outages and expired credentials delay refills. Inspect the exit status with `launchctl print "gui/$(id -u)/foo.phooey.workspace-capacity"` and check the runner's `capacity.log` and `error.log`.
+Resource creation happens at release time. The `spares` group is capped at 12 total including assigned, staged and quarantined workspaces. Each slot has three databases, one bucket, one queue and independent keys. Watch `workspace.capacity` and reserve exhaustion warnings in Cloudflare logs. An exhausted group needs operator review before adding another group. The Worker cannot buy infrastructure or deploy code.
 
-Use the absolute private state directory. The installed job uses `~/.local/share/phooey-capacity/state`. Back up this directory securely, including the actual targets of links under `.private/launch`. The release directory's `capacity-state` points there and `resources.json` links to `capacity-state/resources.json`. Keep the per-slot keys with that manifest. Never commit state, generated files or logs.
+### Prepare a reserve
 
-Before a manual deployment, stop scheduling, wait for any active run to finish and verify there is no pending batch. Rebuild the pinned runner from the approved release. Verify the live inventory and update private `spare-pool/active.json` with the source commit (`sha`), CONTROL database ID (`control`), SHA-256 of `JSON.stringify(manifest)` (`manifestHash`) and independently verified 100% Worker version IDs (`versions`, keyed by `portal` and the three exported `targets`). Run the read-only check from that runner before resuming the scheduled `--refill` command.
+Use an approved pinned release and a protected absolute state directory with the verified manifest and per-slot keys. The canonical release directory may link `capacity-state` to this directory and `resources.json` to `capacity-state/resources.json`. Back up the actual files securely, including symlink targets. Keep keys, configs and journals private. The live job has no dependency on these local files.
+
+1. Stop any previous local scheduler and verify there is no active run or pending batch. Verify the private `spare-pool/active.json` against live inventory. It contains the approved source commit (`sha`), CONTROL database ID (`control`), SHA-256 of `JSON.stringify(manifest)` (`manifestHash`) and the independently verified 100% deployment version IDs (`versions`) for `portal` and the three targets exported by [hosted-spares.mjs](../scripts/hosted-spares.mjs).
+2. Run `node scripts/hosted-spares.mjs --check "$STATE"` with the approved built clients and Wrangler session. Only for an authorized initial rollout, `--stage` provisions remaining slots up to the cap, migrates and verifies them, registers fenced routes and updates the private group Workers and Budget. It records `cloudReserve` only after verification. A cloud-managed manifest rejects both repeat staging and local refill.
+3. If interrupted, reconcile `spare-pool/pending.json`, its run directory, resource identities, keys, deployments, queue consumers and CONTROL routes before resuming. Never recycle IDs or regenerate keys. Leave unverified resources fenced.
+4. Generate a fresh private config and verify the intended account and Worker before deploying. Check Cron Triggers and the next scheduled log. Recheck the reserve list and inventory before any group or routing change. Disable the trigger during incompatible changes, verify the new release and regenerate its config before resuming.
 
 ```sh
-node scripts/hosted-spares.mjs --check "$HOME/.local/share/phooey-capacity/state"
+node scripts/configure-capacity.mjs "$STATE" .private/launch/capacity.json
+npx wrangler deploy --dry-run --config .private/launch/capacity.json
+npx wrangler deploy --config .private/launch/capacity.json
 ```
 
-If a run fails, inspect `spare-pool/pending.json` and its private run directory. Reconcile the provision journal, resource identities, keys, live versions and CONTROL routes before clearing a pending batch or stale lock. Never recycle IDs or regenerate missing keys. At the group limit, review capacity before expanding it. The synthetic refill and recovery tests run under `npm run test:hosted:capacity`.
+Run `npm run test:hosted:capacity` for simulated provisioning, interrupted batches and local workerd tests of the scheduled handler with isolated D1 storage.
 
 ## Prepare a compatibility release
 
