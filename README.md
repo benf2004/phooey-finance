@@ -1,16 +1,22 @@
 # Phooey monorepo
 
-See [AGENTS.md](AGENTS.md) and [monorepo workflow](docs/monorepo.md) for the shared repository map and app-specific build/test commands. The canonical checkout contains Finance, Budget, Invoicer, Account, homepage and help center.
+Track accounts, categorize transactions, plan a household budget and create invoices. Use the [hosted edition](https://getfinance.phooey.foo) or run Phooey yourself.
 
-Track accounts, categorize transactions, and create invoices. Built with React, TypeScript, and Cloudflare Workers. Use the [hosted edition](https://getfinance.phooey.foo) or operate the [Account stack](docs/hosted-launch.md) with your own authentication.
+## Self-hosting
 
-**Legacy self-hosting is deprecated.** The Finance password, standalone Invoicer admin login and single-key bundles below remain available for development and existing operators. See [recovery and migration](docs/self-hosted.md) before upgrading.
+**[Step-by-step self-hosting guide](docs/self-hosted.md)**
 
-[phooey! budget](apps/budget/README.md) runs on its own or alongside Finance and Invoicer at `/budget/`. Its ledger, bank connection and household members are separate. See the [suite upgrade and recovery guide](docs/budget.md) before enabling the third app.
+Follow the guide to install the tools, find your sign-in key, check that your records are saved and make a backup.
 
-## 1. Install
+- [Run Phooey on your computer](docs/self-hosted.md#run-on-your-computer) without a Cloudflare account. Choose Budget, Finance with Invoicer, or all three.
+- [Put Budget online](docs/self-hosted.md#put-budget-online) for one household using your own Cloudflare account.
+- [Maintain Finance and Invoicer on Cloudflare](docs/self-hosted.md#finance-and-invoicer-on-cloudflare) or [upgrade an existing installation](docs/self-hosted.md#existing-installations). The Finance password, standalone Invoicer admin login and shared key in both bundles are deprecated. For a service with individual account sign-ins, see the [Account stack](docs/hosted-launch.md).
 
-Install Node.js 24.11 or newer (`.nvmrc` is included), then clone the repository:
+## Quick start
+
+### 1. Install
+
+Use Node.js 24.11 or newer and Git in a macOS, Linux or WSL terminal. [First time using the terminal?](docs/self-hosted.md#install-the-tools)
 
 ```sh
 git clone https://github.com/benf2004/phooey-finance.git phooey
@@ -20,7 +26,7 @@ npm --prefix apps/invoicer ci
 npm --prefix apps/budget ci
 ```
 
-## 2. Try the demo
+### 2. Try the demo
 
 ```sh
 npm run preview:demo
@@ -32,7 +38,9 @@ The demo uses disposable local databases and runs independently of Cloudflare an
 
 For another port, use `PHOOEY_PREVIEW_PORT=5175 npm run preview:demo`.
 
-## 3. Run your own local workspace
+### 3. Run your own local workspace
+
+For Finance and Invoicer together, stop the demo with Ctrl+C and run the following commands. For [Budget alone or all three apps](docs/self-hosted.md#run-on-your-computer), use the corresponding commands in the guide instead.
 
 ```sh
 npm run setup:local
@@ -42,9 +50,9 @@ npm run dev:self-hosted
 
 Open the printed URL and sign in with `ADMIN_KEY` from `.dev.vars`. Open Invoicer from the sidebar, or visit `/invoicer/`.
 
-Your data stays in local Cloudflare storage under `.wrangler/`. Restart the development command after frontend changes. The setup command preserves existing secrets; see the [upgrade notes](docs/self-hosted.md#existing-installations) if you already have an installation.
+Your data stays in local Cloudflare storage under `.wrangler/`. Restart the development command after frontend changes. The setup command preserves existing secrets. See the [upgrade notes](docs/self-hosted.md#existing-installations) if you already have an installation.
 
-## 4. Add your first records
+### 4. Add your first records
 
 1. **Add an account.** Create a manual account in Accounts, or connect SimpleFIN in Settings → Connections and select the accounts to import. Classify connected accounts so balances appear correctly.
 2. **Add transactions.** Enter them manually or upload a CSV in Settings → Data. See the [CSV format](docs/csv-import.md).
@@ -66,44 +74,9 @@ Phooey checks existing history and new bank, CSV and manual entries, including r
 
 Check **Linked** after the first scan because a match can change past reports. **Unlink** restores the original types and categories when available. **Dismiss** rejects one suggestion. Phooey remembers both decisions, and you can still link the pair manually.
 
-## Maintain an existing single-key deployment
-
-These steps deploy Finance and Invoicer together. Use Workers Paid; Cloudflare hosting and optional SimpleFIN bank syncing have separate costs.
-
-1. Sign in and create the resources:
-
-   ```sh
-   npx wrangler login
-   npx wrangler d1 create phooey-finance
-   npx wrangler d1 create invoicer
-   npx wrangler r2 bucket create phooey-finance-files
-   npx wrangler queues create phooey-finance-jobs
-   ```
-
-2. Edit `wrangler.self-hosted.jsonc`. Replace both placeholder database IDs with the returned IDs: `DB` is Finance and `INVOICER_DB` is Invoicer. Update resource names if you changed them, and set `SOURCE_URL` to your source repository.
-
-3. Generate and upload production secrets:
-
-   ```sh
-   node scripts/setup-production.mjs
-   npx wrangler secret bulk .private/production-secrets.json --config wrangler.self-hosted.jsonc
-   ```
-
-   Save the credentials from `.private/production-access.txt` in your password manager. Back up `ENCRYPTION_KEY`; existing bank connections need it. For an upgrade, keep your existing secrets.
-
-4. Build, migrate both databases, and deploy:
-
-   ```sh
-   npm run deploy:self-hosted
-   ```
-
-5. Open the printed Worker URL and sign in with your production admin key.
-
-6. In Cloudflare, add R2 lifecycle rules for the Finance bucket: delete `exports/` after one day and `sync/` after seven days. Keep `imports/` so failed imports can resume.
-
-For custom domains, upgrades, and API access, see the [self-hosting guide](docs/self-hosted.md). To operate the commercial hosted edition, follow the [hosted deployment guide](docs/cloudflare-quickstart.md).
-
 ## Develop
+
+See [AGENTS.md](AGENTS.md) and the [monorepo workflow](docs/monorepo.md) for the repository map and app-specific build and test commands. For the commercial hosted edition, see the [hosted deployment guide](docs/cloudflare-quickstart.md).
 
 For Finance-only development with frontend hot reload:
 

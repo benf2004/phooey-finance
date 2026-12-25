@@ -2,32 +2,19 @@
 
 A Cloudflare budgeting app for individuals and shared households. The app uses the Finance repository's shared parsers and a dedicated Budget ledger. All amounts are integer minor units. The local sample is synthetic and resets on reload.
 
+**[Step-by-step self-hosting guide](../../docs/self-hosted.md)** — Start here to [run Budget on your computer](../../docs/self-hosted.md#run-on-your-computer) or [put it online for your household](../../docs/self-hosted.md#put-budget-online).
+
 ## Local setup
 
-Use Node 24. From the repository root install dependencies with `npm ci` and `npm --prefix apps/budget ci`. Clone the complete release tree, including the root manifests and shared packages. Run `npm --prefix apps/budget run setup:local` to create `apps/budget/.dev.vars` with separate random keys. Keep these out of version control. Existing values are preserved. If you previously copied the example file, replace each blank value with a separate output from `openssl rand -hex 32`.
+Use Node 24.11 or newer. From the repository root install dependencies with `npm ci` and `npm --prefix apps/budget ci`. Clone the complete release tree, including the root manifests and shared packages. Run `npm --prefix apps/budget run setup:local` to create `apps/budget/.dev.vars` with separate random keys. Keep these out of version control. Existing values are preserved. If you previously copied the example file, replace each blank value with a separate output from `openssl rand -hex 32`.
 
 Run `npm --prefix apps/budget run db:migrate:local` and `npm --prefix apps/budget run dev`. Use the printed local URL. The Owner signs in with ADMIN_KEY. The sample budget opens at `/#demo/budget`. The optional Vite UI server expects a local API on port 8787. Use `npm --prefix apps/budget test` for fixtures and `npm --prefix apps/budget run test:integration` for the Worker rehearsal.
 
 ## Cloudflare
 
-From the `budget/` directory, authenticate Wrangler and create three resources unique to this installation. Use private R2 storage with public access disabled.
+Follow [Put Budget online](../../docs/self-hosted.md#put-budget-online) for the full setup, including storage, sign-in keys and deployment. For an existing site, use the [update steps](../../docs/self-hosted.md#existing-installations) to keep the original keys and database.
 
-```sh
-npx wrangler d1 create phooey-budget --no-update-config
-npx wrangler r2 bucket create phooey-budget-files
-npx wrangler queues create phooey-budget-jobs
-```
-
-In a deployment checkout, set the new database ID in `apps/budget/wrangler.jsonc` and update any resource names you changed. Never put secrets in the configuration. Generate two different production values using `openssl rand -hex 32`, save them in a password manager and enter them at the prompts.
-
-```sh
-npx wrangler secret put ADMIN_KEY --config wrangler.jsonc --env=""
-npx wrangler secret put BUDGET_SECRET --config wrangler.jsonc --env=""
-npm run check:deploy
-npm run deploy
-```
-
-The deployment command builds the client, applies remote migrations and publishes the Worker. Keep BUDGET_SECRET backed up securely. The scheduled trigger checks hourly. The Owner can choose two daily SimpleFIN sync hours in Connections, defaulting to 06:00 and 18:00 UTC. Configure R2 expiration for exports and stale sync staging, preserving unprocessed imports until they can be resumed. Run the migrations against the correct database before deploying. Confirm that owner login, sign-out, invitation and restore work in a non-production environment first.
+The scheduled trigger checks hourly. The Owner can choose two daily SimpleFIN sync hours in Connections, defaulting to 06:00 and 18:00 UTC. Configure R2 expiration for exports and stale sync staging, preserving unprocessed imports until they can be resumed. Run the migrations against the correct database before deploying. Confirm that owner login, sign-out, invitation and restore work in a non-production environment first.
 
 Standalone and bundled installations require no hosted subscription. The Owner can connect one SimpleFIN feed, billed separately. See [bank access](../../docs/budget.md#bank-access) before enabling sync. Recipients of a local invitation should keep the link private and save their new access key securely. Treat a local link as a one-time credential. Only hosted invitations verify email ownership.
 
