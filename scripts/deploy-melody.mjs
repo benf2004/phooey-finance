@@ -114,8 +114,8 @@ function deploy() {
     EMAIL_PROVIDER_NAME: "resend", RESEND_SENDER_ADDRESS: providers.RESEND_SENDER_ADDRESS,
     ENABLE_EMAIL_VERIFICATION: true, ENABLE_USER_APP_CONSENT: false, ENFORCE_ONE_MFA_ENROLLMENT: [],
     COMPANY_LOGO_URL: legacyApp + "/business/assets/phooey.svg",
-    TERMS_LINK: "https://getfinance.phooey.foo/business/terms/",
-    PRIVACY_POLICY_LINK: "https://getfinance.phooey.foo/business/privacy/",
+    TERMS_LINK: "https://legal.phooey.foo/terms/",
+    PRIVACY_POLICY_LINK: "https://legal.phooey.foo/privacy/",
   });
   cfg.kv_namespaces[0].id = kv.id;
   Object.assign(cfg.d1_databases[0], { database_name: name, database_id: db.uuid });

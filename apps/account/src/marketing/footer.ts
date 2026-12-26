@@ -17,7 +17,6 @@ const descriptions = {
 export function productFooter(product: Product, links: ProductLinks) {
   const docs = "https://docs.phooey.foo/" + product + "/";
   const source = links.source || "https://github.com/benf2004/phooey-finance";
-  const finance = product === "finance" ? "" : links.finance;
   const { features, comparisons } = catalogs[product];
   const { demo, login } = productActions(product, links);
   function group(title: string, items: Link[]) {
@@ -63,11 +62,11 @@ export function productFooter(product: Product, links: ProductLinks) {
         ["Setup guide", docs],
         ["MCP server", docs + "mcp/"],
         ["GitHub", source],
-        ["Support", finance + "/cloud/contact"],
+        ["Contact", "https://legal.phooey.foo/contact/"],
       ])}
       ${group("Legal", [
-        ["Privacy policy", finance + "/business/privacy/"],
-        ["Terms of service", finance + "/business/terms/"],
+        ["Privacy policy", "https://legal.phooey.foo/privacy/"],
+        ["Terms of service", "https://legal.phooey.foo/terms/"],
       ])}
     </nav>
   </footer>`;

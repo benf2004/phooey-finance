@@ -660,7 +660,7 @@ import { Personal, NotificationCenter, ClearData } from "./Personal";
 import { DataTools } from "./DataTools";
 import { Bank } from "./Imports";
 import { Connections } from "./Connections";
-import { source } from "./Access";
+import { contact, source } from "./Access";
 const tabs = [
   ["Account", CircleUserRound, "var(--blue)"],
   ["Preferences", SlidersHorizontal, "#8851dd"],
@@ -752,6 +752,9 @@ export function Settings({
             >
               <FileText aria-hidden="true" />
               License
+            </a>
+            <a className="settings-link" href={contact} target="_blank" rel="noreferrer">
+              Contact <ExternalLink aria-hidden="true" />
             </a>
           </section>
         </div>

@@ -92,6 +92,11 @@ it.each(cases)(
     expect(footer).toContain('href="' + login + '"');
     expect(footer).toContain('href="' + demo + '"');
     expect(footer).not.toMatch(/Compare Budget|\/compare\/ynab|undefined/);
+    expect(footer).toContain(
+      'href="https://legal.phooey.foo/contact/">Contact</a>',
+    );
+    for (const slug of ["privacy", "terms"])
+      expect(footer).toContain('href="https://legal.phooey.foo/' + slug + '/"');
     expect(footer).toContain("https://docs.phooey.foo/" + product + "/");
     for (const path of paths) {
       expect(footer).toContain('href="' + path + '"');
@@ -160,3 +165,27 @@ it.each(cases)(
     db.raw.close();
   },
 );
+
+it("redirects old legal URLs without passing account query strings to the public site", async () => {
+  const { env, request, db } = fixture();
+  env.ACCOUNT_ORIGIN = portal;
+  for (const host of [market, portal, env.APP_ORIGIN]) {
+    for (const [path, page] of [
+      ["/cloud/contact", "contact"],
+      ["/business/privacy/", "privacy"],
+      ["/business/terms/index.html", "terms"],
+    ]) {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await request(host + path + "?token=private", {
+          method,
+        });
+        expect(response.status).toBe(303);
+        expect(response.headers.get("Location")).toBe(
+          "https://legal.phooey.foo/" + page + "/",
+        );
+        expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+      }
+    }
+  }
+  db.raw.close();
+});

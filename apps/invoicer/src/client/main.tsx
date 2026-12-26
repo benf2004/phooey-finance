@@ -437,6 +437,8 @@ function App() {
               >
                 AGPL-3.0 license
               </a>
+              <span aria-hidden="true"> · </span>
+              <a href="https://legal.phooey.foo/contact/" target="_blank" rel="noreferrer">Contact</a>
             </footer>
           </div>
           <nav className="mobile-tabs" aria-label="Main">

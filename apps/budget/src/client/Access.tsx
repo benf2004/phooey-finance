@@ -7,6 +7,7 @@ import type { Session } from "../model";
 import { describeError, money, range } from "./format";
 import { Brand } from "./shared";
 
+export const contact = "https://legal.phooey.foo/contact/";
 export const source =
   import.meta.env.VITE_BUDGET_SOURCE_URL ||
   "https://github.com/benf2004/phooey-finance";
@@ -131,6 +132,7 @@ export function Landing({
         <div className="row">
           <a href={login}>Sign in</a>
           <a href={source}>Self-host on GitHub</a>
+          <a href={contact} target="_blank" rel="noreferrer">Contact</a>
         </div>
       </footer>
     </main>

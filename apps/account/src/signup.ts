@@ -210,7 +210,7 @@ export async function finishSignup(req: Request, env: HostedEnv) {
       <button type="submit">Create account</button>
     </form>
     ${inviteChoice ? '<script defer src="/business/assets/signup.js"></script>' : ""}
-    <p class="page-footnote">By signing up, you agree to our <a target="_blank" rel="noreferrer" href="/business/terms/">Terms of Service</a> and <a target="_blank" rel="noreferrer" href="/business/privacy/">Privacy Policy</a>.</p>
+    <p class="page-footnote">By signing up, you confirm you’re at least 18 and agree to our <a target="_blank" rel="noreferrer" href="https://legal.phooey.foo/terms/">Terms of Service</a>. Read our <a target="_blank" rel="noreferrer" href="https://legal.phooey.foo/privacy/">Privacy Policy</a>.</p>
     <a href="/cloud/signup?next=${next}">Use another account</a>`,
     error ? 400 : 200,
   );

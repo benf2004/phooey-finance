@@ -234,7 +234,12 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return env.ASSETS.fetch(req);
   if (read && pagePath === "/dashboard-preview")
     return isApp && !isMarketing ? redirect(marketing(env) + p) : env.ASSETS.fetch(req);
-  if (read && /^\/business(?:\/(?:pricing|privacy|terms))?(?:\/index\.html)?\/?$/.test(p)) {
+  if (read && (isMarketing || isApp || isFinance)) {
+    const legacy = /^\/business\/(privacy|terms)(?:\/index\.html)?\/?$/.exec(p);
+    if (legacy) return redirect("https://legal.phooey.foo/" + legacy[1] + "/");
+    if (pagePath === "/cloud/contact") return redirect("https://legal.phooey.foo/contact/");
+  }
+  if (read && /^\/business(?:\/pricing)?(?:\/index\.html)?\/?$/.test(p)) {
     if (isMarketing) return marketingPage(env, req);
     return isApp ? redirect(marketing(env) + p) : env.ASSETS.fetch(req);
   }
@@ -246,21 +251,12 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     if (p === "/" && read)
       return marketingPage(env, new Request(new URL("/business/", req.url), req));
     if (p.startsWith("/assets/") && read) return env.ASSETS.fetch(req);
-    if (p === "/cloud/contact" && read)
-      return page(
-        "Contact Phooey",
-        env.SUPPORT_EMAIL
-          ? `<p><a href="mailto:${escape(z.email().parse(env.SUPPORT_EMAIL))}">${escape(env.SUPPORT_EMAIL)}</a></p>`
-          : '<p><a href="https://github.com/benf2004/phooey-finance/issues">Project support</a></p><p>Keep financial records and account credentials out of public issues.</p>',
-      );
     if (!isApp) {
       if (read && ["/cloud/signup", "/cloud/start", "/dashboard", "/dashboard/", "/cloud/account", "/cloud/open", "/invoicer", "/invoicer/"].includes(p))
         return redirect(portal(env) + p);
       return new Response("Not found", { status: 404 });
     }
   }
-  if ((isFinance || isApp) && read && p === "/cloud/contact")
-    return redirect(marketing(env) + p);
   if (isApp && env.MELODY) {
     if (read && env.BUDGET_ORIGIN && p === "/.well-known/apple-app-site-association")
       return Response.json(budgetAssociation);
@@ -496,7 +492,7 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
         return page(destination === "/cloud/budget" ? "Sign in to phooey! budget" : "Sign in to phooey!", '<div class="actions">' + providers.map(p => '<a class="button" href="/cloud/social/' + p + next + '">Continue with ' + (p === "apple" ? "Apple" : "Google") + '</a>').join("") + '</div>');
       }
       if (!env.IDENTITY_CLIENT || !env.IDENTITY_SECRET)
-        return page("Sign-up is temporarily unavailable", '<p>Please try again shortly or <a href="/cloud/contact">contact support</a>.</p>', 503);
+        return page("Sign-up is temporarily unavailable", '<p>Please try again shortly or <a href="https://legal.phooey.foo/contact/">contact support</a>.</p>', 503);
       return startIdentity(env, req);
     }
     if (p === "/cloud/callback" && req.method === "GET")

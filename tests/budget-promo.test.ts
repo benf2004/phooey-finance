@@ -216,6 +216,9 @@ it("serves linked guides and comparisons only on the public Budget host", async 
     );
     const footer = html.match(/<footer[\s\S]+?<\/footer>/)?.[0] ?? "";
     expect(footer).toContain(env.BUDGET_SOURCE_URL);
+    expect(footer).toContain(
+      'href="https://legal.phooey.foo/contact/">Contact</a>',
+    );
     for (const target of paths)
       expect(footer).toContain('href="' + target + '"');
     if (paths.includes(path)) {

@@ -1,0 +1,15 @@
+{
+  "name": "phooey-legal",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "legal.phooey.foo", "custom_domain": true }
+  ],
+  "build": { "command": "node build.mjs" },
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

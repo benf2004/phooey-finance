@@ -159,7 +159,7 @@ export async function separateSignup(
         <input type="hidden" name="flow" value="${flow}">
         ${post ? '<p role="alert">Enter your name using up to 80 characters.</p>' : ""}
         <label>Budget profile name<input name="name" autocomplete="name" maxlength="80" required value="${escape(name)}"></label>
-        <p class="page-footnote">By confirming, you agree to our <a target="_blank" rel="noreferrer" href="/business/terms/">Terms of Service</a> and <a target="_blank" rel="noreferrer" href="/business/privacy/">Privacy Policy</a>.</p>
+        <p class="page-footnote">By setting up separate sign-ins, you confirm you’re at least 18 and agree to our <a target="_blank" rel="noreferrer" href="https://legal.phooey.foo/terms/">Terms of Service</a>. Read our <a target="_blank" rel="noreferrer" href="https://legal.phooey.foo/privacy/">Privacy Policy</a>.</p>
         <button type="submit">Confirm separate sign-ins</button>
       </form>
       <form method="post" action="${reviewPath}"><input type="hidden" name="flow" value="${flow}"><button name="cancel" value="1" type="submit">Cancel setup</button></form>`,

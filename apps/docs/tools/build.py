@@ -124,7 +124,7 @@ def template(path,title,body,toc):
 <body data-section="{e(g.lower())}"><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="header-inner"><div class="brand"><a href="https://phooey.foo/" aria-label="Phooey home">phooey<span>!</span></a><small><a href="/">help</a></small></div><button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar">☰ <span>Menu</span></button><form class="search" action="/search/" role="search"><label class="sr-only" for="query">Search guides</label><input id="query" name="q" type="search" placeholder="Search guides…" autocomplete="off"><button type="submit">Search</button></form><a class="back" href="https://phooey.foo/">phooey.foo ↗</a></div></header>
 <div class="layout"><aside id="sidebar" class="sidebar" aria-label="Documentation navigation"><nav>{sidebar(path)}</nav></aside>
-<main id="main"><nav aria-label="Breadcrumb" class="breadcrumbs">{breadcrumb}</nav><article>{body}</article>{guide_links}<footer>© <a href="https://phooey.foo/">Phooey!</a> · <a href="/troubleshooting/">Troubleshooting</a></footer></main>
+<main id="main"><nav aria-label="Breadcrumb" class="breadcrumbs">{breadcrumb}</nav><article>{body}</article>{guide_links}<footer>© <a href="https://phooey.foo/">Phooey!</a> · <a href="/troubleshooting/">Troubleshooting</a> · <a href="https://legal.phooey.foo/contact/">Contact</a> · <a href="https://legal.phooey.foo/privacy/">Privacy policy</a> · <a href="https://legal.phooey.foo/terms/">Terms of service</a></footer></main>
 <aside class="toc" aria-label="On this page">{'<p>On this page</p>'+toclinks if toclinks and path!='index.md' else ''}</aside></div>
 </body></html>'''
 

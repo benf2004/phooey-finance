@@ -100,7 +100,7 @@ struct Welcome: View {
                     }
                     if stage == .create {
                         Text(
-                            "By creating an account you agree to the [Terms](https://getfinance.phooey.foo/business/terms/) and [Privacy Policy](https://getfinance.phooey.foo/business/privacy/)."
+                            "By creating an account, you confirm you’re at least 18 and agree to the [Terms](https://legal.phooey.foo/terms/). Read our [Privacy Policy](https://legal.phooey.foo/privacy/)."
                         )
                         .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     }

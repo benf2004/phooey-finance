@@ -160,7 +160,7 @@ export async function securityRoute(req: Request, env: HostedEnv) {
         (keyAllowed
           ? button("second", "Use a passkey or security key")
           : "") +
-        '<p class="page-footnote">Lost a device? Try another enrolled device or <a href="/cloud/contact">contact support</a>.</p>' +
+        '<p class="page-footnote">Lost a device? Try another enrolled device or <a href="https://legal.phooey.foo/contact/">contact support</a>.</p>' +
         `<p class="page-footnote"><a href="/cloud/start?next=${encodeURIComponent(signInDestination(pending.destination))}">Start sign-in again</a></p>` +
         script,
     );

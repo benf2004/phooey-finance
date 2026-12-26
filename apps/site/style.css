@@ -670,6 +670,9 @@ svg.app-icon {
 }
 
 footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
   padding: 22px 0;
   border-top: 1px solid var(--line);
 }

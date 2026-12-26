@@ -3,83 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Privacy and data controls · phooey! finance</title>
-    <meta
-      name="description"
-      content="How the hosted edition handles bank feeds, Google access, billing and deletion."
-    />
-    <meta property="og:title" content="Privacy and data controls" />
-    <meta
-      property="og:description"
-      content="How the hosted edition handles bank feeds, Google access, billing and deletion."
-    />
-    <link rel="icon" href="/business/assets/icon.svg" />
-    <link rel="stylesheet" href="/business/brand.css" />
+    <title>Privacy Policy · Phooey</title>
+    <link rel="canonical" href="https://legal.phooey.foo/privacy/" />
+    <meta http-equiv="refresh" content="0;url=https://legal.phooey.foo/privacy/" />
   </head>
-  <body class="reading-page">
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header>
-      <div class="finance-wordmark">
-        <a href="https://phooey.foo/" aria-label="Phooey home"><img src="/business/assets/phooey.svg" alt="phooey!"></a>
-        <a href="/business/">finance</a>
-      </div>
-      <nav aria-label="Main navigation"><a href="/dashboard-preview">Dashboard preview</a><a href="/business/pricing/">Pricing</a><a href="/dashboard">Open dashboard</a></nav>
-    </header>
-    <main id="main-content" tabindex="-1">
-      <section class="intro">
-        <h1>Privacy and data controls</h1>
-        <p>
-          Phooey stores your ledger to provide the dashboard, bank import,
-          invoicing, exports, and recovery.
-        </p>
-      </section>
-      <section class="band">
-        <h2>Where information goes</h2>
-        <p>
-          Each hosted Finance workspace has a dedicated ledger database, file bucket,
-          and job queue. Hosted Invoicer uses a separate database for invoices, customer details, and logos. Cloudflare hosts the service. Your identity provider
-          verifies your account. Stripe handles card payments. SimpleFIN
-          provides the bank accounts you select. 
-        </p>
-        <p>
-          Anyone with an active invoice share link can view that invoice and download its PDF. Revoke the link from the invoice actions to end access.
-        </p>
-      </section>
-      <section class="band">
-        <h2>Shared budgets</h2>
-        <p>When automatic business logos are enabled, Finance and Budget check known brands first. Your browser requests images directly from <a href="https://www.logo.dev/">Logo.dev</a> using a business domain or a cleaned payee name. Logo.dev receives your IP address when your browser loads an image. A name can identify a person. Logo requests exclude amounts, account numbers, notes and tags. Sample workspaces use local artwork.</p>
-        <p>Each Budget household has a separate database. Every household member can see all its accounts and transactions. Personal records stay separate from Finance and Invoicer. The owner decides which accounts to import from SimpleFIN. Budget stores encrypted bank credentials. Disconnecting stops future updates and leaves previously imported records in the budget.</p>
-        <p>Budget uses private file storage and a shared queue to process imports and updates. Hosted recovery copies are kept for 30 days. In Settings, owners can export or restore a backup, clear data or delete the household. Deleting a household leaves the suite account open. Closing the suite account affects all owned products. Review connected apps and revoke any access you no longer need.</p>
-      </section>
-      <section class="band">
-        <h2>ChatGPT and other connected apps.</h2>
-        <p>
-          When you connect Phooey Budget to ChatGPT or another authorized app, you choose the budget household and the permissions to grant.
-          The integration can return the financial records needed to answer your requests, including transaction dates, amounts, payees, categories, account information, spending limits, schedules, and goals.
-          If you authorize write access, the integration can create or update supported ledger records on your behalf.
-          Phooey records connected-app operation metadata for access history.
-          Review and revoke connected-app access in Budget settings.
-          Revoking access stops future requests under that grant; it does not necessarily delete information already provided to the connected app.
-          The connected app’s own privacy controls and policies apply to its handling of information.
-        </p>
-        <p>
-          When you connect Phooey Finance to ChatGPT or another authorized app, you authorize access to your Finance workspace and choose the permissions to grant. The integration can return financial records needed for your requests, such as accounts and balances, transaction dates, amounts, descriptions, merchants, categories, tags, rules, reports and tax-estimate records. If you authorize write access, it can create or update supported ledger records, categorization rules or tax-planning records, or request synchronization of bank accounts you selected in Finance. It does not initiate bank payments or file taxes. Ledger changes made through tokens are attributed to the token in the audit history. Review and revoke access tokens in Finance settings. Revoking access prevents future requests under the revoked grant; it does not necessarily delete data already provided to a connected app. The connected app’s own privacy controls and policies apply to its handling of information.
-        </p>
-      </section>
-      <section class="band">
-        <h2>Activity, retention and deletion</h2>
-        <p>
-          Phooey records signup, workspace visits, and imported-data availability as dated events for operating the service. These
-          events exclude transaction descriptions, balances, and institution
-          names. Financial records remain in the workspace until removed.
-          To delete your account, open Account settings and choose Close account, or contact support for help. Billing records and provider backups follow their applicable
-          retention requirements.
-        </p>
-        <a href="/cloud/contact">Contact support</a>
-      </section>
-    </main>
-    <footer>
-      <a href="/business/privacy/">Privacy</a><a href="/business/terms/">Terms</a><a href="/cloud/contact">Support</a><a href="https://github.com/benf2004/phooey-finance">GitHub</a>
-    </footer>
+  <body>
+    <a href="https://legal.phooey.foo/privacy/">Read Phooey’s Privacy Policy</a>
   </body>
 </html>
