@@ -1,53 +1,187 @@
-.price-page .pitch h1 {
-  margin-bottom: 1.1rem;
+.price-page header {
+  border-bottom: 1px solid var(--rule);
+  padding: 1rem 0;
 }
-.price-page .pitch em {
-  white-space: nowrap;
+.price-page .products {
+  margin-right: auto;
+  background: none;
+  padding: 0;
+  gap: 0 1.4rem;
 }
-.price-page .pitch h2 {
-  font-size: 1.25rem;
-  line-height: 1.3;
-  letter-spacing: -0.025em;
+.price-page .products a {
+  padding-inline: 0;
+}
+.price-page .products .icon {
+  display: none;
+}
+.price-page main {
+  max-width: 58rem;
+  margin-inline: auto;
+}
+.pricing-intro {
+  margin: clamp(1.8rem, 4cqw, 3rem) 0 clamp(1.4rem, 3cqw, 2rem);
+  text-align: center;
+}
+.pricing-intro h1 {
+  font-size: clamp(2rem, 4cqw, 2.7rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  margin-bottom: 0.5rem;
+}
+.pricing-intro p,
+.plan p,
+.pricing-notes {
+  color: var(--secondary);
+}
+.plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 1.6cqw, 1.25rem);
+}
+.plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: 0;
+  padding: clamp(1rem, 2.3cqw, 1.75rem);
+  border-radius: 16px;
+  border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--canvas) 54%, white);
+}
+@media (prefers-color-scheme: dark) {
+  .plan {
+    background: color-mix(in srgb, var(--canvas) 60%, var(--surface));
+  }
+}
+.plan:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, 28rem);
+  justify-self: center;
+}
+.plan h2 {
+  font-size: clamp(1.3rem, 2.2cqw, 1.55rem);
+  letter-spacing: -0.035em;
   margin-bottom: 0.55rem;
 }
-.price-page .hero .button {
-  color: var(--on-mark);
+.plan p,
+.plan ul {
+  font-size: 0.96rem;
+  line-height: 1.5;
 }
-.price-page .hero small {
-  display: block;
+.plan .rate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.4rem 0 1.25rem;
+}
+.rate b {
+  color: var(--text);
+  letter-spacing: -0.055em;
+  font-size: clamp(2.25rem, 4cqw, 2.75rem);
+  line-height: 1;
+  font-weight: 670;
+}
+.rate span {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.plan-action {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  font-size: 0.96rem;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+  color: var(--text);
+  text-decoration: none;
+  background: var(--canvas);
+}
+.plan-action:hover {
+  background: var(--surface);
+  border-color: var(--accent);
+  text-decoration: underline;
+}
+.plan:first-child .plan-action {
+  background: var(--accent);
+  color: var(--canvas);
+  border-color: var(--accent);
+}
+.plan-action:focus-visible {
+  outline-color: var(--accent);
+}
+.plan ul {
+  list-style: none;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  padding: 1.3rem 0 0;
+}
+.plan li {
+  position: relative;
+  padding-left: 1.55rem;
+  text-wrap: pretty;
+}
+.plan li + li {
   margin-top: 0.85rem;
 }
-.price-page .art {
-  min-height: 327px;
+.plan li::before {
+  content: "";
+  position: absolute;
+  top: 0.38em;
+  left: 0.12em;
+  width: 0.65em;
+  height: 0.32em;
+  transform: rotate(-45deg);
+  border: solid var(--accent);
+  border-width: 0 0 2px 2px;
 }
-.price-explainer {
-  align-items: start;
-}
-.option {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 1.1rem;
-  padding: 1.7rem 0;
-}
-.option p {
-  margin-top: 0.5rem;
-}
-.option a.text-action {
-  margin-top: 0.2rem;
+.pricing-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 1.1rem 0;
+  font-size: 0.9rem;
 }
 .price-page .faq {
-  padding-top: 0;
+  padding: clamp(2rem, 4cqw, 3rem) 0;
 }
-@container (max-width: 610px) {
-  .price-page .art {
-    min-height: 280px;
+.price-page .faq h2 {
+  max-width: none;
+  font-size: 1.65rem;
+  letter-spacing: -0.035em;
+}
+.price-page .questions summary {
+  font-size: 1rem;
+  min-height: 56px;
+}
+@container (max-width: 825px) {
+  .price-page header {
+    justify-content: space-between;
+    padding: 0.45rem 0;
+    gap: 0 1rem;
   }
-  .option {
-    gap: 0.9rem;
+  .price-page .products {
+    display: none;
   }
-  .option > .icon {
-    padding: 8px;
-    width: 38px;
-    height: 38px;
+}
+@container (max-width: 660px) {
+  .plans {
+    grid-template-columns: 1fr;
+    max-width: 32rem;
+    margin-inline: auto;
+  }
+  .plan {
+    padding: clamp(1.1rem, 5cqw, 1.75rem);
+  }
+  .pricing-notes {
+    max-width: 32rem;
+    margin-inline: auto;
+  }
+}
+@container (max-width: 510px) {
+  .price-page header {
+    justify-content: center;
   }
 }

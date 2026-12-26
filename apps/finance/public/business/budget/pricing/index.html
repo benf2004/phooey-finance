@@ -6,12 +6,12 @@
     <title>Budget pricing · phooey! budget</title>
     <meta
       name="description"
-      content="Set spending limits, plan for bills and track savings. Enter transactions by hand or import CSV files."
+      content="Compare Budget ($10/year) with the three-app bundle ($19/year). Try either plan free for 30 days without a card."
     />
     <meta property="og:title" content="Budget pricing · phooey! budget" />
     <meta
       property="og:description"
-      content="Set spending limits, plan for bills and track savings. Enter transactions by hand or import CSV files."
+      content="Compare Budget ($10/year) with the three-app bundle ($19/year). Try either plan free for 30 days without a card."
     />
     <link rel="icon" href="/business/assets/icon.svg" />
     <link
@@ -28,9 +28,14 @@
   <body data-product="budget" class="price-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header>
+      <div class="wordmark">
+        <a href="https://phooey.foo/" aria-label="Phooey home"
+          ><span role="img" aria-label="phooey!"></span></a>
+        <a href="/">budget</a>
+      </div>
       <nav class="products" aria-label="Phooey products">
-        <a href="/">Budget</a><a href="{{invoicer}}/">Invoicer</a
-        ><a href="{{marketing}}/">Finance</a>
+        <a href="{{marketing}}/">Finance</a>
+        <a href="{{invoicer}}/">Invoicer</a>
       </nav>
       <nav aria-label="Main navigation">
         <a href="{{budget}}/#demo/budget">Live demo</a><a href="#faq">FAQ</a
@@ -39,124 +44,56 @@
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
-      <section class="hero">
-        <div class="pitch pricing-intro">
-          <div class="wordmark">
-            <a href="https://phooey.foo/" aria-label="Phooey home"
-              ><span role="img" aria-label="phooey!"></span></a
-            >
-            <a href="/">budget</a>
-          </div>
-          <h1>Budget for <em>$10 a year</em></h1>
-          <h2>Manual entry and CSV included</h2>
-          <p class="mcp-sync">Sync transactions free via our <a href="https://docs.phooey.foo/budget/mcp/">MCP server</a>.</p>
-          <p class="sync-price">SimpleFIN bank sync <strong>+$1.50/month</strong> <span>(billed separately)</span></p>
-          <div class="actions">
-            <a class="button" href="{{budget}}/auth/login?signup=1"
-              >Try Budget free<svg
-                class="icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
-            ></a>
-          </div>
-          <small
-            >30 days free · No card required · USD before tax</small
+      <div class="pricing-intro">
+        <h1>Plans and pricing</h1>
+        <p>30 days free. No card required.</p>
+      </div>
+      <div class="plans">
+        <article class="plan" data-plan="budget">
+          <h2>Budget</h2>
+          <p>For household spending and saving.</p>
+          <p class="rate"><b>$10</b> / year</p>
+          <a
+            class="plan-action"
+            href="{{budget}}/auth/login?signup=1"
+            >Try Budget free</a
           >
-        </div>
-        <div class="art">
-          <svg
-            class="sketch"
-            aria-hidden="true"
-            viewBox="0 0 300 260"
-            fill="none"
-            stroke="var(--pen)"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+          <ul role="list">
+            <li>Spending limits by category</li>
+            <li>Scheduled bills and savings goals</li>
+            <li>Cash flow forecasts</li>
+            <li>Free household sharing</li>
+            <li>Manual entry and CSV imports</li>
+            <li>Free transaction sync via <a href="https://docs.phooey.foo/budget/mcp/">MCP</a></li>
+          </ul>
+        </article>
+        <article class="plan budget-option" data-plan="bundle" id="budget">
+          <h2>Three-app bundle</h2>
+          <p>Budget, Finance and Invoicer.</p>
+          <p class="rate"><b>$19</b> / year <span>Save $6/year</span></p>
+          <a
+            class="plan-action budget-option"
+            href="{{portal}}/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"
+            >Try the bundle free</a
           >
-            <g transform="rotate(-10 139 100)">
-              <rect
-                x="62"
-                y="42"
-                width="148"
-                height="112"
-                rx="14"
-                fill="var(--orange)"
-              />
-              <rect
-                x="84"
-                y="18"
-                width="111"
-                height="80"
-                rx="6"
-                fill="var(--leaf)"
-              />
-              <circle cx="139" cy="49" r="18" fill="var(--flour)" />
-              <path d="M139 36v26m6-20h-9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8h-9" />
-              <path
-                d="M62 56q0 14 15 14h132q12 0 12 12v77H62Z"
-                fill="var(--orange)"
-              />
-              <rect
-                x="176"
-                y="87"
-                width="53"
-                height="31"
-                rx="12"
-                fill="var(--flour)"
-              />
-              <circle cx="193" cy="102" r="4" fill="var(--pen)" />
-            </g>
-            <circle cx="216" cy="52" r="25" fill="var(--honey)" />
-            <circle cx="216" cy="52" r="17" stroke-width="2" />
-            <path d="m209 52 5 5 10-11" />
-
-            <path
-              stroke="var(--mark)"
-              d="M43 38v22m-11-11h22M245 20v14m-7-7h14m12 63v26m-13-13h26M32 96l-11-6m18-5-6-7"
-            />
-          </svg>
-          <div class="slip">
-            <div class="slip-title">
-              <svg
-                class="icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              >
-                <path
-                  d="M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h3"
-                /></svg
-              ><strong>Annual cost</strong>
-            </div>
-            <div class="line"><span>Budget</span><b>$10</b></div>
-            <div class="line">
-              <span>Manual entry &amp; CSV</span><b>Included</b>
-            </div>
-            <div class="balance"><span>Before tax</span><b>$10</b></div>
-          </div>
-        </div>
-      </section>
-      <section class="price-explainer">
-        <div><h2>Want automatic imports?</h2></div>
-        <div>
-          <p>
-            Connect your own
-            <a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a>
-            subscription. SimpleFIN bills you separately.
-          </p>
-        </div>
-      </section>
+          <ul role="list">
+            <li>Everything in Budget</li>
+            <li>Business bookkeeping with <a href="{{marketing}}/">Finance</a></li>
+            <li>Receipt attachments and tax estimates</li>
+            <li>Branded PDF invoices with <a href="{{invoicer}}/">Invoicer</a></li>
+            <li>Saved clients and payment tracking</li>
+            <li>Separate personal and business records</li>
+          </ul>
+        </article>
+      </div>
+      <div class="pricing-notes">
+        <p>Prices in USD before tax.</p>
+        <p class="sync-price">
+          Optional <a href="https://beta-bridge.simplefin.org/">SimpleFIN</a> bank sync
+          <strong>+$1.50/month</strong> (billed separately).
+          <a href="https://beta-bridge.simplefin.org/search-institutions">Check bank coverage</a>
+        </p>
+      </div>
       <section class="faq" id="faq">
         <h2>Trials and billing</h2>
         <div class="questions">
@@ -169,7 +106,8 @@
           <details>
             <summary>When will I be charged?</summary>
             <p>
-              After 30 days, pay $10/year plus tax. Without a card, the trial ends.
+              After 30 days, you pay the annual price of your plan plus tax.
+              Without a card, the trial ends.
             </p>
           </details>
           <details>

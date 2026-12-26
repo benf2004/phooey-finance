@@ -91,9 +91,19 @@ function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
 }
 function suiteOffer(env: HostedEnv, response: Response) {
   if (!response.headers.get("content-type")?.includes("text/html")) return response;
-  const links = new HTMLRewriter().on('a[href="https://getfinance.phooey.foo/pricing/"]', {
-    element(el) { el.setAttribute("href", marketing(env) + "/pricing/"); },
-  });
+  const links = new HTMLRewriter()
+    .on('a[href="https://getfinance.phooey.foo/pricing/"]', {
+      element(el) { el.setAttribute("href", marketing(env) + "/pricing/"); },
+    })
+    .on('.price-page a[href="https://getfinance.phooey.foo/"]', {
+      element(el) { el.setAttribute("href", marketing(env) + "/"); },
+    })
+    .on('.price-page a[href="https://getinvoicer.phooey.foo/"]', {
+      element(el) { el.setAttribute("href", (env.INVOICER_MARKETING_ORIGIN ?? "https://getinvoicer.phooey.foo") + "/"); },
+    })
+    .on('a[href="/cloud/signup"], [data-plan="finance"] .plan-action', {
+      element(el) { el.setAttribute("href", portal(env) + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dfinance"); },
+    });
   links.on("footer[data-directory]", {
     element(el) {
       const product = el.getAttribute("data-directory");
@@ -114,6 +124,9 @@ function suiteOffer(env: HostedEnv, response: Response) {
     .on("nav.products", {
       element(el) { el.prepend(`<a href="${href}">${wallet}Budget</a>`, { html: true }); },
     })
+    .on('.price-page a[href="https://getbudget.phooey.foo/"]', {
+      element(el) { el.setAttribute("href", href); },
+    })
     .on("a.budget-option", {
       element(el) { el.setAttribute("href", portal(env) + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"); },
     })
@@ -126,12 +139,8 @@ function suiteOffer(env: HostedEnv, response: Response) {
 async function marketingPage(env: HostedEnv, req: Request) {
   const res = await env.ASSETS.fetch(req);
   if (!res.headers.get("content-type")?.includes("text/html")) return res;
-  return new HTMLRewriter().on('a[href="/dashboard"], a[href="/cloud/signup"]', {
-    element(link) {
-      const path = link.getAttribute("href");
-      link.setAttribute("href", portal(env) + (path === "/cloud/signup"
-        ? "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dfinance" : path));
-    },
+  return new HTMLRewriter().on('a[href="/dashboard"]', {
+    element(link) { link.setAttribute("href", portal(env) + "/dashboard"); },
   }).transform(suiteOffer(env, res));
 }
 async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {

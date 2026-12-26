@@ -175,22 +175,23 @@ try {
     const html = await response.text();
     assert.ok(html.includes("<title>" + name + " pricing"), name + " pricing page");
     assert.ok(html.includes("<b>$" + amount + "</b>"));
-    for (const page of [home, html]) {
-      assert.ok(page.includes("30 days"), name + " trial duration");
-      assert.equal(page.includes("SimpleFIN bank sync <strong>+$1.50/month"), name !== "Invoicer");
-      if (name !== "Invoicer")
-        assert.ok(page.includes("https://docs.phooey.foo/" + name.toLowerCase() + "/mcp/"));
-    }
-    if (name === "Budget") {
-      assert.ok(html.includes(manifest.budgetOrigin + "/auth/login?signup=1"));
-      assert.doesNotMatch(html, /\$19|Add Budget|all three apps/);
-    } else if (name === "Invoicer") {
-      assert.ok(html.includes(manifest.portalOrigin + "/pricing/"));
-      assert.doesNotMatch(html, /cloud\/signup/);
-    } else {
-      for (const plan of ["finance","bundle"])
-        assert.ok(html.includes(appOrigin + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3D" + plan));
-    }
+    assert.equal(html.match(/<article class="plan\b/g)?.length, 2);
+    assert.ok(html.includes("<b>$19</b>"));
+    assert.ok(home.includes("30 days") && html.includes("30 days"), name + " trial duration");
+    assert.equal(home.includes("SimpleFIN bank sync <strong>+$1.50/month"), name !== "Invoicer");
+    if (name !== "Invoicer")
+      assert.ok(home.includes("https://docs.phooey.foo/" + name.toLowerCase() + "/mcp/"));
+    assert.ok(html.includes("+$1.50/month") && html.includes("billed separately"));
+    const base = name === "Budget" ? "budget" : "finance";
+    assert.ok(html.includes("https://docs.phooey.foo/" + base + "/mcp/"));
+    for (const other of [manifest.budgetPromoOrigin, manifest.invoicerMarketingOrigin, manifest.portalOrigin])
+      if (other !== host) assert.ok(html.includes('href="' + other + '/"'), name + " link to " + other);
+    const signup = appOrigin + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3D";
+    const actions = [...html.matchAll(/<a\s+class="plan-action[^"]*"\s+href="([^"]+)"/g)];
+    assert.deepEqual(actions.map((match) => match[1]), [
+      base === "budget" ? manifest.budgetOrigin + "/auth/login?signup=1" : signup + "finance",
+      signup + "bundle",
+    ], name + " signup destinations");
   }
   console.log("Verified Budget, Finance and Invoicer pricing pages and signup destinations in workerd.");
   const control = await database(

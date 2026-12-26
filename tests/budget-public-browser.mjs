@@ -87,7 +87,7 @@ try {
       html,
       /self[ -]host|host it myself|host the apps|own Cloudflare account/i,
     );
-    await expect(page.locator(".hero, .intro")).toContainText("30 days");
+    await expect(page.locator(".pricing-intro, .intro")).toContainText("30 days");
     assert.doesNotMatch(html, /14[- ]days?/i);
     const pricing = name.endsWith("pricing");
     const productName = name === "pricing" ? "finance" : name.replace("-pricing", "");
@@ -100,24 +100,27 @@ try {
     await expect(footerLogo).toHaveAttribute("alt", "phooey!");
     await expect(footerLogo).toBeVisible();
     await footerLogo.evaluate((img) => img.decode());
-    const syncPrice = page.locator(pricing ? ".pitch .sync-price" : "#pricing .sync-price");
-    if (name.startsWith("invoicer")) {
+    const syncPrice = page.locator(pricing ? ".pricing-notes .sync-price" : "#pricing .sync-price");
+    if (pricing) {
+      await expect(syncPrice).toContainText("+$1.50/month (billed separately)");
+      await expect(syncPrice.getByText("Check bank coverage")).toHaveAttribute("href", "https://beta-bridge.simplefin.org/search-institutions");
+    } else if (name === "invoicer") {
       await expect(syncPrice).toHaveCount(0);
     } else {
       await expect(syncPrice).toHaveText("SimpleFIN bank sync +$1.50/month (billed separately)");
       const product = name.startsWith("budget") ? "budget" : "finance";
-      const mcp = page.locator(pricing ? ".pitch .mcp-sync" : "#pricing .mcp-sync");
+      const mcp = page.locator("#pricing .mcp-sync");
       await expect(mcp).toHaveText("Sync transactions free via our MCP server.");
       await expect(mcp.locator("a")).toHaveAttribute("href", origins.docs + "/" + product + "/mcp/");
       await expect(syncPrice.locator("a, button")).toHaveCount(0);
     }
-    const featured = pricing ? ".art .balance b" : "h1";
+    const featured = pricing ? ".plan:first-child .rate b" : "h1";
     await expect(page.locator(featured)).toHaveText(summary);
     if (name === "budget") {
       await expect(page.locator("#pricing .price")).toHaveText("$10 a year");
       assert.doesNotMatch(html, /\$19|all three apps|Add Budget/);
     }
-    if (name === "finance" || name === "pricing") {
+    if (name === "finance") {
       const add = page.getByRole("link", { name: "Add Budget for $4/year" });
       await expect(add).toHaveAttribute("href", "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
     }
@@ -129,17 +132,21 @@ try {
       assert.doesNotMatch(html, /cloud\/signup/);
     }
     if (pricing) {
-      const cta = page.locator(".hero .button");
-      if (name === "budget-pricing") {
-        await expect(cta).toHaveAttribute("href", origins.budget + "/auth/login?signup=1");
-        assert.doesNotMatch(html, /\$19|all three apps|Add Budget/);
-      } else if (name === "invoicer-pricing") {
-        await expect(cta).toHaveAttribute("href", "https://getfinance.phooey.foo/pricing/");
-        assert.doesNotMatch(html, /cloud\/signup/);
-      } else {
-        await expect(cta).toHaveAttribute("href", "/cloud/signup");
-        await expect(page.locator("#budget")).toContainText("$19/year total");
+      const base = productName === "budget" ? "budget" : "finance";
+      const plans = page.locator(".plan");
+      await expect(plans).toHaveCount(2);
+      await expect(plans.first()).toHaveAttribute("data-plan", base);
+      await expect(plans.last()).toHaveAttribute("data-plan", "bundle");
+      await expect(plans.last().locator(".rate b")).toHaveText("$19");
+      await expect(plans.last()).toContainText("Save $6/year");
+      await expect(plans.first().getByText("MCP")).toHaveAttribute("href", origins.docs + "/" + base + "/mcp/");
+      for (const plan of [plans.first(), plans.last()]) {
+        await expect(plan.getByRole("listitem").first()).toBeVisible();
+        await expect(plan.locator(".plan-action")).toBeVisible();
       }
+      for (const product of ["Budget", "Finance", "Invoicer"])
+        if (product.toLowerCase() !== productName)
+          await expect(plans.last().getByRole("link", { name: product, exact: true })).toBeVisible();
     } else {
       await expect(page.locator('header a[href="/pricing/"]')).toHaveText("Pricing");
       await expect(page.locator('#pricing a[href="/pricing/"]')).toBeVisible();
@@ -162,7 +169,13 @@ try {
         colorScheme: width === 1280 || width === 390 ? "dark" : "light",
       });
       await checkWidth(width);
-      if (!name.startsWith("invoicer")) await expect(syncPrice).toBeVisible();
+      if (name !== "invoicer") await expect(syncPrice).toBeVisible();
+      if (pricing) {
+        const [first, second] = await page.locator(".plan").evaluateAll(
+          (plans) => plans.map((plan) => plan.getBoundingClientRect().top),
+        );
+        assert.equal(first === second, width >= 768, name + " layout at " + width);
+      }
       // Leave room for Chrome's toolbar so the whole page fits in one frame.
       // Otherwise Chrome can repeat tiles when stitching tall screenshots.
       const height = await page.evaluate(

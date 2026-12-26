@@ -189,6 +189,7 @@ async function asset(request) {
           .toString()
           .replaceAll('href="/pricing/"', `href="${productRoot}pricing/"`)
           .replaceAll("https://getfinance.phooey.foo/pricing/", "/business/pricing/")
+          .replaceAll("https://getbudget.phooey.foo/", "/business/budget/")
           .replaceAll("https://getinvoicer.phooey.foo/", "/business/invoicer/")
           .replaceAll("https://getfinance.phooey.foo/business/", "/business/")
           .replaceAll("https://getfinance.phooey.foo/", "/business/")
