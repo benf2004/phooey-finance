@@ -1,5 +1,8 @@
 import type { Feature } from "./catalog.ts";
 
+export const simpleFinPrice =
+  "SimpleFIN costs an additional $1.50 a month (or $15/yearly).";
+
 export const simpleFinCoverage = [
   {
     label: "Search for your bank",
@@ -69,7 +72,8 @@ export const features: Feature[] = [
         "Check your bank first",
         [
           ...simpleFinCoverage,
-          "SimpleFIN charges $1.50 a month, billed separately from Budget. The household Owner connects it under Settings → Connections using a new setup token.",
+          simpleFinPrice,
+          " The household Owner connects it under Settings → Connections using a new setup token.",
         ],
       ],
       [

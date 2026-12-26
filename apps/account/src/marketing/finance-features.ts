@@ -1,5 +1,5 @@
 import type { Feature } from "./catalog.ts";
-import { simpleFinCoverage } from "./features.ts";
+import { simpleFinCoverage, simpleFinPrice } from "./features.ts";
 
 export const financeFeatures: Feature[] = [
   {
@@ -75,7 +75,8 @@ export const financeFeatures: Feature[] = [
     questions: [
       [
         "Is bank sync included in the plan?",
-        "SimpleFIN bills separately at $1.50 a month. Manual entries and CSV imports are included with Finance.",
+        simpleFinPrice +
+          " Manual entries and CSV imports are included with Finance.",
       ],
       [
         "What happens if I add a business card?",

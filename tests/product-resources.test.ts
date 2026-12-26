@@ -17,6 +17,9 @@ it("links to bank search and SimpleFIN Bridge in both bank sync guides", async (
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain(
+      "SimpleFIN costs an additional $1.50 a month (or $15/yearly).",
+    );
+    expect(html).toContain(
       '<a href="https://beta-bridge.simplefin.org/search-institutions">Search for your bank</a>',
     );
     expect(html).toContain(
