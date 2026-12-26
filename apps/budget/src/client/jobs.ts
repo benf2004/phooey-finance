@@ -47,19 +47,21 @@ export function householdJobs(id: string) {
     discover: () => call<Connection>("/connection/discover", {}),
     schedule: (generation: string, syncHoursUtc: number[]) =>
       call<Connection>("/connection/schedule", { generation, syncHoursUtc }),
-    refresh: (start?: string) =>
-      call<{ jobId: string }>("/connection/refresh", { start }),
+    refresh: (start?: string, end?: string) =>
+      call<{ jobId: string }>("/connection/refresh", { start, end }),
     select: (
       generation: string,
       accountIds: string[],
       mapping: Record<string, string>,
       start?: string,
+      end?: string,
     ) =>
       call<Connection | { jobId: string }>("/connection/select", {
         generation,
         accountIds,
         mapping,
         start,
+        end,
       }),
     list: (kind: Job["kind"]) =>
       call<{ jobs: Job[] }>("/jobs?kind=" + kind).then((v) => v.jobs),

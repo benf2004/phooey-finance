@@ -8,7 +8,7 @@ import {
   readLimited,
   requestAccounts,
 } from "../../../../packages/bank/simplefin";
-import { dateInZone } from "../engine-calendar";
+import { addDays, dateInZone } from "../engine-calendar";
 import type { Data, Transaction } from "../model";
 import { statementPayee } from "./categorization";
 import { day, key, annotate } from "./ledger";
@@ -100,6 +100,8 @@ const bankAccount = choice
 type ProviderAccount = z.infer<typeof bankAccount>;
 type SyncPayload = {
   start: string;
+  through?: string;
+  includePending?: boolean;
   cursor: number;
   end: number;
   windowSeconds?: number;
@@ -390,15 +392,53 @@ export async function autoSync(
       return;
   } else if (time - (c.last_try ?? 0) < 12 * 3600) return;
   if ((await ctx.authorize(c.actor)) === "owner")
-    await syncJob(ctx, c, undefined, true);
+    await syncJob(ctx, c, { automatic: true });
+}
+
+// Locate a calendar boundary in the household zone, including short or
+// long days and zones where daylight saving changes at midnight.
+function dayBoundary(day: string, zone: string) {
+  const utc = Date.parse(day) / 1000;
+  let low = utc - daySeconds;
+  let high = utc + daySeconds;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (dateInZone(zone, new Date(mid * 1000)) < day) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function syncDates(start: string, through: string | undefined, zone: string) {
+  const today = dateInZone(zone);
+  check(
+    start >= "1970-01-03" && start <= today,
+    "Choose a valid start date through today.",
+  );
+  if (!through) return { start };
+  check(
+    through >= start && through <= today,
+    "Choose an end date from the start date through today.",
+  );
+  const cursor = dayBoundary(start, zone);
+  const end = Math.min(now() + 1, dayBoundary(addDays(through, 1), zone));
+  check(cursor < end, "Choose a valid date range.");
+  return { start, through, cursor, end, includePending: through === today };
 }
 
 async function syncJob(
   ctx: JobContext,
   c: Connection,
-  start?: string,
-  automatic = false,
+  options: Partial<ReturnType<typeof syncDates>> & { automatic?: boolean } = {},
 ) {
+  const {
+    start,
+    through,
+    cursor,
+    end = now() + 1,
+    automatic = false,
+    includePending,
+  } = options;
   check(
     c.first_day && JSON.parse(c.selected).length,
     "Select at least one bank account first",
@@ -418,18 +458,21 @@ async function syncJob(
       .first<{ id: string }>();
     if (prior && (await resumeJob(ctx, prior.id))) return { jobId: prior.id };
   }
-  const end = now() + 1;
   const initial = start ?? c.first_day;
   const first = Math.floor(Date.parse(initial) / 1000);
   check(first < end + 86400 && first > 0, "Choose a valid start date");
   const payload: SyncPayload = {
     start: initial,
+    through,
+    includePending,
     windowSeconds,
     // Include the previous UTC day to cover the household's local midnight.
-    cursor: Math.max(
-      first - 86400,
-      start || !c.last_success ? 0 : c.last_success - 5 * 86400,
-    ),
+    cursor:
+      cursor ??
+      Math.max(
+        first - 86400,
+        start || !c.last_success ? 0 : c.last_success - 5 * 86400,
+      ),
     end,
   };
   const id = crypto.randomUUID();
@@ -471,6 +514,11 @@ async function syncJob(
       )
       .bind(c.generation)
       .first<{ id: string }>();
+    check(
+      !through,
+      "A sync is already running. Try again when it finishes.",
+      409,
+    );
     check(old, "Connection changed. Retry with the current selection.", 409);
     return { jobId: old.id };
   }
@@ -521,6 +569,7 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
       accountIds: z.array(providerID).max(100),
       mapping: z.record(providerID, key.or(z.literal(""))).optional(),
       start: day.optional(),
+      end: day.optional(),
     })
     .parse(raw);
   check(
@@ -535,15 +584,12 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
   );
   const mapped = new Map<string, string>();
   const data = await ctx.load();
-  const today = dateInZone(data.settings.timeZone);
   const start =
     input.start ??
     c.first_day ??
     new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
-  check(
-    start <= today && start >= "1970-01-03",
-    "Choose a date in the past or today.",
-  );
+  check(!input.end || input.start, "Choose a start date.");
+  const dates = syncDates(start, input.end, data.settings.timeZone);
   for (const id of selected) {
     const option = options.find((a) => a.id === id);
     check(
@@ -575,15 +621,15 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
     new Set(mapped.values()).size === selected.length,
     "Choose a different link for each account.",
   );
-  // Re-saving an unchanged selection should join an active backfill or
-  // refresh incrementally. Rotating the generation would lose its cursor.
+  // Keep the existing checkpoint for unchanged links. Only an explicit
+  // range should replay history instead of refreshing incrementally.
   if (
     selected.length &&
     start === c.first_day &&
     selected.length === prior.size &&
     selected.every((id) => mapped.get(id) === prior.get(id))
   )
-    return syncJob(ctx, c);
+    return syncJob(ctx, c, input.end ? dates : {});
   const generation = crypto.randomUUID();
   await replaceConnection(
     ctx,
@@ -608,7 +654,7 @@ async function selectAccounts(ctx: JobContext, c: Connection, raw: unknown) {
       "Connection changed. Try again.",
       409,
     );
-    return syncJob(ctx, next, start);
+    return syncJob(ctx, next, dates);
   }
   return bankStatus(ctx);
 }
@@ -701,9 +747,15 @@ export async function bankAction(
     return bankStatus(ctx);
   }
   if (path === "/connection/select") return selectAccounts(ctx, existing, raw);
-  const { start } = z.object({ start: day.optional() }).parse(raw);
+  const { start, end } = z
+    .object({ start: day.optional(), end: day.optional() })
+    .parse(raw);
+  check(!end || start, "Choose a start date.");
+  const dates = start
+    ? syncDates(start, end, (await ctx.load()).settings.timeZone)
+    : {};
   await limit(ctx, "manual1", 4, 3600);
-  return syncJob(ctx, existing, start);
+  return syncJob(ctx, existing, dates);
 }
 
 function importAccounts(
@@ -855,7 +907,8 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       "start-date": String(payload.cursor),
       "end-date": String(end),
     });
-    if (end === payload.end) params.set("pending", "1");
+    if (end === payload.end && payload.includePending !== false)
+      params.set("pending", "1");
     for (const id of selected) params.append("account", id);
     let statement;
     try {
@@ -881,7 +934,15 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       const parsed = choice.safeParse(source);
       if (!parsed.success || !selected.has(parsed.data.id)) continue;
       try {
-        accounts.push(bankAccount.parse(source));
+        const account = bankAccount.parse(source);
+        if (payload.through) {
+          account.transactions = account.transactions.filter((tx) => {
+            const timestamp =
+              tx.posted || tx.transacted_at || account["balance-date"];
+            return timestamp >= payload.cursor && timestamp < end;
+          });
+        }
+        accounts.push(account);
       } catch {
         payload.warning = true;
       }
@@ -942,7 +1003,8 @@ export async function syncBatch(ctx: JobContext, job: Job) {
     const accountId = map.get(a.id);
     check(accountId, "Bank account mapping unavailable.", 409);
     const date = local(tx.posted || tx.transacted_at || a["balance-date"]);
-    if (date < payload.start) continue;
+    if (date < payload.start || (payload.through && date > payload.through))
+      continue;
     const description =
       tx.description.trim() || tx.memo || tx.payee || a.name || "Bank purchase";
     mergeBankRecord(data, {
@@ -989,12 +1051,13 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       ctx.db
         .prepare(
           `UPDATE budget_connection SET status=?,error=?,
-    last_success=CASE WHEN ? IS NULL THEN ? ELSE last_success END WHERE generation=?`,
+    last_success=CASE WHEN ? IS NULL AND (? IS NULL OR last_success IS NULL) THEN ? ELSE last_success END WHERE generation=?`,
         )
         .bind(
           error ? "attention" : "connected",
           error,
           error,
+          payload.through ?? null,
           payload.end,
           c.generation,
         ),
@@ -1006,7 +1069,8 @@ export async function syncBatch(ctx: JobContext, job: Job) {
       (t) =>
         t.source === "simplefin" &&
         included.has(t.accountId) &&
-        t.date >= payload.start,
+        t.date >= payload.start &&
+        (!payload.through || t.date <= payload.through),
     );
     autoMatchTransfers(data, new Set(changed.map((t) => t.id)));
   }

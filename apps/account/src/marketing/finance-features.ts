@@ -65,11 +65,11 @@ export const financeFeatures: Feature[] = [
       ],
       [
         "Connect your accounts",
-        "Go to Accounts → Connect a bank. Paste a new setup token and click Connect SimpleFIN. Pick your accounts, set Sync transactions from and click Import selected.",
+        "Go to Accounts → Connect a bank. Paste a new setup token and click Connect SimpleFIN. Pick your accounts, choose the start and end dates and click Import selected.",
       ],
       [
         "Fill in missing months",
-        "Under Import older transactions, set the From date and click Check available history. If your bank has it, click Import history.",
+        "Open Sync a date range, choose your start and end dates and click Sync range. Use Check available history to see how far back your bank goes.",
       ],
     ],
     questions: [
@@ -79,11 +79,11 @@ export const financeFeatures: Feature[] = [
       ],
       [
         "How do I add a new card?",
-        "Add it in SimpleFIN Bridge. In phooey! finance, click Refresh list, select the card and click Save & sync.",
+        "Add it in SimpleFIN Bridge. In phooey! finance, open Manage accounts, click Refresh list, select the card and click Save & sync.",
       ],
       [
         "Can I stop syncing and keep my transactions?",
-        "Yes. Click Disconnect. If you’re just changing accounts, leave the delete option unchecked.",
+        "Yes. Open Manage accounts and click Disconnect. If you’re just changing accounts, leave the delete option unchecked.",
       ],
     ],
     help: "bank-sync/",

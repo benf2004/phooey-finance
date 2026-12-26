@@ -75,7 +75,11 @@ export async function connectSimplefin(env: AppEnv, token: string) {
   ]);
   return discoverSimplefinAccounts(env);
 }
-export async function requestSync(env: AppEnv, start?: string) {
+export async function requestSync(
+  env: AppEnv,
+  start?: string,
+  through?: string,
+) {
   const connection = await env.DB.prepare(
     "SELECT id,last_success,resume_from,initial_sync_start,generation,selected_accounts,selection_ready FROM connections WHERE id='simplefin'",
   ).first<{
@@ -94,14 +98,29 @@ export async function requestSync(env: AppEnv, start?: string) {
     400,
     "Choose accounts to import in Settings first",
   );
+  if (start !== undefined) dateSchema.parse(start);
+  if (through !== undefined) {
+    dateSchema.parse(through);
+    assert(
+      start &&
+        through >= start &&
+        through <= new Date().toISOString().slice(0, 10),
+      400,
+      "Choose a start and end date in order, through today.",
+    );
+  }
   const active = await env.DB.prepare(
     "SELECT id FROM jobs WHERE kind='sync' AND status IN ('queued','running') ORDER BY created_at DESC LIMIT 1",
   ).first<{ id: string }>();
   if (active) {
+    assert(
+      !through,
+      409,
+      "A sync is already running. Try again when it finishes.",
+    );
     await env.JOBS.send({ jobId: active.id });
     return { jobId: active.id };
   }
-  if (start !== undefined) dateSchema.parse(start);
   assert(
     start ||
       connection.initial_sync_start ||
@@ -110,7 +129,10 @@ export async function requestSync(env: AppEnv, start?: string) {
     400,
     "Choose a date to sync transactions from before your first sync",
   );
-  const end = Math.floor(Date.now() / 1000) + 1;
+  const currentEnd = now() + 1;
+  const end = through
+    ? Math.min(currentEnd, Date.parse(through) / 1000 + 86400)
+    : currentEnd;
   const startDate = start
     ? Math.floor(new Date(start + "T00:00:00Z").getTime() / 1000)
     : (connection.resume_from ??
@@ -135,6 +157,7 @@ export async function requestSync(env: AppEnv, start?: string) {
       JSON.stringify({
         cursor: startDate,
         initialCursor: startDate,
+        through,
         processedRecords: 0,
         end,
         generation: connection.generation,
@@ -386,6 +409,7 @@ type SyncPayload = {
   generation: string;
   cursor: number;
   end: number;
+  through?: string;
   stageKey?: string;
   offset?: number;
   problems?: string[];
@@ -425,13 +449,28 @@ export async function syncWindow(
       version: "2",
       "start-date": String(payload.cursor),
       "end-date": String(windowEnd),
-      pending: "1",
     });
+    if (
+      !payload.through ||
+      (windowEnd === payload.end &&
+        payload.through === new Date().toISOString().slice(0, 10))
+    )
+      params.set("pending", "1");
     const selected = new Set<string>(JSON.parse(connection.selected_accounts));
     for (const account of selected) params.append("account", account);
     const data = await fetchSimplefinAccounts(env, connection, params);
     // Enforce selection even if the provider ignores account filters.
     data.accounts = data.accounts.filter((account) => selected.has(account.id));
+    // Banks can return pending or adjacent transactions outside the query.
+    if (payload.through) {
+      for (const account of data.accounts) {
+        account.transactions = account.transactions?.filter((tx) => {
+          const timestamp =
+            tx.posted || tx.transacted_at || account["balance-date"];
+          return timestamp >= payload.cursor && timestamp < windowEnd;
+        });
+      }
+    }
     const stageKey = "sync/" + jobId + "/" + payload.cursor;
     await env.FILES.put(stageKey, JSON.stringify(data));
     const problems = [
@@ -538,7 +577,9 @@ export async function syncWindow(
           : payload.transactionsTo
         : posted;
     }
-    const description = tx.description.trim() ? tx.description : tx.memo || tx.payee || "";
+    const description = tx.description.trim()
+      ? tx.description
+      : tx.memo || tx.payee || "";
     const merchant = tx.payee || "";
     const raw = {
       account_id: accountId,
@@ -604,6 +645,7 @@ export async function syncWindow(
         generation: payload.generation,
         cursor: windowEnd,
         end: payload.end,
+        through: payload.through,
         initialCursor: payload.initialCursor,
         processedRecords: (payload.processedRecords ?? 0) + records.length,
         transactionsFrom: payload.transactionsFrom,
@@ -620,14 +662,29 @@ export async function syncWindow(
       finished ? "complete" : "queued",
       finished
         ? problems.length
-          ? "Sync complete with provider warnings; failed history will be retried"
+          ? payload.through
+            ? "Sync complete with provider warnings. Retry this date range."
+            : "Sync complete with provider warnings; failed history will be retried"
           : "Sync complete"
         : `${end} of ${records.length} records imported in this window`,
       finished && problems.length ? problems.join("\n").slice(0, 4000) : null,
       jobId,
     ),
   );
-  if (finished)
+  // A one-time range must not move an established incremental cursor or
+  // erase a pending retry. On first import, seed the cursor at the range end.
+  if (finished && payload.through) {
+    statements.push(
+      env.DB.prepare(
+        "UPDATE connections SET last_success=CASE WHEN ?=0 AND resume_from IS NULL THEN COALESCE(last_success,?) ELSE last_success END,last_error=?,status=? WHERE id='simplefin'",
+      ).bind(
+        problems.length,
+        new Date(payload.end * 1000).toISOString(),
+        problems.length ? problems.join("\n").slice(0, 4000) : null,
+        problems.length ? "attention" : "connected",
+      ),
+    );
+  } else if (finished)
     statements.push(
       env.DB.prepare(
         "UPDATE connections SET initial_sync_start=COALESCE(initial_sync_start,?),last_success=CASE WHEN ?=0 THEN ? ELSE last_success END,resume_from=CASE WHEN ?=0 THEN NULL ELSE MIN(COALESCE(resume_from,?),?) END,last_error=?,status=? WHERE id='simplefin'",
@@ -684,7 +741,9 @@ export function syncJobProgress(payload: SyncPayload, status: string) {
     : 0;
   return {
     from: new Date(start * 1000).toISOString().slice(0, 10),
-    to: new Date(payload.end * 1000).toISOString().slice(0, 10),
+    to:
+      payload.through ??
+      new Date(payload.end * 1000).toISOString().slice(0, 10),
     transactionsFrom: payload.transactionsFrom ?? null,
     transactionsTo: payload.transactionsTo ?? null,
     totalWindows,

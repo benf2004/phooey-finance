@@ -426,6 +426,44 @@ describe("durable jobs and recovery", () => {
     expect(text).toContain("Line 1200");
     expect(parseCSV(text)).toHaveLength(1202);
   });
+  it("includes both sync dates, filters provider spillover and preserves the regular cursor", async () => {
+    await connection();
+    const previous = "2025-10-01T12:00:00.000Z";
+    await env.DB.prepare("UPDATE connections SET last_success=?, resume_from=123456")
+      .bind(previous).run();
+    for (const [start, end] of [
+      [undefined, "2025-01-01"],
+      ["2025-01-02", "2025-01-01"],
+      ["2025-01-01", "2999-01-01"],
+    ]) await expect(requestSync(env, start, end)).rejects.toMatchObject({ status: 400 });
+    const start = Date.parse("2025-01-01") / 1000;
+    const end = Date.parse("2025-02-17") / 1000;
+    const data = providerData(4);
+    data.accounts[0].transactions.forEach((tx, i) => {
+      tx.posted = [start - 1, start, end - 1, end][i];
+      tx.pending = false;
+    });
+    const requests: URL[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: URL) => {
+      requests.push(url);
+      return Response.json(data);
+    }));
+    const { jobId } = await requestSync(env, "2025-01-01", "2025-02-16");
+    await expect(requestSync(env, "2025-01-01", "2025-01-01")).rejects.toMatchObject({status:409});
+    for (let i = 0; i < 3; i++) await run(jobId);
+    const finished = await run(jobId);
+    expect(requests[0].searchParams.get("start-date")).toBe(String(start));
+    expect(requests[1].searchParams.get("end-date")).toBe(String(end));
+    expect(finished!.status).toBe("complete");
+    expect(syncJobProgress(JSON.parse(finished!.payload), "complete")).toMatchObject({
+      from: "2025-01-01", to: "2025-02-16", recordsProcessed: 2,
+    });
+    expect((await ledger.transactions()).items.map((t) => t.posted).sort())
+      .toEqual(["2025-01-01", "2025-02-16"]);
+    expect(await env.DB.prepare("SELECT last_success,resume_from FROM connections").first())
+      .toEqual({last_success:previous,resume_from:123456});
+  });
+
   it("retains the SimpleFIN payee alongside the original description", async () => {
     await connection();
     const data = providerData(1);

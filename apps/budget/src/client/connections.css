@@ -6,6 +6,8 @@
 }
 .connection-settings .connection-section {
   margin: 0;
+}
+.connection-section {
   container-type: inline-size;
 }
 .connection-heading,
@@ -48,7 +50,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px 18px;
+  gap: 18px;
 }
 .bank-panel > :not(.bank-state, .bank-actions) {
   flex: 1 0 100%;
@@ -62,12 +64,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding-top: 12px;
+  padding-top: 18px;
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
-.bank-schedule > div {
-  flex: 1 1 245px;
+.bank-schedule > div:first-child {
+  flex: 1 1 220px;
+}
+.bank-schedule strong {
+  font-size: 14px;
+}
+.bank-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 280px);
+  gap: 12px;
 }
 .bank-schedule small {
   display: block;
@@ -75,9 +86,8 @@
   color: var(--muted);
   font-size: inherit;
 }
-.bank-schedule select {
-  width: auto;
-  flex: 0 1 120px;
+.bank-panel .sync-date-range > summary svg:first-child {
+  color: var(--blue);
 }
 .bank-state strong::before {
   content: "";
@@ -111,9 +121,6 @@
 }
 .bank-actions {
   gap: 8px;
-}
-.bank-actions .bank-remove {
-  margin-left: 6px;
 }
 .connection-section .job-row {
   gap: 6px 18px;
@@ -250,11 +257,12 @@ button.copy-connection {
     justify-content: space-between;
     flex-direction: row-reverse;
   }
-  .bank-actions {
+  .bank-actions,
+  .bank-times {
     width: 100%;
   }
-  .bank-actions .bank-remove {
-    margin-left: auto;
+  .bank-actions .secondary {
+    min-height: 42px;
   }
   .connection-section .job-row > div:nth-child(2) {
     margin-left: 0;
@@ -272,7 +280,7 @@ button.copy-connection {
   }
 }
 
-@container (max-width: 355px) {
+@container (max-width: 290px) {
   .bank-actions .bank-refresh {
     padding-inline: 9px;
   }

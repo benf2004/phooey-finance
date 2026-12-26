@@ -429,6 +429,44 @@ async function connect(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 describe("SimpleFIN Bridge", () => {
+  it("bounds a one-day sync to household midnights across daylight saving", async () => {
+    const f = await fixture();
+    const data = await f.ctx.load();
+    data.settings.timeZone = "America/Denver";
+    await f.ctx.save(data);
+    const { requests, raw } = bank();
+    const { generation } = (await f.call("/connection", setup)).data;
+    const selection = { generation, accountIds: ["checking"], start: "2025-03-09" };
+    expect((await f.call("/connection/select", { ...selection, end: "2025-03-08" })).status).toBe(400);
+    const start = Date.parse("2025-03-09T07:00:00Z") / 1000;
+    const end = Date.parse("2025-03-10T06:00:00Z") / 1000;
+    const a = raw.accounts[0];
+    a.transactions = [start - 1, start, end - 1, end].map((posted, i) => ({
+      ...a.transactions[0], id: "edge-" + i, posted,
+    }));
+    expect((await f.call("/connection/select", { ...selection, end: selection.start })).status).toBe(200);
+    await f.drain();
+    const params = requests.at(-1)!.url.searchParams;
+    expect(params.get("start-date")).toBe(String(start));
+    expect(params.get("end-date")).toBe(String(end));
+    const saved = (await f.ctx.load()).transactions;
+    expect(saved.map((t) => t.providerId).sort()).toEqual(["edge-1", "edge-2"]);
+    const success = (await f.call("/connection")).data.lastSuccess;
+    expect(success).toBeTruthy();
+    const path = "/connection/refresh";
+    for (const invalid of [
+      { end: "2025-03-01" },
+      { start: "2025-03-01", end: "2025-02-28" },
+      { start: "2025-03-01", end: "2999-01-01" },
+    ]) expect((await f.call(path, invalid)).status).toBe(400);
+    const range = { start: "2025-02-01", end: "2025-02-07" };
+    expect((await f.call(path, range)).status).toBe(200);
+    expect((await f.call(path, range)).status).toBe(409);
+    await f.drain();
+    expect((await f.call("/connection")).data.lastSuccess).toBe(success);
+    expect((await f.ctx.load()).transactions).toHaveLength(2);
+  });
+
   it("lets only the owner set two UTC hours, without restarting an import", async () => {
     const f = await fixture();
     bank();
