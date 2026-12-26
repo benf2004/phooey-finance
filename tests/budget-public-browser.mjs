@@ -94,7 +94,7 @@ try {
     for (const selector of [pricing ? ".wordmark" : ".identity", ".signature"]) {
       const brand = page.locator(selector);
       await expect(brand.getByRole("link", { name: "Phooey home" })).toHaveAttribute("href", "https://phooey.foo/");
-      await expect(brand.getByRole("link", { name: productName, exact: true })).toHaveAttribute("href", "/");
+      await expect(brand.getByRole("link", { name: selector === ".signature" ? "phooey! " + productName : productName, exact: true })).toHaveAttribute("href", "/");
     }
     const footerLogo = page.locator("footer .signature img");
     await expect(footerLogo).toHaveAttribute("alt", "phooey!");

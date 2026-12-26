@@ -231,7 +231,7 @@ it("serves linked guides and comparisons only on the public Budget host", async 
         expect(html).not.toContain("Full size");
       }
       if (path.startsWith("/compare/") && path !== "/compare/") {
-        expect(html).toContain('<th scope="col">Phooey Budget</th>');
+        expect(html).toContain('<th scope="col">phooey! budget</th>');
         expect(html).toContain("<time datetime=");
         expect(html).toContain("Sources</h2>");
       }

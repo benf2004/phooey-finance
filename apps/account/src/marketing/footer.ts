@@ -31,7 +31,7 @@ export function productFooter(product: Product, links: ProductLinks) {
     <div class="directory-brand">
       <div class="signature">
         <a href="https://phooey.foo/" aria-label="Phooey home"><img src="/business/assets/phooey.svg" alt="phooey!" width="90" height="31"></a>
-        <a href="/">${product}</a>
+        <a href="/" aria-label="${catalogs[product].name}">${product}</a>
       </div>
       <p>${descriptions[product]}</p>
       <a class="license" href="${escape(source)}">Open source · AGPL-3.0</a>

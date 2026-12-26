@@ -1,12 +1,39 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { fixture, market } from "./fixtures/hosted";
+import { catalogs } from "../apps/account/src/marketing/catalog";
+import { productPage } from "../apps/account/src/marketing/pages";
 import { productFooter } from "../apps/account/src/marketing/footer";
 
 const invoicer = "https://invoice.example.test";
 const invoicePromo = "https://getinvoice.example.test";
 const portal = "https://account.example.test";
 const assets = "apps/finance/public";
+
+it("uses the full product name throughout the feature and comparison pages", () => {
+  for (const product of ["budget", "finance", "invoicer"] as const) {
+    const { features, comparisons } = catalogs[product];
+    for (const [section, entries] of [
+      ["features", features],
+      ["compare", comparisons],
+    ] as const) {
+      for (const slug of ["", ...entries.map((item) => item.slug + "/")]) {
+        const path = "/" + section + "/" + slug;
+        const html = productPage(product, path, market, {
+          finance: market,
+          budget: "https://budget.example.test",
+          invoicer,
+          portal,
+        })!;
+        expect(html, path).toContain(`<a href="/">phooey! ${product}</a>`);
+        expect(html, path).toContain(`aria-label="phooey! ${product}"`);
+        expect(html, path).not.toMatch(
+          /\b(Budget|Finance|Invoicer)\b|Phooey (budget|finance|invoicer)/,
+        );
+      }
+    }
+  }
+});
 
 it("links to bank search and SimpleFIN Bridge in both bank sync guides", async () => {
   const { env, request, db } = fixture();
@@ -128,11 +155,7 @@ it.each(cases)(
         } else expect(paths, path).toContain(link);
       }
       if (path.startsWith("/compare/") && path !== "/compare/") {
-        expect(html).toContain(
-          '<th scope="col">Phooey ' +
-            (product === "finance" ? "Finance" : "Invoicer") +
-            "</th>",
-        );
+        expect(html).toContain('<th scope="col">phooey! ' + product + "</th>");
         expect(html).toContain("datetime=");
         expect(html).toContain("Sources</h2>");
       }

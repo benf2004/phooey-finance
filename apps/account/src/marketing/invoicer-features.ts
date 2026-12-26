@@ -4,37 +4,37 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "create-invoice",
     name: "Create an invoice",
-    title: "Turn finished work into an invoice",
+    title: "Create your first invoice",
     summary:
-      "Start with the customer, add the work you delivered and check what’s due. Keep a draft while you’re editing and issue it when the billing details are final.",
+      "Enter who you’re billing, what you did and when you’d like to get paid.",
     image: "invoice-editor",
-    alt: "Invoice editor with customer details, terms and line items",
+    alt: "Customer, payment terms and line items",
     steps: [
       [
-        "Set the billing details",
-        "Choose New invoice. Check your business under From and select a saved customer or enter the recipient under Bill To. Set the date, currency and payment terms. Check that the due date matches your agreement.",
+        "Fill in the basics",
+        "Click New invoice. Check From and choose a customer under Bill To. Set the date, currency and payment terms.",
       ],
       [
-        "Describe the work",
-        "For a design project, enter six hours at $80 and a separate $40 printing charge. The subtotal should be $520. Use a description the customer can match to the work, such as Website illustrations, first round.",
+        "Add your work",
+        "Say you spent six hours on illustrations at $80 an hour and paid $40 for printing. That’s $520.",
       ],
       [
-        "Check the final amount",
-        "A 10% discount on $520 brings the subtotal to $468. Invoicer calculates percentage tax on the discounted amount and adds shipping afterward. Review the total and include payment instructions.",
+        "Check the total",
+        "A 10% discount brings it to $468. Percentage tax applies after the discount. Shipping comes last. Add payment instructions.",
       ],
       [
-        "Issue when ready",
-        "Choose Save draft while waiting for approval. Preview the PDF and confirm the customer, dates and balance. Issue invoice locks the billing details and assigns a number if you’re using automatic numbering.",
+        "Issue the invoice",
+        "Click Save draft if you’re still editing. Preview the PDF first. Issue invoice locks the details and adds a number if you use automatic numbering.",
       ],
     ],
     questions: [
       [
-        "Does issuing send an email?",
-        "No. Download the PDF and deliver it through your own email or the client’s billing portal.",
+        "Does that email my client?",
+        "No. Download the PDF and email it or upload it to their billing portal.",
       ],
       [
         "Can I reuse last month’s invoice?",
-        "Open it and choose Duplicate as draft. Check the dates, rates and recipient before issuing the new copy.",
+        "Yes. Open it and click Duplicate as draft.",
       ],
     ],
     help: "create-invoice/",
@@ -43,33 +43,32 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "pdf-invoices",
     name: "PDF invoices",
-    title: "Preview the PDF your client will see",
-    summary:
-      "Check page breaks, billing details and payment instructions before you send the file. Download a copy for your records and another for the client’s billing system.",
+    title: "Download an invoice as a PDF",
+    summary: "See exactly what your client will get before you send it.",
     image: "invoice-editor",
-    alt: "Invoice editor showing the document beside its billing controls",
+    alt: "An invoice and its PDF preview",
     steps: [
       [
-        "Preview while the invoice is editable",
-        "Open a saved draft and choose Preview PDF. Read it from the customer’s perspective. Can they identify the project, find the due date and tell where to send payment?",
+        "Preview the draft",
+        "Click Preview PDF. Can your client tell what you did, when payment is due and how to pay?",
       ],
       [
-        "Look at the last page",
-        "For a longer project, check that the final line item, totals and notes are easy to follow across pages. If the client needs A4 instead of US Letter, change the paper size while it’s still a draft.",
+        "Check the last page",
+        "Make sure the totals and notes are easy to find. Need A4 instead of US Letter? Change it while it’s a draft.",
       ],
       [
-        "Download the issued version",
-        "Once the details are final, issue the invoice, then choose Download PDF. Check the assigned number on the file you’re about to send. Attach it to an email or upload it to the customer’s portal.",
+        "Send the PDF",
+        "Issue the invoice and click Download PDF. Check the invoice number, then email the file or upload it to your client’s portal.",
       ],
     ],
     questions: [
       [
-        "Why does my PDF say it’s a sample?",
-        "The public demo marks its PDFs as samples. Sign in to your own workspace to create the invoice you’ll send to a customer.",
+        "Why does my PDF say sample?",
+        "You’re in the demo. Sign in to phooey! invoicer to make your own invoice.",
       ],
       [
-        "Can I preview an invoice after issuing it?",
-        "Yes. Open the issued invoice and preview or download it again. Issuing locks the billing details.",
+        "Can I download it again?",
+        "Yes. Open the issued invoice to preview or download it. The billing details are locked.",
       ],
     ],
     help: "preview-download/",
@@ -78,37 +77,37 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "track-payments",
     name: "Track payments",
-    title: "Keep track of unpaid invoices",
+    title: "Who still owes you money?",
     summary:
-      "See which invoices are overdue and how much each client still owes. Record deposits and partial payments after the money reaches you.",
+      "See what’s overdue and how much is left after a deposit or partial payment.",
     image: "invoicer-invoices",
-    alt: "Invoice list with due dates, payment status and outstanding balances",
+    alt: "Due dates, payments and balances",
     steps: [
       [
-        "Start with the issued invoice",
-        "Find the invoice by customer or number. Check the payment against your bank or payment provider, then open the invoice and choose Record payment.",
+        "Find the invoice",
+        "Once you’ve received the payment, look up the customer or invoice number and click Record payment.",
       ],
       [
-        "Enter the total received so far",
-        "On a $900 invoice, a $300 deposit leaves $600 due. If the client later pays another $200, enter $500 under Amount paid and choose Save payment. The remaining balance is now $400.",
+        "Enter the total so far",
+        "Say your client paid $300 up front and just sent another $200. Enter $500 in Amount paid and click Save payment.",
       ],
       [
-        "Follow up on what’s left",
-        "Filter the list for overdue invoices and check the outstanding amount before contacting a client. When the last $400 arrives, update Amount paid to $900. The invoice will show as paid.",
+        "Check the balance",
+        "On a $900 invoice, that leaves $400. Once you get the rest, change Amount paid to $900.",
       ],
     ],
     questions: [
       [
-        "Does Invoicer charge the customer?",
-        "No. Collect the payment through your bank or payment provider. Recording it in Invoicer updates the balance on the invoice.",
+        "Does phooey! invoicer charge my customer?",
+        "No. You collect the money. Recording a payment updates the balance.",
       ],
       [
         "When is an invoice overdue?",
-        "An issued invoice with an unpaid balance becomes overdue once its due date has passed in UTC. A draft never becomes overdue.",
+        "When an issued invoice still has a balance after its due date in UTC. Filter by Overdue to see which ones need a follow-up.",
       ],
       [
-        "Should I add the latest payment to the old total?",
-        "Yes. The field holds the combined amount received for that invoice. Invoicer rejects totals above the invoice amount.",
+        "Can I enter more than the invoice total?",
+        "No. Amount paid can’t exceed the invoice total.",
       ],
     ],
     help: "create-invoice/",
@@ -117,33 +116,33 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "branding",
     name: "Branding presets",
-    title: "Save a look for your invoices",
+    title: "Add your logo to invoices",
     summary:
-      "Keep your logo, colors, type and paper size together in a preset. Use a default for everyday work and a second layout when a client has different requirements.",
+      "Save your logo, colors and fonts once. Use them on your next invoice.",
     image: "invoicer-branding",
-    alt: "Branding presets with typography, colors and paper sizes",
+    alt: "Saved colors, fonts and paper sizes",
     steps: [
       [
         "Create a preset",
-        "Open Branding and choose New preset. Give it a recognizable name, such as Studio · Letter. Add a PNG or JPEG logo and choose the colors, type and labels you want on your invoices.",
+        "Go to Branding → New preset. Give it a name, add a PNG or JPEG logo and pick your colors, fonts and labels.",
       ],
       [
-        "Choose a paper size",
-        "Pick US Letter or A4. Try the layout on a draft with a long billing address and several line items. Use the PDF preview to check how the logo and totals appear on the page.",
+        "Try it on a draft",
+        "Pick US Letter or A4. Preview a PDF with a long address and a few line items to see how it fits.",
       ],
       [
-        "Use it again",
-        "Choose Save preset and set your usual layout as the default. For a client who requires A4, save a separate preset and choose it when creating their invoice.",
+        "Save it",
+        "Click Save preset. Make your usual layout the default. Need A4 for one client? Save a second preset for them.",
       ],
     ],
     questions: [
       [
-        "Will a new logo change earlier invoices?",
-        "No. Saved invoices retain their own branding. Changing or deleting a preset leaves those documents intact.",
+        "Will a new logo change old invoices?",
+        "No. Saved invoices keep their branding even if you delete the preset.",
       ],
       [
-        "Can I use separate brands for separate businesses?",
-        "Yes. Switch to the right business before creating the preset. Each business has its own branding, customers and invoice numbering.",
+        "Can I use a different logo for each business?",
+        "Yes. Switch businesses before you create the preset. Each has its own branding, customers and invoice numbers.",
       ],
     ],
     help: "preview-download/",
@@ -152,33 +151,33 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "customers",
     name: "Saved customers",
-    title: "Reuse a client’s billing details",
+    title: "Save a customer’s billing details",
     summary:
-      "Save the billing address and email once, then choose the customer on a new invoice. Earlier invoices keep the details they were issued with.",
+      "Invoice the same client every month? You only need to type their address once.",
     image: "invoicer-customers",
-    alt: "Customer directory showing billing names, addresses and email addresses",
+    alt: "Customer names, billing addresses and emails",
     steps: [
       [
-        "Save the billing contact",
-        "Open Customers and choose Add customer. Enter the name and address that should appear on the invoice. If the client has a separate accounts payable inbox, save that email with the record.",
+        "Add a customer",
+        "Go to Customers → Add customer. Enter their billing name and address. If invoices go to accounts payable, use that email.",
       ],
       [
-        "Start the next invoice",
-        "In Bill To, choose the saved customer. Check the filled address against the purchase order. Add project-specific information, such as a new reference number, to this invoice.",
+        "Use the saved address",
+        "Choose the customer under Bill To. Add anything specific to this invoice, like a purchase order number.",
       ],
       [
-        "Handle an address change",
-        "Edit the customer record for future invoices. Open any outstanding drafts and check the address there too. A saved invoice keeps its own copy of the billing details.",
+        "Update an address",
+        "Edit the customer for future invoices. Check your drafts too. Saved invoices keep the address you used when you made them.",
       ],
     ],
     questions: [
       [
-        "Does saving an email send anything?",
-        "No. The address is part of the customer record. You decide when and how to send the finished PDF.",
+        "Will my customer get an email?",
+        "No. You decide when to send the PDF.",
       ],
       [
-        "Why can’t I see a customer from another business?",
-        "Each business has its own customer list. Check the business selected in the sidebar before adding a duplicate.",
+        "Where did my customer go?",
+        "Check the business selected in the sidebar. Each business has its own customer list.",
       ],
     ],
     help: "create-invoice/",
@@ -187,33 +186,33 @@ export const invoicerFeatures: Feature[] = [
   {
     slug: "duplicate-invoices",
     name: "Duplicate invoices",
-    title: "Start next month’s bill from the last one",
+    title: "Reuse last month’s invoice",
     summary:
-      "Copy a saved invoice into a new, unpaid draft. Keep the familiar line items, update what changed and review the new bill before issuing it.",
+      "Make a copy and change the dates, hours or rates. The original stays as it was.",
     image: "invoicer-invoices",
-    alt: "Invoice list with customers, invoice numbers and amounts due",
+    alt: "Invoices by customer, number and amount due",
     steps: [
       [
-        "Choose a saved invoice",
-        "Open the last bill for the same customer and project. Duplicate as draft uses the last saved version, so save any draft changes you want to carry over first.",
+        "Make a copy",
+        "Open last month’s invoice and click Duplicate as draft. If you’re copying a draft, save your changes first.",
       ],
       [
-        "Update the work and dates",
-        "For a monthly retainer, keep the regular service line, replace last month’s date range and remove one-off charges. Check the due date, contact details and rates against the current agreement.",
+        "Update the details",
+        "Change the billing period and remove any one-time charges. Check the rates, address and due date.",
       ],
       [
-        "Review the new document",
-        "The duplicate starts unpaid and without an assigned number. Check the PDF, issue the new invoice and send it yourself. The earlier invoice keeps its number and payment history.",
+        "Send the new invoice",
+        "The copy starts unpaid with no invoice number. Preview the PDF, issue the invoice and send it to your client.",
       ],
     ],
     questions: [
       [
-        "Will this send invoices automatically?",
-        "No. You start each copy yourself, which gives you a chance to review changing amounts and dates.",
+        "Can I send these automatically?",
+        "No. You make and send each copy yourself.",
       ],
       [
-        "What happens to a deposit on the old invoice?",
-        "It stays with the original. Only record payments received for the new invoice against its balance.",
+        "What happens to last month’s deposit?",
+        "It stays with the original invoice. Only record new payments on the copy.",
       ],
     ],
     help: "create-invoice/",
