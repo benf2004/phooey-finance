@@ -158,7 +158,6 @@ export function productPage(
       <nav class="trail" aria-label="Breadcrumb"><a href="/">${catalog.name}</a> / ${item ? `<a href="${path}">${label}</a>` : label}</nav>
       <h1>${escape(title)}</h1><p class="intro-copy">${escape(summary)}</p>
       <div class="launch"><a class="action primary" href="${escape(actions.demo)}">Try the demo</a><a class="action secondary" href="/pricing/">See pricing</a></div>
-      <small>Sample data. No signup needed.</small>
     </section>
     ${content}
   </main>
