@@ -1,6 +1,6 @@
 // Shared, deterministic restore preview. Only ledger records cross this
 // boundary. Membership, credentials, queued work and revision history never do.
-import { validateAllocation } from "./transfers";
+import { validateAllocation, validTransferAccounts } from "./transfers";
 import { z } from "zod";
 import { settings, schedule, target, bill } from "./actions";
 import { migrateBudgets, namedBudget } from "./named";
@@ -182,7 +182,7 @@ export function checkLinks(d: Data) {
     if (
       pair.length !== 2 ||
       a.transferOrigin?.automatic !== b.transferOrigin?.automatic ||
-      a.accountId === b.accountId ||
+      !validTransferAccounts(a, b) ||
       a.amount * b.amount >= 0 ||
       (accounts.get(a.accountId)?.currency ===
         accounts.get(b.accountId)?.currency &&

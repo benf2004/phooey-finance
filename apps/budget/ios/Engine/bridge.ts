@@ -254,7 +254,7 @@ function transferOptions(data, anchor, previous = "", draft = false) {
       if (!account) return [];
       const accounts = new Set(
         data.accounts
-          .filter((a) => a.id !== account.id && a.currency === account.currency)
+          .filter((a) => a.currency === account.currency)
           .map((a) => a.id),
       );
       const credits = new Set(

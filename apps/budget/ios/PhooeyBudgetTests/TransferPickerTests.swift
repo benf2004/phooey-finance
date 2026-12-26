@@ -145,6 +145,23 @@ final class TransferPickerTests: XCTestCase {
         XCTAssertEqual(matches["items"][0]["canUnlink"], false)
     }
 
+    func testLinkReinvestedDividendInOneAccount() throws {
+        var dividend = deposit
+        dividend["accountId"] = withdrawal["accountId"]
+        dividend["amount"] = 64
+        dividend["payee"] = "Dividend"
+        var purchase = withdrawal
+        purchase["amount"] = -64
+        purchase["payee"] = "Reinvestment"
+        let data = try household([dividend, purchase])
+        let request = TransferRequest(revision: data["revision"], source: dividend)
+        XCTAssertEqual(try options(request, in: data), ["debit"])
+        let linked = try apply(request.commands(for: purchase, data: data), to: data)
+        let match = try engine.call("transferMatches", [linked, dividend["id"]])["items"][0]
+        XCTAssertEqual(match["kind"], "manual")
+        XCTAssertEqual(match["canUnlink"], true)
+    }
+
     func testInvalidPartnersAreExcludedAndCannotBeLinked() throws {
         var pending = deposit
         pending["id"] = "pending"
@@ -154,16 +171,13 @@ final class TransferPickerTests: XCTestCase {
         synthetic["type"] = "transfer"
         synthetic["source"] = "manual"
         synthetic["rawPayee"] = "Balance adjustment"
-        var same = deposit
-        same["id"] = "same"
-        same["accountId"] = "checking"
         var mismatch = deposit
         mismatch["id"] = "mismatch"
         mismatch["amount"] = 7499
-        let data = try household([withdrawal, pending, synthetic, same, mismatch, deposit])
+        let data = try household([withdrawal, pending, synthetic, mismatch, deposit])
         let request = TransferRequest(revision: data["revision"], source: withdrawal)
         XCTAssertEqual(try options(request, in: data), ["credit"])
-        XCTAssertThrowsError(try request.commands(for: same, data: data))
+        XCTAssertThrowsError(try request.commands(for: withdrawal, data: data))
         for row in [pending, synthetic, mismatch] {
             XCTAssertThrowsError(try apply(["kind": "linkTransfer", "left": "debit", "right": row["id"]], to: data))
         }
@@ -184,7 +198,7 @@ final class TransferPickerTests: XCTestCase {
         XCTAssertThrowsError(try request.commands(for: deposit, data: data))
     }
 
-    func testBlankAmountOffersOnlyPositiveSameCurrencyChoicesInOtherAccounts() throws {
+    func testBlankAmountOffersPositiveSameCurrencyChoicesIncludingSourceAccount() throws {
         var blank = draft
         blank["amount"] = 0
         var foreign = deposit
@@ -201,7 +215,7 @@ final class TransferPickerTests: XCTestCase {
                 ["id": "cad", "name": "Travel", "kind": "cash", "currency": "CAD", "balance": 0, "date": "2026-03-01"]
             ])
         let request = TransferRequest(revision: data["revision"], source: blank, newSource: true)
-        XCTAssertEqual(try options(request, in: data), ["credit"])
+        XCTAssertEqual(try options(request, in: data), ["credit", "local"])
         XCTAssertThrowsError(try request.commands(for: deposit, data: data))
         let entered = TransferRequest(revision: data["revision"], source: draft, newSource: true)
         XCTAssertTrue(try options(entered, in: data).array.contains(foreign["id"]))

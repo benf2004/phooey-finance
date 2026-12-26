@@ -16,7 +16,6 @@ struct TransferRequest: Identifiable {
     func commands(for other: JSON, data: JSON) throws -> JSON {
         guard revision == data["revision"], let source, !source.id.isEmpty, !other.id.isEmpty,
             source.id != other.id, other.id != previous?.id,
-            source["accountId"] != other["accountId"],
             source["amount"].int.signum() * other["amount"].int.signum() == -1
         else { throw BudgetFailure("Transactions changed. Choose the match again.") }
         let rows = data["transactions"].array
@@ -235,7 +234,7 @@ struct TransferPicker: View {
                 "No Matches", systemImage: "arrow.left.arrow.right",
                 description: Text(
                     first["amount"].int > 0
-                        ? "No matching withdrawal in another account." : "No matching deposit in another account."))
+                        ? "No matching posted withdrawal." : "No matching posted deposit."))
         } else {
             ContentUnavailableView("No Unlinked Transactions", systemImage: "arrow.left.arrow.right")
         }

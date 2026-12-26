@@ -81,9 +81,7 @@ export function TransferPicker({
     if (create && !source.amount) {
       return {
         withdrawals,
-        choices: eligible
-          .filter((t) => t.amount > 0 && t.accountId !== source.accountId)
-          .map((t) => option(t.id)),
+        choices: eligible.filter((t) => t.amount > 0).map((t) => option(t.id)),
       };
     }
     let preview = data;
@@ -149,7 +147,7 @@ export function TransferPicker({
       <p>
         {create
           ? "Add one withdrawal and use an existing deposit."
-          : "Link both records and keep them in their accounts."}
+          : "Link both entries to exclude them from income and spending."}
       </p>
       {!!withdrawals.length && (
         <label>
@@ -193,8 +191,7 @@ export function TransferPicker({
       ) : !choices.length ? (
         <p role="status">
           No matching transactions. Choose a posted{" "}
-          {source.amount < 0 || create ? "deposit" : "withdrawal"} in another
-          account.
+          {source.amount < 0 || create ? "deposit" : "withdrawal"}.
           {amount !== 0 && " Amounts must match in the same currency."}
         </p>
       ) : !results.length ? (

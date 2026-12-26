@@ -39,7 +39,7 @@ function transferRules(data: Data) {
   }
   function compatible(a: Transaction, b: Transaction) {
     return (
-      a.accountId !== b.accountId &&
+      a.id !== b.id &&
       Math.sign(a.amount) !== Math.sign(b.amount) &&
       (accounts.get(a.accountId) !== accounts.get(b.accountId) ||
         a.amount === -b.amount)
@@ -132,8 +132,8 @@ export function transferCandidates(data: Data, id = "") {
   if (!id) return rows.sort(newest).map((t) => t.id);
   const row = rows.find((t) => t.id === id);
   if (!row) return [];
-  // Explicit links allow FX legs and payments posted outside the 3-day
-  // automatic window. A previously dismissed pair is still searchable.
+  // Explicit links also allow same-account pairs, FX and late postings.
+  // A previously dismissed pair is still searchable.
   const distance = (t: Transaction) => Math.abs(daysBetween(row.date, t.date));
   return rows
     .filter((t) => compatible(t, row))
@@ -281,9 +281,7 @@ function pairEntries(a: Transaction, b: Transaction, automatic: boolean) {
 
 export function manualPair(data: Data, a: Transaction, b: Transaction) {
   if (!transferCandidates(data, a.id).includes(b.id))
-    throw Error(
-      "Choose matching outgoing and incoming payments in separate accounts.",
-    );
+    throw Error("Choose a matching withdrawal and deposit.");
   return pairEntries(a, b, false);
 }
 
@@ -351,6 +349,16 @@ export function autoMatchTransfers(
   return 0;
 }
 
+// Only an explicit link can put both sides in one account. Direct transfers
+// and older links without saved origins always used different accounts.
+export function validTransferAccounts(a: Transaction, b: Transaction) {
+  return (
+    a.accountId !== b.accountId ||
+    (a.transferOrigin?.automatic === false &&
+      b.transferOrigin?.automatic === false)
+  );
+}
+
 type Origin = NonNullable<Transaction["transferOrigin"]>;
 
 // Resolve both sides together. A missing snapshot on just one side must never
@@ -371,7 +379,7 @@ function linkedOrigins(data: Data, only?: string) {
     if (
       pair.length !== 2 ||
       pair.some((t) => t.transferOrigin?.allocated !== undefined) ||
-      a.id === b.id ||
+      !validTransferAccounts(a, b) ||
       !compatible(a, b) ||
       pair.some((t) => t.type !== "transfer" || t.categoryId || !available(t))
     )

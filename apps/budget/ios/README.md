@@ -33,7 +33,7 @@ In **Accounts → Transfer Matches**, switch between suggestions, automatic matc
 
 In **Add Transaction → Transfer**, choose a destination to record both sides, or tap **Link the other side** to use a deposit that already exists. If the amount is blank, choosing a deposit in the same currency fills it in. Saving adds only the withdrawal.
 
-Open a saved transaction to link two existing entries. Search by payee, category, account, date or amount. Use **Change** to replace the match in one save. All three records stay in their accounts. Linking requires an online editor and a server with support for manual transfer matches.
+Open a saved transaction to link two existing entries. You can link equal and opposite amounts in the same account, such as a dividend and its reinvestment. Search by payee, category, account, date or amount. Use **Change** to replace the match in one save. All three records stay in their accounts. Linking requires an online editor and a server with support for manual transfer matches.
 
 **Unlink** restores the original entries. Unlinking or dismissing a pair prevents it from being automatically matched again. For a directly entered transfer, both entries remain transfers after unlinking. Budget hides Change and Unlink when the pair can’t be restored safely. Pending entries, linked refunds, split payments and asset activity stay out of automatic matching. Standalone positive expenses and scheduled postings require confirmation.
 
