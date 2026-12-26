@@ -5,3 +5,9 @@
 /business/template/* /dashboard-preview 301
 /business/tiller-connect /dashboard-preview 301
 /business/tiller-connect/* /dashboard-preview 301
+/business/privacy https://legal.phooey.foo/privacy/ 301
+/business/privacy/ https://legal.phooey.foo/privacy/ 301
+/business/privacy/index.html https://legal.phooey.foo/privacy/ 301
+/business/terms https://legal.phooey.foo/terms/ 301
+/business/terms/ https://legal.phooey.foo/terms/ 301
+/business/terms/index.html https://legal.phooey.foo/terms/ 301

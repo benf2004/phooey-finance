@@ -42,3 +42,10 @@ for (const file of [
     }
   });
 }
+
+test("the Terms explain the limits of legal advice and tax estimates", async () => {
+  const html = await readFile(new URL("terms/index.html", dist), "utf8");
+  assert.match(html, /href="#advice"/);
+  assert.match(html, /<h2>No legal or tax advice<\/h2>/);
+  assert.match(html, /does not file returns or send tax payments/);
+});

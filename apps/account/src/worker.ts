@@ -154,6 +154,21 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     p = url.pathname,
     isPortal = !env.WORKSPACE_ID;
   if(!isPortal&&url.origin==="https://closure-internal.invalid")return eraseWorkspace(req,env);
+  const read = req.method === "GET" || req.method === "HEAD";
+  // Old links must not carry account query parameters to the public legal site.
+  const legal = /^\/(?:business\/)?(privacy|terms)(?:\/index\.html)?\/?$/.exec(p);
+  if (isPortal && read && legal && [
+    marketing(env), portal(env), financeOrigin(env),
+    env.BUDGET_PROMO_ORIGIN, env.INVOICER_MARKETING_ORIGIN,
+  ].includes(url.origin)) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: "https://legal.phooey.foo/" + legal[1] + "/",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
   if (isPortal && /^\/(?:features|compare)(?:\/|$)/.test(p)) {
     if (env.BUDGET_ORIGIN && url.origin === env.BUDGET_PROMO_ORIGIN)
       return resourceResponse(req, url, "budget", { ...productLinks(env), source: env.BUDGET_SOURCE_URL });
@@ -189,7 +204,6 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
   const isApp = isPortal && url.origin === portal(env);
   const isFinance = isPortal && url.origin === financeOrigin(env);
   const splitHost = !!env.ACCOUNT_ORIGIN && portal(env) !== financeOrigin(env);
-  const read = req.method === "GET" || req.method === "HEAD";
   if (isPortal && env.PRODUCT_ROUTES && !isMarketing && !isApp && !isFinance) {
     const legacyHost = await env.CONTROL.prepare(
       "SELECT w.id FROM workspaces w JOIN product_routes r ON r.workspace=w.id WHERE w.origin=? AND r.product='finance' AND r.state='shared'",
@@ -234,11 +248,8 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     return env.ASSETS.fetch(req);
   if (read && pagePath === "/dashboard-preview")
     return isApp && !isMarketing ? redirect(marketing(env) + p) : env.ASSETS.fetch(req);
-  if (read && (isMarketing || isApp || isFinance)) {
-    const legacy = /^\/business\/(privacy|terms)(?:\/index\.html)?\/?$/.exec(p);
-    if (legacy) return redirect("https://legal.phooey.foo/" + legacy[1] + "/");
-    if (pagePath === "/cloud/contact") return redirect("https://legal.phooey.foo/contact/");
-  }
+  if (read && (isMarketing || isApp || isFinance) && pagePath === "/cloud/contact")
+    return redirect("https://legal.phooey.foo/contact/");
   if (read && /^\/business(?:\/pricing)?(?:\/index\.html)?\/?$/.test(p)) {
     if (isMarketing) return marketingPage(env, req);
     return isApp ? redirect(marketing(env) + p) : env.ASSETS.fetch(req);

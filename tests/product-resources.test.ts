@@ -166,26 +166,58 @@ it.each(cases)(
   },
 );
 
-it("redirects old legal URLs without passing account query strings to the public site", async () => {
+it("permanently redirects old policy links without passing account query strings", async () => {
+  const { env, request, db } = fixture();
+  env.ACCOUNT_ORIGIN = portal;
+  env.INVOICER_MARKETING_ORIGIN = invoicePromo;
+  env.BUDGET_PROMO_ORIGIN = "https://getbudget.example.test";
+  env.BUDGET_ORIGIN = "https://budget.example.test";
+  const staticRules = readFileSync(assets + "/_redirects", "utf8").split("\n");
+  for (const page of ["privacy", "terms"]) {
+    const destination = "https://legal.phooey.foo/" + page + "/";
+    for (const suffix of ["", "/", "/index.html"]) {
+      const path = "/business/" + page + suffix;
+      expect(staticRules).toContain(path + " " + destination + " 301");
+      for (const host of [
+        market,
+        portal,
+        env.APP_ORIGIN,
+        invoicePromo,
+        env.BUDGET_PROMO_ORIGIN,
+      ]) {
+        for (const method of ["GET", "HEAD"]) {
+          const response = await request(host + path + "?token=private", {
+            method,
+          });
+          expect(response.status).toBe(301);
+          expect(response.headers.get("Location")).toBe(destination);
+          expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+        }
+      }
+    }
+    expect((await request(portal + "/" + page)).headers.get("Location")).toBe(
+      destination,
+    );
+  }
+  expect((await request(market + "/business/privacy/extra")).status).toBe(404);
+  expect(
+    (
+      await request(market + "/business/terms/", { method: "POST" })
+    ).headers.has("Location"),
+  ).toBe(false);
+  db.raw.close();
+});
+
+it("retains the contact redirect on Finance and Account", async () => {
   const { env, request, db } = fixture();
   env.ACCOUNT_ORIGIN = portal;
   for (const host of [market, portal, env.APP_ORIGIN]) {
-    for (const [path, page] of [
-      ["/cloud/contact", "contact"],
-      ["/business/privacy/", "privacy"],
-      ["/business/terms/index.html", "terms"],
-    ]) {
-      for (const method of ["GET", "HEAD"]) {
-        const response = await request(host + path + "?token=private", {
-          method,
-        });
-        expect(response.status).toBe(303);
-        expect(response.headers.get("Location")).toBe(
-          "https://legal.phooey.foo/" + page + "/",
-        );
-        expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
-      }
-    }
+    const response = await request(host + "/cloud/contact?token=private");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe(
+      "https://legal.phooey.foo/contact/",
+    );
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
   }
   db.raw.close();
 });
