@@ -5,42 +5,42 @@ export const financeFeatures: Feature[] = [
   {
     slug: "import-transactions",
     name: "Import transactions",
-    title: "Import a bank or spreadsheet CSV",
+    title: "Import a CSV",
     summary:
-      "Bring a month of business transactions into Finance. Match the columns, catch duplicate entries and check your totals before moving on to the next account.",
+      "Already have your transactions in a spreadsheet? You can import them one account at a time.",
     demo: "transactions",
     image: "finance-transactions",
-    alt: "Finance transaction register with accounts, amounts and categories",
+    alt: "Imported transactions and their categories",
     steps: [
       [
-        "Start with one account",
-        "Export the rows for one bank account or card. Keep the column headers and use signed amounts. A $42.50 supply purchase should read −42.50 and a $1,200 client payment should read 1200.00.",
+        "Save a CSV",
+        "Keep the column names. A $42.50 expense should read −42.50 and a $1,200 deposit should read 1200.00.",
       ],
       [
-        "Map your columns",
-        "Open Transactions → Import. Choose the CSV and destination account, then match the date, description and amount fields. If you’re bringing categories over from a spreadsheet, check their names against the categories in Finance.",
+        "Match the columns",
+        "Go to Transactions → Import. Pick your file and account. Match the date, description and amount. Check any categories you’re bringing over.",
       ],
       [
-        "Decide which tags to keep",
-        "Finance applies the Business tag when you leave Tags unmapped. To bring in rows without tags, map an empty Tags column. That distinction matters when you filter reports or estimates by tag.",
+        "Check your tags",
+        "Leave Tags unmapped to tag everything as Business. Want to skip tags entirely? Map an empty Tags column.",
       ],
       [
-        "Review the preview",
-        "Select Preview import. Check a purchase and a deposit, fix invalid rows and skip anything already in the register. Import the selected rows, then compare the month’s totals against the original file.",
+        "Preview the import",
+        "Click Preview import. Fix any errors, skip duplicates and import the rows you want. Compare the total with your CSV.",
       ],
     ],
     questions: [
       [
-        "Can I use a Tiller spreadsheet?",
-        "Save a copy of the Transactions sheet as CSV. Separate accounts first and keep the original workbook for formulas, balances and custom reports.",
+        "Can I import from Tiller?",
+        "Yes. Save a copy of the Transactions sheet as a CSV for each account.",
       ],
       [
-        "How large can each file be?",
-        "Keep each CSV within 5,000 rows and 1.5 MB. For a longer history, split by date and repeat the headers.",
+        "How big can my CSV be?",
+        "Up to 5,000 rows and 1.5 MB. If you split it, include headers in each file.",
       ],
       [
-        "What about refunds?",
-        "A refund can be a positive expense. Check its transaction type in addition to the amount so it reduces spending instead of increasing sales.",
+        "How do I handle refunds?",
+        "Check the transaction type. A refund can be a positive expense so it reduces what you spent.",
       ],
     ],
     help: "import-csv/",
@@ -49,42 +49,41 @@ export const financeFeatures: Feature[] = [
   {
     slug: "bank-sync",
     name: "Bank sync",
-    title: "Bring bank activity into your ledger",
+    title: "Sync your business accounts",
     summary:
-      "Connect the accounts you use for work through SimpleFIN. Choose when imports start and fill in earlier months with CSV files if your bank’s history falls short.",
+      "Use SimpleFIN to import new transactions. You can fill in older ones with a CSV.",
     demo: "transactions",
     image: "finance-transactions",
-    alt: "Transactions from several accounts in the Finance register",
+    alt: "Transactions from your business accounts",
     steps: [
       [
-        "Choose a starting date",
+        "Check your bank first",
         [
           ...simpleFinCoverage,
-          "Then check which dates your ledger already covers. If a CSV includes everything through June 30, start the new connection on July 1.",
+          "Already imported through June 30? Start syncing July 1.",
         ],
       ],
       [
         "Connect your accounts",
-        "Open Accounts → Connect a bank. In Connections, paste a new SimpleFIN setup token and select Connect SimpleFIN. Choose the accounts you need, set Sync transactions from and select Import selected.",
+        "Go to Accounts → Connect a bank. Paste a new setup token and click Connect SimpleFIN. Pick your accounts, set Sync transactions from and click Import selected.",
       ],
       [
-        "Review the first import",
-        "Compare the oldest and newest entries against your bank statement. For a missing month, open Import older transactions, choose a From date and select Check available history. Use Import history if the bank has it.",
+        "Fill in missing months",
+        "Under Import older transactions, set the From date and click Check available history. If your bank has it, click Import history.",
       ],
     ],
     questions: [
       [
-        "Is bank sync included in the plan?",
-        simpleFinPrice +
-          " Manual entries and CSV imports are included with Finance.",
+        "Does bank sync cost extra?",
+        simpleFinPrice + " Manual entries and CSV imports are included.",
       ],
       [
-        "What happens if I add a business card?",
-        "Add it in SimpleFIN Bridge first. Use Refresh list in Finance, select the new card and choose Save & sync.",
+        "How do I add a new card?",
+        "Add it in SimpleFIN Bridge. In phooey! finance, click Refresh list, select the card and click Save & sync.",
       ],
       [
-        "Can I stop importing without losing records?",
-        "Yes. Disconnect keeps your existing records. If you change your selection, leave the option to delete previously imported accounts unchecked.",
+        "Can I stop syncing and keep my transactions?",
+        "Yes. Click Disconnect. If you’re just changing accounts, leave the delete option unchecked.",
       ],
     ],
     help: "bank-sync/",
@@ -95,36 +94,36 @@ export const financeFeatures: Feature[] = [
     name: "Transfers & reimbursements",
     title: "Match transfers and reimbursements",
     summary:
-      "Connect the two sides of a card payment or match part of a purchase to a reimbursement. Keep the original bank amounts visible while counting only the uncovered amount in reports.",
+      "Paying off your card shouldn’t count as a second expense. Here’s how to link the two sides.",
     demo: "transactions",
     image: "finance-overview",
-    alt: "Finance overview comparing monthly income, expenses and net profit",
+    alt: "Monthly income, expenses and profit",
     steps: [
       [
-        "Match a card payment",
-        "Open the checking withdrawal in Transactions and choose Link the other side. Find the corresponding card payment, compare the accounts, dates and amounts, then choose Confirm link. The original card purchases still count.",
+        "Link a card payment",
+        "In Transactions, open the withdrawal and click Link the other side. Check the card, date and amount, then click Confirm link.",
       ],
       [
-        "Match part of a bill",
-        "Suppose a client reimbursed $100 for a $65 train ticket and part of a $120 hotel bill. Open the deposit, choose Split and link, select both expenses and enter $35 beside the hotel bill.",
+        "Split a reimbursement",
+        "A client paid you back $100 for a $65 train ticket and part of a $120 hotel bill. Open the deposit and click Split and link. Select both expenses and put $35 toward the hotel.",
       ],
       [
-        "Check the remainder",
-        "Review the $100 total and choose Save and link. The remaining $85 stays in the hotel category. The register still shows the original ticket, hotel charge and deposit, so you can reconcile all three.",
+        "Check the math",
+        "Click Save and link. You spent $85 on the hotel. All three transactions stay in your records.",
       ],
     ],
     questions: [
       [
-        "Will Finance match similar amounts on its own?",
-        "Transfer matches suggests pairs. You decide which entries belong together and confirm the link.",
+        "Are transfers linked automatically?",
+        "No. You confirm the suggestions in Transfer matches.",
       ],
       [
-        "Can I correct a group?",
-        "Open any member and choose Unlink all. That restores the original classifications so you can select different entries.",
+        "Can I undo a link?",
+        "Yes. Open a linked transaction and click Unlink all.",
       ],
       [
-        "Which transactions qualify?",
-        "Split and link supports up to 30 other posted, unsplit and unlinked transactions in the same currency. They can be in the same account.",
+        "What can I link?",
+        "Up to 30 other posted transactions in the same currency, even in the same account. They can’t already be split or linked.",
       ],
     ],
     help: "link-transactions/",
@@ -133,34 +132,33 @@ export const financeFeatures: Feature[] = [
   {
     slug: "receipts",
     name: "Receipt attachments",
-    title: "Keep receipts with the purchase",
-    summary:
-      "Attach an image or PDF to the transaction it explains. When you need to check a charge, open the original document from the same row.",
+    title: "Attach a receipt",
+    summary: "Save a photo or PDF with the purchase so you can find it later.",
     demo: "transactions",
     image: "finance-transactions",
-    alt: "Finance transaction list with receipt controls beside each purchase",
+    alt: "Receipts next to each purchase",
     steps: [
       [
-        "Find the right charge",
-        "Search Transactions for the payee and check the date, amount and account. If you’re entering a cash purchase, save the transaction first so there’s a record to attach the receipt to.",
+        "Find the purchase",
+        "Search by payee in Transactions. Paid cash? Save the transaction first.",
       ],
       [
-        "Attach the document",
-        "Open Receipts & invoices and choose Add files. Add a phone photo of the store receipt or the PDF a vendor emailed you. Finance uses your photo optimization settings and keeps PDFs unchanged.",
+        "Add the receipt",
+        "Open Receipts & invoices → Add files. Choose a photo from your phone or a PDF from your email.",
       ],
       [
-        "Check it before moving on",
-        "Select the filename to preview it. Make sure the total is readable and the document matches the purchase. If you also paid a separate shipping charge, check which row each document belongs to.",
+        "Check the photo",
+        "Click the filename. Can you read the total? Does it match the charge?",
       ],
     ],
     questions: [
       [
-        "How large can a receipt be?",
-        "The limit is 20 MB per stored file. Check Receipt & invoice storage in Settings for photo options.",
+        "How big can the file be?",
+        "Up to 20 MB per stored file. Adjust photo settings under Settings → Receipt & invoice storage. PDFs stay as they are.",
       ],
       [
-        "Does attaching a receipt create another expense?",
-        "The file belongs to the saved transaction. There’s no need to enter the purchase again.",
+        "Will I end up with two expenses?",
+        "No. The receipt goes on the transaction you already entered.",
       ],
     ],
     help: "",
@@ -169,34 +167,34 @@ export const financeFeatures: Feature[] = [
   {
     slug: "payee-rules",
     name: "Payee rules",
-    title: "Recognize repeat purchases",
+    title: "Categorize repeat purchases",
     summary:
-      "Give a recurring vendor one recognizable name and choose the category and tags to use when future charges arrive.",
+      "Your bank calls it PAPER AND INK one day and PAPER & INK the next. You can treat them as one payee.",
     demo: "payees",
     image: "finance-payees",
-    alt: "Saved payees with their default categories and tags",
+    alt: "Payees and their default categories and tags",
     steps: [
       [
-        "Compare bank descriptions",
-        "Look for different names for the same vendor in Transactions. A card statement might say PAPER AND INK while a bank feed uses PAPER & INK. Check that both refer to the same shop.",
+        "Check the names",
+        "Find both descriptions in Transactions. Make sure they’re the same shop.",
       ],
       [
         "Save the payee",
-        "Open Payees and save the display name you want in your ledger. Add the alternate names you’ve verified. Keep distinct vendors separate even when their descriptions share a word.",
+        "In Payees, enter the name you want to see and add the other names your bank uses.",
       ],
       [
-        "Choose useful defaults",
-        "Set the usual category, such as Office supplies, and add a tag if it applies consistently. Check the next purchase in Transactions. A new desk may need a different category than printer paper.",
+        "Pick a default category",
+        "Usually buying printer paper? Pick Office supplies. You can still change the category when you buy a desk.",
       ],
     ],
     questions: [
       [
-        "Can I group spending by project?",
-        "Use a tag for the project. If one vendor serves several projects, choose the tag on individual purchases instead of making it a payee default.",
+        "Can I track spending by project?",
+        "Yes. Use a project tag. If you buy from the same shop for several projects, tag each purchase separately.",
       ],
       [
-        "How can I correct several rows?",
-        "Switch Transactions to the spreadsheet view, correct the affected rows and review the filtered result.",
+        "How do I fix several purchases at once?",
+        "Open the spreadsheet view in Transactions and edit the rows there.",
       ],
     ],
     help: "",
@@ -205,34 +203,34 @@ export const financeFeatures: Feature[] = [
   {
     slug: "quarterly-estimates",
     name: "Quarterly estimates",
-    title: "Review quarterly tax estimates",
+    title: "Check your quarterly tax estimate",
     summary:
-      "Choose which transactions feed the estimate, inspect the calculation for each quarter and track payments you’ve already made outside Finance.",
+      "See which transactions count toward your estimate and how much you’ve already paid.",
     demo: "taxes",
     image: "finance-tax",
-    alt: "Quarterly estimates with payment status and unpaid balances",
+    alt: "Quarterly estimates, payments and balances",
     steps: [
       [
-        "Set the scope",
-        "Open Quarterly taxes. Choose the tax year, set Calculate through and check Include tag. If you select Business, review the matching transactions for missing tags or personal charges before relying on the total.",
+        "Choose a year",
+        "Open Quarterly taxes. Set Calculate through and Include tag. If you pick Business, check for missing tags and personal purchases.",
       ],
       [
-        "Check the underlying profit",
-        "Compare the included income and expenses with the ledger for the same period. Finance uses USD records for the estimate. A foreign-currency account can appear in your ledger without contributing to this calculation.",
+        "Check your profit",
+        "Compare income and expenses for the same dates. Only USD transactions count toward the estimate.",
       ],
       [
-        "Review each quarter",
-        "Open a quarter to inspect its calculation. Save the plan when the assumptions look right. After you pay outside Finance, use Record payment to keep the unpaid estimate current.",
+        "Record what you paid",
+        "Open a quarter to see the math. Save your plan. Once you’ve paid, click Record payment to update the balance.",
       ],
     ],
     questions: [
       [
-        "Why did the estimate change?",
-        "Compare the cutoff date, selected tag and underlying transactions. A new import or a corrected category can change the profit used in the plan.",
+        "Why did my estimate change?",
+        "Check the date, tag and any transactions you’ve imported or recategorized.",
       ],
       [
-        "Does Record payment send money?",
-        "No. It updates your records. Finance doesn’t file a return or send a tax payment.",
+        "Does Record payment pay my taxes?",
+        "No. You still need to pay and file separately.",
       ],
     ],
     help: "",

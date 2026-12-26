@@ -41,7 +41,7 @@ export type Comparison = Entry & {
 };
 
 type Catalog = {
-  name: string;
+  name: `phooey! ${Product}`;
   styles: string;
   features: Feature[];
   comparisons: Comparison[];
@@ -57,12 +57,12 @@ type Catalog = {
 
 export const catalogs: Record<Product, Catalog> = {
   budget: {
-    name: "Budget",
+    name: "phooey! budget",
     styles: "budget/style.css",
     features,
     comparisons,
     guideIntro:
-      "Start with a bank statement, plan a month of spending or work out your share of a bill. Pick a guide to see how it works in Budget.",
+      "See what you have left to spend, split a bill or share your budget.",
     compareIntro:
       "Compare prices, budgeting methods and household access. Each comparison explains what you can bring over from your current app.",
     price:
@@ -86,16 +86,16 @@ export const catalogs: Record<Product, Catalog> = {
     firstGuideLabel: "How transaction imports work",
   },
   finance: {
-    name: "Finance",
+    name: "phooey! finance",
     styles: "assets/finance-promo.css",
     features: financeFeatures,
     comparisons: financeComparisons,
     guideIntro:
-      "Bring in business transactions, match transfers and organize receipts. Follow the work from your bank statement to your quarterly estimate.",
+      "Import your transactions, save receipts and check your quarterly tax estimate.",
     compareIntro:
       "Compare spreadsheet workflows, bank feeds and bookkeeping tools. See what to test with one month of records before you move your ledger.",
     price:
-      "$15 a year for Finance and Invoicer after a 30-day trial. SimpleFIN bills separately at $1.50 a month for optional bank sync.",
+      "$15 a year for phooey! finance and phooey! invoicer after a 30-day trial. SimpleFIN bills separately at $1.50 a month for optional bank sync.",
     rows: [
       [
         "Bookkeeping",
@@ -107,7 +107,7 @@ export const catalogs: Record<Product, Catalog> = {
       ],
       [
         "Working together",
-        "Export filtered transactions for your accountant and create client PDFs with Invoicer.",
+        "Export filtered transactions for your accountant and create client PDFs with phooey! invoicer.",
       ],
     ],
     trial: "Check one month before switching",
@@ -115,15 +115,14 @@ export const catalogs: Record<Product, Catalog> = {
     firstGuideLabel: "How to import a CSV",
   },
   invoicer: {
-    name: "Invoicer",
+    name: "phooey! invoicer",
     styles: "invoicer/style.css",
     features: invoicerFeatures,
     comparisons: invoicerComparisons,
-    guideIntro:
-      "Build an invoice from your client’s billing details, check the PDF and keep the balance up to date as payments come in.",
+    guideIntro: "Make an invoice, send a PDF and see who’s paid.",
     compareIntro:
       "Compare how each app delivers invoices, handles payments and follows up on overdue bills. Try a typical client job before switching.",
-    price: "Included with Phooey Finance for $15 a year after a 30-day trial.",
+    price: "Included with phooey! finance for $15 a year after a 30-day trial.",
     rows: [
       [
         "Invoicing",

@@ -52,8 +52,8 @@ function guide(product: Product, feature: Feature) {
       .join("")}</div>
   </section>
   <nav class="continue" aria-label="Related reading">
-    <a href="https://docs.phooey.foo/${product}/${feature.help}">Read the setup guide</a>
-    <a href="/features/${next.slug}/">Next guide · ${escape(next.name)} →</a>
+    <a href="https://docs.phooey.foo/${product}/${feature.help}">Setup guide</a>
+    <a href="/features/${next.slug}/">Next · ${escape(next.name)} →</a>
   </nav>`;
 }
 
@@ -66,7 +66,7 @@ function comparison(product: Product, item: Comparison) {
   return `<div class="comparison">
     <table>
       <caption>Standard prices in USD before tax and discounts · Checked <time datetime="${item.reviewed}">${item.reviewed}</time></caption>
-      <thead><tr><td></td><th scope="col">Phooey ${catalog.name}</th><th scope="col">${escape(item.name)}</th></tr></thead>
+      <thead><tr><td></td><th scope="col">${catalog.name}</th><th scope="col">${escape(item.name)}</th></tr></thead>
       <tbody>${rows.map(([label, ours, theirs]) => `<tr><th scope="row">${label}</th><td>${escape(ours)}</td><td>${escape(theirs)}</td></tr>`).join("")}</tbody>
     </table>
     <section><h2>${escape(item.example)}</h2>
@@ -78,7 +78,7 @@ function comparison(product: Product, item: Comparison) {
     </section>
     <section class="references"><h2>Sources</h2>
       <p>Check the latest terms on each product’s site before you switch.</p>
-      <ul><li><a href="/pricing/">Phooey ${catalog.name} pricing</a></li>
+      <ul><li><a href="/pricing/">${catalog.name} pricing</a></li>
       ${item.sources.map(([name, url]) => `<li><a href="${escape(url)}">${escape(item.name)} · ${escape(name)}</a></li>`).join("")}</ul>
     </section>
   </div>`;
@@ -107,11 +107,11 @@ export function productPage(
   const label = isGuide ? "Features" : "Compare";
   const heading = isGuide
     ? catalog.name + " features"
-    : "Compare Phooey " + catalog.name;
+    : "Compare " + catalog.name;
   const title = item
     ? "title" in item
       ? item.title
-      : "Phooey " + catalog.name + " vs " + item.name
+      : catalog.name + " vs " + item.name
     : heading;
   const summary =
     item?.summary ?? (isGuide ? catalog.guideIntro : catalog.compareIntro);
@@ -134,7 +134,7 @@ export function productPage(
   return `<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escape(title)} · phooey! ${product}</title>
+  <title>${escape(title)}${isGuide && item ? " · " + catalog.name : ""}</title>
   <meta name="description" content="${escape(summary)}">
   <meta property="og:title" content="${escape(title)}">
   <meta property="og:description" content="${escape(summary)}">
@@ -149,7 +149,7 @@ export function productPage(
 </head><body data-product="${product}">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="mast">
-    <div class="identity"><a href="https://phooey.foo/" aria-label="Phooey home"><img src="/business/assets/phooey.svg" width="100" height="34" alt="phooey!"></a><a href="/">${product}</a></div>
+    <div class="identity"><a href="https://phooey.foo/" aria-label="Phooey home"><img src="/business/assets/phooey.svg" width="100" height="34" alt="phooey!"></a><a href="/" aria-label="${catalog.name}">${product}</a></div>
     <nav class="mast-links" aria-label="Main"><a href="/features/">Features</a><a href="/compare/">Compare</a><a href="/pricing/">Pricing</a><a href="https://docs.phooey.foo/${product}/">Help</a></nav>
     <div class="auth"><a href="${escape(actions.login)}">Sign in</a><a class="action primary" href="${escape(actions.signup)}">Try for free</a></div>
   </header>
@@ -157,8 +157,8 @@ export function productPage(
     <section class="intro">
       <nav class="trail" aria-label="Breadcrumb"><a href="/">${catalog.name}</a> / ${item ? `<a href="${path}">${label}</a>` : label}</nav>
       <h1>${escape(title)}</h1><p class="intro-copy">${escape(summary)}</p>
-      <div class="launch"><a class="action primary" href="${escape(actions.demo)}">Explore live demo</a><a class="action secondary" href="/pricing/">See pricing</a></div>
-      <small>Demo uses sample data. No sign-up required.</small>
+      <div class="launch"><a class="action primary" href="${escape(actions.demo)}">Try the demo</a><a class="action secondary" href="/pricing/">See pricing</a></div>
+      <small>Sample data. No signup needed.</small>
     </section>
     ${content}
   </main>
