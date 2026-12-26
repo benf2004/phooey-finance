@@ -3,7 +3,7 @@ import type { Payment } from "../../shared/models";
 import { TaxSchedule, TaxBreakdown, type TaxDetail } from "./TaxSchedule";
 import { canLeaveTransaction } from "../FinancePanel";
 import { FinancePicker } from "../FinancePicker";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   Save,
   Plus,
@@ -25,7 +25,12 @@ import {
   Loading,
   useAsync,
 } from "../ui";
-import { estimateTax, federalPreset, type TaxProfile } from "../../shared/tax";
+import {
+  annualStatePayments,
+  estimateTax,
+  federalPreset,
+  type TaxProfile,
+} from "../../shared/tax";
 import { formatMoney, today } from "../../shared/money";
 import type { taxState, taxLedger } from "../../server/taxes";
 type State = Awaited<ReturnType<typeof taxState>>;
@@ -81,6 +86,7 @@ export default function Taxes() {
       </>
     );
   const p = profile;
+  const annual = annualStatePayments(p);
   const dirty =
     JSON.stringify(p) !==
     JSON.stringify({ ...state.data.profile, mode: "quarterly" });
@@ -464,41 +470,83 @@ export default function Taxes() {
                     onChange={(v) => set("stateBrackets", v)}
                   />
                 )}
-                <h3>Payment dates</h3>
-                {p.federalDueDates.map((_, i) => (
-                  <div className="field-row" key={i}>
-                    <Field label={`Q${i + 1} federal due`}>
-                      <input
-                        type="date"
-                        required
-                        value={p.federalDueDates[i]}
-                        onChange={(e) =>
-                          set(
-                            "federalDueDates",
-                            p.federalDueDates.map((x, j) =>
-                              j === i ? e.target.value : x,
-                            ),
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label={`Q${i + 1} state due`}>
-                      <input
-                        type="date"
-                        required
-                        value={p.stateDueDates[i]}
-                        onChange={(e) =>
-                          set(
-                            "stateDueDates",
-                            p.stateDueDates.map((x, j) =>
-                              j === i ? e.target.value : x,
-                            ),
-                          )
-                        }
-                      />
-                    </Field>
+                {p.stateMode !== "none" && (
+                  <div className="field-row tax-frequency">
+                    <div className="field">
+                      <span id="state-frequency">State payments</span>
+                      <div role="group" aria-labelledby="state-frequency">
+                        {(["quarterly", "annual"] as const).map((frequency) => (
+                          <button
+                            key={frequency}
+                            type="button"
+                            aria-pressed={p.statePaymentFrequency === frequency}
+                            onClick={() =>
+                              set("statePaymentFrequency", frequency)
+                            }
+                          >
+                            {frequency === "quarterly"
+                              ? "Quarterly"
+                              : "Once a year"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {annual && (
+                      <Field label="Annual state due date">
+                        <input
+                          type="date"
+                          value={p.stateAnnualDueDate ?? ""}
+                          onChange={(e) =>
+                            set("stateAnnualDueDate", e.target.value || null)
+                          }
+                        />
+                      </Field>
+                    )}
                   </div>
-                ))}
+                )}
+                <h3>
+                  {annual || p.stateMode === "none"
+                    ? "Federal payment dates"
+                    : "Quarterly payment dates"}
+                </h3>
+                <div className="tax-deadlines">
+                  {p.federalDueDates.map((_, i) => (
+                    <Fragment key={i}>
+                      <Field label={`Q${i + 1} federal due`}>
+                        <input
+                          type="date"
+                          required
+                          value={p.federalDueDates[i]}
+                          onChange={(e) =>
+                            set(
+                              "federalDueDates",
+                              p.federalDueDates.map((x, j) =>
+                                j === i ? e.target.value : x,
+                              ),
+                            )
+                          }
+                        />
+                      </Field>
+                      {p.stateMode !== "none" && !annual && (
+                        <Field label={`Q${i + 1} state due`}>
+                          <input
+                            type="date"
+                            required
+                            value={p.stateDueDates[i]}
+                            onChange={(e) =>
+                              set(
+                                "stateDueDates",
+                                p.stateDueDates.map((x, j) =>
+                                  j === i ? e.target.value : x,
+                                ),
+                              )
+                            }
+                          />
+                        </Field>
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
                 <Field label="Sources and rate references">
                   <textarea
                     value={p.source}

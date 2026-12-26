@@ -380,10 +380,10 @@ try {
     "—",
     "$1,500",
   ]);
-  await page.getByRole("button", { name: "More detail" }).click();
-  await expect(cells("State due date").first()).toHaveText("Apr 22");
   await expect(cells("Federal paid").first()).toHaveText("$45.68");
   await expect(cells("State paid").first()).toHaveText("$0");
+  await page.getByRole("button", { name: "More detail" }).click();
+  await expect(cells("State due date").first()).toHaveText("Apr 22");
   await quarters.nth(1).click();
   await expect(
     taxPanel
@@ -437,6 +437,61 @@ try {
   await expect(history).toHaveCount(1);
   await expect(history).toContainText("State installment");
   await expect(page.locator(".tax-unpaid b")).toHaveText(["$960", "$355"]);
+  await expect(cells("State paid").first()).toHaveText("$125");
+  await expect(cells("Federal paid").first()).toHaveText("$0");
+  const frequency = page.getByRole("group", { name: "State payments" });
+  await frequency.getByRole("button", { name: "Once a year" }).click();
+  await expect(page.getByLabel("Q1 state due")).toHaveCount(0);
+  await expect(page.getByLabel("Annual state due date")).toHaveValue("");
+  await page.getByLabel("Annual state due date").fill("2020-04-21");
+  await expect(page.locator(".tax-dates")).toContainText("Apr 21, 2020");
+  await expect(cells("Est. tax due")).toHaveText([
+    "$500",
+    "$500",
+    "—",
+    "—",
+    "$1,500",
+  ]);
+  await expect(cells("State (annual)")).toHaveText([
+    "—",
+    "—",
+    "—",
+    "—",
+    "$500",
+  ]);
+  await expect(cells("State paid")).toHaveText([
+    "$0",
+    "$125",
+    "—",
+    "—",
+    "$125",
+  ]);
+  await expect(page.locator(".tax-unpaid b")).toHaveText(["$960", "$355"]);
+  await page.getByRole("button", { name: "More detail" }).click();
+  await expect(cells("State due date")).toHaveText([
+    "—",
+    "—",
+    "—",
+    "—",
+    "Apr 21, 2020",
+  ]);
+  await expect(cells("Unpaid to date")).toHaveText([
+    "$480",
+    "$960",
+    "—",
+    "—",
+    "$1,315",
+  ]);
+  await page.getByRole("button", { name: "Less detail" }).click();
+  await frequency.getByRole("button", { name: "Quarterly" }).click();
+  await expect(page.getByLabel("Q1 state due")).toHaveValue("2019-04-22");
+  await expect(cells("State paid").first()).toHaveText("$125");
+  await frequency.getByRole("button", { name: "Once a year" }).click();
+  await expect(page.getByLabel("Annual state due date")).toHaveValue(
+    "2020-04-21",
+  );
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.locator(".tax-saved")).toHaveText("Saved plan");
   await history.getByRole("button", { name: "Link transaction" }).click();
   await edit.getByLabel("Find a transaction").fill("Studio software");
   await edit

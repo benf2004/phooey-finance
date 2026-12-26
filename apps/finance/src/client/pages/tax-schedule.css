@@ -209,11 +209,41 @@
 .tax-sheet .tax-emphasis > * {
   font-weight: 650;
 }
-.tax-sheet .tax-emphasis:has(+ .tax-subrow) > * {
+.tax-sheet :is(.tax-emphasis, .tax-payments-total):has(+ .tax-subrow) > * {
   padding-bottom: 4px;
 }
 .tax-sheet tbody tr:hover th {
   background: var(--surface-soft);
+}
+.tax-deadlines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tax-frequency [role="group"] {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.tax-frequency button {
+  flex: 1;
+  min-height: 34px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tax-frequency button:hover {
+  color: var(--ink);
+}
+.tax-frequency button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px var(--line);
+  color: var(--green);
+  font-weight: 600;
 }
 .tax-saved button {
   color: var(--green);
@@ -465,6 +495,7 @@
   .tax-section h2 {
     font-size: 15px;
   }
+  .tax-deadlines,
   .tax-disclosure .field-row {
     grid-template-columns: minmax(0, 1fr);
   }

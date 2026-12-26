@@ -1,4 +1,5 @@
-import { roundedTax } from "../tax-schedule";
+import { roundedTax, upcomingTaxes } from "../tax-schedule";
+import { shortDate } from "../report-selection";
 import { useReportDetails } from "../ReportDetails";
 import { CategorySymbol } from "../CategorySymbol";
 import { useState } from "react";
@@ -95,24 +96,12 @@ export default function Overview() {
     )
     .reduce((s, a) => s + a.balance, 0);
   const plans = tax.data ?? [];
-  const upcoming = plans
-    .flatMap((plan) =>
-      plan.estimate.federalSchedule.map((q) => ({
-        ...q,
-        year: plan.profile.year,
-        plan,
-      })),
-    )
-    .filter((q) => q.due >= date)
-    .sort((a, b) => a.due.localeCompare(b.due));
-  const next = upcoming[0];
-  const selectedPlan = next?.plan ?? plans.at(-1);
-  const stateNext = plans
-    .flatMap((plan) => plan.estimate.stateSchedule)
-    .filter((q) => q.due >= date)
-    .sort((a, b) => a.due.localeCompare(b.due))[0];
-  const federalTarget = roundedTax(next?.target ?? 0);
-  const stateTarget = roundedTax(stateNext?.target ?? 0);
+  const { next, federal, state, total } = upcomingTaxes(plans, date);
+  const selectedPlan =
+    plans.find((plan) => plan.profile === next?.profile) ?? plans.at(-1);
+  const deadlineLabel = (day: string) =>
+    shortDate(day) +
+    (day.slice(0, 4) === date.slice(0, 4) ? "" : ", " + day.slice(0, 4));
   const categories = Object.entries(g?.categories ?? {})
     .sort((a, b) => b[1].amount - a[1].amount)
     .slice(0, 8);
@@ -459,34 +448,35 @@ export default function Overview() {
                     : tax.error
                       ? "Estimate unavailable"
                       : next
-                        ? `Next quarterly estimate · ${new Date(next.due + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                        ? `Next estimate · ${deadlineLabel(next.due)}`
                         : "No upcoming installment"}
                 </span>
                 <div className="tax-amount">
                   {tax.loading || tax.error
                     ? "—"
-                    : formatMoney(federalTarget + stateTarget, "USD", 0)}
+                    : formatMoney(total, "USD", 0)}
                 </div>
-                <p style={{ fontSize: 12 }}>
-                  Upcoming estimated payment targets
-                </p>
+                <p style={{ fontSize: 12 }}>Estimated tax for this date</p>
                 <div style={{ marginTop: 18 }}>
-                  <div className="tax-split">
-                    <span>Federal</span>
-                    <span className="money">
-                      {tax.loading || tax.error
-                        ? "—"
-                        : formatMoney(federalTarget, "USD", 0)}
-                    </span>
-                  </div>
-                  <div className="tax-split">
-                    <span>{selectedPlan?.profile.stateName ?? "State"}</span>
-                    <span className="money">
-                      {tax.loading || tax.error
-                        ? "—"
-                        : formatMoney(stateTarget, "USD", 0)}
-                    </span>
-                  </div>
+                  {[federal, state].map(
+                    (item) =>
+                      item && (
+                        <div className="tax-split" key={item.jurisdiction}>
+                          <span>
+                            {item.jurisdiction === "federal"
+                              ? "Federal"
+                              : item.profile.stateName || "State"}
+                            {item.quarter === null && " (annual)"} ·{" "}
+                            {deadlineLabel(item.due)}
+                          </span>
+                          <span className="money">
+                            {tax.loading || tax.error
+                              ? "—"
+                              : formatMoney(roundedTax(item.target), "USD", 0)}
+                          </span>
+                        </div>
+                      ),
+                  )}
                 </div>
                 <Button
                   onClick={() =>

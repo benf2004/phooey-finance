@@ -53,6 +53,8 @@ export const taxSchema = z
     paymentMethod: z.enum(["projected", "safe-harbor"]),
     federalDueDates: z.array(dateSchema).length(4),
     stateDueDates: z.array(dateSchema).length(4),
+    statePaymentFrequency: z.enum(["quarterly", "annual"]).default("quarterly"),
+    stateAnnualDueDate: dateSchema.nullable().default(null),
     stateInstallments: z
       .array(z.number().min(0).max(1))
       .length(4)
@@ -145,6 +147,8 @@ export function defaultTaxProfile(year = 2026): TaxProfile {
       `${year}-09-15`,
       `${year + 1}-01-15`,
     ].map(businessDay),
+    statePaymentFrequency: "quarterly",
+    stateAnnualDueDate: null,
     stateInstallments: [0.25, 0.25, 0.25, 0.25],
     source:
       "2026 federal: https://www.irs.gov/irb/2025-45_IRB; Social Security: https://www.ssa.gov/oact/cola/cbb.html",
@@ -168,6 +172,39 @@ export function progressiveTax(
   });
   return { tax: bands.reduce((s, b) => s + b.tax, 0), bands };
 }
+export function annualStatePayments(p: TaxProfile) {
+  return p.stateMode !== "none" && p.statePaymentFrequency === "annual";
+}
+
+// An annual deadline belongs to the tax year, not to a federal installment.
+// A plan can track a balance before the user supplies the state deadline.
+function annualStateSchedule(
+  p: TaxProfile,
+  payments: Payment[],
+  target: number,
+  required: number,
+) {
+  const due = p.stateAnnualDueDate;
+  if (!due) return [];
+  const paidByDue = payments.reduce(
+    (sum, payment) =>
+      payment.jurisdiction === "state" && payment.paid_on <= due
+        ? sum + payment.amount
+        : sum,
+    0,
+  );
+  return [
+    {
+      quarter: null,
+      due,
+      target,
+      cumulativeTarget: target,
+      paidByDue,
+      shortfall: Math.max(0, required - paidByDue),
+    },
+  ];
+}
+
 function estimateAnnualTax(
   input: TaxProfile,
   payments: Payment[] = [],
@@ -302,12 +339,9 @@ function estimateAnnualTax(
       p.federalDueDates,
       [0.25, 0.25, 0.25, 0.25],
     ),
-    stateSchedule: schedule(
-      "state",
-      stateRequired,
-      p.stateDueDates,
-      p.stateInstallments,
-    ),
+    stateSchedule: annualStatePayments(p)
+      ? annualStateSchedule(p, all, stateRequired, stateRequired)
+      : schedule("state", stateRequired, p.stateDueDates, p.stateInstallments),
     assumptions: [
       "USD ordinary-income planning estimate. Capital gains, AMT, QBI, special deductions and multi-state allocation require manual adjustments.",
       "YTD projection is a straight-line forecast, not the IRS annualized-income installment method.",
@@ -486,7 +520,9 @@ function estimateQuarterlyTax(
     remainingFederal: Math.max(0, federalRequired - paidFederal),
     remainingState: Math.max(0, stateRequired - paidState),
     federalSchedule: schedule("federal"),
-    stateSchedule: schedule("state"),
+    stateSchedule: annualStatePayments(p)
+      ? annualStateSchedule(p, allPayments, last.stateTotal, stateRequired)
+      : schedule("state"),
     assumptions: [
       "Uses recorded USD income and expenses with the selected transaction tag. Transfers, tax payments, excluded categories and pending transactions do not contribute to profit.",
       "Tiller periods: Jan–Mar, Apr–May, Jun–Aug and Sep–Dec. No future earnings are projected. Future periods remain uncalculated.",

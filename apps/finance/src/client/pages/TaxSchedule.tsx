@@ -14,7 +14,11 @@ import { api } from "../api";
 import { formatMoney } from "../../shared/money";
 import { shortDate, dateRangeLabel } from "../report-selection";
 import { quarterRows, roundedTax } from "../tax-schedule";
-import type { TaxEstimate, TaxProfile } from "../../shared/tax";
+import {
+  annualStatePayments,
+  type TaxEstimate,
+  type TaxProfile,
+} from "../../shared/tax";
 import type { Payment, Transaction } from "../../shared/models";
 import "./tax-schedule.css";
 
@@ -67,26 +71,17 @@ export function TaxSchedule({
       <td>{total}</td>
     </tr>
   );
-  const paymentLine = (kind: "federal" | "state") =>
-    line(
-      kind === "federal" ? "Federal paid" : "State paid",
-      (r) =>
-        usd(
-          r.history.reduce(
-            (sum, p) => sum + (p.jurisdiction === kind ? p.amount : 0),
-            0,
-          ),
-        ),
-      usd(kind === "federal" ? e.paidFederal : e.paidState),
-      "tax-subrow",
-      "payments",
-    );
   const state = p.stateMode !== "none";
+  const annual = annualStatePayments(p);
   const federalDue = due(p.federalDueDates, p);
-  const stateDue = due(p.stateDueDates, p);
-  const separateDates = state && federalDue !== stateDue;
+  const stateDue = annual
+    ? p.stateAnnualDueDate
+      ? date(p.stateAnnualDueDate, p.year)
+      : "Date not set"
+    : due(p.stateDueDates, p);
+  const separateDates = state && (annual || federalDue !== stateDue);
   const differentDeadlines =
-    state && rows.some((r) => r.federal.due !== r.state.due);
+    state && (annual || rows.some((r) => r.federal.due !== r.state?.due));
   const stateLabel =
     state && p.stateName && p.stateName !== "My state"
       ? "State · " + p.stateName
@@ -120,7 +115,9 @@ export function TaxSchedule({
           {separateDates ? (
             <>
               <span>Next federal · {federalDue}</span>
-              <span>Next state · {stateDue}</span>
+              <span>
+                {annual ? "Annual state" : "Next state"} · {stateDue}
+              </span>
             </>
           ) : federalDue === "No upcoming date" ? (
             federalDue
@@ -209,8 +206,8 @@ export function TaxSchedule({
                 {differentDeadlines &&
                   line(
                     "State due date",
-                    (r) => date(r.state.due, p.year),
-                    "—",
+                    (r) => (r.state ? date(r.state.due, p.year) : "—"),
+                    annual ? stateDue : "—",
                     "tax-subrow",
                     true,
                   )}
@@ -231,7 +228,7 @@ export function TaxSchedule({
             {line("Net profit", (r) => usd(r.period.profit), usd(e.profit))}
             {line(
               "Est. tax due",
-              (r) => owed(r.federal.target, r.state.target),
+              (r) => owed(r.federal.target, r.state?.target),
               owed(e.federalTotal, e.stateTotal),
               "tax-emphasis",
             )}
@@ -242,8 +239,8 @@ export function TaxSchedule({
               "tax-subrow",
             )}
             {line(
-              state ? "State" : "State (off)",
-              (r) => (state ? owed(r.state.target) : "—"),
+              annual ? "State (annual)" : state ? "State" : "State (off)",
+              (r) => (state && r.state ? owed(r.state.target) : "—"),
               state ? owed(e.stateTotal) : "—",
               "tax-subrow",
             )}
@@ -254,14 +251,22 @@ export function TaxSchedule({
               "tax-payments-total",
               "payments",
             )}
+            {line(
+              "Federal paid",
+              (r) => usd(r.paidFederal),
+              usd(e.paidFederal),
+              "tax-subrow",
+              "payments",
+            )}
+            {line(
+              "State paid",
+              (r) => usd(r.paidState),
+              usd(e.paidState),
+              "tax-subrow",
+              "payments",
+            )}
             {expanded && (
               <>
-                {(state || e.paidState > 0) && (
-                  <>
-                    {paymentLine("federal")}
-                    {paymentLine("state")}
-                  </>
-                )}
                 {!!(p.withholding || p.stateWithholding) &&
                   line(
                     "Withheld to date",
@@ -271,7 +276,9 @@ export function TaxSchedule({
                           (p.withholding * r.federal.quarter) / started,
                         ) +
                           Math.round(
-                            (p.stateWithholding * r.state.quarter) / started,
+                            ((annual ? 0 : p.stateWithholding) *
+                              r.federal.quarter) /
+                              started,
                           ),
                       ),
                     usd(p.withholding + p.stateWithholding),
@@ -279,7 +286,7 @@ export function TaxSchedule({
                   )}
                 {line(
                   "Unpaid to date",
-                  (r) => owed(r.federal.shortfall, r.state.shortfall),
+                  (r) => owed(r.federal.shortfall, r.state?.shortfall),
                   owed(e.remainingFederal, e.remainingState),
                   "tax-emphasis",
                 )}
@@ -293,7 +300,7 @@ export function TaxSchedule({
                     )}
                     {line(
                       "State unpaid",
-                      (r) => owed(r.state.shortfall),
+                      (r) => (r.state ? owed(r.state.shortfall) : "—"),
                       owed(e.remainingState),
                       "tax-subrow",
                     )}
@@ -305,8 +312,12 @@ export function TaxSchedule({
         </table>
       </div>
       <p className="tax-note">
-        Estimates are shown before payments and withholding. Negative amounts
-        reduce the estimate.
+        {annual
+          ? "Quarterly amounts due are federal only. YTD includes the annual state estimate."
+          : "Estimates are shown before payments and withholding. Negative amounts reduce the estimate."}
+        {annual &&
+          e.paidState > 0 &&
+          " State payments appear in the period paid. Payments outside the tax year appear only in YTD."}
         {expanded && " Unpaid balances carry forward through each due date."}
       </p>
     </>
@@ -467,10 +478,13 @@ function QuarterCalculation({
           <Line label="Quarter expenses" amount={row.period.expenses} />
           <Line label="Quarter profit" amount={row.period.profit} />
           <Line label="Prior unpaid" amount={row.prior} />
-          <Line label="Paid" amount={row.paid} />
+          <Line label="Federal paid" amount={row.paidFederal} />
+          {(state || row.paidState > 0) && (
+            <Line label="State paid" amount={row.paidState} />
+          )}
           <Line
             label={row.target < 0 ? "Reduction" : "Quarterly estimate"}
-            amount={Math.abs(roundedTax(row.federal.target, row.state.target))}
+            amount={Math.abs(roundedTax(row.federal.target, row.state?.target))}
           />
           {row.target < 0 && (
             <p className="tax-note">
@@ -484,13 +498,19 @@ function QuarterCalculation({
           projected.
         </p>
       )}
+      {annualStatePayments(profile) && (
+        <p className="tax-note">
+          State tax is paid once a year. See the year breakdown for the state
+          balance.
+        </p>
+      )}
       {(
         [
           ["Federal", row.federal],
           ["State", row.state],
         ] as const
       ).map(([name, item]) =>
-        name === "State" && !state ? null : (
+        !item || (name === "State" && !state) ? null : (
           <section key={name}>
             <h3>{name}</h3>
             <Line
@@ -513,7 +533,7 @@ function QuarterCalculation({
                     ((name === "State"
                       ? profile.stateWithholding
                       : profile.withholding) *
-                      item.quarter) /
+                      row.period.quarter) /
                       started,
                   )}
                 />
@@ -570,11 +590,15 @@ export function TaxBreakdown({
       onClose={close}
     >
       <div className="tax-key">
-        {row ? "Total owed" : "Total unpaid"}
+        {row
+          ? annualStatePayments(p)
+            ? "Federal owed"
+            : "Total owed"
+          : "Total unpaid"}
         <strong>
           {row
             ? row.active
-              ? owed(row.federal.shortfall, row.state.shortfall)
+              ? owed(row.federal.shortfall, row.state?.shortfall)
               : "Future"
             : owed(e.remainingFederal, e.remainingState)}
         </strong>
@@ -612,7 +636,20 @@ export function TaxBreakdown({
             amount={(100 * e.effectiveRate).toFixed(1) + "%"}
           />
           <Line label="Withheld" amount={p.withholding + p.stateWithholding} />
-          <Line label="Paid" amount={e.paidFederal + e.paidState} />
+          <Line label="Federal paid" amount={e.paidFederal} />
+          {(state || e.paidState > 0) && (
+            <Line label="State paid" amount={e.paidState} />
+          )}
+          {annualStatePayments(p) && (
+            <Line
+              label="Annual state due date"
+              amount={
+                p.stateAnnualDueDate
+                  ? date(p.stateAnnualDueDate, p.year)
+                  : "Date not set"
+              }
+            />
+          )}
           <Line label="Federal unpaid" amount={owed(e.remainingFederal)} />
           {state && (
             <Line label="State unpaid" amount={owed(e.remainingState)} />
@@ -638,8 +675,10 @@ export function TaxBreakdown({
         )}
         {row && (
           <p className="tax-note">
-            Payments are grouped by their federal or state due dates. The annual
-            summary includes all recorded payments.
+            {annualStatePayments(p)
+              ? "Federal payments follow quarterly due dates. State payments appear in the period paid."
+              : "Payments are grouped by their federal or state due dates."}{" "}
+            The annual summary includes all recorded payments.
           </p>
         )}
       </section>
