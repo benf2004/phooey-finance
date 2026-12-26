@@ -192,6 +192,20 @@ try {
       base === "budget" ? manifest.budgetOrigin + "/auth/login?signup=1" : signup + "finance",
       signup + "bundle",
     ], name + " signup destinations");
+    const resources = {
+      Budget: ["/features/import-transactions/", "/compare/ynab/"],
+      Finance: ["/features/quarterly-estimates/", "/compare/tiller/"],
+      Invoicer: ["/features/track-payments/", "/compare/square/"],
+    };
+    for (const path of resources[name]) {
+      for (const page of [home, html])
+        assert.ok(page.includes('href="' + path + '"'), name + " footer link " + path);
+      const resource = await mf.dispatchFetch(host + path);
+      assert.equal(resource.status, 200);
+      const content = await resource.text();
+      assert.ok(content.includes('rel="canonical" href="' + host + path + '"'));
+      assert.ok(content.includes('href="' + actions[0][1] + '"'), name + " resource signup");
+    }
   }
   console.log("Verified Budget, Finance and Invoicer pricing pages and signup destinations in workerd.");
   const control = await database(

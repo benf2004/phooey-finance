@@ -1,5 +1,5 @@
 import { marketing, portal, type HostedEnv } from "./control";
-import { budgetPage } from "./marketing/budget-pages";
+import { publicContentPolicy } from "./marketing/pages";
 import { productFooter } from "./marketing/footer";
 import { escape } from "./html";
 
@@ -21,7 +21,7 @@ const permitted = new Set([
   "/business/assets/budget-wealth-mobile.png",
   "/business/fonts/dm-sans-latin.woff2",
   "/business/budget/style.css",
-  "/business/budget/resources.css",
+  "/business/assets/resources.css",
 ]);
 
 // Public, allowlisted assets only. Construct a new request without session
@@ -34,12 +34,8 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
       headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
     });
   const pricing = /^\/pricing(?:\/index\.html)?\/?$/.test(url.pathname);
-  const resource = budgetPage(url.pathname, url.origin);
   const landing =
-    resource !== undefined ||
-    pricing ||
-    url.pathname === "/" ||
-    url.pathname === "/index.html";
+    pricing || url.pathname === "/" || url.pathname === "/index.html";
   if (!landing && !permitted.has(url.pathname))
     return new Response(null, {
       status: 404,
@@ -50,10 +46,7 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
     : landing
       ? "/business/budget/"
       : url.pathname;
-  const file =
-    resource === undefined
-      ? await env.ASSETS.fetch(new Request(new URL(path, url.origin)))
-      : new Response(resource);
+  const file = await env.ASSETS.fetch(new Request(new URL(path, url.origin)));
   if (!file.ok)
     return new Response(null, {
       status: 404,
@@ -72,10 +65,7 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
     "Cache-Control",
     landing ? "public, max-age=300" : "public, max-age=86400",
   );
-  headers.set(
-    "Content-Security-Policy",
-    "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-  );
+  headers.set("Content-Security-Policy", publicContentPolicy);
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("X-Content-Type-Options", "nosniff");
   if (!landing)

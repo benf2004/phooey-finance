@@ -829,9 +829,6 @@ footer.directory {
   grid-template-columns: 1.17fr 0.79fr 1.06fr 0.9fr 0.88fr;
   gap: 1.6rem clamp(1rem, 2cqw, 1.65rem);
 }
-.directory nav:has(> :last-child:nth-child(4)) {
-  grid-template-columns: repeat(4, 1fr);
-}
 .directory h2 {
   color: var(--text);
   font-size: 1.02rem;
@@ -866,14 +863,12 @@ footer.directory {
   }
 }
 @container (max-width: 800px) {
-  .directory nav,
-  .directory nav:has(> :last-child:nth-child(4)) {
+  .directory nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @container (max-width: 540px) {
-  .directory nav,
-  .directory nav:has(> :last-child:nth-child(4)) {
+  .directory nav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .directory nav a {

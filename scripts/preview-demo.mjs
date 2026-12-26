@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build as bundle } from "esbuild";
 import { build } from "vite";
 import react from "@vitejs/plugin-react";
+import { productFooter } from "../apps/account/src/marketing/footer.ts";
+import { productPage } from "../apps/account/src/marketing/pages.ts";
 import { invoiceDemo } from "./invoice-demo.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,6 +136,18 @@ const mime = {
   ".json": "application/json",
   ".txt": "text/plain; charset=utf-8",
 };
+// The preview shares a host, so scope marketing links to each product's root.
+const previewLinks = { finance: "", budget: "/budget", invoicer: "/invoicer" };
+function localMarketing(html, productRoot) {
+  const product = productRoot.split("/")[2] || "finance";
+  return html
+    .replace(/\{\{footer\}\}|<footer data-directory="(?:finance|invoicer)">[\s\S]*?<\/footer>/,
+      () => productFooter(product, previewLinks))
+    .replace(/href="\/(?=features\/|compare\/|pricing\/|demo\/|#faq"|")/g, `href="${productRoot}`)
+    .replaceAll('href="/budget/auth/login', 'href="/budget/#demo/budget')
+    .replaceAll('href="/invoicer/auth/login"', 'href="/invoicer/"');
+}
+
 async function asset(request) {
   const pathname = decodeURIComponent(new URL(request.url).pathname);
   let file = resolve(assets, "." + pathname);
@@ -177,12 +191,7 @@ async function asset(request) {
           ),
       );
     if (pathname.startsWith("/business/") && extname(file) === ".html")
-      bytes = Buffer.from(
-        bytes
-          .toString()
-          .replaceAll('href="/"', `href="${productRoot}"`)
-          .replaceAll('href="/demo/"', `href="${productRoot}demo/"`),
-      );
+      bytes = Buffer.from(localMarketing(bytes.toString(), productRoot));
     if (extname(file) === ".html")
       bytes = Buffer.from(
         bytes
@@ -401,6 +410,15 @@ async function handle(request) {
     (request.headers.has("Origin") && request.headers.get("Origin") !== origin)
   )
     return new Response("Use the local preview address.", { status: 403 });
+  const resource = /^(\/business\/(?:(budget|invoicer)\/)?)(features|compare)(?:\/|$)/.exec(url.pathname);
+  if (resource) {
+    const [, root, product = "finance"] = resource;
+    const page = productPage(product, url.pathname.slice(root.length - 1), origin + root.slice(0, -1), previewLinks);
+    if (!page) return new Response("Not found", { status: 404 });
+    return new Response(localMarketing(page, root), {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   if (url.pathname === "/budget" || url.pathname === "/budget/auth/login")
     return Response.redirect(origin + "/budget/#demo/budget");
   if (url.pathname.startsWith("/budget/"))
@@ -446,6 +464,9 @@ for (const path of [
   "/business/",
   "/business/budget/",
   "/business/budget/pricing/",
+  "/business/budget/features/",
+  "/business/compare/tiller/",
+  "/business/invoicer/features/track-payments/",
   "/business/invoicer/pricing/",
   "/business/pricing/",
   "/budget/",

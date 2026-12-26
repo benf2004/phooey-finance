@@ -1,6 +1,8 @@
 // Reviewed against the linked first-party pages. Recheck prices and export
 // instructions together before changing a comparison's review date.
-export const comparisons = [
+import type { Comparison } from "./catalog.ts";
+
+export const comparisons: Comparison[] = [
   {
     slug: "ynab",
     name: "YNAB",
@@ -8,10 +10,11 @@ export const comparisons = [
     summary:
       "YNAB helps you assign the money you have to specific jobs. Phooey lets you set limits for just the categories you want to watch.",
     price: "$109 a year or $14.99 a month. The direct web trial lasts 34 days.",
-    focus: "Assign available money to categories each time you get paid.",
-    sharing: "YNAB Together covers up to six people on one subscription.",
-    imports:
+    details: [
+      "Assign available money to categories each time you get paid.",
+      "YNAB Together covers up to six people on one subscription.",
       "Direct import for supported banks in the US, Canada, UK and EU, plus file imports.",
+    ],
     example: "You’ve just been paid. What comes first?",
     scenario:
       "If you want to divide the whole paycheck between rent, groceries and next month’s bills before spending any of it, YNAB’s method provides that routine. You can revisit those assignments when plans change.",
@@ -41,12 +44,11 @@ export const comparisons = [
       "Wallet lets a group owner choose which accounts each person sees. In Phooey, everyone in a household sees its records, and the owner decides who can edit them.",
     price:
       "Free plan or Premium. Open Get Wallet Premium in the app for monthly, annual and lifetime prices.",
-    focus:
+    details: [
       "Track personal spending and choose individual accounts to share with a group.",
-    sharing:
       "A Premium owner sets access per account in the mobile app. Members can join for free.",
-    imports:
       "Bank connections and transaction exports are Premium features. The web app exports CSV or XLS.",
+    ],
     example: "Who should see your checking account?",
     scenario:
       "If you want to share the rent account with a roommate while keeping other accounts private in the same app, Wallet’s group permissions are a good fit. Check each member’s access when they join. Wallet manages groups on mobile.",
@@ -79,12 +81,11 @@ export const comparisons = [
       "Monarch combines household budgeting with investment tracking. Phooey is a lower-cost option if you mainly want to track spending, split bills and plan savings.",
     price:
       "Core costs $99.99 a year or $14.99 a month. Plus costs $199.99 a year.",
-    focus:
+    details: [
       "Choose a category budget or group flexible expenses into one monthly allowance.",
-    sharing:
       "Invite household members to collaborate on the same financial picture.",
-    imports:
       "Connect financial institutions and download transaction or balance history as CSV.",
+    ],
     example: "One flexible amount or separate limits?",
     scenario:
       "Suppose you spend $60 less on restaurants and $60 more on groceries. Monarch’s Flex budget lets both draw on one flexible allowance. Monarch also offers category budgeting, and Plus adds deeper investment analysis and forecasting.",

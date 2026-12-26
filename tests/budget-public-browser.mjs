@@ -66,7 +66,7 @@ try {
       await readFile("apps/finance/public/business/" + directory + "index.html", "utf8")
     ).replace("{{footer}}", () => productFooter("budget", { finance: origins.marketing, budget: origins.budget, source: origins.source }))
       .replace(/<footer data-directory="(finance|invoicer)">[\s\S]*?<\/footer>/, (_, product) =>
-        productFooter(product, { finance: origins.marketing, budgetPromo: "https://getbudget.test" }))
+        productFooter(product, { finance: origins.marketing }))
       .replace(/\{\{(\w+)\}\}/g, (_, key) => origins[key]);
     const page = await browser.newPage({
       reducedMotion: "reduce",

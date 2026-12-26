@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { fixture, app } from "./fixtures/hosted";
-import { productFooter } from "../apps/account/src/marketing/footer";
 import { issueSession } from "../apps/account/src/control";
 
 it("redirects signed-out Budget home requests without forwarding query data", async () => {
@@ -256,27 +255,3 @@ it("serves linked guides and comparisons only on the public Budget host", async 
   );
   db.raw.close();
 });
-
-it.each(["finance", "invoicer"] as const)(
-  "links the %s footer to Budget only when its public host is configured",
-  (product) => {
-    const finance = "https://finance-promo.example.test";
-    const budgetPromo = "https://budget-promo.example.test";
-    const links = { finance, invoicer: "https://invoice.example.test" };
-    const standalone = productFooter(product, links);
-    expect(standalone).not.toMatch(/Compare Budget|\/compare\/|undefined/);
-    const footer = productFooter(product, { ...links, budgetPromo });
-    expect(footer).toContain('href="' + budgetPromo + '/compare/ynab/"');
-    expect(footer).toContain("https://docs.phooey.foo/" + product + "/");
-    expect(footer).toContain(
-      product === "finance" ? 'href="/dashboard"' : links.invoicer + "/auth/login",
-    );
-    const directory = "apps/finance/public/business/" + (product === "finance" ? "" : "invoicer/");
-    const home = readFileSync(directory + "index.html", "utf8");
-    const pricing = readFileSync(directory + "pricing/index.html", "utf8");
-    for (const page of [home, pricing])
-      expect(page).toContain('<footer data-directory="' + product + '">');
-    for (const [, anchor] of footer.matchAll(/href="\/#([^"]+)"/g))
-      expect(home).toContain('id="' + anchor + '"');
-  },
-);

@@ -1,4 +1,6 @@
-export const features = [
+import type { Feature } from "./catalog.ts";
+
+export const features: Feature[] = [
   {
     slug: "import-transactions",
     name: "Import transactions",

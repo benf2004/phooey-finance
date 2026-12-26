@@ -43,6 +43,7 @@ import {
   type Slot,
 } from "./control";
 import { beginMobile, authorizeMobile, exchangeMobile } from "./mobile";
+import { resourceResponse } from "./marketing/pages";
 import { productFooter } from "./marketing/footer";
 import {budgetPromo} from "./budget-promo";
 import {budgetDomain, budgetHandoff} from "./budget-domain";
@@ -89,6 +90,15 @@ function workspaceLink(env: HostedEnv, slot: Slot, invoice = false) {
     ? financeOrigin(env) + (invoice ? "/invoicer/" : env.ACCOUNT_ORIGIN ? "/cloud/enter" : "/")
     : slot.origin + "/cloud/enter" + (invoice ? "?view=invoicer" : "");
 }
+function productLinks(env: HostedEnv) {
+  return {
+    finance: marketing(env),
+    invoicer: env.INVOICER_ORIGIN,
+    portal: portal(env),
+    budget: env.BUDGET_ORIGIN,
+  };
+}
+
 function suiteOffer(env: HostedEnv, response: Response) {
   if (!response.headers.get("content-type")?.includes("text/html")) return response;
   const links = new HTMLRewriter()
@@ -108,11 +118,7 @@ function suiteOffer(env: HostedEnv, response: Response) {
     element(el) {
       const product = el.getAttribute("data-directory");
       if (product !== "finance" && product !== "invoicer") return;
-      el.replace(productFooter(product, {
-        finance: marketing(env),
-        invoicer: env.INVOICER_ORIGIN,
-        budgetPromo: env.BUDGET_ORIGIN ? env.BUDGET_PROMO_ORIGIN : undefined,
-      }), { html: true });
+      el.replace(productFooter(product, productLinks(env)), { html: true });
     },
   });
   if (!env.BUDGET_ORIGIN) return links.on(".budget-option", {
@@ -148,6 +154,14 @@ async function route(req: Request, env: HostedEnv, ctx: ExecutionContext) {
     p = url.pathname,
     isPortal = !env.WORKSPACE_ID;
   if(!isPortal&&url.origin==="https://closure-internal.invalid")return eraseWorkspace(req,env);
+  if (isPortal && /^\/(?:features|compare)(?:\/|$)/.test(p)) {
+    if (env.BUDGET_ORIGIN && url.origin === env.BUDGET_PROMO_ORIGIN)
+      return resourceResponse(req, url, "budget", { ...productLinks(env), source: env.BUDGET_SOURCE_URL });
+    if (url.origin === env.INVOICER_MARKETING_ORIGIN)
+      return resourceResponse(req, url, "invoicer", productLinks(env));
+    if (url.origin === marketing(env))
+      return resourceResponse(req, url, "finance", productLinks(env));
+  }
   if (isPortal && env.BUDGET_ORIGIN && url.origin===env.BUDGET_PROMO_ORIGIN) return budgetPromo(req,env);
   if (/^\/invoicer\/s(?:\/|$)/.test(p)) return new Response("Invoice link unavailable", {status:404,headers:{"Cache-Control":"no-store"}});
   if (isPortal && env.BUDGET_ORIGIN) {
