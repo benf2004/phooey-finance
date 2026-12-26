@@ -106,7 +106,8 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     expect(body).toContain("<b>$10</b>");
     expect(body).toContain("<b>$19</b>");
     expect(body).toContain(app + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
-    expect(body).toContain("SimpleFIN</a> bank sync");
+    expect(body).toContain("Budget + Finance + Invoicer");
+    expect(body.match(/Automatic bank sync via /g)).toHaveLength(2);
     expect(body).toContain("+$1.50/month");
     expect(body).toContain("https://docs.phooey.foo/budget/mcp/");
     expect(body).toContain(budget + "/auth/login?signup=1");
