@@ -64,6 +64,32 @@ it("preserves transfer decisions and original categories across a backup and res
   });
 });
 
+it("restores a same-account pair only with two manual link records", async () => {
+  await env.DB.exec("UPDATE transactions SET account_id='bank' WHERE id='b'");
+  const automatic = await backup(ledger);
+  await env.DB.exec("UPDATE transfer_links SET automatic=0");
+  const manual = await backup(ledger);
+  await env.DB.exec("DELETE FROM transactions");
+  await expect(restore(ledger, automatic)).rejects.toThrow(
+    "Invalid transfer pair",
+  );
+  delete automatic.tables.transfer_links;
+  await expect(restore(ledger, automatic)).rejects.toThrow(
+    "Invalid transfer pair",
+  );
+  await restore(ledger, manual);
+  await ledger.unlinkTransfer("b");
+  expect(await ledger.transaction("a")).toMatchObject({
+    account_id: "bank",
+    type: "expense",
+    category_id: "office",
+  });
+  expect(await ledger.transaction("b")).toMatchObject({
+    account_id: "bank",
+    type: "income",
+  });
+});
+
 it("restores a backup even when a category was removed while the transfer was linked", async () => {
   await env.DB.exec(
     "DELETE FROM categories WHERE id='office'; UPDATE transactions SET reviewed=1 WHERE id='a';",

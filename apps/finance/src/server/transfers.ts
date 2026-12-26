@@ -74,6 +74,8 @@ function searchAmount(q: string) {
   return /^\d*\.?\d*$/.test(amount) && /\d/.test(amount) ? amount : "";
 }
 
+// Manual search includes same-account pairs. Suggestions and automatic
+// matching still use the cross-account transfer_options view.
 // Search individual entries before pairing them. An empty query starts from
 // debits only. When both entries match the search, keep the debit's result.
 function findPairs(
@@ -104,7 +106,7 @@ function findPairs(
       FROM seeds s CROSS JOIN transfer_eligible o
       LEFT JOIN transfer_dismissals d
         ON d.first_id=min(s.id,o.id) AND d.second_id=max(s.id,o.id)
-      WHERE o.amount=-s.amount AND o.currency=s.currency AND o.account_id<>s.account_id
+      WHERE o.amount=-s.amount AND o.currency=s.currency
         ${q ? "AND (s.amount<0 OR o.id NOT IN (SELECT id FROM seeds))" : ""}
         ${transaction_id ? "AND (s.id=? OR o.id=?)" : ""}
       ORDER BY ${order} LIMIT ? OFFSET ?
@@ -260,8 +262,9 @@ export async function transferCandidates(
       ${
         query.mode === "allocate"
           ? "AND ((s.amount<0 AND o.amount>0) OR (s.amount>0 AND o.amount<0))"
-          : "AND o.account_id<>s.account_id" +
-            (saved || query.draft_amount ? " AND o.amount=-s.amount" : "")
+          : saved || query.draft_amount
+            ? "AND o.amount=-s.amount"
+            : ""
       }
       ${
         !saved && query.exclude_id

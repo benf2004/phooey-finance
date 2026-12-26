@@ -573,7 +573,7 @@ try {
     await capture("picker");
     const account = details.getByRole("combobox", { name: "Matching account" });
     await expect(account.getByRole("option", { name: "Checking" })).toHaveCount(
-      0,
+      1,
     );
     await account.selectOption("reserve-card");
     await expect(details.getByRole("listitem")).toHaveCount(1);
@@ -720,6 +720,34 @@ try {
   await expect(picker).toContainText("Selected (2)");
   await button(picker, "Back").click();
   await button(editor, "Close dialog").click();
+  // Same-account matches work from either the picker or a two-row selection.
+  await db.exec(
+    `INSERT INTO transactions(id,account_id,posted,amount,description,type) VALUES
+    ('dividend','bank','2026-12-25',64,'Dividend paid','income'),
+    ('reinvestment','bank','2026-12-25',-64,'Dividend reinvested','expense');`.replaceAll(
+      "\n",
+      " ",
+    ),
+  );
+  await page.reload();
+  await button(register, "Dividend paid").click();
+  await button(details, "Link the other side").click();
+  await details
+    .getByRole("combobox", { name: "Matching account" })
+    .selectOption("bank");
+  await confirmCandidate("Dividend reinvested");
+  await mutate(button(details, "Unlink transfer"), "DELETE", "/dividend");
+  await expect(button(details, "Link the other side")).toBeVisible();
+  await button(editor, "Close dialog").click();
+  for (const desc of ["Dividend paid", "Dividend reinvested"])
+    await register.getByLabel("Select " + desc).check();
+  await button(page, "Link transfer").click();
+  await expect(
+    button(register, "Linked transfer for Dividend paid"),
+  ).toBeVisible();
+  await expect(
+    button(register, "Linked transfer for Dividend reinvested"),
+  ).toBeVisible();
   expect(errors).toEqual([]);
   console.log("Transfer UI checks passed.");
 } finally {

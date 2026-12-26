@@ -186,6 +186,53 @@ describe("Budget transfer matching", () => {
     expect(d.transactions[1].note).toBe("Later edit");
   });
 
+  it("links a reinvested dividend only on request and restores both entries after backup", () => {
+    const purchase = {
+      ...debit,
+      amount: -64,
+      payee: "Reinvestment",
+      date: day,
+    };
+    const dividend = {
+      ...credit,
+      accountId: purchase.accountId,
+      amount: 64,
+      payee: "Dividend",
+    };
+    const d = household(purchase, dividend);
+    d.accounts = [d.accounts[0]];
+    const before = calculate(d, day);
+    expect(before.report).toMatchObject({ income: 64, expenses: 64 });
+    expect(transferMatches(d)).toMatchObject({ needsScan: false, items: [] });
+    expect(autoMatchTransfers(d)).toBe(0);
+    expect(transferCandidates(d, "in")).toEqual(["out"]);
+    expect(transferCandidates(d, "out")).toEqual(["in"]);
+
+    applyActions(d, { kind: "linkTransfer", left: "in", right: "out" });
+    const copy = planRestore(initial(day), backupEnvelope(d), "replace").next;
+    const linked = calculate(copy, day);
+    expect(linked.report).toMatchObject({ income: 0, expenses: 0 });
+    expect(linked.balances).toEqual(before.balances);
+    expect(transferMatches(copy).items).toEqual([
+      { outgoing: "out", incoming: "in", kind: "manual", canUnlink: true },
+    ]);
+    applyActions(copy, { kind: "unlinkTransfer", left: "out", right: "in" });
+    expect(copy.transactions).toEqual([
+      { ...purchase, dismissed: ["in"] },
+      { ...dividend, importId: undefined },
+    ]);
+  });
+
+  it("rejects automatic links within a single account on restore", () => {
+    const d = household(debit, credit);
+    expect(autoMatchTransfers(d)).toBe(1);
+    d.transactions[1].accountId = debit.accountId;
+    expect(transferMatches(d).items[0].canUnlink).toBe(false);
+    expect(() =>
+      planRestore(initial(day), backupEnvelope(d), "replace"),
+    ).toThrow(/matching sides/);
+  });
+
   it("keeps manual FX and late links available while excluding them from automatic suggestions", () => {
     const d = household(
       debit,
@@ -210,7 +257,7 @@ describe("Budget transfer matching", () => {
       { paymentId: "legs" },
       { refundOf: "refund" },
       { splits: [{ amount: -50000, categoryId: "groceries" }] },
-      { accountId: credit.accountId },
+      { accountId: credit.accountId, amount: -49999 },
     ]) {
       const blocked = household({ ...debit, ...change }, credit);
       expect(autoMatchTransfers(blocked)).toBe(0);
