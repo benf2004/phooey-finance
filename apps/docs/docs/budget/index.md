@@ -14,7 +14,7 @@
 2. In **Accounts**, add a checking, credit card, or cash account. Enter a starting balance if you're tracking an existing account.
 3. Add transactions manually, [import a CSV](import-csv.md), or [connect your bank](bank-sync.md).
 4. Categorize your spending and income. [Link transfers](link-transactions.md) between accounts to keep your totals accurate.
-5. Open **Budget** to [set spending limits](create-a-budget.md).
+5. Open **Budget** to [set spending limits](create-a-budget.md) or [set aside money in savings envelopes](savings-envelopes.md).
 
 For a shared household, only invite people who are meant to see its financial data. Owners control bank connections; editing and viewing depend on each member's permissions.
 

@@ -1,6 +1,38 @@
 .env-layout {
   align-items: start;
 }
+.env-heading,
+.env-help {
+  display: flex;
+  align-items: center;
+}
+.env-help {
+  position: relative;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.env-help:is(:hover, :focus-visible) {
+  color: var(--blue);
+  background: var(--tint);
+}
+.env-help [role="tooltip"] {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  visibility: hidden;
+}
+.env-help:is(:hover, :focus-visible) [role="tooltip"] {
+  visibility: visible;
+}
 .env-sheet,
 .env-editor > * {
   min-width: 0;
