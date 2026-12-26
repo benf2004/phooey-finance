@@ -22,6 +22,7 @@ import {
   CircleUserRound,
   Landmark,
   Shapes,
+  Plug,
   Settings2,
   Moon,
   Sun,
@@ -71,6 +72,7 @@ const Wealth = lazy(async () => ({
   default: (await import("./Wealth")).Wealth,
 }));
 import "./improvements.css";
+const Connections = lazy(() => import("./Connections"));
 const Settings = lazy(async () => ({
   default: (await import("./Settings")).Settings,
 }));
@@ -88,6 +90,7 @@ const pages = [
   ["reports", "Reports", ChartNoAxesCombined],
   ["wealth", "Assets & debt", WalletCards],
   ["organize", "Organize", Shapes],
+  ["connections", "Connections", Plug],
 ] as const;
 const demoUser: Session = {
   name: "Sample household",
@@ -591,6 +594,7 @@ function Frame({
                 />
               </Activity>
             )}
+            {page === "connections" && <Connections />}
             {(page === "settings" || page === "household") && (
               <Settings
                 key={location.hash}
@@ -732,7 +736,7 @@ function App() {
         signedIn={(user) => {
           signedIn(user);
           change(
-            ["#notifications", "#connections", "#data", "#periods"].includes(
+            ["#notifications", "#data", "#periods"].includes(
               location.hash,
             )
               ? location.hash

@@ -125,7 +125,7 @@ Set `budgetSourceUrl` to `https://github.com/OWNER/REPO/tree/FULL_40_CHARACTER_C
 
 ### Bank access
 
-In Settings → Connections, the Owner can connect SimpleFIN with a [Bridge setup token](https://bridge.simplefin.org/info/developers), choose accounts, pause sync or disconnect. Only share accounts you have permission to share. SimpleFIN bills separately. Preserve `BUDGET_SECRET` so Budget can read the encrypted connection.
+In Connections, the Owner can connect SimpleFIN with a [Bridge setup token](https://bridge.simplefin.org/info/developers), choose accounts, pause sync or disconnect. Only share accounts you have permission to share. SimpleFIN bills separately. Preserve `BUDGET_SECRET` so Budget can read the encrypted connection.
 
 The bank controls amounts, dates and balances. Disconnecting keeps imported transactions in Budget. Revoke access separately in SimpleFIN. When reconnecting, link each account to its existing Budget account to keep its history together.
 

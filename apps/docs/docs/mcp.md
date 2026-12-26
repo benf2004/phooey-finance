@@ -42,4 +42,4 @@ For current ChatGPT setup options, see [OpenAI’s custom MCP server instruction
 - Begin with read-only access. Only grant write permissions for tasks you actually need.
 - Financial records retrieved by an assistant can be visible in that client or conversation. Review its privacy settings before connecting.
 - Disconnect the client and revoke its grant or key in Phooey when you no longer need it. Disconnecting does not erase data already shared in conversations.
-- For a self-hosted app, use the server address shown in its settings. Your client must be able to reach it securely.
+- If you host the app yourself, copy the server address from **Connections** in Budget or Finance, or **API & MCP** in Invoicer. Your client must be able to reach it securely.

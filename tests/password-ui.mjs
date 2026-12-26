@@ -46,7 +46,8 @@ const server = createServer(async (request, response) => {
       return;
     }
     const pathname = new URL(request.url, "http://localhost").pathname;
-    const asset = pathname.startsWith("/assets/") ? pathname : "/index.html";
+    const asset = pathname.startsWith("/assets/") || pathname.startsWith("/business/assets/")
+      ? pathname : "/index.html";
     const root = resolve("dist/client");
     const path = resolve(root, "." + asset);
     if (!path.startsWith(root + "/")) throw new Error("Invalid path");
@@ -56,7 +57,7 @@ const server = createServer(async (request, response) => {
         ? "text/javascript"
         : path.endsWith(".css")
           ? "text/css"
-          : "text/html",
+          : path.endsWith(".svg") ? "image/svg+xml" : "text/html",
     );
     response.end(await readFile(path));
   } catch {
@@ -93,16 +94,17 @@ try {
     .fill("test-only original password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    page.getByRole("heading", { name: "Settings", exact: true }),
+    page.getByRole("heading", { name: "Connections", exact: true }),
   ).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "Settings sections" });
-  const connectionsTab = tabs.getByRole("tab", { name: "Connections", exact: true });
+  const connections = page.getByRole("link", { name: "Connections", exact: true });
+  const settings = page.getByRole("link", { name: "test-admin account settings" });
   const dataTab = tabs.getByRole("tab", { name: "Data", exact: true });
   const profileTab = tabs.getByRole("tab", { name: "Profile & password", exact: true });
   const appearanceTab = tabs.getByRole("tab", { name: "Appearance", exact: true });
-  await expect(tabs.getByRole("tab")).toHaveCount(4);
-  await expect(connectionsTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(connections).toHaveAttribute("aria-current", "page");
+  await expect(settings).not.toHaveAttribute("aria-current", "page");
+  await expect(tabs).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Bank connection" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI & MCP access" })).toBeVisible();
   await expect(page.getByLabel("Display name", { exact: true })).toBeHidden();
@@ -110,14 +112,20 @@ try {
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByLabel("Report start date")).toBeVisible();
   await page.goBack();
-  await expect(connectionsTab).toHaveAttribute("aria-selected", "true");
+  await expect(connections).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: "/tmp/phooey-settings-connections.png", animations: "disabled" });
   await page.getByRole("button", { name: "Create access token", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel("Connection name")).toHaveValue("Personal assistant");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-  await connectionsTab.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(dataTab).toBeFocused();
+  await page.goto(url + "/settings?tab=connections");
+  await expect(connections).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Bank connection" })).toBeVisible();
+  await settings.click();
+  await expect(tabs.getByRole("tab")).toHaveCount(3);
+  await expect(tabs.getByRole("tab", { name: "Connections" })).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Bank connection" })).toHaveCount(0);
+  await expect(connections).not.toHaveAttribute("aria-current", "page");
   await expect(dataTab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("link", { name: "Full backup", exact: true })).toHaveAttribute("href", "/api/backup");
   await expect(page.getByRole("link", { name: "All transactions", exact: true })).toHaveAttribute("href", "/api/export");
@@ -142,11 +150,11 @@ try {
   await expect(page.getByLabel("Color theme")).toHaveValue("light");
   await appearanceTab.focus();
   await page.keyboard.press("Home");
-  await expect(connectionsTab).toBeFocused();
+  await expect(dataTab).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(appearanceTab).toBeFocused();
   await page.goBack();
-  await expect(connectionsTab).toHaveAttribute("aria-selected", "true");
+  await expect(dataTab).toHaveAttribute("aria-selected", "true");
   await profileTab.click();
   await page.getByLabel("Display name", { exact: true }).fill("Unsaved tab draft");
   await page.getByLabel("Current password", { exact: true }).fill("Unsaved password draft");
@@ -166,11 +174,7 @@ try {
   await expect.poll(() => page.locator("#app-sidebar").evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "/tmp/phooey-settings-mobile.png", animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByText("About phooey! finance", { exact: true }).click();
-  await expect(page.getByRole("link", { name: "Download source", exact: true })).toHaveAttribute("href", "/source.tar.gz");
-  await expect(page.getByRole("link", { name: "View source & deployment guide" })).toHaveAttribute("href", "https://github.com/benf2004/phooey-finance");
-  await expect(page.getByRole("link", { name: "License", exact: true })).toHaveAttribute("href", "/LICENSE.txt");
-  await page.getByText("About phooey! finance", { exact: true }).click();
+  await expect(page.locator("#main-content > footer")).toHaveCount(0);
   const displayName = page.getByLabel("Display name", { exact: true });
   const saveName = page.getByRole("button", { name: "Save display name" });
   await displayName.fill("  Finch Test  ");
@@ -191,6 +195,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Toggle navigation" }).click();
   await expect(renamedAccount.locator(".account-name")).toBeVisible();
+  await connections.click();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
   await renamedAccount.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-expanded", "false");
@@ -216,7 +224,10 @@ try {
   await expect(displayName).toHaveValue("");
   await expect(page.getByRole("link", { name: "test-admin account settings" })).toBeVisible();
   await page.reload();
-  await connectionsTab.click();
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  await page.getByRole("button", { name: "Connect a bank" }).click();
+  await expect(page).toHaveURL(url + "/connections");
+  await expect(connections).toHaveAttribute("aria-current", "page");
   await expect(
     page.getByRole("heading", { name: "Bank connection" }),
   ).toBeVisible();
@@ -390,7 +401,7 @@ try {
   await expect(page.getByRole("dialog").getByLabel(/^Amount/)).toHaveValue("-123.45");
   expect(errors).toEqual([]);
   console.log(
-    "PASS: four settings tabs and profile/password flows; appearance autosave, serialized rapid changes, navigation during saves, failure/retry, reload persistence, no visible replacement for hidden minus signs, accessible sign context, and unchanged signed editing values.",
+    "PASS: Connections sidebar, three settings tabs and profile/password flows; appearance autosave, serialized rapid changes, navigation during saves, failure/retry, reload persistence, no visible replacement for hidden minus signs, accessible sign context, and unchanged signed editing values.",
   );
 } finally {
   await browser?.close();

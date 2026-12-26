@@ -73,7 +73,7 @@ export const features: Feature[] = [
         [
           ...simpleFinCoverage,
           simpleFinPrice,
-          " As the household Owner, paste a new setup token in Settings → Connections.",
+          " As the household Owner, paste a new setup token in Connections.",
         ],
       ],
       [

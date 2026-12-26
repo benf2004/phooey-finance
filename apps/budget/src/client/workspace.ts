@@ -26,6 +26,7 @@ export type Page =
   | "scheduled"
   | "reports"
   | "household"
+  | "connections"
   | "settings";
 export type Workspace = {
   data: Data;

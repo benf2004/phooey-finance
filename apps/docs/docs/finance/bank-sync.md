@@ -4,15 +4,11 @@
 
 ## Add the connection
 
-Open **Accounts → Connect a bank**. You can also use Account settings at the bottom of the sidebar.
+Open **Connections** in the sidebar. You can also choose **Accounts → Connect a bank**.
 
-![Finance Accounts with Accounts and Connect a bank highlighted](../assets/finance-bank-nav.png)
+Paste your **SimpleFIN setup token** and select **Connect SimpleFIN**.
 
-**Where to click:** ① Accounts → ② Connect a bank.
-
-In **Connections**, paste your **SimpleFIN setup token** and select **Connect SimpleFIN**.
-
-![Finance Connections tab with the setup token field and Connect SimpleFIN button highlighted](../assets/finance-bank-token.png)
+![Finance sidebar with Connections, the setup token field and Connect SimpleFIN highlighted](../assets/finance-bank-token.png)
 
 **Where to click:** ① Connections → ② Paste setup token → ③ Connect SimpleFIN.
 

@@ -301,7 +301,7 @@ Finance and Invoicer keep separate databases. Combining their access does not co
 | Endpoint | Authentication |
 | --- | --- |
 | `/api/*` | Shared admin browser session |
-| `/mcp` | Admin bearer key, scoped Finance token from Settings, or the existing MCP OAuth consent flow |
+| `/mcp` | Admin bearer key, scoped Finance token from Connections, or the existing MCP OAuth consent flow |
 | `/invoicer/api/v1/*` | Admin session, admin bearer key, or business-scoped API key |
 | `/invoicer/mcp` | Admin bearer key or business-scoped API key |
 

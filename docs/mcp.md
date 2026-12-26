@@ -1,6 +1,6 @@
 # MCP server
 
-Hosted endpoint: `https://finance.phooey.foo/mcp`. Transport: Streamable HTTP. Self-hosted installations use `https://YOUR-WORKER.workers.dev/mcp`. The dashboard Settings page shows the exact URL.
+Hosted endpoint: `https://finance.phooey.foo/mcp`. Transport: Streamable HTTP. Self-hosted installations use `https://YOUR-WORKER.workers.dev/mcp`. The Connections page shows the exact URL.
 
 Self-hosted installations also accept `Authorization: Bearer ADMIN_KEY` for full owner access to MCP. The [combined Finance + Invoicer edition](self-hosted.md) accepts that same key at `/invoicer/mcp`. Rotating `ADMIN_KEY` revokes old owner-key access immediately. Scoped tokens and OAuth remain optional, so integrations can use narrower permissions. The admin bearer key does not replace browser-session authentication for Finance's dashboard-only API routes.
 
@@ -20,7 +20,7 @@ Verify that an unauthenticated request to `https://finance.phooey.foo/mcp` retur
 
 Clients supporting OAuth discover the authorization server from the unauthenticated response, register a redirect, and open the admin login/consent screen. Authorization requires PKCE S256 and a resource of the exact MCP URL. OAuth access tokens expire after 365 days. Clients reauthorize at expiry because the server does not issue refresh tokens.
 
-For clients using a manually configured bearer token, create one in Settings with the minimum required scopes, then add `Authorization: Bearer TOKEN` to the client's request headers. The default lifetime is 365 days. You can choose any lifetime from 1 to 365 days and revoke individual tokens in Settings. Never put a token in a URL.
+For clients using a manually configured bearer token, create one in Connections with the minimum required scopes, then add `Authorization: Bearer TOKEN` to the client's request headers. The default lifetime is 365 days. You can choose any lifetime from 1 to 365 days and revoke individual tokens in Connections. Never put a token in a URL.
 
 | Scope                | Tools                                                                                                                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

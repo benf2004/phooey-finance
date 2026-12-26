@@ -34,7 +34,7 @@ export default function Accounts() {
           <>
             <Button
               variant="secondary"
-              onClick={requestSignIn ?? (() => navigate("/settings"))}
+              onClick={requestSignIn ?? (() => navigate("/connections"))}
             >
               <Link2 size={16} />
               Connect a bank

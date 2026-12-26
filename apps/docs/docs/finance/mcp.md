@@ -7,12 +7,12 @@ Phooey charges no extra fee for transaction sync through MCP. A compatible clien
 ## Connect to Finance
 
 1. Open [Finance](https://finance.phooey.foo/) and sign in to your business ledger.
-2. Open **Settings → Connections** and locate **AI & MCP access**.
+2. Open **Connections** in the sidebar and locate **AI & MCP access**.
 3. Copy the server address: `https://finance.phooey.foo/mcp`.
 
 ![Finance AI and MCP access panel, Copy server URL and Create access token highlighted](../assets/finance-mcp-settings.png)
 
-**Where to click:** ① Copy server URL. For manual authentication, select ② Create access token.
+**Where to click:** ① Connections → ② Copy server URL. For manual authentication, select ③ Create access token.
 
 Choose OAuth in a compatible MCP client, or follow the [ChatGPT custom connection steps](../mcp.md#connect-from-chatgpt). If prompted, sign in through `account.phooey.foo` for hosted Finance. Review access in Finance before approving.
 
@@ -52,6 +52,6 @@ Use `list_categories` to read category IDs and settings. To edit, send the ID an
 
 ## Disconnect
 
-Return to **Settings → Connections → AI & MCP access**. Select the revoke icon beside the relevant access token, then remove the connection from your assistant. If OAuth authorization expires, reconnect.
+Return to **Connections → AI & MCP access**. Select the revoke icon beside the relevant access token, then remove the connection from your assistant. If OAuth authorization expires, reconnect.
 
 For self-hosting, copy the MCP URL from your own installation. Prefer a scoped connection over the full-access owner key.

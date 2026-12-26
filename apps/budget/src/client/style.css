@@ -1097,6 +1097,9 @@ nav button[data-page="wealth"] {
 nav button[data-page="organize"] {
   --nav-tone: #b53979;
 }
+nav button[data-page="connections"] {
+  --nav-tone: #008da7;
+}
 nav button svg {
   stroke-width: 2;
   color: var(--nav-tone);
