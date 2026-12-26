@@ -3,6 +3,7 @@ import {
   Archive,
   ArrowRight,
   ChevronRight,
+  CircleHelp,
   Landmark,
   MailOpen,
   Plus,
@@ -54,6 +55,27 @@ function useCash() {
     currency,
     fmt: (amount: number | null) => money(amount, currency),
   };
+}
+
+function EnvelopeHelp() {
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <a
+      className="env-help"
+      href="https://docs.phooey.foo/budget/savings-envelopes/"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="How savings envelopes work (opens in a new tab)"
+      onPointerEnter={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setDismissed(true);
+      }}
+    >
+      <CircleHelp aria-hidden />
+      {!dismissed && <span role="tooltip">How savings envelopes work ↗</span>}
+    </a>
+  );
 }
 
 function CashDetails({ summary }: { summary: Summary }) {
@@ -660,7 +682,10 @@ export function EnvelopeSection({ categoryId }: { categoryId?: string }) {
     <div className="pp-layout env-layout" data-open={!!row}>
       <section className="pp-sheet env-sheet" aria-labelledby="env-title">
         <div className="pp-heading">
-          <h2 id="env-title">Savings envelopes</h2>
+          <div className="env-heading">
+            <h2 id="env-title">Savings envelopes</h2>
+            <EnvelopeHelp />
+          </div>
           <div className="pp-actions">
             {edit && funded && (
               <button
