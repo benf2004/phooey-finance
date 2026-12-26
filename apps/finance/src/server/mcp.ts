@@ -162,7 +162,7 @@ export function handleMcp(
     );
     tool(
       "link_transfer",
-      "Link two equal opposite transactions in different accounts of the same currency.",
+      "Link two posted transactions with equal and opposite amounts in the same currency, including within one account.",
       z.object({ first: z.string(), second: z.string() }),
       "transactions:write",
       (a) => ledger.linkTransfer(a.first, a.second),

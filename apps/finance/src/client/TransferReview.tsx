@@ -611,14 +611,9 @@ function Review({
             find(query.trim());
           }}
         >
-          <option value="">All other accounts</option>
+          <option value="">All accounts</option>
           {accounts
-            .filter(
-              (a) =>
-                !a.archived &&
-                a.id !== current.account_id &&
-                a.currency === current.currency,
-            )
+            .filter((a) => !a.archived && a.currency === current.currency)
             .map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -696,8 +691,8 @@ function Review({
                       ? search || account
                         ? "No results. Try another account or search."
                         : current.amount
-                          ? "No posted, unlinked transaction has the opposite amount in another account."
-                          : "No unlinked transactions in other accounts."
+                          ? "No posted, unlinked transaction has the opposite amount."
+                          : "No posted, unlinked transactions are available."
                       : "No suggestions within three days. Search all dates."}
                   </p>
                 )
@@ -711,7 +706,7 @@ function Review({
                   detail={
                     search
                       ? "Try another account, amount or description."
-                      : "Both sides must be posted in different accounts with equal and opposite amounts in the same currency. Pending, split and already linked entries are excluded."
+                      : "Both sides must have equal and opposite amounts in the same currency. Pending, split and already linked entries are excluded."
                   }
                   action={
                     search ? (

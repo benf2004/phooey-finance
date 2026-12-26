@@ -196,12 +196,42 @@ it("leaves tax payments for review and includes only eligible accounts and posti
     incoming: { id: "candidate" },
   });
   const manual = await transferCandidates(env.DB, { transaction_id: "debit" });
-  expect(manual.items.map((e) => e.id)).toEqual(["candidate", "later"]);
+  expect(manual.items.map((e) => e.id)).toEqual(["same", "candidate", "later"]);
   expect(manual.items[0]).not.toHaveProperty("raw_json");
   expect(manual.items.every((item) => item.tax_payment)).toBe(true);
   const found = await transferMatches(env.DB, { view: "find" });
-  expect(found.items.map((p) => p.incoming.id)).toEqual(["candidate", "later"]);
+  expect(found.items.map((p) => p.incoming.id)).toEqual([
+    "same",
+    "candidate",
+    "later",
+  ]);
   expect(found.items.every((p) => p.tax_payment)).toBe(true);
+});
+
+it("links a reinvested dividend in one account only on request", async () => {
+  entry("dividend", "bank", 64);
+  entry("reinvestment", "bank", -64);
+  await runTransferScan(env);
+  expect((await transferMatches(env.DB, {})).items).toEqual([]);
+  await expect(
+    ledger.linkTransfer("dividend", "reinvestment", [1, 1], true),
+  ).rejects.toMatchObject({ status: 400 });
+  const report = async () =>
+    (await ledger.report("2026-12-01", "2026-12-31")).groups.USD;
+  expect(await report()).toMatchObject({ income: 64, expenses: 64 });
+  const found = await transferMatches(env.DB, { view: "find", q: "0.64" });
+  expect(found.items).toMatchObject([
+    { outgoing: { id: "reinvestment" }, incoming: { id: "dividend" } },
+  ]);
+  await ledger.linkTransfer("dividend", "reinvestment", [1, 1]);
+  expect(await report()).toMatchObject({ income: 0, expenses: 0 });
+  expect(
+    (await transferMatches(env.DB, { view: "linked" })).items,
+  ).toMatchObject([
+    { kind: "manual", outgoing: { amount: -64 }, incoming: { amount: 64 } },
+  ]);
+  await ledger.unlinkTransfer("reinvestment", 2, 2);
+  expect(await report()).toMatchObject({ income: 64, expenses: 64 });
 });
 
 it("filters a single saved transfer by account and search without widening eligibility", async () => {
@@ -222,12 +252,16 @@ it("filters a single saved transfer by account and search without widening eligi
     });
     return result.items.map((t) => t.id);
   };
-  expect(await search("$1,234.56")).toEqual(["deposit", "statement credit"]);
+  expect(await search("$1,234.56")).toEqual([
+    "same account",
+    "deposit",
+    "statement credit",
+  ]);
   for (const q of ["", "viSA", "statement", "2026-12-28", "−1,234.56"]) {
     expect(await search(q, "card")).toEqual(["statement credit"]);
   }
   expect(await search("2026-12-28", "other")).toEqual([]);
-  expect(await search("1234.56", "bank")).toEqual([]);
+  expect(await search("1234.56", "bank")).toEqual(["same account"]);
   expect(await search("1234.56", "euro")).toEqual([]);
   expect(await search("1234.57")).toEqual([]);
 });
@@ -260,9 +294,9 @@ it("browses posted transactions for a draft without saving or exposing hidden ac
     (await transferCandidates(env.DB, { ...draft, ...filters })).items.map(
       (t) => t.id,
     );
-  expect(await search()).toEqual(["debit", "credit"]);
-  expect(await search({ limit: "1", page: "2" })).toEqual(["credit"]);
-  expect(await search({ draft_amount: "-123456" })).toEqual(["credit"]);
+  expect(await search()).toEqual(["same", "debit", "credit"]);
+  expect(await search({ limit: "1", page: "2" })).toEqual(["debit"]);
+  expect(await search({ draft_amount: "-123456" })).toEqual(["same", "credit"]);
   expect(await search({ draft_amount: "123456" })).toEqual(["debit"]);
   expect(await search({ account_id: "card", q: "$1,234.56" })).toEqual([
     "credit",
@@ -335,31 +369,34 @@ it("commits a chosen draft match before an automatic rival and retries without d
   expect((await transferProgress(env.DB)).remaining).toBe(0);
 });
 
-it("links edited transactions atomically and preserves the original category on unlink", async () => {
-  entry("purchase", "bank", -1000);
-  entry("credit", "card", 4500);
-  db.raw.exec(`
+it.each(["bank", "card"])(
+  "links an edited payment to a credit in %s and restores its category on unlink",
+  async (account) => {
+    entry("purchase", "bank", -1000);
+    entry("credit", account, 4500);
+    db.raw.exec(`
     INSERT INTO categories(id,name,type) VALUES ('cat','Supplies','expense');
     UPDATE transactions SET category_id='cat' WHERE id='purchase';`);
-  const input = {
-    transaction: draftTransfer,
-    revision: 1,
-    match: { id: "credit", revision: 1 },
-  };
-  expect((await saveWithMatch(input, "purchase")).status).toBe(200);
-  expect(await ledger.transaction("purchase")).toMatchObject({
-    type: "transfer",
-    category_id: null,
-    revision: 3,
-    amount: -4500,
-  });
-  await ledger.unlinkTransfer("credit");
-  expect(await ledger.transaction("purchase")).toMatchObject({
-    type: "expense",
-    category_id: "cat",
-    amount: -4500,
-  });
-});
+    const input = {
+      transaction: draftTransfer,
+      revision: 1,
+      match: { id: "credit", revision: 1 },
+    };
+    expect((await saveWithMatch(input, "purchase")).status).toBe(200);
+    expect(await ledger.transaction("purchase")).toMatchObject({
+      type: "transfer",
+      category_id: null,
+      revision: 3,
+      amount: -4500,
+    });
+    await ledger.unlinkTransfer("credit");
+    expect(await ledger.transaction("purchase")).toMatchObject({
+      type: "expense",
+      category_id: "cat",
+      amount: -4500,
+    });
+  },
+);
 
 it("keeps the direction of an existing income or expense when matching from a draft", async () => {
   entry("purchase", "bank", -4500);
@@ -400,7 +437,7 @@ it("rejects invalid draft selections and rolls back a raced draft without any pa
   const input = { ...draftTransfer, match: { id: "credit", revision: 1 } };
   for (const invalid of [
     { pending: true },
-    { account_id: "card" },
+    { account_id: "card", amount: -4499 },
     { account_id: "euro" },
     { amount: 4500 },
     { splits: [{ amount: -4500, category_id: null, type: "expense" }] },

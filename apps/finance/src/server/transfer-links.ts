@@ -71,12 +71,12 @@ export async function prepareTransfer(
   )
     return { transfer_id: left.transfer_id, statements: [] };
   assert(
-    left.account_id !== right.account_id &&
+    (!automatic || left.account_id !== right.account_id) &&
       left.currency === right.currency &&
       left.amount === -right.amount &&
       left.amount !== 0,
     400,
-    "Transfers need equal opposite amounts in different accounts with the same currency",
+    "Transfers need equal and opposite amounts in the same currency.",
   );
   assert(
     !left.pending && !right.pending,
@@ -104,7 +104,7 @@ export async function prepareTransfer(
       .prepare(
         `INSERT INTO write_guards VALUES(?,EXISTS(
          SELECT 1 FROM transfer_eligible x JOIN transfer_eligible y
-           ON x.account_id<>y.account_id AND x.currency=y.currency AND x.amount=-y.amount
+           ON x.id<>y.id AND x.currency=y.currency AND x.amount=-y.amount
          WHERE x.id=? AND x.revision=? AND y.id=? AND y.revision=?) ${checkMatch})`,
       )
       .bind(

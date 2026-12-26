@@ -527,7 +527,7 @@ function validateTransfers(rows: z.infer<typeof backupSchema>["tables"]) {
     }
     assert(
       pair.length === 2 &&
-        a.account_id !== b.account_id &&
+        (a.account_id !== b.account_id || links.get(a.id)?.automatic === 0) &&
         currencies.get(a.account_id) === currencies.get(b.account_id) &&
         a.amount !== 0 &&
         a.amount === -Number(b.amount) &&
