@@ -789,13 +789,6 @@ function App() {
                   <Page key={active} />
                 )}
               </Suspense>
-              <footer className="finance-source-footer" aria-label="Phooey resources">
-                <a href="/source.tar.gz">Source code</a>
-                <span aria-hidden="true">·</span>
-                <a href="/LICENSE.txt" target="_blank" rel="noopener noreferrer">License</a>
-                <span aria-hidden="true">·</span>
-                <a href="https://legal.phooey.foo/contact/" target="_blank" rel="noreferrer">Contact</a>
-              </footer>
             </main>
             {compactNavigation && (
               <nav className="finance-tabs" aria-label="Quick navigation">

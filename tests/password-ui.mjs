@@ -174,9 +174,7 @@ try {
   await expect.poll(() => page.locator("#app-sidebar").evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "/tmp/phooey-settings-mobile.png", animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 900 });
-  const resources = page.locator('footer[aria-label="Phooey resources"]');
-  await expect(resources.getByRole("link", { name: "Source code" })).toHaveAttribute("href", "/source.tar.gz");
-  await expect(resources.getByRole("link", { name: "License" })).toHaveAttribute("href", "/LICENSE.txt");
+  await expect(page.locator("#main-content > footer")).toHaveCount(0);
   const displayName = page.getByLabel("Display name", { exact: true });
   const saveName = page.getByRole("button", { name: "Save display name" });
   await displayName.fill("  Finch Test  ");

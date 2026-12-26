@@ -61,7 +61,7 @@ try{
     await expect(storageCard).toBeVisible();
     const measure=async()=>{const a=await importCard.boundingBox(),b=await storageCard.boundingBox(),c=await exportCard.boundingBox();return {gap:Math.round(b.y-a.y-a.height),sameColumn:Math.abs(a.x-b.x)<2,parallel:Math.abs(a.y-c.y)<2};};
     const desktop=await measure();console.log("settings desktop",label,desktop);
-    if(check){expect(desktop.sameColumn).toBe(true);expect(desktop.parallel).toBe(true);expect(desktop.gap).toBeGreaterThanOrEqual(12);expect(desktop.gap).toBeLessThanOrEqual(24);await expect(page.getByText("About phooey! finance",{exact:true})).toHaveCount(0);await expect(page.getByRole("link",{name:"Source code",exact:true})).toHaveAttribute("href","/source.tar.gz");await expect(page.getByRole("link",{name:"License",exact:true})).toHaveAttribute("href","/LICENSE.txt")}
+    if(check){expect(desktop.sameColumn).toBe(true);expect(desktop.parallel).toBe(true);expect(desktop.gap).toBeGreaterThanOrEqual(12);expect(desktop.gap).toBeLessThanOrEqual(24);await expect(page.getByText("About phooey! finance",{exact:true})).toHaveCount(0);await expect(page.getByRole("link",{name:/^(Source code|License|Contact)$/})).toHaveCount(0)}
     await page.screenshot({path:`/tmp/phooey-finance-settings-${label}-desktop.png`,fullPage:true});
     await page.setViewportSize({width:390,height:844});
     await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -81,6 +81,7 @@ try{
     const original=Buffer.from(twoPagePDF("Synthetic invoice")),other=Buffer.from(twoPagePDF("Different synthetic receipt"));
     await chooser.setInputFiles([{name:"first-synthetic.pdf",mimeType:"application/pdf",buffer:original},{name:"second-synthetic.pdf",mimeType:"application/pdf",buffer:other},{name:"tiny.png",mimeType:"image/png",buffer:Buffer.from(tinyPNG)}]);
     await expect(editor.getByTitle("Preview second-synthetic.pdf")).toBeVisible({timeout:20000});
+    await expect(editor.getByTitle("Preview tiny.png")).toBeVisible({timeout:20000});
     const list=await(await page.request.get(base)).json();expect(list).toHaveLength(3);
     const first=list.find(x=>x.filename==="first-synthetic.pdf");
     const raw=await page.request.get(base+"/"+first.id);expect(raw.headers()["content-type"]).toBe("application/pdf");expect(raw.headers()["content-disposition"]).toContain("inline");expect(await raw.body()).toEqual(original);

@@ -1272,27 +1272,8 @@ body {
   gap: 16px;
   min-width: 0;
 }
-.finance-source-footer {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.finance-source-footer a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 @media (max-width: 800px) {
   .settings-data-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .finance-source-footer a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
   }
 }
