@@ -27,4 +27,4 @@ Review posted spending as you go. If your budget allows balance rollover, choose
 
 Scheduled bills help you plan ahead; scheduled entries aren't the same as money already spent.
 
-**Next:** [Link transfers between your accounts](link-transactions.md).
+To save for a purchase over several budget periods, [set up a savings envelope](savings-envelopes.md).

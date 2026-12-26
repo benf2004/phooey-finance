@@ -89,6 +89,23 @@ try {
         .getByRole("button", { name: /Summer trip/ })
         .first()
         .waitFor();
+      const help = page.getByRole("link", {
+        name: /How savings envelopes work/,
+      });
+      const tip = help.getByRole("tooltip");
+      assert.equal(
+        await help.getAttribute("href"),
+        "https://docs.phooey.foo/budget/savings-envelopes/",
+      );
+      await help.hover();
+      await tip.waitFor();
+      await check("envelope help");
+      await page.mouse.move(0, 0);
+      await tip.waitFor({ state: "hidden" });
+      await help.focus();
+      await tip.waitFor();
+      await help.press("Escape");
+      await tip.waitFor({ state: "hidden" });
       await button("Change funding accounts").click();
       await form.getByRole("checkbox", { name: /Everyday checking/ }).check();
       await form.getByLabel("Payment protection days").fill("14");

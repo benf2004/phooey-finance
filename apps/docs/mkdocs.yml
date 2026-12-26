@@ -18,6 +18,7 @@ nav:
   - Budget:
       - Getting started: budget/index.md
       - Create a budget: budget/create-a-budget.md
+      - Savings envelopes: budget/savings-envelopes.md
       - Connect a bank: budget/bank-sync.md
       - Link transactions: budget/link-transactions.md
       - Import a CSV: budget/import-csv.md
