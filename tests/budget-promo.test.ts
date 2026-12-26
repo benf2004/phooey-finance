@@ -223,6 +223,10 @@ it("serves linked guides and comparisons only on the public Budget host", async 
       expect(html).toContain(env.BUDGET_ORIGIN + "/auth/login?signup=1");
       expect(html.match(/<h1>/g)).toHaveLength(1);
       titles.add(html.match(/<title>(.+?)<\/title>/)![1]);
+      if (path.startsWith("/features/") && path !== "/features/") {
+        expect(html).toMatch(/<figcaption>[^<]+<\/figcaption>/);
+        expect(html).not.toContain("Full size");
+      }
       if (path.startsWith("/compare/") && path !== "/compare/") {
         expect(html).toContain('<th scope="col">Phooey Budget</th>');
         expect(html).toContain("<time datetime=");

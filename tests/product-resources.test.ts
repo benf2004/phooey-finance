@@ -130,6 +130,8 @@ it.each(cases)(
       }
       if (path.startsWith("/features/") && path !== "/features/") {
         expect(html).toContain("<picture>");
+        expect(html).toMatch(/<figcaption>[^<]+<\/figcaption>/);
+        expect(html).not.toContain("Full size");
         expect(html).toContain("<details>");
       }
       const head = await request(origin + path + "index.html", {

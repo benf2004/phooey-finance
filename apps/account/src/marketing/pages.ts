@@ -40,7 +40,7 @@ function guide(product: Product, feature: Feature) {
           <img src="${image}.png" alt="${escape(feature.alt)}" width="1440" height="900">
         </picture>
       </a>
-      <figcaption>${escape(feature.alt)} · <a href="${image}.png">Full size</a></figcaption>
+      <figcaption>${escape(feature.alt)}</figcaption>
     </figure>
   </div>
   <section class="faq" id="faq"><h2>Common questions</h2>
