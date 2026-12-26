@@ -190,23 +190,7 @@ private struct CategoryEditor: View {
                 if existing { Text("Parent changes apply from the period start.") }
             }.disabled(!canEdit)
             Section("Appearance") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 10) {
-                    ForEach(Ledger.symbols.keys.sorted(), id: \.self) { key in
-                        Button {
-                            if item["icon"].string == key { item.remove("icon") } else { item["icon"] = .string(key) }
-                        } label: {
-                            Image(systemName: Ledger.symbols[key] ?? "tag")
-                                .font(.title3)
-                                .frame(width: 44, height: 44)
-                                .background(
-                                    item["icon"].string == key ? Color.accentColor.opacity(0.16) : Color.clear,
-                                    in: Circle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(key.capitalized)
-                        .accessibilityAddTraits(item["icon"].string == key ? .isSelected : [])
-                    }
-                }
+                CategoryIconPicker(selection: $item.ledgerString("icon"))
                 ColorPicker(
                     "Color",
                     selection: Binding(

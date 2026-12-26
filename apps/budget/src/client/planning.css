@@ -82,21 +82,6 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.symbol-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
-  gap: 4px;
-}
-.symbol-picker button {
-  display: grid;
-  place-items: center;
-  padding: 8px;
-  min-height: 38px;
-}
-.symbol-picker button[aria-pressed="true"] {
-  color: white;
-  background: var(--blue);
-}
 .categories button.link.expense-value,
 .metrics strong.expense-value,
 .expense-value {
@@ -210,7 +195,4 @@
 }
 [data-theme="dark"] .plan-category svg {
   filter: brightness(1.6);
-}
-[data-theme="dark"] .symbol-picker button[aria-pressed="true"] {
-  color: var(--paper);
 }

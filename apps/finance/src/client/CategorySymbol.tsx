@@ -1,3 +1,5 @@
+import { fluentGlyph } from "../../../../packages/shared/icons/catalog";
+import "../../../../packages/shared/icons/font.css";
 import {
   BriefcaseBusiness,
   Coffee,
@@ -90,6 +92,7 @@ export function CategorySymbol({
   color?: string;
   icon?: string;
 }) {
+  const glyph = icon && fluentGlyph(icon);
   const Icon =
     icon && Object.hasOwn(categoryIcons, icon)
       ? categoryIcons[icon as keyof typeof categoryIcons]
@@ -121,7 +124,11 @@ export function CategorySymbol({
       data-icon={icon || "automatic"}
       style={{ "--category-color": color } as React.CSSProperties}
     >
-      <Icon size={17} />
+      {glyph ? (
+        <span className="fluent-glyph">{glyph}</span>
+      ) : (
+        <Icon size={17} />
+      )}
     </span>
   );
 }

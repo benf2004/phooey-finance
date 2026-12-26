@@ -1,3 +1,5 @@
+import { fluentGlyph } from "../../../../packages/shared/icons/catalog";
+import "../../../../packages/shared/icons/font.css";
 import {
   Car,
   CircleDollarSign,
@@ -169,21 +171,22 @@ export function categoryAppearance({
     color ??= current.color;
   }
   const key = icon ?? suggested;
+  const glyph = fluentGlyph(key);
   const symbol = Object.hasOwn(symbols, key)
     ? (key as keyof typeof symbols)
     : "other";
   const tint =
-    symbol === "other" && !icon && familyName
+    symbol === "other" && (!icon || glyph) && familyName
       ? avatarColor(familyName)
       : colors[symbol];
-  return { Icon: symbols[symbol], color: color ?? tint };
+  return { Icon: symbols[symbol], glyph, color: color ?? tint };
 }
 
 export function CategoryIcon(props: CategoryProps) {
-  const { Icon, color } = categoryAppearance(props);
+  const { Icon, glyph, color } = categoryAppearance(props);
   return (
     <IconBadge color={color}>
-      <Icon />
+      {glyph ? <span className="fluent-glyph">{glyph}</span> : <Icon />}
     </IconBadge>
   );
 }

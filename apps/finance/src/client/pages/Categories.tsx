@@ -1,10 +1,22 @@
-import { AccountPicker, CategoryPicker, FinancePicker } from "../FinancePicker";
+import {
+  iconCatalog,
+  iconLabel,
+} from "../../../../../packages/shared/icons/catalog";
+import { IconGrid } from "../../../../../packages/shared/icons/IconGrid";
+import { AccountPicker, CategoryPicker } from "../FinancePicker";
 import { categoryIcons, CategorySymbol } from "../CategorySymbol";
 import { requestSignIn } from "../preview";
 import { ViewSwitch, useGridView } from "../LedgerGrid";
 import { CatalogGrid } from "../CatalogGrid";
 import { useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Workflow, Shapes } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  Pencil,
+  Trash2,
+  Workflow,
+  Shapes,
+} from "lucide-react";
 import { useWorkspace } from "../context";
 import { api, post, useSubmit } from "../api";
 import {
@@ -234,6 +246,11 @@ export default function Categories() {
     </>
   );
 }
+const icons = [
+  { id: "", label: "Automatic", keywords: "automatic reset default" },
+  ...iconCatalog("finance", Object.keys(categoryIcons)),
+];
+
 function CategoryEditor({
   category,
   onClose,
@@ -244,6 +261,12 @@ function CategoryEditor({
   onSaved: () => void;
 }) {
   const submit = useSubmit();
+  const [pickingIcon, setPickingIcon] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function closeIcons() {
+    setPickingIcon(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
   const [data, setData] = useState({
       name: category?.name ?? "",
       type: category?.type ?? "expense",
@@ -325,18 +348,20 @@ function CategoryEditor({
         </div>
         <div className="field-row">
           <Field label="Icon">
-            <FinancePicker
-              label="Category icon"
-              value={data.icon}
-              choices={["", ...Object.keys(categoryIcons)].map((icon) => ({
-                value: icon,
-                label: icon
-                  ? icon.replace(/([a-z])([A-Z])/g, "$1 $2")
-                  : "Automatic",
-                icon: <CategorySymbol {...data} icon={icon} />,
-              }))}
-              onChange={(icon) => setData({ ...data, icon })}
-            />
+            <div className="finance-picker">
+              <button
+                type="button"
+                ref={trigger}
+                className="choice-trigger"
+                aria-label="Category icon"
+                aria-expanded={pickingIcon}
+                onClick={() => setPickingIcon(!pickingIcon)}
+              >
+                <CategorySymbol {...data} />
+                <span>{iconLabel(data.icon)}</span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            </div>
           </Field>
           <Field label="Color">
             <input
@@ -346,6 +371,18 @@ function CategoryEditor({
             />
           </Field>
         </div>
+        {pickingIcon && (
+          <IconGrid
+            icons={icons}
+            value={data.icon}
+            onChange={(icon) => {
+              setData({ ...data, icon });
+              closeIcons();
+            }}
+            onClose={closeIcons}
+            renderIcon={(icon) => <CategorySymbol {...data} icon={icon} />}
+          />
+        )}
         <ErrorNotice error={error} />
         <div className="form-footer">
           <Button variant="secondary" type="button" onClick={onClose}>

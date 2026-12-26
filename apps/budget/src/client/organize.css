@@ -169,13 +169,8 @@
 .org-inline.org-appearance {
   padding: 4px 16px 12px;
 }
-.org-appearance .symbol-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-}
-.org-appearance [aria-pressed="true"] {
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1px var(--blue);
+.org-appearance > details {
+  min-width: 0;
 }
 .org-payee {
   display: grid;

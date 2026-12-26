@@ -22,9 +22,9 @@ struct CategoryIcon: View {
     var body: some View {
         let tint = categoryColor(category)
         let glyph =
-            Ledger.symbols[category["icon"].string] ?? Ledger.symbols[
+            CategoryIcons.symbol(category["icon"].string) ?? Ledger.symbols[
                 Ledger.inferred[category["name"].string.lowercased()] ?? ""] ?? "tag.fill"
-        Image(systemName: glyph)
+        LedgerGlyph(symbol: glyph, size: size * 0.55)
             .font(.system(size: size * 0.44, weight: .medium)).frame(width: size, height: size)
             .foregroundStyle(contrast == .increased ? Color.primary : tint)
             .background(tint.opacity(0.13), in: Circle()).accessibilityHidden(true)

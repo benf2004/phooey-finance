@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Phooey Fluent";
+  src: url("./PhooeyFluent.ttf") format("truetype");
+  font-display: block;
+}
+.fluent-glyph {
+  display: inline-block;
+  font: 18px/1 "Phooey Fluent";
+  letter-spacing: normal;
+  text-transform: none;
+}

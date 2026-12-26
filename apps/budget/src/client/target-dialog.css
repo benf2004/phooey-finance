@@ -69,20 +69,12 @@ dialog .tracker-lines button {
   .target-appearance .quiet span {
     display: none;
   }
-  dialog .symbol-picker {
-    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
-    gap: 3px;
-  }
-  dialog .symbol-picker button {
-    padding: 4px;
-    min-height: 34px;
-  }
 }
-dialog .symbol-picker button[aria-pressed="true"] {
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1.5px var(--blue);
+.icon-options .ledger-icon {
+  width: 30px;
+  height: 30px;
 }
-dialog .symbol-picker .ledger-icon {
-  width: 24px;
-  height: 24px;
+.icon-options .ledger-icon > svg {
+  width: 17px;
+  height: 17px;
 }

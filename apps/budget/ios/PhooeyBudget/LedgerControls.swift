@@ -53,7 +53,7 @@ struct LedgerSymbol: View {
     var body: some View {
         Group {
             if initials.isEmpty {
-                Image(systemName: icon).font(.body.weight(.medium))
+                LedgerGlyph(symbol: icon, size: size * 0.56).font(.body.weight(.medium))
             } else {
                 Text(initials.prefix(3)).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.6)
             }
@@ -276,7 +276,7 @@ extension Ledger {
                 if symbol.isEmpty { symbol = parent["icon"].string }
                 if color.isEmpty { color = parent["color"].string }
             }
-            let icon = symbols[symbol.isEmpty ? inferred[name.lowercased()] ?? "other" : symbol] ?? "tag.fill"
+            let icon = CategoryIcons.symbol(symbol.isEmpty ? inferred[name.lowercased()] ?? "other" : symbol) ?? "tag.fill"
             return LedgerOption(
                 category.id, name, path.joined(separator: " › "), icon: icon, tint: Ledger.color(color) ?? .accentColor)
         }.sorted { ($0.subtitle + $0.title).localizedStandardCompare($1.subtitle + $1.title) == .orderedAscending }

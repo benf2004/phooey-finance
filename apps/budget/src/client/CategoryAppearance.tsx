@@ -1,8 +1,12 @@
+import { iconCatalog } from "../../../../packages/shared/icons/catalog";
+import { IconGrid } from "../../../../packages/shared/icons/IconGrid";
 import type { ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import type { Category } from "../model";
 import { CategoryIcon, categoryAppearance, symbols } from "./CategoryIcon";
 import "./target-dialog.css";
+
+const icons = iconCatalog("budget", Object.keys(symbols));
 
 export function CategoryAppearance({
   category,
@@ -28,26 +32,20 @@ export function CategoryAppearance({
         {children ? "Icon, color and tags" : "Icon and color"}
       </summary>
       <div className="stack">
-        <div className="symbol-picker">
-          {Object.keys(symbols).map((key) => (
-            <button
-              type="button"
-              key={key}
-              aria-label={key + " icon"}
-              aria-pressed={category.icon === key}
-              title={key}
-              onClick={() =>
-                onChange({ icon: category.icon === key ? undefined : key })
-              }
-            >
-              <CategoryIcon
-                category={{ ...category, icon: key }}
-                categories={categories}
-                day={day}
-              />
-            </button>
-          ))}
-        </div>
+        <IconGrid
+          icons={icons}
+          value={category.icon}
+          onChange={(key) =>
+            onChange({ icon: category.icon === key ? undefined : key })
+          }
+          renderIcon={(key) => (
+            <CategoryIcon
+              category={{ ...category, icon: key }}
+              categories={categories}
+              day={day}
+            />
+          )}
+        />
         <div className="target-appearance">
           <label>
             Color
