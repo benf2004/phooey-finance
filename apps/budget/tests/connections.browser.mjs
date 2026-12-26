@@ -149,6 +149,19 @@ try {
         1,
       );
       await check("connections");
+      const timeZone = await page.evaluate(() =>
+        new Intl.DateTimeFormat(undefined, { timeZoneName: "long" })
+          .formatToParts().find((part) => part.type === "timeZoneName").value,
+      );
+      assert.equal(await page.locator(".bank-schedule small").innerText(), timeZone);
+      await page.getByText("Sync a date range", { exact: true }).click();
+      const range = page.locator(".sync-date-range");
+      await range.getByLabel("Start date").fill("2025-05-01");
+      await range.getByLabel("End date").fill("2025-04-30");
+      assert.equal(await range.locator("form").evaluate((form) => form.checkValidity()), false);
+      await range.getByLabel("End date").fill("2025-05-01");
+      assert.equal(await range.locator("form").evaluate((form) => form.checkValidity()), true);
+      await check("sync-range");
       const firstSync = page.getByLabel("First sync time");
       assert.equal(await firstSync.inputValue(), "6");
       await firstSync.selectOption("10");

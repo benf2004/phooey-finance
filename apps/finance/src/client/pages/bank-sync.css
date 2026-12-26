@@ -40,3 +40,36 @@
 .bank-sync-job .button {
   margin-top: 10px;
 }
+.bank-connection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.bank-overview,
+.bank-history-check .field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.bank-overview small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.bank-connection summary svg:first-child {
+  color: var(--green);
+}
+.bank-history-check {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.bank-history-check .field-row {
+  margin-top: 12px;
+  align-items: end;
+  justify-content: flex-start;
+}
+.bank-connection summary {
+  cursor: pointer;
+}

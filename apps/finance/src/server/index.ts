@@ -546,9 +546,9 @@ app.post("/api/sync/accounts", async (c) =>
 );
 app.post("/api/sync", async (c) => {
   const body = z
-    .object({ start: dateSchema.optional() })
+    .object({ start: dateSchema.optional(), end: dateSchema.optional() })
     .parse(await readJSON(c.req.raw));
-  return c.json(await requestSync(c.env, body.start));
+  return c.json(await requestSync(c.env, body.start, body.end));
 });
 app.post("/api/sync/check-history", async (c) => {
   const body = z.object({ start: dateSchema }).parse(await readJSON(c.req.raw));

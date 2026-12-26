@@ -1,0 +1,61 @@
+.sync-date-range {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+:is(.sync-date-range, .bank-history-check) > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  color: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 32px;
+}
+:is(.sync-date-range, .bank-history-check) > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.sync-date-range, .bank-history-check) > summary svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+:is(.sync-date-range, .bank-history-check)[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.sync-date-range > form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+.sync-date-range > small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sync-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+  max-width: 380px;
+  flex: 1 1 306px;
+  min-width: 0;
+}
+.sync-dates .field {
+  min-width: 0;
+  font-size: 13px;
+  gap: 6px;
+}
+.sync-dates input[type="date"] {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+}
+.sync-dates small {
+  grid-column: 1 / -1;
+  color: var(--red);
+}

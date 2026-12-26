@@ -34,9 +34,6 @@
 .budget-import .bank-remove {
   color: var(--red);
 }
-.budget-import .bank-date {
-  max-width: 215px;
-}
 .budget-import .bank-setup {
   display: flex;
   flex-wrap: wrap;

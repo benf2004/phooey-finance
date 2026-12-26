@@ -20,11 +20,11 @@ Select **Connections**, then **SimpleFIN** under Bank sync. Paste your setup tok
 
 ![Budget account selection with example bank accounts, account mapping, start date and Save and sync](../assets/budget-bank-select.png)
 
-**Where to click:** ①–② Select accounts → ③ Import into → ④ Start importing on → ⑤ Save and sync.
+**Where to click:** ①–② Select accounts → ③ Import into → ④ Start date and End date → ⑤ Save and sync.
 
 For each selected account, choose its destination in **Import into**. Match it to an existing Budget account in the same currency, or select **New account**. Don't map two bank accounts to the same destination.
 
-Choose **Start importing on**. Budget defaults to approximately 90 days ago; how far back the transactions go depends on your bank.
+Choose a **Start date** and **End date** for the first import. Budget defaults to the past 90 days through today. Available history depends on your bank.
 
 Select **Save and sync**, then check your accounts and recent transactions. All household members can see the imported records, subject to their access.
 
@@ -32,9 +32,13 @@ Budget requests up to 44 days at a time for all selected accounts together. It u
 
 If you see **Waiting**, Budget has saved your progress and will retry automatically at the time shown. For an older sync marked **Failed** with “Too many refreshes,” choose **Resume sync** once. Keep your existing account links.
 
+## Sync a date range
+
+Open **Sync a date range**, choose the **Start date** and **End date**, then select **Sync range**. Budget includes both dates in the household time zone. Choose the same date twice for a single day. This only affects this import. Automatic sync continues to bring in new transactions.
+
 ## Set automatic sync times
 
-In **Settings → Connections**, the Owner can change both **Automatic sync** times. Budget checks hourly and syncs during the selected hours. The defaults are 06:00 and 18:00 UTC. The controls show your device’s local time. The saved UTC hours stay fixed when daylight saving time changes. Choose the same hour twice for one scheduled sync per day.
+In **Settings → Connections**, the Owner can change both **Automatic sync** times. Budget checks hourly and syncs during the selected hours. The defaults are 06:00 and 18:00 UTC. The controls show your device’s local time. The saved UTC hours stay fixed when daylight saving time changes. For one sync per day, choose **Once daily** in the second menu.
 
 Scheduled bank updates pause after the Owner has been away from Budget for seven days. Opening Budget resumes the schedule. If the last attempt was at least 12 hours ago, Budget also checks for new transactions when the Owner returns. A sync already in progress keeps its place.
 
@@ -43,6 +47,6 @@ Scheduled bank updates pause after the Owner has been away from Budget for seven
 - **Manage accounts** to change the selected accounts or **Find accounts again** after adding an institution in SimpleFIN.
 - **Refresh now** to request another sync. Check the last successful sync and job history.
 - **Pause bank sync** to stop future imports without deleting existing transactions.
-- **Disconnect**, then **Confirm disconnect**, to remove the connection. Your existing imported records remain. Revoke the app's access in SimpleFIN Bridge when appropriate.
+- **Manage accounts → Disconnect**, then **Confirm disconnect**, to remove the connection. Your existing imported records remain. Revoke the app's access in SimpleFIN Bridge when appropriate.
 
 Don't share setup tokens. See [troubleshooting](../troubleshooting.md#bank-sync) if the connection fails.

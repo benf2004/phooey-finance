@@ -31,7 +31,12 @@ import {
   type Decisions,
 } from "../server/import-plan";
 import { digest } from "../server/jobs-common";
+import {
+  SyncDates,
+  SyncDateRange,
+} from "../../../../packages/shared/SyncDates";
 import "./imports.css";
+import "./connections.css";
 
 function useRequests() {
   const { household } = useBudget();
@@ -914,6 +919,7 @@ type LinkRequest = {
   accountIds: string[];
   mapping: Record<string, string>;
   start: string;
+  end?: string;
 };
 function AccountLinks({
   connection,
@@ -953,9 +959,10 @@ function AccountLinks({
         }),
       ),
   );
-  const [start, setStart] = useState(
-    connection.firstDay ?? addDays(today, -90),
-  );
+  const [range, setRange] = useState({
+    start: connection.firstDay ?? addDays(today, -90),
+    end: today,
+  });
   const targets = [...selected].map((id) => links.get(id)).filter(Boolean);
   const duplicate = new Set(targets).size !== targets.length;
   const missing = previous.filter((id) => !available(id)).length;
@@ -966,7 +973,8 @@ function AccountLinks({
         if (!busy && !duplicate)
           save({
             accountIds: [...selected],
-            start,
+            start: selected.size ? range.start : (connection.firstDay ?? today),
+            end: selected.size ? range.end : undefined,
             mapping: Object.fromEntries(
               [...selected].map((id) => [id, links.get(id) ?? ""]),
             ),
@@ -1064,17 +1072,12 @@ function AccountLinks({
           </p>
         )}
         {selected.size > 0 && (
-          <label className="bank-date">
-            Start importing on
-            <input
-              type="date"
-              required
-              value={start}
-              min="1970-01-03"
-              max={today}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
+          <SyncDates
+            range={range}
+            onChange={setRange}
+            min="1970-01-03"
+            today={today}
+          />
         )}
         {selected.size > 0 && (
           <small>
@@ -1117,6 +1120,9 @@ function BankSchedule({
   busy: boolean;
   save: (hours: number[]) => void;
 }) {
+  const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "long" })
+    .formatToParts()
+    .find((part) => part.type === "timeZoneName")?.value;
   const formatter = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
   const options = Array.from({ length: 24 }, (_, hour) => {
     const date = new Date();
@@ -1127,30 +1133,32 @@ function BankSchedule({
     <div className="bank-schedule" role="group" aria-label="Automatic sync">
       <div>
         <strong>Automatic sync</strong>
-        <small>
-          Local time, saved in UTC. Choose the same hour twice for one daily
-          sync.
-        </small>
+        <small>{zone}</small>
       </div>
-      {hours.map((current, index) => (
-        <select
-          key={index}
-          aria-label={index ? "Second sync time" : "First sync time"}
-          disabled={busy}
-          value={current}
-          onChange={(e) =>
-            save(
-              hours.map((h, i) => (i === index ? Number(e.target.value) : h)),
-            )
-          }
-        >
-          {options.map(({ hour, label }) => (
-            <option key={hour} value={hour}>
-              {label}
-            </option>
-          ))}
-        </select>
-      ))}
+      <div className="bank-times">
+        {hours.map((current, index) => (
+          <select
+            key={index}
+            aria-label={index ? "Second sync time" : "First sync time"}
+            disabled={busy}
+            value={current}
+            onChange={(e) => {
+              const hour = Number(e.target.value);
+              if (index === 0 && hours[0] === hours[1]) save([hour, hour]);
+              else save(hours.map((h, i) => (i === index ? hour : h)));
+            }}
+          >
+            {index === 1 && <option value={hours[0]}>Once daily</option>}
+            {options.map(({ hour, label }) =>
+              index === 1 && hour === hours[0] ? null : (
+                <option key={hour} value={hour}>
+                  {label}
+                </option>
+              ),
+            )}
+          </select>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1164,7 +1172,7 @@ const bankLabels: Record<string, string> = {
 };
 function BankPanel() {
   const api = useRequests();
-  const { owner, session } = useBudget();
+  const { owner, session, today } = useBudget();
   const [connection, setConnection] = useState<Connection>();
   const [mode, setMode] = useState<"summary" | "manage" | "remove">("summary");
   const [busy, setBusy] = useState("");
@@ -1220,6 +1228,7 @@ function BankPanel() {
   }
   const count = connection?.selected?.length ?? 0;
   const manage = connection?.status === "selecting" || mode === "manage";
+  const syncDisabled = !!busy || connection?.status === "syncing";
   const tokenLink = (
     <a
       href="https://bridge.simplefin.org/simplefin/create"
@@ -1268,8 +1277,8 @@ function BankPanel() {
             }}
           >
             <p className="muted">
-              Create a one-time token in {tokenLink}. SimpleFIN bills you separately ($1.50/month).
-              Choose accounts before importing.
+              Create a one-time token in {tokenLink}. SimpleFIN bills you
+              separately ($1.50/month). Choose accounts before importing.
             </p>
             {session.hosted && <p className="muted">{managedSyncNotice}</p>}
             <div className="bank-setup">
@@ -1309,7 +1318,7 @@ function BankPanel() {
                   · {count} {count === 1 ? "account" : "accounts"}
                 </span>
               )}
-              {connection.lastSuccess && (
+              {connection.lastSuccess && connection.status !== "connected" && (
                 <small>
                   Last successful sync{" "}
                   {new Date(connection.lastSuccess).toLocaleString(undefined, {
@@ -1364,13 +1373,14 @@ function BankPanel() {
                     ])}
                     connection={connection}
                     busy={!!busy}
-                    save={({ accountIds, start, mapping }) =>
+                    save={({ accountIds, start, end, mapping }) =>
                       void change("Saving…", () =>
                         api.select(
                           connection.generation!,
                           accountIds,
                           mapping,
                           start,
+                          end,
                         ),
                       )
                     }
@@ -1393,15 +1403,17 @@ function BankPanel() {
                       {count > 0 && (
                         <button
                           className="secondary bank-refresh"
-                          aria-label={busy || "Refresh now"}
-                          title={busy || "Refresh now"}
-                          disabled={!!busy || connection.status === "syncing"}
+                          aria-label="Refresh now"
+                          title="Refresh now"
+                          disabled={syncDisabled}
                           onClick={() =>
                             void change("Refreshing…", () => api.refresh())
                           }
                         >
                           <RefreshCw aria-hidden="true" />
-                          <span>{busy || "Refresh now"}</span>
+                          <span>
+                            {busy === "Refreshing…" ? busy : "Refresh now"}
+                          </span>
                         </button>
                       )}
                       <button
@@ -1416,17 +1428,34 @@ function BankPanel() {
                       </button>
                     </>
                   )}
-                  <button
-                    className="quiet bank-remove"
-                    disabled={!!busy}
-                    onClick={() => {
-                      setMode("remove");
-                      setError("");
-                    }}
-                  >
-                    Disconnect
-                  </button>
+                  {manage && (
+                    <button
+                      className="quiet bank-remove"
+                      disabled={!!busy}
+                      onClick={() => {
+                        setMode("remove");
+                        setError("");
+                      }}
+                    >
+                      Disconnect
+                    </button>
+                  )}
                 </div>
+                {!manage && count > 0 && (
+                  <SyncDateRange
+                    key={connection.generation}
+                    min="1970-01-03"
+                    today={today}
+                    disabled={syncDisabled}
+                    submit={({ start, end }) =>
+                      void change("Syncing…", () => api.refresh(start, end))
+                    }
+                  >
+                    <button className="primary" disabled={syncDisabled}>
+                      Sync range
+                    </button>
+                  </SyncDateRange>
+                )}
               </>
             ))}
         </>
