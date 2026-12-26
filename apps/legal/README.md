@@ -1,6 +1,6 @@
 # Phooey legal site
 
-The static site at `legal.phooey.foo` serves a directory, `/privacy/`, `/terms/` and `/contact/`. Edit the policy fragments in this directory. The shared page template, contact details and draft date are in `build.mjs`. The build copies only the selected Phooey brand assets and public files. Keep review material outside `dist/`.
+The static site at `legal.phooey.foo` serves a directory, `/privacy/`, `/terms/` and `/contact/`. Edit the policy fragments in this directory. The shared page template, contact details and effective date are in `build.mjs`. The build copies only the selected Phooey brand assets and public files. Keep review material outside `dist/`.
 
 From the repository root, run locally with Node 24 and Python.
 

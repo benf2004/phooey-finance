@@ -111,13 +111,13 @@ section {
   padding-top: 2rem;
   border-top: 1px solid var(--line);
 }
-.draft,
+.effective,
 .shortcuts,
 .contents {
   font-size: 0.875rem;
   color: var(--muted);
 }
-.draft {
+.effective {
   border-left: 4px solid var(--accent);
   padding-left: 0.7rem;
   font-weight: 600;

@@ -72,7 +72,7 @@ async function render(path, title, body, policy = false) {
     ${toc}
     <article>
       <h1>${title}</h1>
-      ${policy ? '<p class="draft">Draft for review · December 26, 2026 · Not yet in effect</p>' : ""}
+      ${policy ? '<p class="effective">Effective <time datetime="2026-12-26">December 26, 2026</time> (UTC)</p>' : ""}
       ${body}
     </article>
   </main>

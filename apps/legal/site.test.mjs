@@ -33,6 +33,10 @@ for (const file of [
           url,
         );
     }
+    if (file === "privacy/index.html" || file === "terms/index.html") {
+      assert.match(html, /Effective <time datetime="2026-12-26">December 26, 2026/);
+      assert.doesNotMatch(html, /Draft for review|Not yet in effect/i);
+    }
     if (file.includes("/")) {
       assert.match(html, /mailto:support@phooey\.foo/);
       assert.match(
