@@ -102,7 +102,7 @@ try {
     await footerLogo.evaluate((img) => img.decode());
     const syncPrice = page.locator("#pricing .sync-price");
     if (pricing) {
-      await expect(page.getByText("Check bank coverage")).toHaveAttribute("href", "https://beta-bridge.simplefin.org/search-institutions");
+      assert.doesNotMatch(html, /Prices in USD before tax|Check bank coverage/i);
     } else if (name === "invoicer") {
       await expect(syncPrice).toHaveCount(0);
     } else {

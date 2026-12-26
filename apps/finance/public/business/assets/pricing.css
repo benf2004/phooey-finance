@@ -29,8 +29,7 @@
   margin-bottom: 0.5rem;
 }
 .pricing-intro p,
-.plan p,
-.pricing-notes {
+.plan p {
   color: var(--secondary);
 }
 .plans {
@@ -153,13 +152,6 @@
   font-size: 0.875rem;
   margin-top: 0.15rem;
 }
-.pricing-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  margin: 1.1rem 0;
-  font-size: 0.9rem;
-}
 .price-page .faq {
   padding: clamp(2rem, 4cqw, 3rem) 0;
 }
@@ -190,10 +182,6 @@
   }
   .plan {
     padding: clamp(1.1rem, 5cqw, 1.75rem);
-  }
-  .pricing-notes {
-    max-width: 32rem;
-    margin-inline: auto;
   }
 }
 @container (max-width: 510px) {
