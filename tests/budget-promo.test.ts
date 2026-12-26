@@ -103,11 +103,14 @@ it("serves only public Budget assets on the promo domain without cookies or app 
     expect(pricing.headers.has("Set-Cookie")).toBe(false);
     const body = await pricing.text();
     expect(body).toContain("Budget pricing");
-    expect(body).toContain("$10 a year");
-    expect(body).toContain("SimpleFIN bank sync <strong>+$1.50/month");
+    expect(body).toContain("<b>$10</b>");
+    expect(body).toContain("<b>$19</b>");
+    expect(body).toContain(app + "/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle");
+    expect(body).toContain("SimpleFIN</a> bank sync");
+    expect(body).toContain("+$1.50/month");
     expect(body).toContain("https://docs.phooey.foo/budget/mcp/");
     expect(body).toContain(budget + "/auth/login?signup=1");
-    expect(body).not.toMatch(/\$19|all three apps|Add Budget|\{\{|<script|<form/);
+    expect(body).not.toMatch(/\$15|\{\{|<script|<form/);
   }
   expect((await request(promo + "/pricing/", {method:"POST"})).status).toBe(405);
   for (const name of ["preview", "tool", "sorting"])

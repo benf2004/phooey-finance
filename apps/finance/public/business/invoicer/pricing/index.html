@@ -6,12 +6,12 @@
     <title>Invoicer pricing · phooey! invoicer</title>
     <meta
       name="description"
-      content="Save clients, create branded PDF invoices and record payments. One Finance subscription covers your invoices and your books."
+      content="Finance includes Invoicer for $15/year. Try both apps free for 30 days without a card."
     />
     <meta property="og:title" content="Invoicer pricing · phooey! invoicer" />
     <meta
       property="og:description"
-      content="Save clients, create branded PDF invoices and record payments. One Finance subscription covers your invoices and your books."
+      content="Finance includes Invoicer for $15/year. Try both apps free for 30 days without a card."
     />
     <link rel="icon" href="/business/assets/icon.svg" />
     <link
@@ -22,15 +22,18 @@
       href="/business/fonts/dm-sans-latin.woff2"
     />
     <link rel="stylesheet" href="/business/assets/promotion.css" />
-
     <link rel="stylesheet" href="/business/assets/pricing.css" />
   </head>
   <body data-product="invoicer" class="price-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header>
+      <div class="wordmark">
+        <a href="https://phooey.foo/" aria-label="Phooey home"
+          ><span role="img" aria-label="phooey!"></span></a>
+        <a href="/">invoicer</a>
+      </div>
       <nav class="products" aria-label="Phooey products">
-        <a href="/">Invoicer</a
-        ><a href="https://getfinance.phooey.foo/">Finance</a>
+        <a href="https://getfinance.phooey.foo/">Finance</a>
       </nav>
       <nav aria-label="Main navigation">
         <a href="/demo/">Live demo</a><a href="#faq">FAQ</a
@@ -41,110 +44,67 @@
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
-      <section class="hero">
-        <div class="pitch pricing-intro">
-          <div class="wordmark">
-            <a href="https://phooey.foo/" aria-label="Phooey home"
-              ><span role="img" aria-label="phooey!"></span></a
-            >
-            <a href="/">invoicer</a>
-          </div>
-          <h1>Included with <em>Finance</em></h1>
-          <h2>Both apps for $15 a year</h2>
-          <p>Create PDF invoices and track payments.</p>
-          <div class="actions">
-            <a class="button" href="https://getfinance.phooey.foo/pricing/"
-              >See Finance pricing<svg
-                class="icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
-            ></a>
-          </div>
-          <small
-            >30 days free · No card required · USD before tax</small
+      <div class="pricing-intro">
+        <h1>Plans and pricing</h1>
+        <p>30 days free. No card required.</p>
+      </div>
+      <div class="plans">
+        <article class="plan" data-plan="finance">
+          <h2>Invoicer + Finance</h2>
+          <p>Invoicer comes with Finance.</p>
+          <p class="rate"><b>$15</b> / year</p>
+          <a
+            class="plan-action"
+            href="https://finance.phooey.foo/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dfinance"
+            >Try Invoicer free</a
           >
-        </div>
-        <div class="art">
-          <svg
-            class="sketch"
-            aria-hidden="true"
-            viewBox="0 0 300 260"
-            fill="none"
-            stroke="var(--pen)"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+          <ul role="list">
+            <li>Branded PDF invoices</li>
+            <li>Saved clients and branding presets</li>
+            <li>Taxes and discounts</li>
+            <li>Payment tracking</li>
+            <li>Bookkeeping and tax estimates</li>
+            <li>Free transaction sync via <a href="https://docs.phooey.foo/finance/mcp/">MCP</a></li>
+          </ul>
+        </article>
+        <article class="plan budget-option" data-plan="bundle" id="budget">
+          <h2>Three-app bundle</h2>
+          <p>Add Budget for $4 more per year.</p>
+          <p class="rate"><b>$19</b> / year <span>Save $6/year</span></p>
+          <a
+            class="plan-action budget-option"
+            href="https://finance.phooey.foo/cloud/signup?next=%2Fcloud%2Faccount%3Fplan%3Dbundle"
+            >Try the bundle free</a
           >
-            <g transform="rotate(-12 145 100)">
-              <rect
-                x="80"
-                y="24"
-                width="133"
-                height="164"
-                rx="10"
-                fill="var(--honey)"
-              />
-              <path
-                d="M105 14h78l29 29v130H94V25q0-11 11-11Z"
-                fill="var(--flour)"
-              />
-              <path d="M183 14v29h29" fill="var(--leaf)" />
-              <path d="M114 40h41" stroke-width="7" />
-              <path
-                d="M114 61h75m-75 14h31m24 0h20m-75 14h31m24 0h20m-75 15h75"
-              />
-            </g>
-            <circle cx="204" cy="76" r="34" fill="var(--leaf)" />
-            <path d="m189 76 10 10 21-22" stroke-width="6" />
-
-            <path
-              stroke="var(--mark)"
-              d="M43 38v22m-11-11h22M245 20v14m-7-7h14m12 63v26m-13-13h26M32 96l-11-6m18-5-6-7"
-            />
-          </svg>
-          <div class="slip">
-            <div class="slip-title">
-              <svg
-                class="icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              >
-                <path
-                  d="M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h3"
-                /></svg
-              ><strong>Annual cost</strong>
-            </div>
-            <div class="line"><span>Finance</span><b>$15</b></div>
-            <div class="line"><span>Invoicer</span><b>Included</b></div>
-            <div class="balance"><span>Before tax</span><b>$15</b></div>
-          </div>
-        </div>
-      </section>
-      <section class="price-explainer">
-        <div><h2>Already using Finance?</h2></div>
-        <div>
-          <p>
-            Use your Finance login. There’s no separate Invoicer plan.
-          </p>
-          <a class="text-action" href="https://invoicer.phooey.foo/auth/login"
-            >Open Invoicer →</a
-          >
-        </div>
-      </section>
+          <ul role="list">
+            <li>Everything in Invoicer and <a href="https://getfinance.phooey.foo/">Finance</a></li>
+            <li>Household spending limits with <a href="https://getbudget.phooey.foo/">Budget</a></li>
+            <li>Scheduled bills and savings goals</li>
+            <li>Cash flow forecasts</li>
+            <li>Free household sharing</li>
+            <li>Separate personal and business records</li>
+          </ul>
+        </article>
+      </div>
+      <div class="pricing-notes">
+        <p>Prices in USD before tax.</p>
+        <p class="sync-price">
+          Optional <a href="https://beta-bridge.simplefin.org/">SimpleFIN</a> bank sync in Finance
+          <strong>+$1.50/month</strong> (billed separately).
+          <a href="https://beta-bridge.simplefin.org/search-institutions">Check bank coverage</a>
+        </p>
+      </div>
       <section class="faq" id="faq">
         <h2>Trials and billing</h2>
         <div class="questions">
+          <details>
+            <summary>Do I need a separate Invoicer subscription?</summary>
+            <p>
+              No. Invoicer comes with Finance. If you already use Finance,
+              <a href="https://invoicer.phooey.foo/auth/login">open Invoicer</a>
+              with the same login.
+            </p>
+          </details>
           <details>
             <summary>How do I start my trial?</summary>
             <p>
@@ -156,7 +116,8 @@
           <details>
             <summary>When will I be charged?</summary>
             <p>
-              After 30 days, pay $15/year plus tax. Without a card, the trial ends.
+              After 30 days, you pay the annual price of your plan plus tax.
+              Without a card, the trial ends.
             </p>
           </details>
           <details>

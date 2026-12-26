@@ -8,7 +8,7 @@ Use the [shared product runbook](shared-products-runbook.md) for new capacity an
 
 ## Product plans
 
-Each marketing origin serves its own `/pricing/` page. Budget starts a Budget signup, Finance offers Finance with Invoicer or the bundle, and Invoicer links to Finance pricing. Verify all three handoffs with the configured origins before rollout.
+Each marketing origin serves its own `/pricing/` page. Each page compares its base plan with the three-app bundle. Invoicer comes with Finance. Budget uses its own signup flow. Finance and the bundle link to account signup with the selected plan. Verify all three handoffs with the configured origins before rollout.
 
 Use the existing private resource manifest and keep the corresponding launch provider inputs in sync. Set distinct fixed USD prices with an interval of one year. The gateway checks the selected price before opening Checkout. A missing standalone ID disables that checkout. Keep prior bundle IDs in `previousStripePrices` for renewal and cancellation events.
 
