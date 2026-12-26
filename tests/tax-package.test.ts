@@ -1,10 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   taxArchive,
-  taxReports,
+  taxSheets,
   type TaxPackage,
 } from "../apps/finance/src/client/tax-package";
-import { parseCSV } from "../apps/finance/src/shared/csv";
 import { taxPeriods } from "../apps/finance/src/shared/tax";
 
 const entry = {
@@ -60,52 +59,141 @@ const data: TaxPackage = {
 };
 
 afterEach(() => vi.unstubAllGlobals());
-it("reconciles cash flows, clips the final period, and safely quotes spreadsheet cells", () => {
-  const reports = new Map(taxReports(data, true).map((r) => [r.name, r.input]));
-  const rows = (name: string) => parseCSV(reports.get(name)!);
-  expect(reports.get("Summary.txt")).toContain("$92.00");
-  expect(rows("Categories.csv").slice(1)).toEqual([
-    ["Office", "0", "8", "-8"],
-    ["Uncategorized", "100", "0", "100"],
+const download = (input: TaxPackage, files = false) =>
+  taxArchive(input, files, new AbortController().signal, vi.fn());
+
+it("links profit to the date, category, type and amount columns and clips the last period", () => {
+  const sheets = taxSheets(data, true);
+  expect(sheets.map((s) => s.name)).toEqual([
+    "Summary",
+    "Categories",
+    "Transactions",
+    "Payments",
+    "Receipts",
   ]);
-  expect(rows("Profit by period.csv").slice(1)).toEqual([
-    ["Q1", "2026-01-01", "2026-03-31", "0", "0", "0"],
-    ["Q2", "2026-04-01", "2026-04-30", "100", "8", "92"],
-    ["Total", "2026-01-01", "2026-04-30", "100", "8", "92"],
+  const [summary, categories, transactions, payments, receipts] = sheets;
+  expect(transactions.filter).toBe("B6:I9");
+  expect(transactions.lines[5].cells.slice(0, 6)).toEqual([
+    "Posted",
+    "Account",
+    "Merchant",
+    "Category",
+    "Type",
+    "Amount (USD)",
   ]);
-  expect(rows("Transactions.csv")[1]).toEqual([
-    "2026-04-02",
+  expect(transactions.lines[6].cells).toEqual([
+    new Date("2026-04-02"),
     "Checking",
     entry.merchant,
-    "'=2+2",
     "Office",
-    "expense",
-    "-10.5",
+    "Expense",
+    -10.5,
+    "=2+2",
     "office",
   ]);
-  expect(rows("Payments.csv")[1]).toEqual([
+  expect(summary.lines[10].cells).toEqual([
+    "Q2",
+    new Date("2026-04-01"),
+    new Date("2026-04-30"),
+    {
+      formula:
+        'SUMIFS(Transactions!$G$7:$G$9,Transactions!$F$7:$F$9,"Income",Transactions!$B$7:$B$9,">="&C11,Transactions!$B$7:$B$9,"<="&D11)',
+      value: 100,
+    },
+    expect.objectContaining({ value: 8 }),
+    { formula: "E11-F11", value: 92 },
+  ]);
+  expect(summary.lines[11].cells[5]).toEqual({
+    formula: "SUM(G10:G11)",
+    value: 92,
+  });
+  expect(categories.lines[6].cells[2]).toEqual({
+    formula:
+      '-SUMPRODUCT(--EXACT(Transactions!$E$7:$E$9,B7),--(Transactions!$F$7:$F$9="Expense"),Transactions!$G$7:$G$9)',
+    value: 8,
+  });
+  expect(categories.lines[8].cells[3]).toEqual({
+    formula: "SUM(E7:E8)",
+    value: 92,
+  });
+  expect(payments.lines[6].cells).toEqual([
     "2026",
-    "2027-01-12",
-    "federal",
-    "12",
+    new Date("2027-01-12"),
+    "Federal",
+    12,
     "",
   ]);
-  expect(rows("Receipts.csv")[1][1]).toBe("Receipts/0001.pdf");
+  expect(summary.lines[16].cells[5]).toEqual({
+    formula: "SUM(E17:F17)",
+    value: 12,
+  });
+  expect(receipts.lines[6].cells).toEqual([
+    "Receipts/0001.pdf",
+    "../../receipt.pdf",
+    "office",
+  ]);
 });
 
-it("never requests files or lists filenames when attachments are off", async () => {
+it("downloads one Excel workbook, preserves literal text and omits attachment metadata", async () => {
   const fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
-  const zip = await taxArchive(
-    data,
-    false,
-    new AbortController().signal,
-    vi.fn(),
+  const { filename, blob } = await download(data);
+  expect(filename).toBe("phooey-tax-2026-04-30.xlsx");
+  expect(blob.type).toBe(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   );
-  const text = await zip.text();
-  expect(text).toContain("Transactions.csv");
-  expect(text).not.toMatch(/Receipts.csv|receipt.pdf/);
+  // client-zip stores these XML parts uncompressed.
+  const bytes = await blob.text();
+  expect(bytes).toContain("xl/workbook.xml");
+  expect(bytes).toContain('t="inlineStr"><is><t xml:space="preserve">=2+2</t>');
+  expect(bytes).toContain("A, &quot;B&quot;");
+  expect(bytes).toContain('<autoFilter ref="B6:I9"/>');
+  expect(bytes).toContain('state="frozen"');
+  expect(bytes).not.toMatch(/\.csv|sheet5.xml|receipt.pdf|<f>=2\+2/);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("keeps the workbook and indexed files together when attachments are selected", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(new Uint8Array(20), {
+          headers: { "Content-Type": "application/pdf" },
+        }),
+    ),
+  );
+  const { filename, blob } = await download(data, true);
+  expect(filename).toBe("phooey-tax-2026-04-30.zip");
+  const bytes = await blob.text();
+  expect(bytes).toContain("phooey-tax-2026-04-30.xlsx");
+  expect(bytes).toContain("Receipts/0001.pdf");
+  expect(bytes).toContain('sheet name="Receipts"');
+  expect(bytes).not.toContain(".csv");
+  expect((await download({ ...data, files: [] }, true)).filename).toMatch(
+    /\.xlsx$/,
+  );
+});
+
+it("handles empty schedules without invalid ranges or placeholder payment dates", () => {
+  const [summary, categories, tx, payments] = taxSheets(
+    {
+      ...data,
+      entries: [],
+      payments: [],
+      periods: taxPeriods(2026),
+      profit: 0,
+      files: [],
+    },
+    false,
+  );
+  for (const sheet of [categories, tx, payments])
+    expect(sheet.filter).toBeUndefined();
+  expect(summary.lines[16].cells.slice(1, 3)).toEqual(["", ""]);
+  expect(summary.lines[10].cells[3]).toMatchObject({
+    value: 0,
+    formula: expect.stringContaining("Transactions!$G$7:$G$7"),
+  });
 });
 
 it("fails the download if an attachment disappeared or was truncated", async () => {

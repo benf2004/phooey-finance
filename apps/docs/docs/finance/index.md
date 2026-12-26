@@ -20,11 +20,11 @@
 
 1. Open **Tax planner** in Finance on the web. Select the tax year and **Include tag**. Set **Calculate through** to December 31 for the full year.
 2. Choose **Tax package**. Review the USD profit, transaction count, uncategorized entries and payment count. The package includes every payment assigned to the tax year, even if you paid it the following January.
-3. Choose whether to include receipts and invoices, then select **Download ZIP**. Your browser prepares the files locally.
+3. Select **Download Excel** to save one workbook. If you include receipts and invoices, select **Download ZIP** to get the workbook and the attached files together. Your browser prepares the download locally.
 
-Start with **Summary.txt**. The CSVs show profit by period, category totals, transactions and payments. Each included split gets its own row. **Receipts.csv** links attached files to transaction IDs when you include documents.
+Open the **Summary** tab for profit by period and federal and state payment totals. Filter the **Categories**, **Transactions** and **Payments** tabs to review the details. Each included split gets its own row. When you include documents, **Receipts** lists their filenames and corresponding transaction IDs.
 
-Review the ZIP before sharing it. A receipt can show the entire purchase, including items you excluded from the tax calculation. If a file is unavailable, retry or download without attachments.
+Review the download before sharing it. A receipt can show the entire purchase, including items you excluded from the tax calculation. If a file is unavailable, retry or download without attachments.
 
 ## Creating invoices
 

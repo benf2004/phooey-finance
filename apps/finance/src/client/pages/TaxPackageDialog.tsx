@@ -42,6 +42,7 @@ export function TaxPackageDialog({
     [data],
   );
   const busy = !!progress;
+  const withFiles = includeFiles && !!data?.files.length;
   async function download(records: TaxPackage) {
     if (request.current) return;
     const controller = new AbortController();
@@ -49,7 +50,7 @@ export function TaxPackageDialog({
     setError(null);
     setProgress("Preparing reports…");
     try {
-      const zip = await taxArchive(
+      const { blob, filename } = await taxArchive(
         records,
         includeFiles,
         controller.signal,
@@ -58,8 +59,8 @@ export function TaxPackageDialog({
       );
       if (controller.signal.aborted) return;
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(zip);
-      link.download = `phooey-tax-${asOf}.zip`;
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       notify("Tax package download started");
@@ -77,8 +78,8 @@ export function TaxPackageDialog({
         <div>
           <strong>{dateRangeLabel(year + "-01-01", asOf)}</strong>
           <p className="tax-note">
-            The ZIP includes a summary and CSVs for profit by period,
-            categories, transactions and payments.
+            One Excel workbook shows profit by period, category totals,
+            transactions and tax payments.
           </p>
           {!asOf.endsWith("-12-31") && (
             <p className="notice">
@@ -130,7 +131,7 @@ export function TaxPackageDialog({
                   disabled={busy}
                   onChange={(e) => setIncludeFiles(e.target.checked)}
                 />
-                Include receipts and invoices ({data.files.length} ·{" "}
+                Include receipts and invoices in a ZIP ({data.files.length} ·{" "}
                 {fileSize(bytes)})
               </label>
             ) : (
@@ -143,8 +144,8 @@ export function TaxPackageDialog({
               {includeFiles &&
                 !!data.files.length &&
                 "Attachments cover the entire transaction, including any excluded splits. "}
-              Review the ZIP before sharing. It contains private financial
-              records.
+              Review the {withFiles ? "ZIP" : "workbook"} before sharing. It
+              contains private financial records.
             </span>
           </>
         )}
@@ -159,7 +160,8 @@ export function TaxPackageDialog({
             disabled={!data || (!transactions && !data.payments.length)}
             onClick={() => data && void download(data)}
           >
-            {!busy && <Download size={16} />} Download ZIP
+            {!busy && <Download size={16} />}{" "}
+            {withFiles ? "Download ZIP" : "Download Excel"}
           </Button>
         </div>
       </div>
