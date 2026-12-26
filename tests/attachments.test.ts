@@ -562,3 +562,75 @@ it("returns ready image/PDF counts with transaction rows and details, excluding 
   };
   expect(list.items.some((row) => row.id === tx.id)).toBe(false);
 });
+
+it("exports the selected allocations and their files once, plus payments assigned to the year", async () => {
+  const query = "/taxes/2026/package?asOf=2026-04-30&tag=client";
+  expect((await request(query, "GET", undefined, { Cookie: "" })).status).toBe(
+    401,
+  );
+  expect((await request(query.replace("04-30", "02-30"))).status).toBe(400);
+  expect((await request(query.replace("asOf=2026", "asOf=2027"))).status).toBe(
+    400,
+  );
+  const save = async (posted: string, extra = {}) => {
+    const response = await json("/transactions", "POST", {
+      account_id: account,
+      posted,
+      tags: ["Client"],
+      amount: -1200,
+      description: "=2+2",
+      type: "expense",
+      notes: "private",
+      ...extra,
+    });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { id: string }).id;
+  };
+  const tx = await save("2026-04-30", {
+    splits: [
+      { type: "expense", amount: -300, category_id: null },
+      { type: "expense", amount: -900, category_id: null },
+    ],
+  });
+  const first = await attach(tx);
+  const second = await attach(
+    tx,
+    tinyPNG,
+    headers("photo.png", crypto.randomUUID(), "image/png"),
+  );
+  await attach(await save("2026-05-01"));
+  await attach(await save("2026-04-02", { tags: ["Private"] }));
+  const linked = await save("2027-01-10", { tags: [] });
+  const proof = await attach(linked);
+  for (const year of [2025, 2026]) {
+    const payment = await json("/tax-payments", "POST", {
+      year,
+      jurisdiction: "state",
+      paid_on: `${year + 1}-01-10`,
+      amount: 1200,
+      transaction_id: year === 2026 ? linked : null,
+      notes: "private",
+    });
+    expect(payment.status).toBe(200);
+  }
+  const response = await request(query);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toContain("no-store");
+  const data =
+    (await response.json()) as import("../apps/finance/src/client/tax-package").TaxPackage;
+  expect(data.profit).toBe(-1200);
+  expect(data.entries.map((e) => e.transaction_id)).toEqual([tx, tx]);
+  expect(data.payments).toEqual([
+    {
+      year: 2026,
+      jurisdiction: "state",
+      paid_on: "2027-01-10",
+      amount: 1200,
+      transaction_id: linked,
+    },
+  ]);
+  expect(data.files.map((f) => f.id).sort()).toEqual(
+    [first.id, second.id, proof.id].sort(),
+  );
+  expect(JSON.stringify(data)).not.toMatch(/private|object_key|digest/);
+});

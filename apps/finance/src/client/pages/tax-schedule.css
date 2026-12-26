@@ -529,3 +529,10 @@
     min-width: 66px;
   }
 }
+.tax-package {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tax-package .tax-note {
+  margin: 4px 0 0;
+}

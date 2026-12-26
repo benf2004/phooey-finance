@@ -1,3 +1,5 @@
+import { TaxPackageDialog } from "./TaxPackageDialog";
+import { requestSignIn } from "../preview";
 import { PaymentEditor } from "./TaxPaymentEditor";
 import type { Payment } from "../../shared/models";
 import { TaxSchedule, TaxBreakdown, type TaxDetail } from "./TaxSchedule";
@@ -5,6 +7,7 @@ import { canLeaveTransaction } from "../FinancePanel";
 import { FinancePicker } from "../FinancePicker";
 import { Fragment, useEffect, useState } from "react";
 import {
+  FileArchive,
   Save,
   Plus,
   Link2,
@@ -43,6 +46,7 @@ export default function Taxes() {
         : Number(today().slice(0, 4));
     }),
     [profile, setProfile] = useState<TaxProfile | null>(null),
+    [showPackage, setShowPackage] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
     [payment, setPayment] = useState<{ original?: Payment; link?: boolean }>(),
@@ -160,6 +164,14 @@ export default function Taxes() {
           title="Quarterly taxes"
           actions={
             <>
+              <Button
+                variant="secondary"
+                disabled={!freshProfit || busy || !!transaction}
+                onClick={requestSignIn ?? (() => setShowPackage(true))}
+              >
+                <FileArchive size={16} />
+                Tax package
+              </Button>
               <Button
                 variant="secondary"
                 busy={busy}
@@ -578,6 +590,9 @@ export default function Taxes() {
           This USD estimate uses recorded profit only. It does not project
           future income. Verify dates and rates before paying.
         </p>
+        {showPackage && (
+          <TaxPackageDialog profile={p} onClose={() => setShowPackage(false)} />
+        )}
         {payment && (
           <PaymentEditor
             year={year}
