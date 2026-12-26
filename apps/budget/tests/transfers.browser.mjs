@@ -512,6 +512,28 @@ try {
   await expect(link).toBeDisabled();
   await expect(dialog).toContainText("once it posts");
   await end("Close dialog");
+  // Link a posted dividend and its reinvestment in the same account.
+  await call(base + "actions", {
+    requestKey: randomUUID(),
+    revision: (await records()).revision,
+    action: [
+      tx("dividend", "Dividend paid", 64, "19", "other"),
+      tx("reinvest", "Dividend reinvested", -64, "19", "other"),
+    ],
+  });
+  await page.reload();
+  await start("Dividend paid");
+  await candidate("Dividend reinvested").click();
+  await end("Link transfer");
+  await page.reload();
+  await open("Dividend reinvested");
+  await expect(dialog).toContainText("Linked manually");
+  await expect(dialog).toContainText("Dividend paid");
+  await button("Unlink transfer", dialog).click();
+  await end("Unlink transfer");
+  await open("Dividend paid");
+  await expect(link).toBeEnabled();
+  await end("Close dialog");
   expect(errors).toEqual([]);
   console.log("Budget transfer browser checks passed.");
 } finally {

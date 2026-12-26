@@ -1,6 +1,6 @@
 # Link matching transfers
 
-A transfer is money moving between accounts you own. Paying your credit card from your checking account is a transfer, not a second expense. When the bank imports both sides, link the existing records rather than creating another transaction.
+When you pay your credit card from checking, link the withdrawal and the card payment so Budget counts your purchases only once. You can also link two entries in one account, such as a dividend and its reinvestment.
 
 ## Split a shared bill or reimbursement
 
@@ -22,12 +22,12 @@ Open **Transactions** and edit either matching transaction. Select **Link the ot
 
 **Where to click:** ① Link the other side.
 
-Find and select the matching transaction from the other account. Compare the date, amount and account before linking.
+Select the matching transaction and check the date, amount and account. For a reinvested dividend, pair the deposit with the withdrawal for the same amount in that account. Budget only matches transfers automatically across different accounts.
 
 ![Budget matching transaction selected and Link transfer highlighted](../assets/budget-transfer-picker.png)
 
 **Where to click:** ① Select the matching record → ② Link transfer.
 
-The two records remain in their respective accounts but are linked as one transfer. They should no longer inflate your spending or income.
+Budget keeps both records and leaves your balances unchanged. It excludes both entries from spending and income.
 
 If you choose the wrong entry, open the transaction again and use **Change match** or unlink it. If the action is unavailable, check that the entry has posted, isn't split, and you have edit access. Save any unrelated edits before matching.

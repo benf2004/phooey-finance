@@ -79,8 +79,8 @@ struct TransactionEditor: View {
     }
     private var valid: Bool {
         guard !account.id.isEmpty, !account["archived"].bool, total > 0 else { return false }
-        if let chosenLeg {
-            return matchRevision == store.data["revision"] && chosenLeg["accountId"] != account["id"]
+        if chosenLeg != nil {
+            return matchRevision == store.data["revision"]
                 && !changedFields && store.online
         }
         if matchingExisting { return false }
@@ -327,7 +327,7 @@ struct TransactionEditor: View {
                 }.buttonStyle(.borderless)
             } else {
                 if newTransfer { transferFields }
-                if accounts.count > 1 {
+                if !accounts.isEmpty {
                     Button {
                         matchRequest = proposedMatch
                     } label: {
@@ -339,7 +339,7 @@ struct TransactionEditor: View {
                     .buttonStyle(.borderless)
                     .disabled(changedFields || !store.online || store.busy || (newTransfer &&
                         (!draft["occurrence"].string.isEmpty || (!amount.ledgerTrim.isEmpty && total <= 0))))
-                    .accessibilityHint("Choose an existing transaction in another account")
+                    .accessibilityHint("Choose a matching deposit or withdrawal")
                     .accessibilityIdentifier("transfers.find")
                 }
             }
