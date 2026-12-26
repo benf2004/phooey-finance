@@ -24,7 +24,7 @@ import {
   syncJobProgress,
 } from "../apps/finance/src/server/sync";
 import { parseCSV } from "../apps/finance/src/shared/csv";
-import { addPayment, taxLedger, taxState, updatePayment } from "../apps/finance/src/server/taxes";
+import { addPayment, taxLedger, taxPackage, taxState, updatePayment } from "../apps/finance/src/server/taxes";
 let mf: Miniflare, env: AppEnv, ledger: Ledger;
 const sent: string[] = [];
 beforeEach(async () => {
@@ -254,6 +254,14 @@ describe("transaction tags and tax scope", () => {
     ]);
     expect(report.profit).toBe(58200);
     expect(report.excludedCurrencies).toEqual(["GBP"]);
+    const records = await taxPackage(ledger, 2026, "2026-11-12", "business");
+    expect(records.periods).toEqual(report.periods);
+    expect(records.profit).toBe(report.profit);
+    expect(records.excludedCurrencies).toEqual(report.excludedCurrencies);
+    expect(records.entries).toHaveLength(9);
+    expect(records.entries.at(-1)).toMatchObject({
+      type: "expense", amount: -1000, posted: "2026-09-04",
+    });
     expect(
       (await taxLedger(ledger, 2026, "2026-11-12", "Personal")).profit,
     ).toBe(99999);

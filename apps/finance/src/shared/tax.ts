@@ -380,7 +380,7 @@ export function taxPeriods(year: number): TaxPeriod[] {
 const wholeDollar = (cents: number) =>
   Math.sign(cents) * Math.round(Math.abs(cents) / 100) * 100;
 
-// Tiller-style cumulative calculations. Federal estimates round to whole dollars;
+// Cumulative calculations. Federal estimates round to whole dollars;
 // deductions accrue one quarter at a time and state tax uses profit before the SE deduction.
 function estimateQuarterlyTax(
   p: TaxProfile,
@@ -525,11 +525,11 @@ function estimateQuarterlyTax(
       : schedule("state"),
     assumptions: [
       "Uses recorded USD income and expenses with the selected transaction tag. Transfers, tax payments, excluded categories and pending transactions do not contribute to profit.",
-      "Tiller periods: Jan–Mar, Apr–May, Jun–Aug and Sep–Dec. No future earnings are projected. Future periods remain uncalculated.",
+      "The four periods are Jan–Mar, Apr–May, Jun–Aug and Sep–Dec. No future earnings are projected. Future periods remain uncalculated.",
       "Federal tax is calculated cumulatively, rounded to whole dollars, then reduced by earlier calculated quarters. Negative quarterly adjustments reduce the estimate; they are not refunds.",
-      "The annual federal deduction accrues in four equal parts. State tax uses profit before the self-employment deduction, matching the spreadsheet's simplified method.",
+      "The annual federal deduction accrues in four equal parts. State tax uses profit before the self-employment deduction.",
       "Other income, adjustments, credits and withholding entered to date are allocated evenly across started periods. Payments are tracked separately from quarterly tax changes.",
-      "This spreadsheet-style estimate is not the IRS annualized-income installment method or a determination of required payments. State-specific credits and payment rules require separate review.",
+      "This estimate is not the IRS annualized-income installment method or a determination of required payments. State-specific credits and payment rules require separate review.",
     ],
   };
 }

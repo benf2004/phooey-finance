@@ -43,6 +43,7 @@
     "agents": "^0.33.0",
     "bcryptjs": "^3.0.3",
     "chart.js": "^4.6.1",
+    "client-zip": "^2.6.0",
     "hono": "^4.13.18",
     "lucide-react": "^1.72.0",
     "pdfjs-dist": "6.5.438",

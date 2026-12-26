@@ -38,7 +38,7 @@ import { Ledger } from "./ledger";
 import { dismissTransfer, matchSchema, memberSchema, pairSchema, transferCandidates, transferMatches } from "./transfers";
 import { checkTransfers, runTransferScan, transferMessage, transferProgress } from "./transfer-scan";
 import { dateSchema, defaultMcpTokenDays, scopeSchema, filterSchema, transactionFieldSchema } from "../shared/models";
-import { taxState, taxLedger, saveTax, addPayment, updatePayment } from "./taxes";
+import { taxState, taxLedger, taxPackage, saveTax, addPayment, updatePayment } from "./taxes";
 import {
   connectSimplefin,
   requestSync,
@@ -446,6 +446,12 @@ app.get("/api/report", async (c) => {
 });
 const year = (s: string) =>
   z.coerce.number().int().min(2000).max(2100).parse(s);
+app.get("/api/taxes/:year/package", async (c) => {
+  const q = z.object({ asOf: dateSchema, tag: z.string() }).parse(c.req.query());
+  return c.json(
+    await taxPackage(c.get("ledger"), year(c.req.param("year")), q.asOf, q.tag),
+  );
+});
 app.get("/api/taxes/:year/ledger", async (c) => {
   const q = z
     .object({ asOf: dateSchema, tag: z.string().default("Business") })
