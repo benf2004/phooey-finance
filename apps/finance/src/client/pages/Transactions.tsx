@@ -1117,8 +1117,9 @@ function TransactionLedger() {
         : undefined;
   const exactPair =
     selectedItems.length === 2 &&
+    selectedItems[0].amount !== 0 &&
     selectedItems[0].amount === -selectedItems[1].amount &&
-    selectedItems[0].account_id !== selectedItems[1].account_id;
+    selectedItems[0].currency === selectedItems[1].currency;
   const bulkDisabled =
     linking || selectedItems.some((item) => !!item.transfer_id);
   const sort = params.get("sort") ?? "posted";

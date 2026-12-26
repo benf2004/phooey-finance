@@ -1,6 +1,6 @@
 # Link matching transfers
 
-Transfers between your own accounts should not be counted as business income or expenses.
+Link a withdrawal and a deposit to keep both records and exclude them from business income and expenses.
 
 ## Match reimbursements and shared bills
 
@@ -18,7 +18,9 @@ You can link up to 30 other posted, unsplit, unlinked transactions in the same c
 
 ## Match both sides
 
-Open **Transactions** and edit the imported withdrawal or deposit. Select **Link the other side** in the transaction details.
+For a reinvested dividend, select the deposit and the matching withdrawal in the same account, then choose **Link transfer**. Both entries must be posted, unsplit and unlinked, with equal and opposite amounts in the same currency. Finance only matches transfers automatically across different accounts.
+
+To find the other side from one entry, open **Transactions** and edit the withdrawal or deposit. Select **Link the other side** in the transaction details.
 
 ![Finance transaction details with Link the other side highlighted](../assets/finance-transfer-edit.png)
 
@@ -36,6 +38,6 @@ Review both entries, then select **Confirm link**.
 
 **Where to click:** ① Confirm link.
 
-You can also use **Transfer matches** to review suggested pairs. Matching is a deliberate choice; similar dates and amounts alone do not prove that two entries belong together.
+You can also use **Transfer matches** to review suggested pairs. Use **Find a match** to search all accounts and dates.
 
 If the wrong record was linked, change the match or unlink it in the transfer details. If one side does not yet exist, wait for it to import or record the transfer manually.
