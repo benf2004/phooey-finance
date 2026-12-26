@@ -10,6 +10,8 @@ Budget is a separate app in this repository. It shares parsers, a few bank trans
 
 ## Local suite
 
+For a first installation, see the [step-by-step guide](self-hosted.md#run-on-your-computer). It also covers [Budget alone on Cloudflare](self-hosted.md#put-budget-online).
+
 Use Node 24.11 or newer and run the following from the repository root.
 
 ```sh
@@ -36,30 +38,59 @@ For envelope funding, follow the [Budget walkthrough](../apps/budget/README.md#p
 
 ## Upgrade a self-hosted suite
 
-The [legacy Finance and Invoicer sign-in](self-hosted.md) in this bundle is deprecated. Budget Owner and member keys are unchanged.
+Use this section to add Budget at `/budget/` on an existing Finance and Invoicer site. The [single-key business login](self-hosted.md#finance-and-invoicer-on-cloudflare) is deprecated. If you only need Budget, use the [standalone setup](self-hosted.md#put-budget-online).
 
-Keep the two-product configuration and previous build for rollback. Back up both business databases, the Finance R2 bucket and current secrets. Record Worker name, routes, queues, invoice numbering, sample ledger totals and the last bank refresh. A replacement Worker with a second scheduler can duplicate work.
+### 1. Save the working site settings
 
-1. Start from `wrangler.suite.jsonc`. Copy the existing Worker name, public routes, Finance and Invoicer binding IDs, Finance bucket and queue, compatibility settings and custom configuration. Preserve ADMIN_KEY and ENCRYPTION_KEY. For a fresh install, provision the two business apps following [self-hosting](self-hosted.md) first.
-2. Create new, private resources for Budget. Substitute unique resource names if already taken.
+[Back up](self-hosted.md#back-up-your-data) both business databases, the Finance bucket and your keys. Keep the previous build and two-app configuration. Note the last invoice number, account balances and last bank refresh so you can compare them later.
+
+Follow [Install the tools](self-hosted.md#install-the-tools) if needed. From the top `phooey` folder, run `npx wrangler whoami` and verify the Cloudflare account. Check that the three Budget names in step 2 are unused.
+
+Open `wrangler.suite.jsonc` alongside your working `wrangler.self-hosted.jsonc`. Copy your Worker name, routes, Finance and Invoicer database IDs, Finance bucket and queue names, compatibility settings and custom settings into the matching fields in the suite file. Keep the suite's own `main`, Budget entries and both schedules. Using the same Worker keeps the existing `ADMIN_KEY` and `ENCRYPTION_KEY` in place. Keep secret values out of both files.
+
+### 2. Give Budget separate storage
+
+Run one command at a time. Keep the new R2 bucket private.
 
 ```sh
 npx wrangler d1 create phooey-budget --no-update-config
-npx wrangler r2 bucket create phooey-budget-files
+npx wrangler r2 bucket create phooey-budget-files --no-update-config
 npx wrangler queues create phooey-budget-jobs
 ```
 
-3. Insert the new ID under BUDGET_DB. Match BUDGET_FILES, the BUDGET_JOBS producer, its consumer and BUDGET_QUEUE to the new resources. Do not reuse the Finance bindings. Set a new random BUDGET_SECRET of at least 32 characters using a password manager. Keep the configured schedule for each service.
-4. Verify the correct Worker and account before any remote command. The following secret and deployment commands change the target Worker.
+In `wrangler.suite.jsonc`, replace the `database_id` ending in `0002` under `BUDGET_DB` with the new Budget ID. If you chose different names, update `bucket_name` under `BUDGET_FILES` and all three occurrences of `phooey-budget-jobs`. Save the file.
+
+### 3. Check the build
+
+For an unchanged copy of this repository, run the following lines in the same terminal. For a customized build, use [your own public source link](#promo-and-release-source) on the first line.
+
+```sh
+export VITE_BUDGET_SOURCE_URL="https://github.com/benf2004/phooey-finance/tree/$(git rev-parse HEAD)"
+npm run build:suite
+npx wrangler deploy --dry-run --config wrangler.suite.jsonc
+```
+
+Look for **three databases, two buckets and two queues**. Compare the names with your settings. Stop if anything is missing or unexpected.
+
+### 4. Update the live site
+
+Generate a new random 64-character value in a password manager and save it as `BUDGET_SECRET`. Run the next command and paste the value at the prompt. If Wrangler asks to create a Worker, cancel and recheck the account and Worker name.
 
 ```sh
 npx wrangler secret put BUDGET_SECRET --config wrangler.suite.jsonc
-npm run build:suite
-npx wrangler deploy --dry-run --config wrangler.suite.jsonc
+```
+
+Deploy to the same Worker. Check each database name before confirming migrations.
+
+```sh
 npm run deploy:suite
 ```
 
-5. Test purchase, report, export, guest access and logout on the deployed host. Compare the previous business ledger, next invoice number and sync state. Verify that both queues deliver to the correct handler. To disable Budget, pause its producer, drain or pause the consumer, and redeploy the saved two-app configuration using the same Worker name. Preserve all Budget storage and keys for a future restart.
+### 5. Verify all three apps
+
+Open `/budget/` and sign in separately with the existing `ADMIN_KEY`. Try a purchase, report, export, guest invitation and sign-out. Compare the business ledger, invoice numbering and sync state with your notes. Check that both queues deliver jobs to the correct app.
+
+If you need to disable Budget, stop new Budget jobs, drain or pause its queue consumer and redeploy the saved two-app configuration under the same Worker name. Preserve Budget storage and keys. Never run two scheduled Workers against the same data.
 
 ## Hosted rollout
 
