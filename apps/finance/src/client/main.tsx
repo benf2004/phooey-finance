@@ -12,6 +12,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
+  Plug,
   FileText,
   Shapes,
   Ellipsis,
@@ -68,6 +69,7 @@ const Payees = lazy(() => import("./Payees"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Categories = lazy(() => import("./pages/Categories"));
 const Taxes = lazy(() => import("./pages/Taxes"));
+const Connections = lazy(() => import("./pages/Connections"));
 const Settings = lazy(() => import("./pages/Settings"));
 const nav = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
@@ -77,6 +79,7 @@ const nav = [
   { path: "/categories", name: "Categories & rules", icon: Shapes },
   { path: "/tags", name: "Tags", icon: Tags },
   { path: "/taxes", name: "Tax planner", icon: Calculator },
+  { path: "/connections", name: "Connections", icon: Plug },
 ];
 function Wordmark({ onHome }: { onHome?: () => void }) {
   return (
@@ -239,7 +242,7 @@ function OAuthConsent() {
             ))}
           </ul>
           <p className="muted">
-            You can revoke access in Settings at any time.
+            You can revoke access in Connections at any time.
           </p>
           <div className="actions">
             <Button
@@ -515,12 +518,12 @@ function App() {
   }
   const active =
     nav.some((item) => item.path === requestedPath) ||
-    ["/settings", "/connections", "/oauth/authorize"].includes(requestedPath)
+    ["/settings", "/oauth/authorize"].includes(requestedPath)
       ? requestedPath
       : "/";
   const menu = nav;
   const appearanceTabActive =
-    (active === "/settings" || active === "/connections") &&
+    active === "/settings" &&
     path.searchParams.get("tab") === "appearance";
   const title = menu.find((n) => n.path === active)?.name ?? "Settings";
   const Page =
@@ -534,9 +537,11 @@ function App() {
             ? Categories
             : active === "/taxes"
               ? Taxes
-              : active === "/settings" || active === "/connections"
-                ? Settings
-                : Overview;
+              : active === "/connections"
+                ? Connections
+                : active === "/settings"
+                  ? Settings
+                  : Overview;
   const workspaceTools = (
     <div className="topbar-actions">
       {isPreview ? (
@@ -706,11 +711,7 @@ function App() {
                   href={workspaceHref("/settings")}
                   aria-label={`${accountName} account settings`}
                   title={`${accountName} account settings`}
-                  aria-current={
-                    active === "/settings" || active === "/connections"
-                      ? "page"
-                      : undefined
-                  }
+                  aria-current={active === "/settings" ? "page" : undefined}
                   onClick={(e) => {
                     if (
                       e.button !== 0 ||

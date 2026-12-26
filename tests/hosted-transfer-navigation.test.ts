@@ -27,6 +27,9 @@ it.each([
   ["/transactions?transfers=find&transfers=linked", "/transactions"],
   ["/transactions?transfers=unknown", "/transactions"],
   ["/accounts?transfers=find", "/accounts"],
+  ["/connections", "/connections"],
+  ["/settings?tab=connections&account=private", "/connections"],
+  ["/connections?tab=appearance", "/settings?tab=appearance"],
   ["/settings?tab=appearance", "/settings?tab=appearance"],
 ])("resumes safe navigation from %s on session expiry without replaying the write", async (from, next) => {
   const replace = vi.fn();

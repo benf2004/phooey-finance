@@ -96,7 +96,7 @@ export async function requestSync(
     connection.selection_ready &&
       JSON.parse(connection.selected_accounts).length,
     400,
-    "Choose accounts to import in Settings first",
+    "Choose accounts to import in Connections first",
   );
   if (start !== undefined) dateSchema.parse(start);
   if (through !== undefined) {

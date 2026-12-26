@@ -140,8 +140,14 @@ try {
       await page.goto(base + "settings");
       await button("Preferences").click();
       await check("preferences");
+      assert.equal(await button("Connections", page.locator("main")).count(), 0);
+      if (width === 390) await button("More pages").click();
       await button("Connections").click();
+      await role("heading", "Assistant connections").waitFor();
+      assert.equal(page.url(), base + "connections");
       assert(!/Bank sync/i.test(await page.locator("main").innerText()));
+      await page.goBack();
+      await role("heading", "Settings").waitFor();
       await button("Data").click();
       await button("Excel template").waitFor();
       await check("data");

@@ -7,7 +7,7 @@ Phooey charges no extra fee for transaction sync through MCP. A compatible clien
 ## Connect to Budget
 
 1. Open [Budget](https://budget.phooey.foo/) and select the household you want to connect.
-2. Open **Settings → Connections** and find **Assistant connections**.
+2. Open **Connections** in the sidebar and find **Assistant connections**.
 3. Copy the server URL: `https://budget.phooey.foo/mcp`.
 
 ![Budget Connections showing the MCP server address, Copy URL and New token](../assets/budget-mcp-settings.png)
@@ -56,6 +56,6 @@ Use `budget_categories` to find category IDs. In `budget_change`, the `category`
 
 ## Disconnect
 
-In **Settings → Connections → Assistant connections**, find the named connection and choose **Revoke**. Remove the connection from your assistant too. Expired tokens require new authorization.
+In **Connections → Assistant connections**, find the named connection and choose **Revoke**. Remove the connection from your assistant too. Expired tokens require new authorization.
 
-On a self-hosted installation, use the MCP URL displayed in your own Budget settings, not the hosted URL.
+If you host Budget yourself, use the MCP URL on your **Connections** page.

@@ -251,7 +251,7 @@ export function handleMcp(
     );
     tool(
       "request_sync",
-      "Sync only the bank accounts selected in Settings. Account selection is required. Optional start date requests history in windows of at most 45 days.",
+      "Sync only the bank accounts selected in Connections. Account selection is required. Optional start date requests history in windows of at most 45 days.",
       z.object({ start: dateSchema.optional() }),
       "sync:write",
       (a) => requestSync(env, a.start),

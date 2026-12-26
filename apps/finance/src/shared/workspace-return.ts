@@ -7,8 +7,17 @@ export const workspacePages = new Set([
   "/transactions?transfers=linked",
 ]);
 
+// Older links could open any Settings tab under either path.
+export function workspacePagePath(pathname: string, tab: string | null) {
+  if (pathname === "/settings" && tab === "connections") return "/connections";
+  if (pathname === "/connections" && tab && ["data", "profile", "appearance"].includes(tab))
+    return "/settings";
+  return pathname;
+}
+
 // Resume the view after sign-in without passing ledger filters or IDs to login.
 export function workspaceReturnPath({ pathname, search }: Pick<URL, "pathname" | "search">) {
+  pathname = workspacePagePath(pathname, new URLSearchParams(search).get("tab"));
   if (pathname === "/transactions") {
     const views = new URLSearchParams(search).getAll("transfers");
     search = views.length === 1 ? "?transfers=" + views[0] : "";

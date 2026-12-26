@@ -12,7 +12,6 @@ import {
   Eye,
   FileText,
   Pencil,
-  Plug,
   ShieldCheck,
   SlidersHorizontal,
   TriangleAlert,
@@ -658,15 +657,12 @@ function PeriodSettings() {
 import type { ReactNode } from "react";
 import { Personal, NotificationCenter, ClearData } from "./Personal";
 import { DataTools } from "./DataTools";
-import { Bank } from "./Imports";
-import { Connections } from "./Connections";
 import { contact, source } from "./Access";
 const tabs = [
   ["Account", CircleUserRound, "var(--blue)"],
   ["Preferences", SlidersHorizontal, "#8851dd"],
   ["Budget", Wallet, "#089867"],
   ["Household & sharing", UsersRound, "#c93486", "Sharing"],
-  ["Connections", Plug, "#008da7"],
   ["Notifications", Bell, "#cd7400"],
   ["Data", Database, "#6359db"],
   ["Danger zone", TriangleAlert, "var(--red)"],
@@ -686,15 +682,13 @@ export function Settings({
     [active, set] = useState(
       sharing
         ? 3
-        : location.hash.includes("connections")
+        : location.hash.includes("notifications")
           ? 4
-          : location.hash.includes("notifications")
+          : location.hash.endsWith("data")
             ? 5
-            : location.hash.endsWith("data")
-              ? 6
-              : location.hash.endsWith("periods")
-                ? 2
-                : 0,
+            : location.hash.endsWith("periods")
+              ? 2
+              : 0,
     );
   const portal =
     session.accountUrl || (session.portal || "https://finance.phooey.foo") + "/cloud/account";
@@ -772,15 +766,9 @@ export function Settings({
           <Household onRemoved={onRemoved} />
         </div>
       )}
-      {active === 4 && (
-        <div className="connection-settings">
-          <Bank />
-          <Connections />
-        </div>
-      )}
-      {active === 5 && <NotificationCenter panel />}
-      {active === 6 && <DataTools />}
-      {active === 7 && (
+      {active === 4 && <NotificationCenter panel />}
+      {active === 5 && <DataTools />}
+      {active === 6 && (
         <div className="preferences">
           {owner ? (
             <>

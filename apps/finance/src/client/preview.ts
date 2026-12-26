@@ -1,3 +1,5 @@
+import { workspacePagePath } from "../shared/workspace-return";
+
 // Lock the data source for the lifetime of the page, including history navigation.
 // A signed-in workspace seeded with demo data still uses its own API.
 const previewPath = "/dashboard-preview";
@@ -12,6 +14,7 @@ export function workspaceLocation() {
     url.pathname = view && /^[a-z]+$/.test(view) ? "/" + view : "/";
     url.searchParams.delete("view");
   }
+  url.pathname = workspacePagePath(url.pathname, url.searchParams.get("tab"));
   return url;
 }
 

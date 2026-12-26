@@ -4,17 +4,13 @@ Before starting, [set up SimpleFIN Bridge](../simplefin.md) and copy a new setup
 
 ## Connect the account
 
-Open **Settings** from the sidebar. You can also find Bank sync on the Accounts page.
+Open **Connections** in the sidebar. You can also find bank sync on the **Accounts** page.
 
-![Budget Accounts page with Settings highlighted](../assets/budget-bank-nav.png)
+Paste your **SimpleFIN setup token** and select **Connect SimpleFIN**.
 
-**Where to click:** ① Settings.
+![Budget sidebar with Connections, the setup token field and Connect SimpleFIN highlighted](../assets/budget-bank-token.png)
 
-Select **Connections**, then **SimpleFIN** under Bank sync. Paste your setup token and connect.
-
-![Budget Connections tab with the setup token field and Connect SimpleFIN button highlighted](../assets/budget-bank-token.png)
-
-**Where to click:** ① Connections → ② SimpleFIN → ③ Paste setup token → ④ Connect SimpleFIN.
+**Where to click:** ① Connections → ② Paste setup token → ③ Connect SimpleFIN.
 
 ## Choose and map accounts
 
@@ -38,7 +34,7 @@ Open **Sync a date range**, choose the **Start date** and **End date**, then sel
 
 ## Set automatic sync times
 
-In **Settings → Connections**, the Owner can change both **Automatic sync** times. Budget checks hourly and syncs during the selected hours. The defaults are 06:00 and 18:00 UTC. The controls show your device’s local time. The saved UTC hours stay fixed when daylight saving time changes. For one sync per day, choose **Once daily** in the second menu.
+In **Connections**, the Owner can change both **Automatic sync** times. Budget checks hourly and syncs during the selected hours. The defaults are 06:00 and 18:00 UTC. The controls show your device’s local time. The saved UTC hours stay fixed when daylight saving time changes. For one sync per day, choose **Once daily** in the second menu.
 
 Scheduled bank updates pause after the Owner has been away from Budget for seven days. Opening Budget resumes the schedule. If the last attempt was at least 12 hours ago, Budget also checks for new transactions when the Owner returns. A sync already in progress keeps its place.
 

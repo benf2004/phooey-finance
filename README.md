@@ -54,7 +54,7 @@ Your data stays in local Cloudflare storage under `.wrangler/`. Restart the deve
 
 ### 4. Add your first records
 
-1. **Add an account.** Create a manual account in Accounts, or connect SimpleFIN in Settings → Connections and select the accounts to import. Classify connected accounts so balances appear correctly.
+1. **Add an account.** Create a manual account in Accounts, or connect SimpleFIN in Connections and select the accounts to import. Classify connected accounts so balances appear correctly.
 2. **Add transactions.** Enter them manually or upload a CSV in Settings → Data. See the [CSV format](docs/csv-import.md).
 3. **Organize your spending.** Create categories, categorize transactions, and add rules to automate future imports.
 4. **Create an invoice.** Open Invoicer, enter your business and customer details, add line items, and download the PDF.

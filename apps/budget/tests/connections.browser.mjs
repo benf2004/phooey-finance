@@ -141,6 +141,9 @@ try {
     const days = dialog.getByRole("spinbutton");
     try {
       await page.goto(url);
+      await page.getByRole("heading", { name: "Connections", exact: true }).waitFor();
+      assert.equal(await page.locator('#navigation [aria-current="page"]').getAttribute("data-page"), "connections");
+      assert.equal(await page.getByRole("group", { name: "Settings sections" }).count(), 0);
       await page.getByText(/315/).first().waitFor();
       await page.getByText(warning).first().waitFor();
       await page.getByText(assistant.label, { exact: true }).first().waitFor();

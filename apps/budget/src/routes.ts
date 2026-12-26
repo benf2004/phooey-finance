@@ -12,6 +12,7 @@ const pages = [
   "transactions",
   "scheduled",
   "reports",
+  "connections",
   "settings",
   "household",
 ] as const;
@@ -22,7 +23,6 @@ const aliases = {
   "organize/payees": "payees",
   "organize/tags": "tags",
   "organize/rules": "rules",
-  connections: "settings",
   notifications: "settings",
   data: "settings",
   periods: "settings",

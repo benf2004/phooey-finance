@@ -8,6 +8,7 @@ import {
 import { useBudget } from "./workspace";
 import { Dialog } from "./shared";
 import { describeError } from "./format";
+import { Bank } from "./Imports";
 import "./connections.css";
 
 type Status = {
@@ -185,7 +186,16 @@ function GrantDialog({
   );
 }
 
-export function Connections() {
+export default function Connections() {
+  return (
+    <div className="connection-settings">
+      <Bank />
+      <AssistantConnections />
+    </div>
+  );
+}
+
+function AssistantConnections() {
   const { demo, household } = useBudget();
   const [status, setStatus] = useState<Status>();
   const [creating, setCreating] = useState(false);

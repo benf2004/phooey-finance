@@ -1,6 +1,6 @@
 # Budget assistant connections
 
-Open Settings → Connections in the household you want to share. The page shows the complete MCP address. A connection can read the entire household. Keep a separate connection for each assistant so it can be revoked independently.
+Open Connections in the household you want to share. The page shows the complete MCP address. A connection can read the entire household. Keep a separate connection for each assistant so it can be revoked independently.
 
 | Installation | Streamable HTTP | Discovery |
 | --- | --- | --- |
