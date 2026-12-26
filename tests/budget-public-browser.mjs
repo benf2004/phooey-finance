@@ -100,10 +100,9 @@ try {
     await expect(footerLogo).toHaveAttribute("alt", "phooey!");
     await expect(footerLogo).toBeVisible();
     await footerLogo.evaluate((img) => img.decode());
-    const syncPrice = page.locator(pricing ? ".pricing-notes .sync-price" : "#pricing .sync-price");
+    const syncPrice = page.locator("#pricing .sync-price");
     if (pricing) {
-      await expect(syncPrice).toContainText("+$1.50/month (billed separately)");
-      await expect(syncPrice.getByText("Check bank coverage")).toHaveAttribute("href", "https://beta-bridge.simplefin.org/search-institutions");
+      await expect(page.getByText("Check bank coverage")).toHaveAttribute("href", "https://beta-bridge.simplefin.org/search-institutions");
     } else if (name === "invoicer") {
       await expect(syncPrice).toHaveCount(0);
     } else {
@@ -137,11 +136,15 @@ try {
       await expect(plans).toHaveCount(2);
       await expect(plans.first()).toHaveAttribute("data-plan", base);
       await expect(plans.last()).toHaveAttribute("data-plan", "bundle");
+      await expect(plans.last().locator("h2")).toHaveText("Budget + Finance + Invoicer");
       await expect(plans.last().locator(".rate b")).toHaveText("$19");
       await expect(plans.last()).toContainText("Save $6/year");
       await expect(plans.first().getByText("MCP")).toHaveAttribute("href", origins.docs + "/" + base + "/mcp/");
       for (const plan of [plans.first(), plans.last()]) {
-        await expect(plan.getByRole("listitem").first()).toBeVisible();
+        const sync = plan.getByRole("listitem").filter({ hasText: "Automatic bank sync via SimpleFIN" });
+        await expect(sync).toBeVisible();
+        await expect(sync).toContainText("+$1.50/month (billed separately)");
+        await expect(sync.getByRole("link")).toHaveAttribute("href", "https://beta-bridge.simplefin.org/");
         await expect(plan.locator(".plan-action")).toBeVisible();
       }
       for (const product of ["Budget", "Finance", "Invoicer"])
@@ -169,7 +172,7 @@ try {
         colorScheme: width === 1280 || width === 390 ? "dark" : "light",
       });
       await checkWidth(width);
-      if (name !== "invoicer") await expect(syncPrice).toBeVisible();
+      if (!pricing && name !== "invoicer") await expect(syncPrice).toBeVisible();
       if (pricing) {
         const [first, second] = await page.locator(".plan").evaluateAll(
           (plans) => plans.map((plan) => plan.getBoundingClientRect().top),

@@ -126,7 +126,7 @@
 .plan li + li {
   margin-top: 0.85rem;
 }
-.plan li::before {
+.plan li:not(.sync-price)::before {
   content: "";
   position: absolute;
   top: 0.38em;
@@ -136,6 +136,22 @@
   transform: rotate(-45deg);
   border: solid var(--accent);
   border-width: 0 0 2px 2px;
+}
+.plan .sync-price::before {
+  content: "+";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1em;
+  color: var(--accent);
+  font-weight: 700;
+  text-align: center;
+}
+.plan .sync-price small {
+  display: block;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  margin-top: 0.15rem;
 }
 .pricing-notes {
   display: flex;
