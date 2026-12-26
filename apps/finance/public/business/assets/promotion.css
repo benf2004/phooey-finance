@@ -791,3 +791,93 @@ footer .signature {
     background: CanvasText;
   }
 }
+
+/* The same directory closes product, pricing and guide pages. The background
+   extends beyond the narrower pricing layout without widening the document. */
+footer.directory {
+  --tint: var(--wash, color-mix(in srgb, var(--surface) 55%, var(--canvas)));
+  display: grid;
+  grid-template-columns: 1.45fr 4.9fr;
+  align-items: start;
+  gap: clamp(1.25rem, 2.6cqw, 2.15rem);
+  padding: clamp(2rem, 4cqw, 3.5rem) 0;
+  border: 0;
+  background: var(--tint);
+  box-shadow: 0 0 0 100vmax var(--tint);
+  clip-path: inset(0 -100vmax);
+}
+.directory .signature {
+  font-size: 1.32rem;
+  gap: 0.38rem;
+}
+.directory-brand p {
+  margin: 0.6rem 0 0.9rem;
+  max-width: 24ch;
+}
+.directory .license {
+  min-height: 28px;
+  padding: 0.25rem 0.62rem;
+  font: 600 0.69rem/1.4 ui-monospace, monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+}
+.directory nav {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1.17fr 0.79fr 1.06fr 0.9fr 0.88fr;
+  gap: 1.6rem clamp(1rem, 2cqw, 1.65rem);
+}
+.directory nav:has(> :last-child:nth-child(4)) {
+  grid-template-columns: repeat(4, 1fr);
+}
+.directory h2 {
+  color: var(--text);
+  font-size: 1.02rem;
+  line-height: 1.3;
+  font-weight: 710;
+  letter-spacing: -0.02em;
+  padding-block: 0.72rem;
+}
+.directory ul {
+  list-style: none;
+  padding: 0;
+}
+.directory nav a {
+  font-weight: 470;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  min-height: 36px;
+  padding-block: 0.36rem;
+  overflow-wrap: anywhere;
+}
+.directory a:hover {
+  color: var(--accent);
+}
+@container (max-width: 1030px) {
+  footer.directory {
+    grid-template-columns: 1fr;
+    padding-inline: 1%;
+  }
+  .directory-brand p {
+    max-width: none;
+    margin-top: 0.15rem;
+  }
+}
+@container (max-width: 800px) {
+  .directory nav,
+  .directory nav:has(> :last-child:nth-child(4)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 540px) {
+  .directory nav,
+  .directory nav:has(> :last-child:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directory nav a {
+    font-size: 0.92rem;
+    min-height: 42px;
+  }
+}

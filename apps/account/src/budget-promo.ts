@@ -1,4 +1,6 @@
 import { marketing, portal, type HostedEnv } from "./control";
+import { budgetPage } from "./marketing/budget-pages";
+import { productFooter } from "./marketing/footer";
 import { escape } from "./html";
 
 const permitted = new Set([
@@ -19,6 +21,7 @@ const permitted = new Set([
   "/business/assets/budget-wealth-mobile.png",
   "/business/fonts/dm-sans-latin.woff2",
   "/business/budget/style.css",
+  "/business/budget/resources.css",
 ]);
 
 // Public, allowlisted assets only. Construct a new request without session
@@ -31,14 +34,26 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
       headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
     });
   const pricing = /^\/pricing(?:\/index\.html)?\/?$/.test(url.pathname);
-  const landing = pricing || url.pathname === "/" || url.pathname === "/index.html";
+  const resource = budgetPage(url.pathname, url.origin);
+  const landing =
+    resource !== undefined ||
+    pricing ||
+    url.pathname === "/" ||
+    url.pathname === "/index.html";
   if (!landing && !permitted.has(url.pathname))
     return new Response(null, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
-  const path = pricing ? "/business/budget/pricing/" : landing ? "/business/budget/" : url.pathname;
-  const file = await env.ASSETS.fetch(new Request(new URL(path, url.origin)));
+  const path = pricing
+    ? "/business/budget/pricing/"
+    : landing
+      ? "/business/budget/"
+      : url.pathname;
+  const file =
+    resource === undefined
+      ? await env.ASSETS.fetch(new Request(new URL(path, url.origin)))
+      : new Response(resource);
   if (!file.ok)
     return new Response(null, {
       status: 404,
@@ -84,7 +99,15 @@ export async function budgetPromo(req: Request, env: HostedEnv) {
   return new Response(
     req.method === "HEAD"
       ? null
-      : html.replace(/\{\{(\w+)\}\}/g, (_, name) => escape(tokens[name] ?? "")),
+      : html.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+          name === "footer"
+            ? productFooter("budget", {
+                finance: tokens.marketing,
+                budget: tokens.budget,
+                source: tokens.source,
+              })
+            : escape(tokens[name] ?? ""),
+        ),
     { headers },
   );
 }

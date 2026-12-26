@@ -1,4 +1,5 @@
 // Run from the repository root with Node 24. All browser requests resolve to local files.
+import { productFooter } from "../apps/account/src/marketing/footer.ts";
 import { chromium, webkit, expect } from "@playwright/test";
 import { strict as assert } from "node:assert";
 import { readFile, mkdir } from "node:fs/promises";
@@ -63,7 +64,10 @@ try {
   for (const [name, directory, summary] of pages) {
     const html = (
       await readFile("apps/finance/public/business/" + directory + "index.html", "utf8")
-    ).replace(/\{\{(\w+)\}\}/g, (_, key) => origins[key]);
+    ).replace("{{footer}}", () => productFooter("budget", { finance: origins.marketing, budget: origins.budget, source: origins.source }))
+      .replace(/<footer data-directory="(finance|invoicer)">[\s\S]*?<\/footer>/, (_, product) =>
+        productFooter(product, { finance: origins.marketing, budgetPromo: "https://getbudget.test" }))
+      .replace(/\{\{(\w+)\}\}/g, (_, key) => origins[key]);
     const page = await browser.newPage({
       reducedMotion: "reduce",
       javaScriptEnabled: name === "invoicer",

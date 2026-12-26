@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { fixture, app } from "./fixtures/hosted";
+import { productFooter } from "../apps/account/src/marketing/footer";
 import { issueSession } from "../apps/account/src/control";
 
 it("redirects signed-out Budget home requests without forwarding query data", async () => {
@@ -163,3 +164,116 @@ it("serves only public Budget assets on the promo domain without cookies or app 
   expect(await navigation.text()).toBe("Private app");
   db.raw.close();
 });
+
+it("serves linked guides and comparisons only on the public Budget host", async () => {
+  const { env, request, db } = fixture();
+  const promo = "https://getbudget.example.test";
+  env.BUDGET_ORIGIN = "https://budget.example.test";
+  env.BUDGET_PROMO_ORIGIN = promo;
+  env.BUDGET_SOURCE_URL = "https://github.com/example/budget";
+  const asset = vi.fn(async (req: Request) => {
+    const path = new URL(req.url).pathname;
+    return new Response(
+      new Uint8Array(
+        readFileSync(
+          "apps/finance/public" +
+            path +
+            (path.endsWith("/") ? "index.html" : ""),
+        ),
+      ),
+    );
+  });
+  env.ASSETS = { fetch: asset } as unknown as Fetcher;
+  const paths = [
+    "/features/",
+    "/features/import-transactions/",
+    "/features/bank-sync/",
+    "/features/spending-limits/",
+    "/features/shared-expenses/",
+    "/features/household-sharing/",
+    "/compare/",
+    "/compare/ynab/",
+    "/compare/wallet/",
+    "/compare/monarch/",
+  ];
+  const titles = new Set<string>();
+  const links = new Set<string>();
+  for (const path of ["/", "/pricing/", ...paths]) {
+    const res = await request(promo + path + "?token=private", {
+      headers: { Cookie: "session=private", Authorization: "Bearer private" },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Security-Policy")).toContain(
+      "default-src 'none'",
+    );
+    expect(res.headers.has("Set-Cookie")).toBe(false);
+    const html = await res.text();
+    expect(html).not.toMatch(
+      /\{\{|token=private|session=private|<script|<iframe|<form|\son\w+=/i,
+    );
+    const footer = html.match(/<footer[\s\S]+?<\/footer>/)?.[0] ?? "";
+    expect(footer).toContain(env.BUDGET_SOURCE_URL);
+    for (const target of paths)
+      expect(footer).toContain('href="' + target + '"');
+    if (paths.includes(path)) {
+      expect(html).toContain('rel="canonical" href="' + promo + path + '"');
+      expect(html).toContain(env.BUDGET_ORIGIN + "/auth/login?signup=1");
+      expect(html.match(/<h1>/g)).toHaveLength(1);
+      titles.add(html.match(/<title>(.+?)<\/title>/)![1]);
+      if (path.startsWith("/compare/") && path !== "/compare/") {
+        expect(html).toContain('<th scope="col">Phooey Budget</th>');
+        expect(html).toContain("<time datetime=");
+        expect(html).toContain("Sources</h2>");
+      }
+    }
+    for (const [, href] of html.matchAll(/(?:src|srcset|href)="(\/[^"#]*)"/g))
+      links.add(href);
+  }
+  expect(titles.size).toBe(paths.length);
+  for (const href of links) {
+    const res = await request(promo + href, { method: "HEAD" });
+    expect(res.status, href).toBe(200);
+    expect(await res.text()).toBe("");
+  }
+  for (const path of [
+    "/compare",
+    "/compare/ynab/index.html",
+    "/features/import-transactions",
+  ])
+    expect((await request(promo + path)).status).toBe(200);
+  for (const path of [
+    "/compare/missing/",
+    "/features/other/",
+    "/features/bank-sync/extra",
+    "/business/budget/resources.html",
+  ])
+    expect((await request(promo + path)).status).toBe(404);
+  expect((await request(promo + "/compare/", { method: "POST" })).status).toBe(
+    405,
+  );
+  db.raw.close();
+});
+
+it.each(["finance", "invoicer"] as const)(
+  "links the %s footer to Budget only when its public host is configured",
+  (product) => {
+    const finance = "https://finance-promo.example.test";
+    const budgetPromo = "https://budget-promo.example.test";
+    const links = { finance, invoicer: "https://invoice.example.test" };
+    const standalone = productFooter(product, links);
+    expect(standalone).not.toMatch(/Compare Budget|\/compare\/|undefined/);
+    const footer = productFooter(product, { ...links, budgetPromo });
+    expect(footer).toContain('href="' + budgetPromo + '/compare/ynab/"');
+    expect(footer).toContain("https://docs.phooey.foo/" + product + "/");
+    expect(footer).toContain(
+      product === "finance" ? 'href="/dashboard"' : links.invoicer + "/auth/login",
+    );
+    const directory = "apps/finance/public/business/" + (product === "finance" ? "" : "invoicer/");
+    const home = readFileSync(directory + "index.html", "utf8");
+    const pricing = readFileSync(directory + "pricing/index.html", "utf8");
+    for (const page of [home, pricing])
+      expect(page).toContain('<footer data-directory="' + product + '">');
+    for (const [, anchor] of footer.matchAll(/href="\/#([^"]+)"/g))
+      expect(home).toContain('id="' + anchor + '"');
+  },
+);

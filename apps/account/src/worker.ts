@@ -43,6 +43,7 @@ import {
   type Slot,
 } from "./control";
 import { beginMobile, authorizeMobile, exchangeMobile } from "./mobile";
+import { productFooter } from "./marketing/footer";
 import {budgetPromo} from "./budget-promo";
 import {budgetDomain, budgetHandoff} from "./budget-domain";
 import { invoiceAlias, invoiceDomain, invoiceEntry, invoiceHandoff, invoiceOrigin } from "./invoicer-domain";
@@ -92,6 +93,17 @@ function suiteOffer(env: HostedEnv, response: Response) {
   if (!response.headers.get("content-type")?.includes("text/html")) return response;
   const links = new HTMLRewriter().on('a[href="https://getfinance.phooey.foo/pricing/"]', {
     element(el) { el.setAttribute("href", marketing(env) + "/pricing/"); },
+  });
+  links.on("footer[data-directory]", {
+    element(el) {
+      const product = el.getAttribute("data-directory");
+      if (product !== "finance" && product !== "invoicer") return;
+      el.replace(productFooter(product, {
+        finance: marketing(env),
+        invoicer: env.INVOICER_ORIGIN,
+        budgetPromo: env.BUDGET_ORIGIN ? env.BUDGET_PROMO_ORIGIN : undefined,
+      }), { html: true });
+    },
   });
   if (!env.BUDGET_ORIGIN) return links.on(".budget-option", {
     element(el) { el.remove(); },
