@@ -5,9 +5,21 @@ import {
   type Product,
   type ProductLinks,
   type Feature,
+  type StepCopy,
   type Comparison,
 } from "./catalog.ts";
 import { productFooter } from "./footer.ts";
+
+function stepCopy(copy: StepCopy) {
+  if (typeof copy === "string") return escape(copy);
+  return copy
+    .map((part) =>
+      typeof part === "string"
+        ? escape(part)
+        : `<a href="${escape(part.href)}">${escape(part.label)}</a>`,
+    )
+    .join("");
+}
 
 function guide(product: Product, feature: Feature) {
   const { features } = catalogs[product];
@@ -17,7 +29,7 @@ function guide(product: Product, feature: Feature) {
     <div class="steps">${feature.steps
       .map(
         ([heading, copy], i) =>
-          `<section><span aria-hidden="true">0${i + 1}</span><h2>${escape(heading)}</h2><p>${escape(copy)}</p></section>`,
+          `<section><span aria-hidden="true">0${i + 1}</span><h2>${escape(heading)}</h2><p>${stepCopy(copy)}</p></section>`,
       )
       .join("")}
     </div>

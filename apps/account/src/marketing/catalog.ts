@@ -17,12 +17,14 @@ export type ProductLinks = {
 };
 
 type Entry = { slug: string; name: string; summary: string };
+export type StepCopy =
+  string | (string | { label: string; href: `https://${string}` })[];
 export type Feature = Entry & {
   title: string;
   demo?: string;
   image: string;
   alt: string;
-  steps: [string, string][];
+  steps: [string, StepCopy][];
   questions: [string, string][];
   help: string;
   related: string;

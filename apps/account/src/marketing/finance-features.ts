@@ -1,4 +1,5 @@
 import type { Feature } from "./catalog.ts";
+import { simpleFinCoverage } from "./features.ts";
 
 export const financeFeatures: Feature[] = [
   {
@@ -57,7 +58,10 @@ export const financeFeatures: Feature[] = [
     steps: [
       [
         "Choose a starting date",
-        "Check which dates are already covered in your ledger. If a CSV includes everything through June 30, start the new connection on July 1. Check your bank’s coverage before purchasing SimpleFIN Bridge.",
+        [
+          ...simpleFinCoverage,
+          "Then check which dates your ledger already covers. If a CSV includes everything through June 30, start the new connection on July 1.",
+        ],
       ],
       [
         "Connect your accounts",

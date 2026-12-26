@@ -1,5 +1,15 @@
 import type { Feature } from "./catalog.ts";
 
+export const simpleFinCoverage = [
+  {
+    label: "Search for your bank",
+    href: "https://beta-bridge.simplefin.org/search-institutions",
+  },
+  " before subscribing to ",
+  { label: "SimpleFIN Bridge", href: "https://beta-bridge.simplefin.org/" },
+  ". ",
+] as const;
+
 export const features: Feature[] = [
   {
     slug: "import-transactions",
@@ -57,7 +67,10 @@ export const features: Feature[] = [
     steps: [
       [
         "Check your bank first",
-        "Look up your institution in SimpleFIN Bridge before subscribing. SimpleFIN costs an additional $1.50 a month and bills separately from Budget. The household Owner connects it under Settings → Connections using a new setup token.",
+        [
+          ...simpleFinCoverage,
+          "SimpleFIN charges $1.50 a month, billed separately from Budget. The household Owner connects it under Settings → Connections using a new setup token.",
+        ],
       ],
       [
         "Pick a destination for each account",

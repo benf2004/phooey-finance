@@ -7,6 +7,25 @@ const invoicer = "https://invoice.example.test";
 const invoicePromo = "https://getinvoice.example.test";
 const portal = "https://account.example.test";
 const assets = "apps/finance/public";
+
+it("links to bank search and SimpleFIN Bridge in both bank sync guides", async () => {
+  const { env, request, db } = fixture();
+  env.BUDGET_ORIGIN = "https://budget.example.test";
+  env.BUDGET_PROMO_ORIGIN = "https://getbudget.example.test";
+  for (const origin of [env.BUDGET_PROMO_ORIGIN, market]) {
+    const response = await request(origin + "/features/bank-sync/");
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(
+      '<a href="https://beta-bridge.simplefin.org/search-institutions">Search for your bank</a>',
+    );
+    expect(html).toContain(
+      '<a href="https://beta-bridge.simplefin.org/">SimpleFIN Bridge</a>',
+    );
+  }
+  db.raw.close();
+});
+
 const cases = [
   {
     product: "finance",
